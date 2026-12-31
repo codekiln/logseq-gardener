@@ -24,12 +24,13 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use logseq_gardener_sdk::index::LineIndex;
+use logseq_gardener_sdk::index::{LineIndex, Target};
 use lsp_server::{RequestId, Response};
 use lsp_types::{Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
 pub(crate) use http::ToMain;
+use http::{EditAction, VisitPage};
 use site::ToSite;
 
 use crate::dispatch::{Answer, failed, invalid};
@@ -38,6 +39,12 @@ use crate::positions::uri_to_path;
 use crate::server::{Hub, Server};
 
 pub(crate) const LIVE_VIEW: &str = "lsg.liveView";
+/// Neovim entered the buffer whose URI is the argument: the browser follows it to that page.
+pub(crate) const LIVE_FOLLOW: &str = "lsg.liveFollow";
+/// Neovim's cursor moved to the block that starts at the line, counted from 1, of the document
+/// whose URI is the first argument: the browser marks that block and keeps it in view. With no
+/// arguments, the view forgets the lines it remembered, as when following is turned off.
+pub(crate) const LIVE_CURSOR: &str = "lsg.liveCursor";
 
 /// The browser's script and styles, written into each page the view serves.
 const LIVE_JS: &str = include_str!("live.js");
@@ -59,6 +66,11 @@ pub(crate) struct Live {
     pending: Vec<Pending>,
     /// The latest version of each page an editor has changed, by path in the garden.
     pages: HashMap<std::path::PathBuf, PageVersion>,
+    /// The editor session that last sent `lsg.liveView`, the only one the browser follows.
+    leader: u32,
+    /// Whether the leader follows the browser too: a link clicked in the browser opens its
+    /// page in the leader. The leader's `live_follow` switch turns it on and off.
+    following: bool,
 }
 
 /// The latest version of a page, which the view numbers itself.
@@ -73,9 +85,14 @@ struct PageVersion {
 struct Pending {
     session: u32,
     uri: String,
-    /// The block's first line, counted from 0, followed through the changes since.
+    /// The first line the edit replaced, counted from 0, followed through the changes since.
     line: u32,
-    content: String,
+    /// The text the edit wrote from that line on.
+    written: String,
+    /// How many lines after `line` the block the browser's editor opens on next starts, or
+    /// before it when negative: after a text edit, the first line that changed can be below
+    /// the block's first line.
+    focus: i64,
     request: RequestId,
     deadline: Instant,
     reply: mpsc::Sender<Value>,
@@ -127,7 +144,19 @@ pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Op
             }
         });
     }
-    let live = server.shared.live.as_ref().expect("the view runs");
+    let live = server.shared.live.as_mut().expect("the view runs");
+    // The person looks at the browser from the Neovim that opened it last. A new leader's
+    // cursor replaces the lines the last one left.
+    if live.leader != server.session.id {
+        let _ = live.site.send(ToSite::ForgetCursors);
+    }
+    live.leader = server.session.id;
+    // The plugin sends `{"follow": false}` when its `live_follow` switch is off.
+    live.following = arguments
+        .get(1)
+        .and_then(|options| options.get("follow"))
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     let file = uri_to_path(uri).unwrap_or_default();
     let encoded: String = file
         .to_string_lossy()
@@ -142,6 +171,69 @@ pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Op
     Ok(Some(
         json!({ "url": format!("{}_lsg/open?file={encoded}", live.url) }),
     ))
+}
+
+/// `lsg.liveFollow`: when the view runs and this session leads it, turn following on and send
+/// each browser to the page of the document whose URI is the argument, if any. Anything else
+/// changes nothing.
+pub(crate) fn live_follow(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    // With no arguments, the plugin's switch came on in a buffer that is no page: following is
+    // on, and the browser stays where it is.
+    if arguments.is_empty() {
+        if let Some(live) = &mut server.shared.live
+            && live.leader == server.session.id
+        {
+            live.following = true;
+        }
+        return Ok(None);
+    }
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{LIVE_FOLLOW} takes the URI of a document as its argument"
+        )));
+    };
+    let id = server.session.id;
+    let path = server.session.paths.relative_uri(uri);
+    if let Some(live) = &mut server.shared.live
+        && live.leader == id
+    {
+        // The plugin sends a follow only while its switch is on.
+        live.following = true;
+        if let Some(path) = path {
+            let _ = live.site.send(ToSite::Follow(path));
+        }
+    }
+    Ok(None)
+}
+
+/// `lsg.liveCursor`: when the view runs and this session leads it, tell each browser on the
+/// document's page which line the cursor's block starts at. Anything else changes nothing.
+pub(crate) fn live_cursor(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    if arguments.is_empty() {
+        // The plugin sends no arguments when its `live_follow` switch goes off.
+        if let Some(live) = &mut server.shared.live
+            && live.leader == server.session.id
+        {
+            live.following = false;
+            let _ = live.site.send(ToSite::ForgetCursors);
+        }
+        return Ok(None);
+    }
+    let (Some(Value::String(uri)), Some(line)) =
+        (arguments.first(), arguments.get(1).and_then(Value::as_u64))
+    else {
+        return Err(invalid(format!(
+            "{LIVE_CURSOR} takes the URI of a document and a line counted from 1 as its arguments"
+        )));
+    };
+    let id = server.session.id;
+    let path = server.session.paths.relative_uri(uri);
+    if let (Some(live), Some(path)) = (&server.shared.live, path)
+        && live.leader == id
+    {
+        let _ = live.site.send(ToSite::Cursor(path, line));
+    }
+    Ok(None)
 }
 
 fn start(server: &Server) -> Result<Live, String> {
@@ -180,6 +272,8 @@ fn start(server: &Server) -> Result<Live, String> {
         requests,
         pending: Vec::new(),
         pages: HashMap::new(),
+        leader: server.session.id,
+        following: true,
     })
 }
 
@@ -306,10 +400,9 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
     live.pending = waiting;
     for pending in settled {
         let line = pending.line;
-        let landed = blocks::own_lines(&text, line as usize + 1)
-            .is_some_and(|own| own.text == pending.content.trim_end_matches('\n'));
-        if landed {
-            pending.settle("landed", Some((line, version)));
+        if blocks::holds(&text, line as usize, &pending.written) {
+            let focus = u32::try_from((i64::from(line) + pending.focus).max(0)).unwrap_or(u32::MAX);
+            pending.settle("landed", Some((focus, version)));
         } else {
             pending.settle("stale", None);
         }
@@ -383,12 +476,92 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             line,
             version,
             content,
+            action,
             reply,
         } => {
-            if let Err(result) = edit(hub, &path, line, version, content, reply.clone()) {
+            if let Err(result) = edit(hub, &path, line, version, &content, &action, reply.clone()) {
                 let _ = reply.send(json!({ "result": result }));
             }
         }
+        ToMain::Fold {
+            path,
+            line,
+            version,
+            collapsed,
+            reply,
+        } => fold(hub, &path, line, version, collapsed, &reply),
+        ToMain::Visit(page) => visit(hub, page),
+    }
+}
+
+/// The person clicked a link to `page` in the browser: ask the editor that leads the view to
+/// show the page's file, while following is on. A page with no file opens at the file Logseq
+/// would create for its title, which is not written, as `lsg.openPage` opens it.
+fn visit(hub: &mut Hub, page: VisitPage) {
+    let Some(live) = &hub.shared.live else {
+        return;
+    };
+    let leader = live.leader;
+    if !live.following || !hub.sessions.contains_key(&leader) {
+        return;
+    }
+    hub.view(leader, |server| {
+        let path = match page {
+            VisitPage::File(path) => path,
+            VisitPage::Title(title) => {
+                let Some(destination) = server
+                    .shared
+                    .index
+                    .destinations(&Target::Page(title))
+                    .into_iter()
+                    .next()
+                else {
+                    return;
+                };
+                destination.path
+            }
+        };
+        if let Err(error) = commands::show_document(server, &path) {
+            server.log(&format!(
+                "the live view cannot open {}: {}",
+                path.display(),
+                error.message
+            ));
+        }
+    });
+}
+
+/// Set the fold of the block on `line` in the version the browser names, through the same
+/// path as an edit of the block's text. A block that already has the fold lands at once,
+/// since no change would come to settle it.
+fn fold(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    line: usize,
+    version: i32,
+    collapsed: bool,
+    reply: &mpsc::Sender<Value>,
+) {
+    let text = match block_text(hub, path, line, version) {
+        Ok(text) => text,
+        Err(result) => {
+            let _ = reply.send(json!({ "result": result }));
+            return;
+        }
+    };
+    let content = blocks::with_collapsed(&text, collapsed);
+    if content == text {
+        let _ = reply.send(json!({ "result": "landed", "line": line, "version": version }));
+    } else if let Err(result) = edit(
+        hub,
+        path,
+        line,
+        version,
+        &content,
+        &EditAction::Text,
+        reply.clone(),
+    ) {
+        let _ = reply.send(json!({ "result": result }));
     }
 }
 
@@ -427,12 +600,14 @@ fn block_text(
 }
 
 /// Send the edit to the editor that made the version the browser names, or answer why not.
+/// An edit that changes nothing lands at once, since no change would come to settle it.
 fn edit(
     hub: &mut Hub,
     path: &std::path::Path,
     line: usize,
     version: i32,
-    content: String,
+    content: &str,
+    action: &EditAction,
     reply: mpsc::Sender<Value>,
 ) -> Result<(), &'static str> {
     let (session, uri, buffer_version) = behind(hub, path, version)?;
@@ -445,15 +620,34 @@ fn edit(
         if server.session.versions.get(&uri) != Some(&buffer_version) {
             return Err("stale");
         }
-        let own = blocks::own_lines(&text, line).ok_or("stale")?;
+        let action = match action {
+            EditAction::Text => blocks::Action::Text,
+            EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
+            EditAction::Indent => blocks::Action::Indent,
+            EditAction::Outdent => blocks::Action::Outdent {
+                logical: server.shared.index.settings().logical_outdenting,
+            },
+        };
+        let (new, focus) = blocks::plan(&text, line, content, &action).ok_or("stale")?;
+        let change = blocks::change(&text, &new);
+        let first = u32::try_from(change.line).unwrap_or(u32::MAX);
+        let focus = u32::try_from(focus - 1).unwrap_or(u32::MAX);
+        if change.text == text[change.start..change.end] {
+            let _ =
+                reply.send(json!({ "result": "landed", "line": focus + 1, "version": version }));
+            return Ok(());
+        }
         let lines = LineIndex::new(&text);
         let range = Range::new(
-            server.session.encoding.position(&text, &lines, own.start),
-            server.session.encoding.position(&text, &lines, own.end),
+            server
+                .session
+                .encoding
+                .position(&text, &lines, change.start),
+            server.session.encoding.position(&text, &lines, change.end),
         );
         let edit = TextEdit {
             range,
-            new_text: own.replacement(&text, &content),
+            new_text: change.text.clone(),
         };
         let request = commands::edit_request(server, &uri, Some(buffer_version), vec![edit], "")
             .map_err(|_| "refused")?;
@@ -463,8 +657,9 @@ fn edit(
         live.pending.push(Pending {
             session,
             uri,
-            line: u32::try_from(line - 1).unwrap_or(u32::MAX),
-            content,
+            line: first,
+            written: change.text,
+            focus: i64::from(focus) - i64::from(first),
             request,
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,

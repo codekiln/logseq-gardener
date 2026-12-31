@@ -78,22 +78,24 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- If the build stops and names a plugin, its program failed to start, exited non-zero, ran past `timeoutSeconds`, wrote something other than one contributions document, or returned a contribution the build rejected. The program's standard error appears in `lsg`'s.
 		- ### Edit a block where an edit can land
 		  collapsed:: true
-			- In the live web view, a plugin can change a block's text in the Neovim buffer with `host.edit`. A published site has no `host.edit`, so offer an edit only when it exists.
-			- **The live web view doesn't load your own plugins yet.** It runs only the plugins that `lsg` ships and the garden turns on with `:lsg/plugins`, so this example can't run there until [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140) is done. Write the check for `host.edit` now, and the plugin works on the published site in the meantime.
-			- This module adds a Clear button to each block that starts with `Scratch:`, which empties the block back to `Scratch:`. The new text replaces the block's properties too, such as an `id::`:
+			- In the live web view, which [[lsg/How-To/See-a-Page-Live-in-a-Browser]] shows, a plugin can read a block's text from the Neovim buffer with `host.text` and change it with `host.edit`. A published site has neither, so offer an edit only when `host.edit` exists.
+			- This module adds a Done button to each block that starts with `TODO`. The button reads the block's text, changes `TODO` to `DONE` and writes the text back, so the block's links, references and properties stay as you wrote them:
 			- ```javascript
 			  export default {
-			    id: 'scratch-clear',
+			    id: 'todo-done',
 			    apiVersion: 1,
 			    setup(host) {
 			      if (!host.edit) return;
 			      const add = (item, signal) => {
-			        if (!item.textContent.trim().startsWith('Scratch:')) return;
+			        if (!/^TODO\s/.test(item.textContent.trim())) return;
 			        const button = host.document.createElement('button');
-			        button.textContent = 'Clear';
+			        button.textContent = 'Done';
 			        button.addEventListener('click', async () => {
-			          const result = await host.edit({ block: host.block(item), content: 'Scratch:' });
-			          if (!result.landed) console.warn('scratch-clear:', result.reason);
+			          const read = await host.text(host.block(item));
+			          if (!read.found) return console.warn('todo-done:', read.reason);
+			          const content = read.content.replace(/^TODO /, 'DONE ');
+			          const result = await host.edit({ block: read.block, content });
+			          if (!result.landed) console.warn('todo-done:', result.reason);
 			        }, { signal });
 			        item.append(button);
 			      };
@@ -106,13 +108,22 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
+			- `host.text` returns `content`, the block's text with its property lines and without its children, and `block`, the name to pass to `host.edit`. If you type in the page after the read, the edit settles as `stale` instead of overwriting what you typed.
+			- Save the module as `plugins/todo-done/todo-done.mjs` in the garden, with a manifest beside it as step 2 shows, without `pageProperties`. Then list the manifest in the garden's `logseq/config.edn`, so the live view loads it:
+			- ```clojure
+			  :lsg/live-plugins ["plugins/todo-done/lsg-plugin.json"]
+			  ```
+			- The path is relative to the garden's folder and must stay inside it. The live view runs no build step, so leave `build` out of this manifest. `lsg publish` and `lsg preview` ignore the key.
+			- **Review a garden's plugins before you open its live view.** A listed module runs in your browser with the page's full access and can change the buffer of the page it shows. In a garden someone else wrote, read each manifest `:lsg/live-plugins` lists and the module it names first.
+			- Run `:Lsg live` on a page with a block such as `TODO buy pears`, and click Done: the block in Neovim becomes `DONE buy pears`, unsaved. If the browser shows `cannot prepare the garden:`, fix the entry or manifest it names and save `config.edn`. After you change the module, save a page or `config.edn` so the live view loads it again.
 			- The button belongs to the block's content: a block that changes comes back in a change event with a new element and a new `signal`, so it gets one new button. Listening with `onPageChanged` also lets the host update only the blocks that changed, as long as every other plugin on the page listens for changes too.
-			- When `landed` is `false` with `stale`, the page changed before the edit arrived. Read the block's new name with `host.block` and try again.
-			- [[lsg/Ref/Plugin-Host-API]] describes `edit` and the results it settles with.
+			- When `found` or `landed` is `false` with `stale`, the page changed after the plugin read the block's name. Read the block's new name with `host.block` and try again.
+			- [[lsg/Ref/Plugin-Host-API]] describes `text` and `edit` and the results they settle with.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.
 	- ## Examples
 		- [`tests/fixtures/plugins/recorder`](https://github.com/codekiln/logseq-gardener/tree/main/tests/fixtures/plugins/recorder) is a complete browser plugin that uses every host function.
+		- [`tests/fixtures/plugins/scratch-clear`](https://github.com/codekiln/logseq-gardener/tree/main/tests/fixtures/plugins/scratch-clear) is a live web view plugin that a garden lists in `:lsg/live-plugins`: a Clear button that empties a `Scratch:` block with `host.edit`.
 		- [`tests/fixtures/plugins/episode-list`](https://github.com/codekiln/logseq-gardener/tree/main/tests/fixtures/plugins/episode-list) is a complete build plugin, with a browser module that reads its metadata.
 		- [`examples/build_plugin.rs`](https://github.com/codekiln/logseq-gardener/blob/main/crates/logseq-gardener-sdk/examples/build_plugin.rs) registers an in-process build plugin.

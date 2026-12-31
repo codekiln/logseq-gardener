@@ -76,6 +76,10 @@ fn get(host: &str, path: &str) -> Reply {
 }
 
 fn post_edit(host: &str, token: Option<&str>, body: &Value) -> Reply {
+    post(host, "edit", token, body)
+}
+
+fn post(host: &str, route: &str, token: Option<&str>, body: &Value) -> Reply {
     let body = body.to_string();
     let token = token.map_or_else(String::new, |token| {
         format!("X-Lsg-Live-Token: {token}\r\n")
@@ -83,7 +87,7 @@ fn post_edit(host: &str, token: Option<&str>, body: &Value) -> Reply {
     exchange(
         host,
         &format!(
-            "POST /_lsg/live/edit HTTP/1.1\r\nHost: {host}\r\n{token}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            "POST /_lsg/live/{route} HTTP/1.1\r\nHost: {host}\r\n{token}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
         ),
     )
@@ -381,6 +385,51 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
 }
 
 #[test]
+fn a_saved_custom_css_restyles_the_page() {
+    let garden = garden();
+    garden.write("logseq/custom.css", ".done { text-decoration: none }\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    let link = page
+        .split("href=\"")
+        .find(|part| part.starts_with("custom.css?v="))
+        .and_then(|part| part.split('"').next())
+        .expect("the page links the garden's custom.css")
+        .to_owned();
+    assert_eq!(
+        get(&host, &format!("/{link}")).body,
+        ".done { text-decoration: none }\n"
+    );
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    garden.write("logseq/custom.css", ".done { opacity: 1 }\n");
+    client.files_changed(&[(&garden.uri("logseq/custom.css"), 2)]);
+    let update = loop {
+        let update = next(&updates);
+        if update.get("styles").is_some() {
+            break update;
+        }
+    };
+    let styles = update["styles"].as_str().unwrap();
+    assert!(
+        styles.starts_with("custom.css?v=") && styles != link,
+        "{update}"
+    );
+    assert!(
+        update.get("main").is_none(),
+        "the page keeps its place: {update}"
+    );
+    assert_eq!(
+        get(&host, &format!("/{styles}")).body,
+        ".done { opacity: 1 }\n"
+    );
+    client.shutdown();
+}
+
+#[test]
 fn a_browser_that_subscribes_after_a_change_hears_of_it() {
     let garden = garden();
     let mut client = Client::start(&garden, Options::default());
@@ -593,4 +642,716 @@ fn a_page_without_site_plugins_carries_no_host() {
     assert!(!page.contains("<script type=\"application/json\" data-lsg-page>"));
     assert!(!page.contains("<script type=\"module\" data-lsg-host>"));
     client.shutdown();
+}
+
+/// Copy the Clear-button plugin from `tests/fixtures/plugins/scratch-clear` into the garden's
+/// `plugins/scratch-clear` folder.
+fn add_scratch_clear(garden: &Garden) {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/plugins/scratch-clear");
+    for name in ["lsg-plugin.json", "scratch-clear.mjs"] {
+        let text = std::fs::read_to_string(fixture.join(name)).unwrap();
+        garden.write(&format!("plugins/scratch-clear/{name}"), &text);
+    }
+}
+
+const LIVE_PLUGINS: &str = "{:file/name-format :triple-lowbar \
+     :lsg/live-plugins [\"plugins/scratch-clear/lsg-plugin.json\"]}\n";
+
+#[test]
+fn the_garden_s_own_plugin_loads_in_the_live_view() {
+    let garden = garden();
+    add_scratch_clear(&garden);
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, page, _) = open_view(&mut client, &uri);
+
+    // The host lists the plugin, and the view serves its module.
+    let host_route = page
+        .split("import('./")
+        .nth(1)
+        .and_then(|rest| rest.split('\'').next())
+        .expect("the page imports the host");
+    let served = get(&host, &format!("/{host_route}"));
+    assert_eq!(served.status, 200, "{host_route}");
+    assert!(served.body.contains("scratch-clear"), "{}", served.body);
+    let module = get(&host, "/plugins/scratch-clear/scratch-clear.mjs");
+    assert_eq!(module.status, 200);
+    assert!(module.body.contains("host.edit"));
+    client.shutdown();
+}
+
+#[test]
+fn a_live_plugin_the_view_cannot_trust_waits_for_a_fix() {
+    let garden = garden();
+    add_scratch_clear(&garden);
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+    let config = garden.uri("logseq/config.edn");
+    let waits_for = |updates: &mpsc::Receiver<Value>, needle: &str| loop {
+        let update = next(updates);
+        if let Some(reason) = update["wait"].as_str()
+            && reason.contains(needle)
+        {
+            return reason.to_owned();
+        }
+    };
+
+    // A path outside the garden.
+    garden.write(
+        "logseq/config.edn",
+        "{:lsg/live-plugins [\"../plugins/x/lsg-plugin.json\"]}\n",
+    );
+    client.files_changed(&[(&config, 2)]);
+    let reason = waits_for(&updates, ":lsg/live-plugins");
+    assert!(
+        reason.contains("\"../plugins/x/lsg-plugin.json\" must stay inside the garden's folder"),
+        "{reason}"
+    );
+
+    // A manifest with a build step.
+    garden.write(
+        "plugins/scratch-clear/lsg-plugin.json",
+        r#"{"id": "scratch-clear", "apiVersion": 1, "version": "1.0.0",
+            "module": "scratch-clear.mjs", "activation": "after-load",
+            "build": {"command": ["node", "build.mjs"]}}"#,
+    );
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    client.files_changed(&[(&config, 2)]);
+    let reason = waits_for(&updates, "build step");
+    assert!(
+        reason.contains("plugins/scratch-clear/lsg-plugin.json"),
+        "{reason}"
+    );
+
+    // The fix shows after a save.
+    add_scratch_clear(&garden);
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    client.files_changed(&[(&config, 2)]);
+    loop {
+        let update = next(&updates);
+        if update.get("wait").is_some_and(Value::is_null) {
+            break;
+        }
+    }
+    assert_eq!(
+        get(&host, "/plugins/scratch-clear/scratch-clear.mjs").status,
+        200
+    );
+    client.shutdown();
+}
+
+fn follow(client: &mut Client, uri: &str) {
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveFollow", "arguments": [uri]}),
+    );
+    assert_eq!(answer, Value::Null);
+}
+
+/// The route of the next update that names a page to follow.
+#[track_caller]
+fn followed(updates: &mpsc::Receiver<Value>) -> String {
+    loop {
+        let update = next(updates);
+        if let Some(route) = update["follow"].as_str() {
+            return route.to_owned();
+        }
+    }
+}
+
+// The server answers commands in order and the view handles them in order, so a follow that
+// should send nothing is checked by the next follow arriving first.
+
+#[test]
+fn the_browser_follows_the_page_neovim_enters() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // A file outside the garden leaves the browser where it is, and so does the page the
+    // browser already shows.
+    let outside = std::env::temp_dir().join("lsg-outside-the-garden.md");
+    follow(
+        &mut client,
+        &format!("file://{}", outside.to_string_lossy()),
+    );
+    follow(&mut client, &uri);
+    follow(&mut client, &garden.uri("pages/Pear.md"));
+    let pear = followed(&updates);
+    assert!(pear.contains("Pear") || pear.contains("pear"), "{pear}");
+    let page = get(&host, &pear);
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert!(page.body.contains("ripe"), "{}", page.body);
+    client.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn the_browser_follows_the_neovim_that_opened_it_last() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    garden.write("pages/Plum.md", "- sour\n");
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // Only the Neovim that opened the view moves the browser.
+    follow(&mut second, &garden.uri("pages/Pear.md"));
+    follow(&mut first, &garden.uri("pages/Plum.md"));
+    let plum = followed(&updates);
+    assert!(plum.to_lowercase().contains("plum"), "{plum}");
+
+    // The last \V leads.
+    second.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    follow(&mut first, &garden.uri("pages/Plum.md"));
+    follow(&mut second, &garden.uri("pages/Pear.md"));
+    let pear = followed(&updates);
+    assert!(pear.to_lowercase().contains("pear"), "{pear}");
+}
+
+fn cursor(client: &mut Client, uri: &str, line: u64) {
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": [uri, line]}),
+    );
+    assert_eq!(answer, Value::Null);
+}
+
+/// The line of the next update that names the cursor's block.
+#[track_caller]
+fn cursor_line(updates: &mpsc::Receiver<Value>) -> u64 {
+    loop {
+        let update = next(updates);
+        if let Some(line) = update["cursor"].as_u64() {
+            return line;
+        }
+    }
+}
+
+#[test]
+fn the_browser_hears_the_line_of_the_cursors_block() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+    let updates = updates(&host, &route, serial);
+
+    // A cursor on another page, or outside the garden, says nothing to this browser.
+    cursor(&mut client, &garden.uri("pages/Pear.md"), 1);
+    let outside = std::env::temp_dir().join("lsg-outside-the-garden.md");
+    cursor(
+        &mut client,
+        &format!("file://{}", outside.to_string_lossy()),
+        1,
+    );
+    cursor(&mut client, &uri, 3);
+    assert_eq!(cursor_line(&updates), 3);
+
+    // A browser that opens the page later hears the line too.
+    let later = self::updates(&host, &route, serial);
+    assert_eq!(cursor_line(&later), 3);
+
+    // Once following is off, a browser that opens the page hears no line. Its first update
+    // with a cursor is the one sent after following comes back.
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    assert_eq!(answer, Value::Null);
+    let after = self::updates(&host, &route, serial);
+    cursor(&mut client, &uri, 5);
+    assert_eq!(cursor_line(&after), 5);
+    client.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn the_browser_hears_the_cursor_of_the_neovim_that_opened_it_last() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    cursor(&mut second, &uri, 2);
+    cursor(&mut first, &uri, 5);
+    assert_eq!(cursor_line(&updates), 5);
+}
+
+/// Post a fold from the browser, let the client apply the edit it receives to `text` as
+/// Neovim would at `version`, and return the edited text and the fold's result.
+fn fold_and_apply(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    uri: &str,
+    text: &str,
+    version: i32,
+    fold: Value,
+) -> (String, Value) {
+    let sent = {
+        let (host, token) = (host.to_owned(), token.to_owned());
+        std::thread::spawn(move || post(&host, "fold", Some(&token), &fold))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    // The next fold waits for its own request.
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
+    let edit = &request["edit"]["documentChanges"][0]["edits"][0];
+    let new_text = edit["newText"].as_str().unwrap();
+    let start = client::offset_of(text, &edit["range"]["start"], client.utf8);
+    let end = client::offset_of(text, &edit["range"]["end"], client.utf8);
+    let mut edited = text.to_owned();
+    edited.replace_range(start..end, new_text);
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": version},
+            "contentChanges": [{"range": edit["range"], "text": new_text}],
+        }),
+    );
+    let result = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    (edited, result)
+}
+
+#[test]
+fn a_fold_from_the_browser_writes_collapsed_in_the_buffer() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let fold = json!({"source": FRUIT, "line": 1, "version": 1, "collapsed": true});
+    let (folded, result) = fold_and_apply(&mut client, &host, &token, &uri, TEXT, 2, fold);
+    assert_eq!(
+        folded,
+        "- first\n  collapsed:: true\n\t- child\n- second\n  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 2}));
+    assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
+
+    // A fold the block already has lands without an edit.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let again = json!({"source": FRUIT, "line": 1, "version": 2, "collapsed": true});
+    let reply: Value =
+        serde_json::from_str(&post(&host, "fold", Some(&token), &again).body).unwrap();
+    assert_eq!(reply, json!({"result": "landed", "line": 1, "version": 2}));
+
+    // A fold from an older drawing is stale, and Neovim is not asked.
+    let old = json!({"source": FRUIT, "line": 1, "version": 1, "collapsed": false});
+    let reply: Value = serde_json::from_str(&post(&host, "fold", Some(&token), &old).body).unwrap();
+    assert_eq!(reply["result"], "stale");
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
+
+    let unfold = json!({"source": FRUIT, "line": 1, "version": 2, "collapsed": false});
+    let (unfolded, result) = fold_and_apply(&mut client, &host, &token, &uri, &folded, 3, unfold);
+    assert_eq!(unfolded, TEXT);
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 3}));
+
+    let forbidden = post(&host, "fold", None, &old);
+    assert_eq!(forbidden.status, 403);
+    client.shutdown();
+}
+
+/// Post `edit` from the browser, apply the `workspace/applyEdit` it makes to `text` as Neovim
+/// would, send the change as buffer version `version`, and return the edit's result and the
+/// new text.
+fn outline_edit(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    uri: &str,
+    version: i64,
+    text: &str,
+    edit: Value,
+) -> (Value, String) {
+    // Forget the earlier edits, so the wait below finds this one.
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
+    let sent = {
+        let (host, token) = (host.to_owned(), token.to_owned());
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let edits = request["edit"]["documentChanges"][0]["edits"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(edits.len(), 1, "one edit, so one undo step in Neovim");
+    let range = &edits[0]["range"];
+    let new_text = edits[0]["newText"].as_str().unwrap();
+    let start = client::offset_of(text, &range["start"], client.utf8);
+    let end = client::offset_of(text, &range["end"], client.utf8);
+    let mut edited = text.to_owned();
+    edited.replace_range(start..end, new_text);
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": version},
+            "contentChanges": [{"range": range, "text": new_text}],
+        }),
+    );
+    let reply = sent.join().unwrap();
+    (serde_json::from_str(&reply.body).unwrap(), edited)
+}
+
+#[test]
+fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // An edit that leaves the block's first line names that line, not the first line it
+    // changed, so a plugin's next edit of the block finds it.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        TEXT,
+        json!({"source": FRUIT, "line": 3, "version": 1, "content": "second\ncontinued!"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- second\n  continued!\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 2}));
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &text,
+        json!({"source": FRUIT, "line": 3, "version": 2, "content": "second\ncontinued"}),
+    );
+    assert_eq!(text, TEXT);
+    assert_eq!(result["line"], 3);
+
+    // Enter in the middle of `second` splits it.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        TEXT,
+        json!({"source": FRUIT, "line": 3, "version": 3, "content": "sec", "action": "split", "rest": "ond\ncontinued"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- sec\n- ond\n  continued\n- third\n"
+    );
+    assert_eq!(
+        result,
+        json!({"result": "landed", "line": 4, "version": 4}),
+        "the editor opens on the new block"
+    );
+
+    // Typing and Tab on the new block land as one edit.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        5,
+        &text,
+        json!({"source": FRUIT, "line": 4, "version": 4, "content": "ond!\ncontinued", "action": "indent"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- sec\n\t- ond!\n\t  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 4, "version": 5}));
+
+    // Shift+Tab moves it back out.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        6,
+        &text,
+        json!({"source": FRUIT, "line": 4, "version": 5, "content": "ond!\ncontinued", "action": "outdent"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- sec\n- ond!\n  continued\n- third\n"
+    );
+    assert_eq!(result["result"], "landed");
+
+    // Enter at the end of a block with children adds its first child.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        7,
+        &text,
+        json!({"source": FRUIT, "line": 1, "version": 6, "content": "first", "action": "split", "rest": ""}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t-\n\t- child\n- sec\n- ond!\n  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 2, "version": 7}));
+
+    // Tab on the first block changes nothing, so Neovim is not asked.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 7, "content": "first", "action": "indent"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 7}));
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
+    assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
+
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 7, "content": "first", "action": "jump"}),
+    );
+    assert_eq!(reply.status, 400, "an unknown action");
+    client.shutdown();
+}
+
+#[test]
+fn shift_tab_follows_logical_outdenting() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :editor/logical-outdenting? true}\n",
+    );
+    let text = "- a\n\t- b\n\t- c\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "b", "action": "outdent"}),
+    );
+    assert_eq!(edited, "- a\n\t- c\n- b\n");
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 2}));
+    client.shutdown();
+}
+
+/// The path the view serves the page of `relative` at, such as `/Pear/`.
+fn route_of(host: &str, garden: &Garden, relative: &str) -> String {
+    let file = garden.path(relative);
+    let opened = get(host, &format!("/_lsg/open?file={}", file.to_string_lossy()));
+    assert_eq!(opened.status, 302, "{}", opened.body);
+    opened.header("Location").unwrap().to_owned()
+}
+
+/// Post a click on a link to `route` from the browser.
+fn visit(host: &str, token: Option<&str>, route: &str) -> Reply {
+    post(host, "visit", token, &json!({ "route": route }))
+}
+
+/// Wait until the view's main loop has handled every request a browser sent before: a block's
+/// text goes through the same queue, so its answer comes after them. Then read what the
+/// server sent `client` meanwhile.
+fn settled(host: &str, token: &str, client: &mut Client) {
+    exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/block?source=pages/Fruit.md&line=1&version=0 HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    client.request("lsg/status", Value::Null);
+}
+
+/// The URIs of the documents the server asked `client` to show, in order.
+fn shown(client: &Client) -> Vec<String> {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "window/showDocument")
+        .map(|request| request["params"]["uri"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// A garden with `pages/Fruit.md`, `pages/Pear.md` and `pages/Plants___Fern.md`, whose
+/// namespace parent `Plants` has no file.
+fn garden_with_links() -> Garden {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    garden.write("pages/Plants___Fern.md", "- green\n");
+    garden
+}
+
+#[test]
+fn a_click_in_the_browser_opens_the_page_in_neovim() {
+    let garden = garden_with_links();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // Another site can't move Neovim.
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+    assert_eq!(visit(&host, None, &pear).status, 403);
+    assert_eq!(visit(&host, Some("wrong"), &pear).status, 403);
+
+    // A route that is no page moves nothing.
+    assert_eq!(visit(&host, Some(&token), "/no-such-page/").status, 204);
+    settled(&host, &token, &mut client);
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // A page with a file opens that file, and takes the focus.
+    let page = get(&host, &pear);
+    let serial = self::settings(&page.body)["serial"].as_u64().unwrap();
+    let pear_updates = updates(&host, pear.trim_start_matches('/'), serial);
+    assert_eq!(visit(&host, Some(&token), &pear).status, 204);
+    let request = client.wait_for_server_request("window/showDocument");
+    assert_eq!(request["uri"], garden.uri("pages/Pear.md"));
+    assert_eq!(request["takeFocus"], true);
+
+    // Once Neovim opens it, the browser draws it from the buffer and can edit it.
+    client.open(&garden.uri("pages/Pear.md"), "- ripe\n");
+    let update = next(&pear_updates);
+    assert_eq!(update["source"], "pages/Pear.md", "{update}");
+    assert!(update["version"].as_u64().is_some(), "{update}");
+
+    // A namespace parent with no file opens the file Logseq would create, unwritten.
+    let fern = route_of(&host, &garden, "pages/Plants___Fern.md");
+    let parent = format!(
+        "{}/",
+        fern.trim_end_matches('/').rsplit_once('/').unwrap().0
+    );
+    assert_eq!(visit(&host, Some(&token), &parent).status, 204);
+    settled(&host, &token, &mut client);
+    assert_eq!(
+        shown(&client),
+        [garden.uri("pages/Pear.md"), garden.uri("pages/Plants.md")]
+    );
+    assert!(!garden.path("pages/Plants.md").exists());
+    client.shutdown();
+}
+
+#[test]
+fn a_click_moves_only_the_browser_while_following_is_off() {
+    let garden = garden_with_links();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+
+    // The switch turning off sends `lsg.liveCursor` with no arguments.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // Turning the switch on sends a follow, which turns following on again.
+    follow(&mut client, &uri);
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client), [garden.uri("pages/Pear.md")]);
+
+    // The switch coming on in a buffer that is no page sends no URI, and turns following on.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveFollow", "arguments": []}),
+    );
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client).len(), 2, "{:?}", shown(&client));
+
+    // `\V` with following off.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri, {"follow": false}]}),
+    );
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client).len(), 2, "{:?}", shown(&client));
+    client.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_click_opens_the_page_in_the_neovim_that_opened_the_view_last() {
+    let garden = garden_with_links();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    second.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+    visit(&host, Some(&token), &pear);
+    let request = second.wait_for_server_request("window/showDocument");
+    assert_eq!(request["uri"], garden.uri("pages/Pear.md"));
+    settled(&host, &token, &mut first);
+    assert!(shown(&first).is_empty(), "{:?}", shown(&first));
 }

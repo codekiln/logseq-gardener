@@ -36,6 +36,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 			- It prints an address such as `http://127.0.0.1:40123/`. Open `http://127.0.0.1:40123/_lsg/open?file=pages/Recipes.md` to see the page published from `pages/Recipes.md`; the address leads to the page's own URL, such as `/Recipes/`.
 			- An editor can name each file it saves on the server's standard input, one path per line, so the page shows the change without waiting for the server to notice the change. Neovim's plugin does this.
 			- A second `lsg preview` for the same garden prints the same address and shares the first one's server, on Linux and macOS. To run a server of its own, pass `--alone`, or name a port with `--port`.
+		- ### Change how the preview looks with your garden's `custom.css`
+			- The preview loads your garden's `logseq/custom.css` after `lsg`'s own styles, as Logseq does, so the rules you keep there for Logseq style the preview too. Save the file, and the open page reloads with the new styles. [[lsg/How-To/See-a-Page-Live-in-a-Browser]] gives an example rule, and [[lsg/How-To/Customize-a-Published-Site]] says how to publish the file with a site.
 		- ### Preview from more than one Neovim
 			- On Linux and macOS, every Neovim open to the same garden shares one preview server, so a second Neovim's [`\v`]([[lsg/Keymap/Backslash-v]]) opens its page at once instead of reading the garden again. A page you save in one Neovim reloads in the browser whichever Neovim opened it. The server stops a minute after the last Neovim using it exits. A worktree is a garden of its own and gets its own server.
 	- ## What the preview leaves out

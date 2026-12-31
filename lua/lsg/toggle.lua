@@ -89,6 +89,16 @@ M.toggles = {
       require("lsg.display").set_highlight(on)
     end,
   },
+  lsg_live_follow = {
+    name = "Live View Follows Neovim",
+    action = "toggle_live_follow",
+    get = function()
+      return require("lsg").config.live_follow
+    end,
+    set = function(on)
+      require("lsg.live").set_follow(on)
+    end,
+  },
   lsg_picker_names = {
     name = "Page Names in Pickers",
     action = "toggle_picker_names",

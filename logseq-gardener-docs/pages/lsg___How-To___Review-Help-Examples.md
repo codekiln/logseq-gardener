@@ -1,7 +1,7 @@
 tags:: [[Diataxis/How-To]]
 see-also:: [[lsg/Ref/Project-Checks]], [[lsg/Ref/Command-Line]]
 
-- # How To Review Help Examples
+- # How To Review [[lsg/CLI]] Help Examples
 	- ## Overview
 		- `mise run clilint:check` checks the behavior of `lsg` automatically, and it reads a saved assessment, [tests/assessments/help.json](https://github.com/codekiln/logseq-gardener/blob/main/tests/assessments/help.json), for the quality of the help examples. The assessment applies only to the help text that Clilint captured for review, the root help `lsg --help`, and CI rejects it when that text changes. After you change the help text in [src/help.rs](https://github.com/codekiln/logseq-gardener/blob/main/src/help.rs), review its examples and refresh the assessment.
 		- A change to another command's help, such as `lsg publish help`, leaves the root help and the saved assessment as they were, so `clilint:check` keeps passing. Review that command's examples anyway, and record the review under Recorded reviews.
@@ -9,7 +9,7 @@ see-also:: [[lsg/Ref/Project-Checks]], [[lsg/Ref/Command-Line]]
 		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) with its tools installed by `mise install`. `mise.toml` pins the Clilint revision that `mise install` builds.
 		- Clilint's `assess-cli-help` skill, from [codekiln/clilint](https://github.com/codekiln/clilint).
 		- The check bundle in `check-bundles/codekiln-help/` includes the hierarchical-help checker, copied from Clilint; [THIRD_PARTY_NOTICES.md](https://github.com/codekiln/logseq-gardener/blob/main/THIRD_PARTY_NOTICES.md) identifies its source.
-	- ## Steps
+	- ## Main Steps
 		- ### 1. Build lsg
 			- Run `mise run build:release`. `mise run clilint:check` checks `./target/release/lsg`.
 		- ### 2. Capture a report
@@ -18,7 +18,9 @@ see-also:: [[lsg/Ref/Project-Checks]], [[lsg/Ref/Command-Line]]
 			- Follow the `assess-cli-help` skill to review the captured examples, and update `tests/assessments/help.json` with the result.
 		- ### 4. Check the assessment
 			- Run `mise run clilint:check` again. Every check must pass at the standard's full score.
+			- **If `clilint:check` rejects the assessment after a help change**, the saved assessment describes the old help text. Review the examples again from step 2.
 	- ## Recorded reviews
+	  collapsed:: true
 		- Reviews of changes to the publishing help:
 			- `--search`: the publication usage includes `--search`, and its behavior explains how search artifacts are generated and loaded on demand. The existing copyable publication example stays valid with search omitted. [[lsg/Ref/Static-Search-Data]] holds the search API details and exclusions.
 			- `--timings`: the publication usage includes `--timings`, and the output section says where the phase times go in human and JSON output. The help examples are unchanged. [[lsg/Ref/Publication-Speed]] names the phases and what they measure.
@@ -33,5 +35,3 @@ see-also:: [[lsg/Ref/Project-Checks]], [[lsg/Ref/Command-Line]]
 			- Journal limitation: the limitations section says journals are skipped and counted without `--journals`, and that with it a journal whose file name is not a date is skipped with a diagnostic. It no longer says journals are always skipped. The examples and the root help that Clilint captures are unchanged, so the saved assessment still applies.
 		- Review of the language server help:
 			- `lsg lsp`: the root help lists `lsp` among its commands and says what it reads and where its exits are listed, so the saved assessment was refreshed for the new root help; its outline and section examples are unchanged. `lsg lsp help` has one example, the Neovim lines that start the server for a Markdown buffer inside a garden, followed by what they do and the page that holds the full configuration, [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]].
-	- ## Troubleshooting
-		- If `clilint:check` rejects the assessment after a help change, the saved assessment describes the old help text. Review the examples again from step 2.

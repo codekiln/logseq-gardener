@@ -1,0 +1,1 @@
+- Today a click on a block's arrow in the live view started writing `collapsed:: true` into the page in Neovim, or taking it out, as Logseq does, so a fold set in the browser is the one Logseq and Neovim show next time. See [Issue #2187 · Write collapsed:: when you fold or unfold a block in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2187).

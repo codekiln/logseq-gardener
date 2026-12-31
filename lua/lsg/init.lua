@@ -130,6 +130,8 @@ M.defaults = {
     toggle_document_mode = "<leader>uO",
     -- [ for the brackets: the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does.
     toggle_brackets = "<leader>u[",
+    -- V, as `\V` opens the live view: the browser follows the page you enter in Neovim.
+    toggle_live_follow = "<leader>uV",
     image = "<localleader>i",
     -- Neovim's own `gx`, which also opens a PDF highlight's PDF at the highlight's page.
     open_link = "gx",
@@ -228,6 +230,12 @@ M.defaults = {
   -- the dashboard as LazyVim draws it.
   ---@type "dashboard"|"journal"|"home"|false
   start_screen = "dashboard",
+  -- Once you open the live view with `\V`, show in the browser each page you enter in Neovim, by a
+  -- link, a picker or any other buffer switch. When several Neovims share one `lsg lsp`, the
+  -- browser follows the one that pressed `\V` last. The browser also marks the block under the
+  -- cursor and scrolls to it when it is off screen, and a link you click in the browser opens its
+  -- page in this Neovim.
+  live_follow = true,
   -- Write a line to `lsg-stalls.log` in Neovim's log folder each time Neovim stops for a second or
   -- more while you type in a Logseq page, with the mode and memory at the time, and list those
   -- stalls in `:checkhealth lsg`. The first stall of two seconds or more also shows a warning.
@@ -297,6 +305,18 @@ function M.setup(opts)
       end
     end
   end
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = M.group,
+    callback = function(args)
+      require("lsg.live").follow(args.buf)
+    end,
+  })
+  vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+    group = M.group,
+    callback = function(args)
+      require("lsg.live").cursor(args.buf)
+    end,
+  })
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = M.group,
     callback = function()
@@ -321,6 +341,10 @@ function M.setup(opts)
         require("lsg.picker").attach(client, args.buf)
         require("lsg.image").attach(args.buf, M.config)
         require("lsg.plugins").attach(client, args.buf)
+        -- A file's client attaches after its BufEnter, so follow it here too.
+        if args.buf == vim.api.nvim_get_current_buf() then
+          require("lsg.live").follow(args.buf)
+        end
       end
     end,
   })

@@ -4,7 +4,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Tag and Reference Blocks
 	- ## Introduction
 		- The same thought often belongs on more than one page, and in Logseq you write it once and show it on each.
-		- You'll take one block from today's [[lsg/Journal]], the one that plans the next step, and show it in two more places: as a reference in a sentence on the person's page, and as an embed at the end of the project's page. The person's page also gets a `tags::` property, and today's journal gets a block with a picture from your clipboard.
+		- You'll take one block from today's [[lsg/Journal]], the one that plans the next step, and show it in two more places: as a reference in a sentence on the person's page ([Logseq's documentation on block references](https://docs.logseq.com/#/page/the%20basics%20of%20block%20references)), and as an embed at the end of the project's page ([Logseq's documentation on embeds and references](https://docs.logseq.com/#/page/the%20difference%20between%20block%20embeds%20and%20block%20references)). The person's page also gets a `tags::` property, and today's journal gets a block with a picture from your clipboard.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals

@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::favicon::{Favicon, FaviconError, Favicons, Kind};
 use crate::first_party::FirstParty;
@@ -88,6 +88,9 @@ pub struct GardenSettings {
     /// `:feature/enable-timetracking?`: Logseq writes `CLOCK:` lines as a task starts and
     /// ends. On unless the key is `false`.
     pub timetracking: bool,
+    /// `:editor/logical-outdenting?`: outdenting a block moves it after its parent's other
+    /// children instead of keeping its place. Off unless the key is `true`.
+    pub logical_outdenting: bool,
     /// `:logbook/settings {:with-second-support? …}`: a `CLOCK:` line writes the seconds of
     /// each time. On unless the key is `false` or `nil`.
     pub clock_seconds: bool,
@@ -170,6 +173,7 @@ impl Default for GardenSettings {
             filename_format: FilenameFormat::Legacy,
             task_workflow: TaskWorkflow::Now,
             timetracking: true,
+            logical_outdenting: false,
             clock_seconds: true,
             scheduled_future_days: 7,
             property_pages: true,
@@ -364,6 +368,10 @@ impl GardenSettings {
                 }
                 ":feature/enable-timetracking?" => {
                     settings.timetracking = !matches!(value, Form::Atom(ref v) if v == "false");
+                    continue;
+                }
+                ":editor/logical-outdenting?" => {
+                    settings.logical_outdenting = matches!(value, Form::Atom(ref v) if v == "true");
                     continue;
                 }
                 ":default-templates" => {
@@ -723,6 +731,126 @@ pub fn check_first_party(text: &str) -> FirstPartyCheck {
     }
     check.plugins.sort();
     check
+}
+
+/// The `:lsg/live-plugins` key, which lists a garden's own site plugins for the live web view.
+pub const LIVE_PLUGINS_KEY: &str = ":lsg/live-plugins";
+
+/// A `:lsg/live-plugins` value that cannot be used. The live view shows it in place of the
+/// garden until a file of the garden changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LivePluginsError {
+    /// What is wrong with the value, naming the entry.
+    pub problem: String,
+}
+
+impl fmt::Display for LivePluginsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "logseq/config.edn: {LIVE_PLUGINS_KEY} {}", self.problem)
+    }
+}
+
+impl std::error::Error for LivePluginsError {}
+
+/// The plugin manifests a garden's `logseq/config.edn` lists for the live web view under its
+/// top-level `:lsg/live-plugins` key, in config order, each joined to `root`.
+///
+/// A garden without `config.edn`, a config without the key and `:lsg/live-plugins []` list
+/// none. A config that cannot be read or parsed also lists none; [`GardenSettings::read`]
+/// reports it.
+///
+/// # Errors
+///
+/// Returns an error when the value is not a vector, an entry is not a string, an entry is
+/// empty, absolute, holds a backslash or an empty, `.` or `..` segment, doesn't end in `.json`,
+/// passes through a symlink or names no regular file, or a path is listed twice.
+pub fn read_live_plugins(root: impl AsRef<Path>) -> Result<Vec<PathBuf>, LivePluginsError> {
+    match garden_config::read_text(root.as_ref()) {
+        Ok(Some(text)) => parse_live_plugins(&text, root.as_ref()),
+        Ok(None) | Err(_) => Ok(Vec::new()),
+    }
+}
+
+/// [`read_live_plugins`] from `config.edn` text; the paths are relative to `root`.
+///
+/// # Errors
+///
+/// As [`read_live_plugins`].
+pub fn parse_live_plugins(text: &str, root: &Path) -> Result<Vec<PathBuf>, LivePluginsError> {
+    let fail = |problem: String| LivePluginsError { problem };
+    let Ok(pairs) = garden_config::top_level(text) else {
+        return Ok(Vec::new());
+    };
+    let Some(value) = pairs
+        .into_iter()
+        .filter_map(|(key, value)| {
+            matches!(key, Form::Atom(ref k) if k == LIVE_PLUGINS_KEY).then_some(value)
+        })
+        .next_back()
+    else {
+        return Ok(Vec::new());
+    };
+    let Form::Collection {
+        items,
+        vector: true,
+    } = value
+    else {
+        return Err(fail(format!(
+            "must be a vector of manifest paths, such as [\"plugins/my-plugin/lsg-plugin.json\"], not {}",
+            describe(&value)
+        )));
+    };
+    let mut paths = Vec::new();
+    for item in items {
+        let Form::Str(relative) = item else {
+            return Err(fail(format!(
+                "entry {} must be a string, a manifest path relative to the garden's folder",
+                describe(&item)
+            )));
+        };
+        let path = garden_file(root, &relative)
+            .map_err(|problem| fail(format!("entry {relative:?} {problem}")))?;
+        if paths.contains(&path) {
+            return Err(fail(format!("names {relative:?} twice")));
+        }
+        paths.push(path);
+    }
+    Ok(paths)
+}
+
+/// Join `relative` to `root` when it names a regular `.json` file inside the garden's folder
+/// reached through no symlink.
+fn garden_file(root: &Path, relative: &str) -> Result<PathBuf, String> {
+    if relative.is_empty() || relative.contains('\\') || relative.chars().any(char::is_control) {
+        return Err("must be a nonempty /-separated path without backslashes".to_owned());
+    }
+    if relative.starts_with('/') || Path::new(relative).is_absolute() {
+        return Err("must be relative to the garden's folder".to_owned());
+    }
+    if relative
+        .split('/')
+        .any(|segment| segment.is_empty() || segment == "." || segment == "..")
+    {
+        return Err("must stay inside the garden's folder: no empty, . or .. segments".to_owned());
+    }
+    if !relative.to_lowercase().ends_with(".json") {
+        return Err("must name a manifest ending in .json".to_owned());
+    }
+    let mut current = root.to_path_buf();
+    for segment in relative.split('/') {
+        current.push(segment);
+        let metadata = std::fs::symlink_metadata(&current).map_err(|error| error.to_string())?;
+        if metadata.file_type().is_symlink() {
+            return Err("passes through a symlink".to_owned());
+        }
+    }
+    if !std::fs::symlink_metadata(&current)
+        .map_err(|error| error.to_string())?
+        .is_file()
+    {
+        return Err("is not a regular file".to_owned());
+    }
+    Ok(current)
 }
 
 /// The `:lsg/install` key, which makes the published site installable as an app.
@@ -1190,6 +1318,66 @@ pub fn resolve_sidebar<T: Clone + Ord>(
 #[cfg(test)]
 mod tests {
     #[test]
+    fn live_plugins_name_manifests_inside_the_garden() {
+        use super::parse_live_plugins;
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("lsg-live-plugins-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("plugins/clear")).unwrap();
+        fs::write(root.join("plugins/clear/lsg-plugin.json"), "{}").unwrap();
+        let parse = |text: &str| parse_live_plugins(text, &root);
+        let problem = |text: &str| parse(text).unwrap_err().to_string();
+
+        assert_eq!(parse("{}").unwrap(), Vec::<std::path::PathBuf>::new());
+        assert_eq!(
+            parse("{:lsg/live-plugins []}").unwrap(),
+            Vec::<std::path::PathBuf>::new()
+        );
+        assert_eq!(
+            parse(r#"{:lsg/live-plugins ["plugins/clear/lsg-plugin.json"]}"#).unwrap(),
+            [root.join("plugins/clear/lsg-plugin.json")]
+        );
+        assert!(
+            problem(r#"{:lsg/live-plugins "plugins/clear/lsg-plugin.json"}"#)
+                .contains(":lsg/live-plugins must be a vector")
+        );
+        assert!(problem("{:lsg/live-plugins [:clear]}").contains("entry :clear must be a string"));
+        assert!(
+            problem(r#"{:lsg/live-plugins ["/etc/lsg-plugin.json"]}"#)
+                .contains("must be relative to the garden's folder")
+        );
+        assert!(
+            problem(r#"{:lsg/live-plugins ["../x/lsg-plugin.json"]}"#)
+                .contains(r#"entry "../x/lsg-plugin.json" must stay inside the garden's folder"#)
+        );
+        assert!(problem(r#"{:lsg/live-plugins ["plugins/clear/clear.mjs"]}"#).contains(".json"));
+        assert!(
+            problem(r#"{:lsg/live-plugins ["plugins/none/lsg-plugin.json"]}"#)
+                .contains(r#"entry "plugins/none/lsg-plugin.json""#)
+        );
+        assert!(problem(r#"{:lsg/live-plugins ["plugins"]}"#).contains(".json"));
+        assert!(problem(
+            r#"{:lsg/live-plugins ["plugins/clear/lsg-plugin.json" "plugins/clear/lsg-plugin.json"]}"#
+        )
+        .contains("twice"));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.join("plugins/clear"), root.join("plugins/linked"))
+                .unwrap();
+            assert!(
+                problem(r#"{:lsg/live-plugins ["plugins/linked/lsg-plugin.json"]}"#)
+                    .contains("passes through a symlink")
+            );
+            fs::create_dir_all(root.join("plugins/dir.json")).unwrap();
+            assert!(
+                problem(r#"{:lsg/live-plugins ["plugins/dir.json"]}"#)
+                    .contains("is not a regular file")
+            );
+        }
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn hierarchy_rows_default_to_logseq() {
         use super::{GardenSettings, HierarchyRows};
         let rows = |text: &str| GardenSettings::parse(text);
@@ -1241,6 +1429,11 @@ mod tests {
         assert_eq!(tasks("{:preferred-workflow nil}").0, TaskWorkflow::Now);
         assert_eq!(tasks("{:preferred-workflow :kanban}").0, TaskWorkflow::Todo);
         assert!(tasks("{:feature/enable-timetracking? nil}").1);
+        let outdenting = |text| GardenSettings::parse(text).0.logical_outdenting;
+        assert!(outdenting("{:editor/logical-outdenting? true}"));
+        assert!(!outdenting("{:editor/logical-outdenting? false}"));
+        assert!(!outdenting("{;; :editor/logical-outdenting? true\n}"));
+        assert!(!outdenting("{}"));
         let days = |text: &str| GardenSettings::parse(text).0.scheduled_future_days;
         assert_eq!(days("{}"), 7);
         assert_eq!(days("{:scheduled/future-days 14}"), 14);

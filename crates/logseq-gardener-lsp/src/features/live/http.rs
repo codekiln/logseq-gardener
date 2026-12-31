@@ -30,14 +30,36 @@ pub(crate) enum ToMain {
         version: i32,
         reply: Sender<Result<String, String>>,
     },
-    /// Replace the own text of that block with `content`; the reply is the edit's result.
+    /// Replace the own text of that block with `content` and then change the outline as
+    /// `action` says; the reply is the edit's result.
     Edit {
         path: PathBuf,
         line: usize,
         version: i32,
         content: String,
+        action: EditAction,
         reply: Sender<Value>,
     },
+    /// The person clicked a link to this page in the browser: the editor that leads the view
+    /// opens it while following is on.
+    Visit(VisitPage),
+    /// Add `collapsed:: true` to that block, or remove its `collapsed::` line; the reply is
+    /// the edit's result.
+    Fold {
+        path: PathBuf,
+        line: usize,
+        version: i32,
+        collapsed: bool,
+        reply: Sender<Value>,
+    },
+}
+
+/// A page a browser visits: its file, relative to the garden root, or the title of a page
+/// with no file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum VisitPage {
+    File(PathBuf),
+    Title(String),
 }
 
 /// What every connection thread shares.
@@ -134,6 +156,8 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     let route = request.path.trim_start_matches('/');
     match (method, route) {
         ("POST", "_lsg/live/edit") => edit(&mut stream, shared, &request),
+        ("POST", "_lsg/live/fold") => fold(&mut stream, shared, &request),
+        ("POST", "_lsg/live/visit") => visit(&mut stream, shared, &request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
@@ -159,20 +183,53 @@ fn authorized(request: &Request, shared: &Shared) -> bool {
     request.token.as_deref() == Some(shared.token.as_str())
 }
 
-/// The body of an edit request.
+/// What an edit from the browser does besides setting the block's text: the key the person
+/// pressed in the block editor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum EditAction {
+    Text,
+    /// Enter, with the text after the cursor.
+    Split(String),
+    /// Tab.
+    Indent,
+    /// Shift+Tab.
+    Outdent,
+}
+
+/// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
+/// the cursor for `split`.
 #[derive(Deserialize)]
 struct EditBody {
     source: PathBuf,
     line: usize,
     version: i32,
     content: String,
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    rest: Option<String>,
+}
+
+impl EditBody {
+    fn action(&self) -> Option<EditAction> {
+        Some(match self.action.as_deref() {
+            None | Some("text") => EditAction::Text,
+            Some("split") => EditAction::Split(self.rest.clone().unwrap_or_default()),
+            Some("indent") => EditAction::Indent,
+            Some("outdent") => EditAction::Outdent,
+            Some(_) => return None,
+        })
+    }
 }
 
 fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
     if !authorized(request, shared) {
         return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
     }
-    let Ok(body) = serde_json::from_slice::<EditBody>(&request.body) else {
+    let parsed = serde_json::from_slice::<EditBody>(&request.body)
+        .ok()
+        .and_then(|body| body.action().map(|action| (body, action)));
+    let Some((body, action)) = parsed else {
         return send(
             stream,
             "400 Bad Request",
@@ -187,6 +244,7 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         line: body.line,
         version: body.version,
         content: body.content,
+        action,
         reply,
     });
     // The main loop settles every edit within its deadline; wait a little longer.
@@ -201,6 +259,100 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         result.to_string().as_bytes(),
         "POST",
     )
+}
+
+/// The body of a fold request: the block, the page version the browser shows and the
+/// block's new fold.
+#[derive(Deserialize)]
+struct FoldBody {
+    source: PathBuf,
+    line: usize,
+    version: i32,
+    collapsed: bool,
+}
+
+fn fold(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<FoldBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad fold\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Fold {
+        path: body.source,
+        line: body.line,
+        version: body.version,
+        collapsed: body.collapsed,
+        reply,
+    });
+    // The main loop settles every edit within its deadline; wait a little longer.
+    let result = asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+        .unwrap_or_else(|| json!({ "result": "timeout" }));
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        result.to_string().as_bytes(),
+        "POST",
+    )
+}
+
+/// The body of a visit: the path of the page the person clicked a link to, such as `/Pear/`.
+#[derive(Deserialize)]
+struct VisitBody {
+    route: String,
+}
+
+/// Tell the main loop which page the person clicked a link to, and answer at once: the browser
+/// loads the page itself and does not wait for the editor.
+fn visit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<VisitBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad visit\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let route = site_route(&body.route);
+    let asked = shared.site.send(ToSite::Page(route.clone(), reply));
+    match asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+    {
+        Some(Some(page)) => {
+            let _ = shared.main.send(ToMain::Visit(page));
+        }
+        Some(None) => {}
+        // The garden is being prepared again; the browser still loads the page.
+        None => eprintln!("lsg lsp: the live view was too busy to open {route} in the editor"),
+    }
+    send(stream, "204 No Content", "text/plain", b"", "POST")
+}
+
+/// The site's route for a path the browser asks for, such as `Pear/` for `/Pear/index.html`.
+fn site_route(path: &str) -> String {
+    match path.trim_start_matches('/') {
+        "" => "index.html".to_owned(),
+        route => match route.strip_suffix("/index.html") {
+            Some(folder) => format!("{folder}/"),
+            None => route.to_owned(),
+        },
+    }
 }
 
 fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
@@ -335,13 +487,7 @@ fn relative_to(file: &Path, root: &Path) -> PathBuf {
 }
 
 fn file(stream: &mut TcpStream, shared: &Shared, route: &str, method: &str) -> std::io::Result<()> {
-    let route = match route {
-        "" => "index.html".to_owned(),
-        route => match route.strip_suffix("/index.html") {
-            Some(folder) => format!("{folder}/"),
-            None => route.to_owned(),
-        },
-    };
+    let route = site_route(route);
     let (reply, answer) = channel();
     let asked = shared.site.send(ToSite::Get(route.clone(), reply));
     let bytes = match asked.ok().and_then(|()| answer.recv().ok()).flatten() {

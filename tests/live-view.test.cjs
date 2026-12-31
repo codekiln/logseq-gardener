@@ -15,27 +15,58 @@ function page(settings) {
     querySelector() { return null; },
   };
   const byId = new Map();
+  // The page's stylesheet links, in order, starting with lsg's own.
+  const links = [{ getAttribute: () => 'lsg-site.css', after(node) { links.splice(1, 0, node); } }];
   const document = {
+    readyState: 'complete',
     querySelector(selector) {
       if (selector === 'script[data-lsg-live]') return { textContent: JSON.stringify(settings) };
       if (selector === 'main') return main;
+      if (selector.includes('href^="custom.css"')) return links.find(link => link.getAttribute('href')?.startsWith('custom.css')) ?? null;
+      if (selector.includes('href="lsg-site.css"')) return links[0];
       return null;
     },
     getElementById(id) { return byId.get(id) ?? null; },
     createElement(tag) {
-      const node = { tagName: tag.toUpperCase(), setAttribute() {}, remove() { this.removed = true; byId.delete(this.id); } };
+      const node = {
+        tagName: tag.toUpperCase(), attributes: {},
+        setAttribute(name, value) { this.attributes[name] = value; },
+        getAttribute(name) { return this.attributes[name]; },
+        after(next) { links.splice(links.indexOf(this) + 1, 0, next); },
+        remove() { this.removed = true; byId.delete(this.id); const at = links.indexOf(this); if (at >= 0) links.splice(at, 1); },
+      };
       return node;
     },
-    addEventListener(name, callback) { listeners.set(name, callback); },
+    // A listener for the capture phase is kept under `name:capture`. Each event calls every
+    // listener for it, in the order they were added.
+    addEventListener(name, callback, capture) {
+      const key = capture ? name + ':capture' : name;
+      const before = listeners.get(key);
+      listeners.set(key, before ? event => { before(event); callback(event); } : callback);
+    },
   };
   class EventSource {
     constructor(url) { this.url = url; this.readyState = 0; streams.push(this); }
   }
   EventSource.CLOSED = 2;
-  const window = {};
+  const window = { addEventListener() {} };
+  const assigned = [];
+  // Each request the script makes, and the answer it gets.
+  const fetched = [];
+  const answers = [];
+  const fetch = (url, options) => {
+    fetched.push({ url, ...options });
+    const answer = answers.shift() ?? { result: 'landed' };
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(answer) });
+  };
+  const Element = class {};
+  const location = {
+    href: 'http://127.0.0.1:4000/' + settings.route, origin: 'http://127.0.0.1:4000', pathname: '/' + settings.route,
+    assign(url) { assigned.push(url); },
+  };
   const context = {
-    window, document, EventSource, URLSearchParams, Object, JSON, String, Number, Math, console,
-    Element: class {}, requestAnimationFrame: f => f(), setTimeout,
+    window, document, location, EventSource, URLSearchParams, Object, JSON, String, Number, Math, console,
+    Element, fetch, URL, requestAnimationFrame: f => f(), setTimeout,
   };
   // An element made by the script is found by its id once it has one.
   const createElement = document.createElement;
@@ -45,7 +76,7 @@ function page(settings) {
   };
   context.Object = { ...Object, assign(target, ...sources) { for (const s of sources) for (const k of Object.keys(s)) target[k] = s[k]; return target; } };
   vm.runInNewContext(source, context);
-  return { streams, prepended, listeners, window };
+  return { streams, prepended, listeners, window, links, assigned, document, fetched, answers, Element };
 }
 
 test('subscribes to updates for its page and the render it was drawn from', () => {
@@ -63,4 +94,250 @@ test('shows why the newest text waits, and clears it when it no longer waits', (
   assert.equal(prepended[0].textContent, 'This change shows after you save the page.');
   streams[0].onmessage({ data: JSON.stringify({ version: 3, wait: null }) });
   assert.equal(prepended[0].removed, true);
+});
+
+test('swaps the garden\'s custom.css when it changes, after the new file loads', () => {
+  const { streams, links } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const hrefs = () => links.map(link => link.getAttribute('href'));
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=1' }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=1'], 'a new link goes after lsg\'s styles');
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=2' }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=1', 'custom.css?v=2'], 'the old link stays while the new file loads');
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=3' }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=1', 'custom.css?v=3'], 'a newer change replaces a file still loading');
+  links[2].onload();
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=3']);
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=4' }) });
+  links[2].onerror();
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=3'], 'a file that fails to load keeps the styles the page had');
+  streams[0].onmessage({ data: JSON.stringify({ styles: null }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css'], 'a removed file takes its link away');
+});
+
+test('opens the page Neovim entered', () => {
+  const { streams, assigned } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
+  assert.deepEqual(assigned, ['/Pear/']);
+});
+
+test('keeps the page while a block is being edited', () => {
+  const { streams, assigned, document } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const querySelector = document.querySelector;
+  document.querySelector = selector => selector === '.lsg-live-editor' ? {} : querySelector(selector);
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
+  assert.deepEqual(assigned, []);
+});
+
+// A link the person clicks, with the main button and no modifier key unless `event` says so.
+function click(Element, href, event = {}, attributes = {}) {
+  const link = Object.assign(new Element(), {
+    href: new URL(href, 'http://127.0.0.1:4000/Fruit/').href,
+    target: attributes.target ?? '',
+    hasAttribute: name => name in attributes,
+    closest: selector => selector.startsWith('a') ? link : null,
+  });
+  return { target: link, button: 0, defaultPrevented: false, ...event };
+}
+
+test('a click on a link to another page opens it in Neovim, and the browser loads it', async () => {
+  const { streams, listeners, fetched, assigned, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const event = click(Element, '../Pear/');
+  listeners.get('click')(event);
+  assert.equal(fetched.length, 1);
+  assert.equal(fetched[0].url, '/_lsg/live/visit');
+  assert.equal(fetched[0].method, 'POST');
+  assert.equal(fetched[0].keepalive, true, 'the request outlives the page');
+  assert.equal(fetched[0].headers['X-Lsg-Live-Token'], 't');
+  assert.deepEqual(JSON.parse(fetched[0].body), { route: '/Pear/' });
+  assert.equal(event.defaultPrevented, false, 'the browser follows the link itself');
+  // Neovim enters the page and the view follows it; the browser is already on its way.
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
+  assert.deepEqual(assigned, []);
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Plum/' }) });
+  assert.deepEqual(assigned, ['/Plum/']);
+});
+
+test('other clicks on links open nothing in Neovim', () => {
+  const { listeners, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  for (const event of [
+    click(Element, '../Pear/', { metaKey: true }),
+    click(Element, '../Pear/', { button: 1 }),
+    click(Element, '../Pear/', { defaultPrevented: true }),
+    click(Element, '../Pear/', {}, { target: '_blank' }),
+    click(Element, 'https://example.com/'),
+    click(Element, '/_lsg/open?file=x'),
+    click(Element, '#block-1'),
+  ]) listeners.get('click')(event);
+  assert.deepEqual(fetched, []);
+});
+
+// Blocks that start at these lines, each at a place on screen, in an outline under <main>.
+function blocks(document, window, lines, tops) {
+  window.innerHeight = 800;
+  window.scrolled = [];
+  window.scrollBy = (x, y) => window.scrolled.push(y);
+  const items = lines.map((line, index) => {
+    const classes = new Set();
+    return {
+      dataset: { lsgLine: String(line) },
+      classList: {
+        add: name => classes.add(name),
+        remove: name => classes.delete(name),
+        contains: name => classes.has(name),
+      },
+      getBoundingClientRect: () => ({ top: tops[index] }),
+      isConnected: true,
+    };
+  });
+  const outline = {
+    querySelectorAll(selector) {
+      if (selector === 'li[data-lsg-line]') return items;
+      if (selector === 'li.block-highlight') return items.filter(item => item.classList.contains('block-highlight'));
+      return [];
+    },
+  };
+  document.querySelector('main').querySelector = selector => selector === ':scope > ul.outline' ? outline : null;
+  return items;
+}
+
+const marked = items => items.map(item => item.classList.contains('block-highlight'));
+
+test('marks the block that holds the cursor line, and only that block', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 2, 5], [0, 30, 60]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 4 }) });
+  assert.deepEqual(marked(items), [false, true, false]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 5 }) });
+  assert.deepEqual(marked(items), [false, false, true]);
+  assert.deepEqual(window.scrolled, [], 'a block on screen does not scroll');
+});
+
+test("scrolls a block off screen so its first line is in the middle of the window", () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(window.scrolled, [1600]);
+});
+
+test('a redraw of the same block marks it again without scrolling', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  // The person scrolled away to read; a keystroke redraws the cursor's block off screen.
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.deepEqual(window.scrolled, []);
+});
+
+test('leaves the page still while a block is being edited in the browser', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  const querySelector = document.querySelector;
+  document.querySelector = selector => selector === '.lsg-live-editor' ? {} : querySelector(selector);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, false]);
+  assert.deepEqual(window.scrolled, []);
+});
+
+test('marks the cursor line again after a redraw', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  // Neovim made a block at line 3 before the view drew it.
+  let items = blocks(document, window, [1, 2], [0, 30]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 3 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  // A whole <main> arrives with the new block, and the script marks it.
+  items = blocks(document, window, [1, 2, 3], [0, 30, 60]);
+  streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
+  assert.deepEqual(marked(items), [false, false, true]);
+});
+
+test('scrolls after the page loads when the cursor arrives during the load', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  const loads = [];
+  window.addEventListener = (name, callback) => loads.push([name, callback]);
+  document.readyState = 'interactive';
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.deepEqual(window.scrolled, []);
+  loads.forEach(([name, callback]) => name === 'load' && callback());
+  assert.deepEqual(window.scrolled, [1600]);
+});
+
+test('opens the collapsed blocks around the marked block', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 2], [0, 30]);
+  const details = { open: false };
+  const classes = new Set(['folded']);
+  const arrow = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
+  const parent = {
+    classList: { remove: name => classes.delete(name) },
+    querySelector: selector => selector === ':scope > details' ? details : selector === ':scope > .lsg-arrow' ? arrow : null,
+    parentElement: null,
+  };
+  items[1].parentElement = { closest: selector => selector === 'li' ? parent : null };
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 2 }) });
+  assert.equal(details.open, true);
+  assert.equal(classes.has('folded'), false);
+  assert.equal(arrow.attributes['aria-expanded'], 'true');
+});
+
+// A block that starts at `line`, with an arrow, inside the page's <main>.
+function foldable(document, Element, line, folded) {
+  const classes = new Set(folded ? ['folded'] : []);
+  const item = {
+    dataset: { lsgLine: String(line) },
+    classList: { contains: name => classes.has(name) },
+    matches: selector => selector === 'li[data-lsg-line]',
+    querySelector: () => null,
+    appended: [],
+    append(node) { this.appended.push(node); },
+    isConnected: true,
+  };
+  const arrow = Object.assign(new Element(), { closest: selector => selector === '.lsg-arrow' ? arrow : null, parentElement: item });
+  document.querySelector('main').contains = node => node === item;
+  return { item, arrow };
+}
+
+const settled = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test("a click on a block's arrow writes the fold it sets", async () => {
+  const { document, listeners, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const { arrow } = foldable(document, Element, 5, false);
+  listeners.get('click:capture')({ target: arrow });
+  await settled();
+  assert.equal(fetched.length, 1);
+  assert.equal(fetched[0].url, '/_lsg/live/fold');
+  assert.equal(fetched[0].method, 'POST');
+  assert.deepEqual(JSON.parse(fetched[0].body), { source: 'pages/Fruit.md', line: 5, version: 3, collapsed: true });
+
+  const { arrow: open } = foldable(document, Element, 7, true);
+  listeners.get('click:capture')({ target: open });
+  assert.equal(JSON.parse(fetched[1].body).collapsed, false, 'a folded block unfolds');
+});
+
+test('a fold that does not land says why, and a page no editor has open says nothing', async () => {
+  const { document, listeners, answers, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const { item, arrow } = foldable(document, Element, 5, false);
+  answers.push({ result: 'closed' }, { result: 'stale' });
+  listeners.get('click:capture')({ target: arrow });
+  await settled();
+  assert.deepEqual(item.appended, []);
+  listeners.get('click:capture')({ target: arrow });
+  await settled();
+  assert.equal(item.appended.length, 1);
+  assert.match(item.appended[0].textContent, /changed in Neovim/);
+});
+
+test("a click away from an arrow, and the view's own unfolding, write no fold", async () => {
+  const { document, window, streams, listeners, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const text = Object.assign(new Element(), { closest: () => null });
+  listeners.get('click:capture')({ target: text });
+  const items = blocks(document, window, [1, 2], [0, 30]);
+  const parent = { classList: { remove() {} }, querySelector: selector => selector === ':scope > details' ? { open: false } : null, parentElement: null };
+  items[1].parentElement = { closest: selector => selector === 'li' ? parent : null };
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 2 }) });
+  await settled();
+  assert.deepEqual(fetched, []);
 });

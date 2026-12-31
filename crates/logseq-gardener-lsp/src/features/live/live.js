@@ -132,7 +132,108 @@
     return changes;
   });
 
+  // Mark the block under Neovim's cursor with Logseq's `block-highlight`, open the collapsed
+  // blocks around it, and scroll its first line to the middle of the window when it is off
+  // screen. The block is the one of the page's own outline that starts last at or before the
+  // cursor's line: blocks come in source order, so it is the deepest block that holds the line.
+  // A redraw that only rebuilds the same block marks it again without scrolling, so a person
+  // who scrolled away to read stays where they are.
+  let revealed = null;
+  const markCursor = () => {
+    if (state.cursor == null || document.querySelector('.lsg-live-editor')) return;
+    let found = null;
+    for (const item of outline()?.querySelectorAll('li[data-lsg-line]') ?? []) {
+      if (Number(item.dataset.lsgLine) <= state.cursor) found = item;
+    }
+    for (const item of outline()?.querySelectorAll('li.block-highlight') ?? []) {
+      if (item !== found) item.classList.remove('block-highlight');
+    }
+    if (!found || found.classList.contains('block-highlight')) return;
+    found.classList.add('block-highlight');
+    if (found.dataset.lsgLine === revealed) return;
+    revealed = found.dataset.lsgLine;
+    // Open the collapsed blocks around it, as the block Logseq edits always shows. Only the
+    // browser changes; the page's `collapsed::` properties stay as they are.
+    for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
+      const details = item.querySelector(':scope > details');
+      if (details && !details.open) details.open = true;
+      item.classList.remove('folded');
+      item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
+    }
+    const reveal = () => {
+      if (!found.isConnected) return;
+      const top = found.getBoundingClientRect().top;
+      const height = window.innerHeight;
+      if (top < 0 || top > height - 32) window.scrollBy(0, top - height / 2);
+    };
+    // A page that just opened hears the cursor while it loads, and the browser puts the scroll
+    // back at the top when the load ends, so scroll after it.
+    if (document.readyState === 'complete') reveal();
+    else window.addEventListener('load', reveal, { once: true });
+  };
+
+  // Put the garden's custom.css at `href` in place of the page's link, or remove the link when
+  // `href` is null. The old link stays until the new file loads, so the page never shows
+  // without the garden's styles.
+  let loading = null;
+  const restyle = href => {
+    // A newer change replaces a file still loading.
+    loading?.remove();
+    loading = null;
+    const old = document.querySelector('link[rel="stylesheet"][href^="custom.css"]');
+    if (old?.getAttribute('href') === href) return;
+    if (href == null) { old?.remove(); return; }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.setAttribute('href', href);
+    if (old) {
+      loading = link;
+      // A file that fails to load leaves the page with the styles it had.
+      link.onload = () => {
+        old.remove();
+        if (loading === link) loading = null;
+      };
+      link.onerror = () => {
+        link.remove();
+        if (loading === link) loading = null;
+      };
+      old.after(link);
+    } else {
+      const site = document.querySelector('link[rel="stylesheet"][href="lsg-site.css"]');
+      if (site) site.after(link); else document.head.append(link);
+    }
+  };
+
+  // What waits for the page to be drawn at a version: the version and the function to call.
+  const waiting = [];
+  const release = () => {
+    for (let index = waiting.length - 1; index >= 0; index--) {
+      if (state.version >= waiting[index][0]) waiting.splice(index, 1)[0][1]();
+    }
+  };
+  // Resolves once the page is drawn at `version`, or after a few seconds when no update
+  // arrives, so a lost update never keeps the person from editing.
+  const drawn = version => new Promise(resolve => {
+    if (state.version != null && state.version >= version) { resolve(); return; }
+    waiting.push([version, resolve]);
+    setTimeout(resolve, 3000);
+  });
+
   const apply = update => {
+    // Neovim entered another page's buffer. A block being edited here keeps the page, and so
+    // does a page the browser is already leaving for, such as the one a click opened in Neovim.
+    if (update.follow != null) {
+      if (leaving && new URL(update.follow, location.href).pathname === leaving) return;
+      if (!document.querySelector('.lsg-live-editor')) location.assign(update.follow);
+      return;
+    }
+    // Neovim's cursor moved to another block of this page. A block being edited here keeps the
+    // page still.
+    if (update.cursor != null) {
+      state.cursor = update.cursor;
+      markCursor();
+      return;
+    }
     const host = window.logseqGardenerLiveHost;
     const structural = update.main != null || update.replace || update.splice;
     const old = state.version;
@@ -156,11 +257,17 @@
     if ('source' in update) state.source = update.source;
     if ('wait' in update) state.wait = update.wait;
     if ('wait' in update || whole) notice(state.wait);
+    if ('styles' in update) restyle(update.styles);
+    // New page metadata reaches the host before plugins hear of the change.
+    if (update.page && host) host.page(update.page);
     if (structural && host) {
       const changes = pairs ? blockChanges(pairs)
         : [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].map(to => ({ change: 'changed', from: null, to }));
       host.changed({ old, version: state.version, all: !pairs, replaced: Boolean(whole), changes });
     }
+    // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
+    if (structural) markCursor();
+    release();
   };
 
   const listen = () => {
@@ -212,14 +319,38 @@
     || (node.tagName === 'SPAN' && (node.id.startsWith('source-block-') || node.id.startsWith('block-') || node.hasAttribute('data-lsg-source'))));
   const ownNodes = item => [...item.childNodes].filter(node => !kept(node));
 
-  const edit = async item => {
-    if (item.querySelector(':scope > .lsg-live-editor')) return;
+  // The edit on its way to Neovim, if any. A new editor waits for it, so the new editor names
+  // the page version that holds it.
+  let busy = Promise.resolve();
+
+  // Whether the cursor at `at` is inside a code fence of `text`.
+  const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
+
+  // Open the editor on a block. `caret` places the cursor in its text.
+  // The positions of a block and the blocks above it among their parents' children.
+  const pathOf = item => {
+    const path = [];
+    for (let node = item; node?.tagName === 'LI'; node = node.parentElement?.closest('li')) {
+      const parent = node.parentElement?.closest('li') ?? outline();
+      path.unshift(parent ? childItems(parent).indexOf(node) : -1);
+    }
+    return path;
+  };
+
+  const edit = async (item, caret) => {
+    // A text edit on its way keeps every block in its place, so a block the redraw replaced
+    // is found again at the same position.
+    const path = pathOf(item);
+    await busy;
+    if (!item.isConnected) item = itemAt(main(), path);
+    if (!item?.dataset.lsgLine || item.querySelector(':scope > .lsg-live-editor')) return;
     const line = Number(item.dataset.lsgLine);
     const version = state.version;
     const query = new URLSearchParams({ source: state.source, line: String(line), version: String(version) });
     const response = await ask('/_lsg/live/block?' + query);
     const answer = await response.json().catch(() => ({ result: 'refused' }));
     if (!response.ok) { report(item, answer.result); return; }
+    if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
     const own = ownNodes(item);
     const hidden = Object.assign(document.createElement('span'), { hidden: true });
     own[0]?.before(hidden);
@@ -232,34 +363,55 @@
     editor.setAttribute('aria-label', 'Block text');
     hidden.after(editor);
     editor.focus();
+    if (caret != null) {
+      const at = Math.min(caret, editor.value.length);
+      editor.setSelectionRange(at, at);
+    }
     const close = () => {
       editor.remove();
       hidden.replaceWith(...hidden.childNodes);
     };
     let sent = false;
-    const send = async () => {
+    // Send the text, and with `action` the key that changes the outline: `split` with the
+    // text after the cursor as `rest`, `indent` or `outdent`. After an outline change, the
+    // editor opens on the block the answer names, once the page shows it.
+    const send = (action = 'text', content = editor.value, rest = undefined) => {
       if (sent) return;
       sent = true;
-      if (editor.value === answer.text) { close(); return; }
+      if (action === 'text' && content === answer.text) { close(); return; }
       editor.readOnly = true;
-      const body = JSON.stringify({ source: state.source, line, version, content: editor.value });
-      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
-        .then(response => response.json())
-        .catch(() => ({ result: 'refused' }));
-      // A landed edit redraws the block from Neovim's change.
-      if (result.result === 'landed') {
+      const caretAt = action === 'split' ? 0 : editor.selectionStart;
+      const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
+      let next = null;
+      busy = (async () => {
+        const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+          .then(response => response.json())
+          .catch(() => ({ result: 'refused' }));
+        // A landed edit redraws the block from Neovim's change.
         if (editor.isConnected) close();
-        return;
-      }
-      if (editor.isConnected) close();
-      report(item, result.result);
+        if (result.result !== 'landed') { report(item, result.result); return; }
+        // The next editor names the page version that holds this edit.
+        await drawn(result.version);
+        if (action === 'text') return;
+        next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
+      })();
+      busy.then(() => { if (next) edit(next, caretAt); });
     };
     editor.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); sent = true; close(); }
-      else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); }
+      if (event.isComposing) return;
+      if (event.key === 'Escape') { event.preventDefault(); send(); }
+      else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
+      else if (event.key === 'Enter' && !event.shiftKey) {
+        const { selectionStart: from, selectionEnd: to, value } = editor;
+        // In a code fence, Enter adds a line, as in Logseq.
+        if (inFence(value, from)) return;
+        event.preventDefault();
+        send('split', value.slice(0, from), value.slice(to));
+      }
     });
     editor.addEventListener('input', () => { editor.rows = Math.max(1, editor.value.split('\n').length); });
-    editor.addEventListener('blur', () => { if (!sent) { sent = true; close(); } });
+    // Leaving the block keeps its text, as Logseq saves a block when you leave it.
+    editor.addEventListener('blur', () => send());
   };
 
   // A click on a block's text, away from its links and controls, edits the block.
@@ -272,6 +424,51 @@
     if (!item || !outline()?.contains(item)) return;
     event.preventDefault();
     edit(item);
+  });
+
+  // A click on a block's arrow also writes the block's fold to the buffer, as Logseq writes
+  // `collapsed::`. Listening in the capture phase reads the fold before the site's outline
+  // script toggles it. A page no editor has open keeps the fold in the browser only, and the
+  // view's own unfolding around Neovim's cursor writes nothing.
+  document.addEventListener('click', event => {
+    const target = event.target;
+    if (!(target instanceof Element) || state.version == null || !state.source) return;
+    const item = target.closest('.lsg-arrow')?.parentElement;
+    if (!item?.matches('li[data-lsg-line]') || !main()?.contains(item)) return;
+    const folded = item.classList.contains('folded') || item.querySelector(':scope > details')?.open === false;
+    const body = JSON.stringify({ source: state.source, line: Number(item.dataset.lsgLine), version: state.version, collapsed: !folded });
+    ask('/_lsg/live/fold', { method: 'POST', body })
+      .then(response => response.json())
+      .catch(() => ({ result: 'refused' }))
+      .then(result => {
+        if (result.result !== 'landed' && result.result !== 'closed') report(item, result.result);
+      });
+  }, true);
+
+  // The page a click on a link is loading, which Neovim then opens too.
+  let leaving = null;
+  // A page the browser's Back button restores from its cache is no longer leaving.
+  window.addEventListener('pageshow', () => { leaving = null; });
+
+  // A click on a link to another page of the view opens that page in Neovim, while Neovim's
+  // following switch is on, and the browser loads the page itself, so Back still works.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!link || link.target || link.hasAttribute('download')) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin || url.pathname.startsWith('/_lsg/')) return;
+    if (url.pathname === location.pathname) return;
+    leaving = url.pathname;
+    // A load the person stops, such as with Escape, leaves the browser on this page.
+    setTimeout(() => { leaving = null; }, 5000);
+    fetch('/_lsg/live/visit', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'X-Lsg-Live-Token': state.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ route: url.pathname }),
+    }).catch(() => {});
   });
 
   notice(state.wait);

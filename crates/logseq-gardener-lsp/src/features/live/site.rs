@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use logseq_gardener_sdk::garden_settings::GardenSettings;
+use logseq_gardener_sdk::garden_settings::{GardenSettings, read_live_plugins};
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::site::serving::{content_type, local_options};
-use logseq_gardener_sdk::site::{Answer, PreviewSite, preview_site};
+use logseq_gardener_sdk::site::{Answer, PreviewSite, RoutePage, preview_site};
 use serde_json::{Value, json};
 
+use super::http::VisitPage;
 use super::page::Main;
 
 /// How long the garden must be quiet after a change on disk before it is prepared again, as
@@ -23,6 +24,8 @@ const QUIET: Duration = Duration::from_millis(150);
 pub(crate) enum ToSite {
     /// A route a browser asks for, answered with the bytes to send.
     Get(String, Sender<Option<Answer>>),
+    /// The page at a route: its file or its title; `None` when the route is no page.
+    Page(String, Sender<Option<VisitPage>>),
     /// The route of a source file, or why it has none.
     Open(PathBuf, Sender<Result<String, String>>),
     /// The text and version of an open buffer, by its path in the garden.
@@ -35,6 +38,12 @@ pub(crate) enum ToSite {
     Closed(PathBuf),
     /// A file of the garden changed on disk.
     Changed,
+    /// Neovim entered the buffer of this file: each browser on another page opens its page.
+    Follow(PathBuf),
+    /// Neovim's cursor is in the block of this file that starts at this line, counted from 1.
+    Cursor(PathBuf, u64),
+    /// Following was turned off, or another editor leads: forget every cursor line.
+    ForgetCursors,
     /// A browser that shows the page at `route`, drawn as render `serial`, waits for updates.
     Subscribe {
         route: String,
@@ -52,6 +61,28 @@ struct Shown {
     version: Option<i32>,
     /// Why the newest text is not drawn, until a render succeeds.
     waiting: Option<String>,
+    /// The page metadata its head gives plugins, as last sent to the browser.
+    metadata: Option<String>,
+    /// The address of the garden's `custom.css` its head links, as last sent to the browser.
+    styles: Option<String>,
+}
+
+/// The address of the garden's `custom.css` that a page's head links, such as
+/// `custom.css?v=…`, which changes when the file does.
+fn custom_styles(html: &str) -> Option<String> {
+    const OPEN: &str = "<link rel=\"stylesheet\" href=\"custom.css";
+    let head = &html[..html.find("</head>")?];
+    let start = head.find(OPEN)? + OPEN.len() - "custom.css".len();
+    let end = start + head[start..].find('"')?;
+    Some(head[start..end].to_owned())
+}
+
+/// The JSON of the page metadata a page's head gives plugins, when it has plugins.
+fn page_metadata(html: &str) -> Option<String> {
+    const OPEN: &str = " data-lsg-page>";
+    let start = html.find(OPEN)? + OPEN.len();
+    let end = start + html[start..].find("</script>")?;
+    Some(html[start..end].to_owned())
 }
 
 /// What the thread keeps between preparations.
@@ -61,6 +92,9 @@ struct State {
     subscribers: Vec<(String, Sender<String>)>,
     shown: HashMap<String, Shown>,
     serial: u64,
+    /// The line of the block under Neovim's cursor, by the source path of its page, until
+    /// following is turned off or another editor leads.
+    cursors: HashMap<PathBuf, u64>,
 }
 
 /// Prepare the garden at `root` and answer `events` until every sender is gone.
@@ -71,6 +105,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         subscribers: Vec::new(),
         shown: HashMap::new(),
         serial: 0,
+        cursors: HashMap::new(),
     };
     let mut left_out: BTreeSet<String> = BTreeSet::new();
     loop {
@@ -81,9 +116,21 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
             return;
         };
         let selection = selection.including_all();
+        let plugins = match garden_plugins(root) {
+            Ok(plugins) => plugins,
+            Err(reason) => {
+                if state.wait_for_disk(&reason, events) {
+                    continue;
+                }
+                return;
+            }
+        };
         let options = logseq_gardener_sdk::site::SiteOptions {
             source_anchors: true,
             live_host: Some(super::LIVE_HOST_ROUTE.to_owned()),
+            plugins,
+            // The view prepares the garden after each save, so it runs no plugin's command.
+            refuse_build_commands: true,
             ..local_options()
         };
         let mut changed = false;
@@ -118,20 +165,18 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                     eprintln!("lsg lsp: the live view left out {title}: {error}");
                 }
                 _ => {
-                    eprintln!("lsg lsp: the live view cannot prepare the garden: {error}");
-                    state.fail(&format!("cannot prepare the garden: {error}"));
-                    // Wait for the next change on disk, then try again.
-                    loop {
-                        match events.recv() {
-                            Ok(ToSite::Changed) => break,
-                            Ok(other) => state.keep(other),
-                            Err(_) => return,
-                        }
+                    if !state.wait_for_disk(&error.to_string(), events) {
+                        return;
                     }
                 }
             },
         }
     }
+}
+
+/// The manifests `:lsg/live-plugins` lists, or why the live view can't load them.
+fn garden_plugins(root: &Path) -> Result<Vec<PathBuf>, String> {
+    read_live_plugins(root).map_err(|error| error.to_string())
 }
 
 fn clashing_title(error: &logseq_gardener_sdk::site::SiteError) -> Option<String> {
@@ -160,13 +205,35 @@ impl State {
                 self.snapshots.remove(&path);
             }
             ToSite::Subscribe { route, events, .. } => self.subscribers.push((route, events)),
+            ToSite::Cursor(path, line) => {
+                self.cursors.insert(path, line);
+            }
+            ToSite::ForgetCursors => self.cursors.clear(),
             ToSite::Get(_, reply) => {
+                let _ = reply.send(None);
+            }
+            ToSite::Page(_, reply) => {
                 let _ = reply.send(None);
             }
             ToSite::Open(_, reply) => {
                 let _ = reply.send(Err("the live view cannot prepare the garden".to_owned()));
             }
-            ToSite::Changed => {}
+            // A browser can't follow before the garden is prepared.
+            ToSite::Changed | ToSite::Follow(_) => {}
+        }
+    }
+
+    /// Tell every browser why the garden cannot be prepared, then keep what events say until a
+    /// file changes on disk. Returns `false` when every sender is gone.
+    fn wait_for_disk(&mut self, reason: &str, events: &Receiver<ToSite>) -> bool {
+        eprintln!("lsg lsp: the live view cannot prepare the garden: {reason}");
+        self.fail(&format!("cannot prepare the garden: {reason}"));
+        loop {
+            match events.recv() {
+                Ok(ToSite::Changed) => return true,
+                Ok(other) => self.keep(other),
+                Err(_) => return false,
+            }
         }
     }
 
@@ -198,6 +265,7 @@ impl State {
             batch.extend(events.try_iter());
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
             let mut subscriptions = Vec::new();
+            let mut cursors = BTreeSet::new();
             for event in batch {
                 match event {
                     ToSite::Changed => changed_at = Some(Instant::now()),
@@ -215,6 +283,26 @@ impl State {
                     }
                     ToSite::Get(route, reply) => {
                         let _ = reply.send(self.get(site, &route));
+                    }
+                    ToSite::Page(route, reply) => {
+                        let page = site.page(&route).map(|page| match page {
+                            RoutePage::File(path) => VisitPage::File(path.to_owned()),
+                            RoutePage::Title(title) => VisitPage::Title(title.to_owned()),
+                        });
+                        let _ = reply.send(page);
+                    }
+                    ToSite::Follow(path) => {
+                        if let Some(route) = site.route(&path).map(str::to_owned) {
+                            self.follow(&route);
+                        }
+                    }
+                    ToSite::Cursor(path, line) => {
+                        self.cursors.insert(path.clone(), line);
+                        cursors.insert(path);
+                    }
+                    ToSite::ForgetCursors => {
+                        self.cursors.clear();
+                        cursors.clear();
                     }
                     ToSite::Open(source, reply) => {
                         let answer = match site.route(&source) {
@@ -249,6 +337,13 @@ impl State {
                     self.redraw(site, &route);
                 }
             }
+            // A cursor line goes out after the redraw, so a new block is there to mark.
+            for path in cursors {
+                if let Some(route) = site.route(&path).map(str::to_owned) {
+                    let line = self.cursors[&path];
+                    self.send(&route, json!({ "cursor": line }));
+                }
+            }
             for (route, serial, events) in subscriptions {
                 self.subscribe(site, route, serial, events);
             }
@@ -258,7 +353,8 @@ impl State {
     /// Add a browser that shows the page at `route`, drawn as render `serial`. A browser that
     /// missed a render gets its page whole. One that missed none still hears why the newest
     /// text waits: the buffer can change between serving the page and this subscription, and
-    /// that change keeps the serial.
+    /// that change keeps the serial. Each browser also hears the line of the block under
+    /// Neovim's cursor on the page, when Neovim sent one.
     fn subscribe(
         &mut self,
         site: &mut PreviewSite<'_>,
@@ -266,17 +362,29 @@ impl State {
         serial: u64,
         events: Sender<String>,
     ) {
+        let cursor = self
+            .cursors
+            .iter()
+            .find(|(path, _)| site.route(path) == Some(route.as_str()))
+            .map(|(_, line)| json!({ "cursor": line }).to_string());
         match self.shown.get(&route) {
             Some(shown) if shown.serial == serial => {
                 if let Some(waiting) = &shown.waiting {
                     let _ = events.send(json!({ "wait": waiting }).to_string());
                 }
+                if let Some(cursor) = cursor {
+                    let _ = events.send(cursor);
+                }
                 self.subscribers.push((route, events));
             }
             _ => {
                 self.shown.remove(&route);
-                self.subscribers.push((route.clone(), events));
+                self.subscribers.push((route.clone(), events.clone()));
                 self.redraw(site, &route);
+                // After the page is drawn, the browser hears where the cursor is.
+                if let Some(cursor) = cursor {
+                    let _ = events.send(cursor);
+                }
             }
         }
     }
@@ -346,6 +454,8 @@ impl State {
                 serial,
                 version,
                 waiting,
+                metadata: page_metadata(&html),
+                styles: custom_styles(&html),
             },
         );
         Some(Answer::Ready(page.into_bytes()))
@@ -353,28 +463,58 @@ impl State {
 
     /// Render the page at `route` again and send each browser that shows it what changed.
     fn redraw(&mut self, site: &mut PreviewSite<'_>, route: &str) {
-        let Some((_, main, version, waiting)) = self.render(site, route) else {
+        let Some((html, main, version, waiting)) = self.render(site, route) else {
             return;
         };
+        let metadata = page_metadata(&html);
+        let styles = custom_styles(&html);
         let source = self.source_of(site, route);
         let mut update = match self.shown.get(route) {
             // Keep the last drawing of the buffer for as long as the newest text waits for a
-            // save, and tell the browser only when the reason changes.
+            // save, and tell the browser only when the reason or the stylesheet changes.
             Some(shown) if waiting.is_some() && shown.version.is_some() => {
+                let mut update = serde_json::Map::new();
                 if shown.waiting != waiting {
-                    let mut update = serde_json::Map::new();
                     update.insert("wait".to_owned(), json!(waiting));
+                }
+                if shown.styles != styles {
+                    update.insert("styles".to_owned(), json!(styles));
+                }
+                if !update.is_empty() {
                     self.send(route, Value::Object(update));
                 }
                 if let Some(shown) = self.shown.get_mut(route) {
                     shown.waiting = waiting;
+                    shown.styles = styles;
                 }
                 return;
             }
-            Some(shown) => shown.main.update(&main),
+            Some(shown) => {
+                let mut update = shown.main.update(&main);
+                // A saved `custom.css` restyles the page in place.
+                if styles != shown.styles {
+                    update.insert("styles".to_owned(), json!(styles));
+                }
+                // A plugin reads the page metadata, so send it when the change altered it.
+                if metadata != shown.metadata
+                    && let Some(value) = metadata
+                        .as_deref()
+                        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+                {
+                    update.insert("page".to_owned(), value);
+                }
+                update
+            }
             None => {
                 let mut whole = serde_json::Map::new();
                 whole.insert("main".to_owned(), json!(main.html()));
+                whole.insert("styles".to_owned(), json!(styles));
+                if let Some(value) = metadata
+                    .as_deref()
+                    .and_then(|text| serde_json::from_str::<Value>(text).ok())
+                {
+                    whole.insert("page".to_owned(), value);
+                }
                 whole
             }
         };
@@ -393,9 +533,18 @@ impl State {
                 serial: self.serial,
                 version,
                 waiting,
+                metadata,
+                styles,
             },
         );
         self.send(route, Value::Object(update));
+    }
+
+    /// Send each browser that shows a page other than `route` to `route`.
+    fn follow(&mut self, route: &str) {
+        let message = json!({ "follow": format!("/{route}") }).to_string();
+        self.subscribers
+            .retain(|(shown, events)| shown == route || events.send(message.clone()).is_ok());
     }
 
     /// Send `update` to each browser that shows `route`, and forget browsers that left.
@@ -449,4 +598,16 @@ fn page_with_script(
         _ => html.replacen("</body>", &(script + "</body>"), 1),
     };
     page.replacen("</head>", &head, 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::custom_styles;
+
+    #[test]
+    fn finds_the_gardens_stylesheet_in_the_head() {
+        let page = "<head><link rel=\"stylesheet\" href=\"lsg-site.css\"><link rel=\"stylesheet\" href=\"custom.css?v=ab12\"></head><body><link rel=\"stylesheet\" href=\"custom.css?v=no\"></body>";
+        assert_eq!(custom_styles(page).as_deref(), Some("custom.css?v=ab12"));
+        assert_eq!(custom_styles("<head></head><body></body>"), None);
+    }
 }

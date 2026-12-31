@@ -4,7 +4,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Find a Page, a Keymap and a Fold
 	- ## Introduction
 		- A knowledge garden keeps growing, and it stays useful only while you can find what you put in it.
-		- You'll make nothing in this lesson; it ends the Navigate part. You'll open a page by its name, find a keymap by what it does, jump to a heading of a long page, search the text of one namespace, find a block by the words in it, fold the blocks you don't need right now, and zoom into the one you do.
+		- You'll make nothing in this lesson; it ends the Navigate part. You'll open a page by its name, find a keymap by what it does, jump to a heading of a long page, search the text of one namespace, find a block by the words in it, fold the blocks you don't need right now, and zoom into the one you do. Logseq finds pages and blocks with its search box ([Logseq's documentation on search](https://docs.logseq.com/#/page/search)).
 		- My journal grows every day, and folds are how I keep it readable. I fold what I'm done with, and Logseq and Neovim both open the page with those blocks still folded.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]] is done, and its last step opened this page in Neovim.

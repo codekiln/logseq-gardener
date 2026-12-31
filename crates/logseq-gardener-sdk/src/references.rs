@@ -750,6 +750,7 @@ fn remove_blocks<K: Ord>(map: &mut BTreeMap<K, Vec<BlockId>>, page: &K, document
 }
 
 /// Linked references, filters, tagged pages and unlinked mentions over a set of documents.
+#[derive(Clone)]
 pub struct ReferenceIndex<K> {
     titles: BTreeMap<K, String>,
     /// Each page's namespace ancestors, nearest first.
@@ -1100,6 +1101,26 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// The page's own blocks that another page's Linked References or Unlinked References
+    /// list, in document order.
+    pub fn listed_elsewhere(&self, page: &K) -> Vec<BlockId> {
+        let Some(&document) = self.positions.get(page) else {
+            return Vec::new();
+        };
+        let contribution = &self.contributions[document];
+        let mentioned: BTreeSet<usize> = self.mentions[document]
+            .iter()
+            .map(|(block, _)| *block)
+            .collect();
+        expanded_blocks(&self.expanded[document], contribution)
+            .enumerate()
+            .filter(|(block, refs)| {
+                refs.iter().any(|other| other != page) || mentioned.contains(block)
+            })
+            .map(|(block, _)| BlockId { document, block })
+            .collect()
     }
 
     pub fn block(&self, id: BlockId) -> &RefBlock<K> {

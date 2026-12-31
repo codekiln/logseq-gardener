@@ -5,6 +5,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Introduction
 		- At the heart of every knowledge garden is a rich set of links between pages. 
 		- You'll start from a page and find other pages that link to it, the pages under it in a [[lsg/Namespace]]. Logseq shows these at the bottom of a page as Linked References, Unlinked References and Hierarchy. 
+		- [Logseq's documentation on why linking matters](https://docs.logseq.com/#/page/why%20linking%20matters) shows Linked References and Unlinked References in the app.
 		- When I come back to a page after a few weeks, the pages that mention it often tell me more than the page itself. This is how I find them.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done, and its last step opened this page in Neovim.

@@ -7,7 +7,7 @@ see-also:: [[lsg/Parser-Adoption]], [[lsg/How-To/Update-Dependencies]]
 	- ## Prerequisites
 		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`.
 		- The ghq checkouts that the [parser comparison guide](https://github.com/codekiln/logseq-gardener/blob/main/openspec/changes/archive/2026-11-13-parser-comparison-evidence/experiments/parser-comparison/README.md) lists, at the revisions it names.
-	- ## Steps
+	- ## Main Steps
 		- ### 1. Rerun the comparisons
 			- Rerun the [fixture comparison](https://github.com/codekiln/logseq-gardener/blob/main/openspec/changes/archive/2026-11-13-parser-comparison-evidence/experiments/parser-comparison/README.md) with `mise run parser:comparison-check`, and the public-garden comparisons with `mise run parser:garden-comparison docs`, `mise run parser:garden-comparison encode` and the [Pengx corpus script](https://github.com/codekiln/logseq-gardener/blob/main/experiments/parser-corpus/README.md).
 			- Update the evidence on [[lsg/Parser-Adoption]] with the new results.

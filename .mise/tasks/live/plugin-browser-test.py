@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that site plugins hear page changes and edit blocks in the live web view"
+#MISE description="Verify in Chromium that site plugins, a garden's own included, hear page changes and edit blocks in the live web view"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -16,7 +16,12 @@ live-plugin-host capability: the version 1 plugin gets a new <main> and a new si
 change while the other keeps its signal, change events name changed, added and removed blocks
 with signals that end with them, block names carry the id:: and the line, and host.edit lands,
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
-Neovim drops the edit or sends nothing. Prints one JSON line of results.
+Neovim drops the edit or sends nothing. host.text reads a block's unsaved text in the form
+host.edit takes, so a read, a change to part of it and an edit back keep every other character.
+A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
+empties its block in the buffer. A third garden checks that a page first-party plugins serve,
+with `maturity::` and a podcast recording, redraws before a save, and that each plugin gets its
+adoption call again with the page's new metadata. Prints one JSON line of results.
 """
 import argparse
 import json
@@ -164,10 +169,80 @@ class Neovim:
         self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
                                                 'contentChanges': [change]})
 
+    def save(self, path):
+        """Write the buffer to `path` and tell the server, as `:w` in Neovim does."""
+        path.write_text(self.text)
+        self.notify('textDocument/didSave', {'textDocument': {'uri': self.uri}, 'text': self.text})
+        self.notify('workspace/didChangeWatchedFiles', {'changes': [{'uri': self.uri, 'type': 2}]})
+
     def stop(self):
         self.request('shutdown', None)
         self.notify('exit', None)
         self.process.wait(timeout=10)
+
+
+# An episode page with no recording yet, so podcast-episode does not serve it until one is typed.
+EPISODE = ('maturity:: budding\nlogseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n'
+           '- # Pilot\n\t- ### 00:01 Intro\n\t- notes\n')
+# Stands in for page-maturity and podcast-episode: each keeps the metadata of every adoption.
+ADOPTIONS = '''export default { id: '%s', apiVersion: 1, setup(host) {
+  const calls = window['__%s'] = [];
+  host.onPageAdopted(({ metadata }) => { calls.push(metadata); });
+} };
+'''
+
+
+def first_party_redraw(lsg, results):
+    """Type on a page that page-maturity and podcast-episode serve, and check it redraws."""
+    with tempfile.TemporaryDirectory(prefix='lsg-live-first-party-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(
+            '{:file/name-format :triple-lowbar :lsg/plugins [:page-maturity :podcast-episode]}\n')
+        (garden / 'pages' / 'Episode.md').write_text(EPISODE)
+        uri = (garden / 'pages' / 'Episode.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, EPISODE)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def probe(body):
+                    return lambda route: route.fulfill(body=body, content_type='text/javascript')
+                for plugin, name in [('page-maturity', 'maturity'), ('podcast-episode', 'episode')]:
+                    page.route(f'**/plugins/{plugin}/{plugin}.mjs', probe(ADOPTIONS % (plugin, name)))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__maturity?.length === 1')
+                assert page.evaluate('window.__episode') is None, 'no episode plugin before a recording'
+
+                # Typing in a block redraws the page before a save, and the plugin is called again.
+                neovim.change(None, neovim.text.replace('- notes', '- notes, typed'))
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("notes, typed")')
+                page.wait_for_function('window.__maturity.length === 2')
+                typed = page.evaluate('''() => ({ stage: window.__maturity[1].stage,
+                  notice: document.querySelector('.lsg-live-notice')?.textContent ?? '' })''')
+                assert typed['stage'] == 'budding', typed
+                assert 'save' not in typed['notice'], typed
+                assert (garden / 'pages' / 'Episode.md').read_text() == EPISODE, 'the file stays unsaved'
+                results['first_party_page_redraws'] = True
+
+                # A typed recording starts the episode plugin on the page, before a save.
+                neovim.change(None, neovim.text.replace('\t- ### 00:01', '\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01'))
+                page.wait_for_function('window.__episode?.at(-1).chapters.length === 1')
+                results['plugin_starts_serving'] = True
+
+                # A new chapter reaches the plugin's metadata in its next adoption.
+                neovim.change(None, neovim.text.replace('\t- notes', '\t- ### 02:00 Main\n\t- notes'))
+                page.wait_for_function('window.__episode.at(-1).chapters.length === 2')
+                results['new_metadata_reaches_plugins'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
 
 
 def wait_events(page, count):
@@ -196,8 +271,9 @@ def main():
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
                 page = browser.new_page()
-                errors, live_requests = [], []
+                errors, live_requests, reads = [], [], []
                 page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('request', lambda request: '/_lsg/live/block' in request.url and reads.append(request.url))
                 page.on('request', lambda request: '/_lsg/live/host.mjs' in request.url and live_requests.append(request.url))
 
                 # Turn both plugins on for every page, and serve the probes as their modules.
@@ -212,6 +288,7 @@ def main():
                 page.goto(url, wait_until='load')
                 page.wait_for_function('window.__v1?.length === 1 && window.__host')
                 assert page.evaluate("typeof window.__host.edit") == 'function'
+                assert page.evaluate("typeof window.__host.text") == 'function'
                 assert len(live_requests) == 1, live_requests
                 results['live_module_once'] = True
 
@@ -330,11 +407,109 @@ def main():
                 assert timed_out == {'landed': False, 'reason': 'timeout'}, timed_out
                 results['dropped_and_timeout'] = True
 
+                # A plugin reads a block's unsaved text, changes part of it and writes it back,
+                # and the rest of the block's markup stays as it was. The new block names pages,
+                # such as TODO, which the view shows only after a save; the next change is unsaved.
+                neovim.mode = 'apply'
+                neovim.change(None, neovim.text + f'- TODO Call [[Fruit]] about (({UUID}))\n  priority:: high\n')
+                neovim.save(garden / 'pages' / 'Fruit.md')
+                page.wait_for_function('() => [...document.querySelectorAll("main li[data-lsg-line]")].some((li) => li.textContent.includes("Call"))')
+                neovim.change(None, neovim.text.replace('Call [[Fruit]] about', 'Call [[Fruit]] today about'))
+                page.wait_for_function('() => [...document.querySelectorAll("main li[data-lsg-line]")].some((li) => li.textContent.includes("today"))')
+                task = f'TODO Call [[Fruit]] today about (({UUID}))\npriority:: high'
+                read = page.evaluate('''async () => {
+                  const item = [...document.querySelectorAll('main li[data-lsg-line]')].find((li) => li.textContent.includes('Call'));
+                  return window.__host.text(window.__host.block(item));
+                }''')
+                assert read['found'] is True and read['content'] == task, read
+                assert 'today' not in (garden / 'pages' / 'Fruit.md').read_text(), 'the text came from the unsaved buffer'
+                results['text_unsaved'] = True
+                before = neovim.text
+                written = page.evaluate('''async (read) => window.__host.edit({ block: read.block,
+                  content: read.content.replace(/^TODO /, 'DONE ') })''', read)
+                assert written['landed'] is True, written
+                assert neovim.text == before.replace('- TODO Call', '- DONE Call'), neovim.text
+                results['read_then_edit'] = True
+
+                # Typing between the read and the edit makes the edit stale, also for a block
+                # with an id::, and the typing stays.
+                page.wait_for_function('(version) => window.__events.at(-1).version >= version', arg=written['block']['version'])
+                read = page.evaluate(f"() => window.__host.text(window.__host.block(document.getElementById('block-{UUID}')))")
+                assert read['found'] is True and read['block']['uuid'] is None, read
+                neovim.change(None, neovim.text.replace('- first, moved', '- first, moved, typed'))
+                page.wait_for_function('(version) => window.__events.at(-1).version > version', arg=read['block']['version'])
+                asked = neovim.edits
+                late = page.evaluate("(read) => window.__host.edit({ block: read.block, content: read.content + ' from a plugin' })", read)
+                assert late == {'landed': False, 'reason': 'stale'}, late
+                assert neovim.edits == asked and '- first, moved, typed\n' in neovim.text, neovim.text
+                results['text_then_typing_stale'] = True
+
+                # An older name without an id:: is stale, and the server is not asked.
+                count = len(reads)
+                stale_read = page.evaluate("() => window.__host.text({ uuid: null, line: 3, version: 1 })")
+                assert stale_read == {'found': False, 'reason': 'stale'}, stale_read
+                assert len(reads) == count, reads
+                results['text_stale_name'] = True
+
+                # A block with an id:: that moved is read at its new line.
+                page.wait_for_function('(version) => window.__events.at(-1).version >= version', arg=written['block']['version'])
+                old_name = page.evaluate(f"() => window.__host.block(document.getElementById('block-{UUID}'))")
+                neovim.change(None, '- added first\n' + neovim.text)
+                page.wait_for_function('(version) => window.__events.at(-1).version > version', arg=old_name['version'])
+                moved_read = page.evaluate('(name) => window.__host.text(name)', old_name)
+                current = page.evaluate('window.__events.at(-1).version')
+                assert moved_read == {'found': True, 'content': f'first, moved, typed\nid:: {UUID}',
+                                      'block': {'uuid': None, 'line': old_name['line'] + 1, 'version': current}}, moved_read
+                results['text_id_block_moved'] = True
+
                 assert not errors, errors
                 browser.close()
         finally:
             neovim.stop()
+    check_garden_plugin(lsg, results)
+    first_party_redraw(lsg, results)
     print(json.dumps(results))
+
+
+def check_garden_plugin(lsg, results):
+    """A garden's own Clear-button plugin, listed in :lsg/live-plugins, empties a block in
+    the buffer."""
+    fixture = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'plugins' / 'scratch-clear'
+    text = '- first\n- Scratch: buy pears\n- third\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-garden-plugins-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'plugins' / 'scratch-clear').mkdir(parents=True)
+        for name in ('lsg-plugin.json', 'scratch-clear.mjs'):
+            (garden / 'plugins' / 'scratch-clear' / name).write_text((fixture / name).read_text())
+        (garden / 'logseq' / 'config.edn').write_text(
+            '{:file/name-format :triple-lowbar :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]}\n')
+        (garden / 'pages' / 'Notes.md').write_text(text)
+        uri = (garden / 'pages' / 'Notes.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(answer['result']['url'], wait_until='load')
+                button = page.locator('main li[data-lsg-line] button', has_text='Clear')
+                expect(button).to_have_count(1)
+                button.click()
+                page.wait_for_function("""() => [...document.querySelectorAll('main li[data-lsg-line]')]
+                  .some((li) => li.textContent.trim() === 'Scratch:Clear')""")
+                assert neovim.text == '- first\n- Scratch:\n- third\n', neovim.text
+                assert (garden / 'pages' / 'Notes.md').read_text() == text, 'the file stays unsaved'
+                expect(button).to_have_count(1)
+                assert not errors, errors
+                results['garden_plugin_clears_block'] = True
+                browser.close()
+        finally:
+            neovim.stop()
 
 
 if __name__ == '__main__':
