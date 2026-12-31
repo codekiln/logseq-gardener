@@ -381,6 +381,51 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
 }
 
 #[test]
+fn a_saved_custom_css_restyles_the_page() {
+    let garden = garden();
+    garden.write("logseq/custom.css", ".done { text-decoration: none }\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    let link = page
+        .split("href=\"")
+        .find(|part| part.starts_with("custom.css?v="))
+        .and_then(|part| part.split('"').next())
+        .expect("the page links the garden's custom.css")
+        .to_owned();
+    assert_eq!(
+        get(&host, &format!("/{link}")).body,
+        ".done { text-decoration: none }\n"
+    );
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    garden.write("logseq/custom.css", ".done { opacity: 1 }\n");
+    client.files_changed(&[(&garden.uri("logseq/custom.css"), 2)]);
+    let update = loop {
+        let update = next(&updates);
+        if update.get("styles").is_some() {
+            break update;
+        }
+    };
+    let styles = update["styles"].as_str().unwrap();
+    assert!(
+        styles.starts_with("custom.css?v=") && styles != link,
+        "{update}"
+    );
+    assert!(
+        update.get("main").is_none(),
+        "the page keeps its place: {update}"
+    );
+    assert_eq!(
+        get(&host, &format!("/{styles}")).body,
+        ".done { opacity: 1 }\n"
+    );
+    client.shutdown();
+}
+
+#[test]
 fn a_browser_that_subscribes_after_a_change_hears_of_it() {
     let garden = garden();
     let mut client = Client::start(&garden, Options::default());

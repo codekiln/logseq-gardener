@@ -132,6 +132,33 @@
     return changes;
   });
 
+  // Put the garden's custom.css at `href` in place of the page's link, or remove the link when
+  // `href` is null. The old link stays until the new file loads, so the page never shows
+  // without the garden's styles.
+  let loading = null;
+  const restyle = href => {
+    // A newer change replaces a file still loading.
+    loading?.remove();
+    loading = null;
+    const old = document.querySelector('link[rel="stylesheet"][href^="custom.css"]');
+    if (old?.getAttribute('href') === href) return;
+    if (href == null) { old?.remove(); return; }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.setAttribute('href', href);
+    if (old) {
+      loading = link;
+      link.onload = link.onerror = () => {
+        old.remove();
+        if (loading === link) loading = null;
+      };
+      old.after(link);
+    } else {
+      const site = document.querySelector('link[rel="stylesheet"][href="lsg-site.css"]');
+      if (site) site.after(link); else document.head.append(link);
+    }
+  };
+
   const apply = update => {
     const host = window.logseqGardenerLiveHost;
     const structural = update.main != null || update.replace || update.splice;
@@ -156,6 +183,7 @@
     if ('source' in update) state.source = update.source;
     if ('wait' in update) state.wait = update.wait;
     if ('wait' in update || whole) notice(state.wait);
+    if ('styles' in update) restyle(update.styles);
     // New page metadata reaches the host before plugins hear of the change.
     if (update.page && host) host.page(update.page);
     if (structural && host) {

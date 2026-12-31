@@ -16,6 +16,7 @@ pub fn local_options() -> SiteOptions {
         page_urls: PageUrls::Readable,
         every_page: true,
         search: Some(SearchOptions::default()),
+        garden_stylesheet: true,
         ..SiteOptions::default()
     }
 }

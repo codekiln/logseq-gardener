@@ -652,6 +652,33 @@ fn renders_a_saved_page_from_its_text_before_preparing_the_garden_again() {
 }
 
 #[test]
+fn a_saved_custom_css_reloads_the_page_with_the_new_file() {
+    let mut fixture = Fixture::new();
+    fixture.write("logseq/custom.css", ".done { text-decoration: none }\n");
+    fixture.start();
+    let link = |page: &str| {
+        page.split("href=\"")
+            .find(|part| part.starts_with("custom.css?v="))
+            .and_then(|part| part.split('"').next())
+            .map(str::to_owned)
+    };
+    let (_, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    let before = link(&page).expect("the page links the garden's custom.css");
+    let (_, _, css) = fixture.get(&format!("/{before}"));
+    assert_eq!(css, b".done { text-decoration: none }\n");
+    let tag = fixture.tag("/Pear/");
+
+    fixture.edit("logseq/custom.css", ".done { opacity: 1 }\n");
+    // The page's bytes change, so its reload script reloads it with the new link.
+    assert_ne!(fixture.tag("/Pear/"), tag);
+    let (_, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    let after = link(&page).expect("the page links the garden's custom.css");
+    assert_ne!(after, before);
+    let (_, _, css) = fixture.get(&format!("/{after}"));
+    assert_eq!(css, b".done { opacity: 1 }\n");
+}
+
+#[test]
 fn a_reload_request_answers_when_its_page_changes_and_not_for_another_page() {
     let mut fixture = Fixture::new();
     fixture.write("pages/Plum.md", "- A plum.\n");

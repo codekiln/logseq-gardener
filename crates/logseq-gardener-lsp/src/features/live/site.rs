@@ -54,6 +54,18 @@ struct Shown {
     waiting: Option<String>,
     /// The page metadata its head gives plugins, as last sent to the browser.
     metadata: Option<String>,
+    /// The address of the garden's `custom.css` its head links, as last sent to the browser.
+    styles: Option<String>,
+}
+
+/// The address of the garden's `custom.css` that a page's head links, such as
+/// `custom.css?v=…`, which changes when the file does.
+fn custom_styles(html: &str) -> Option<String> {
+    const OPEN: &str = "<link rel=\"stylesheet\" href=\"custom.css";
+    let head = &html[..html.find("</head>")?];
+    let start = head.find(OPEN)? + OPEN.len() - "custom.css".len();
+    let end = start + head[start..].find('"')?;
+    Some(head[start..end].to_owned())
 }
 
 /// The JSON of the page metadata a page's head gives plugins, when it has plugins.
@@ -381,6 +393,7 @@ impl State {
                 version,
                 waiting,
                 metadata: page_metadata(&html),
+                styles: custom_styles(&html),
             },
         );
         Some(Answer::Ready(page.into_bytes()))
@@ -392,23 +405,34 @@ impl State {
             return;
         };
         let metadata = page_metadata(&html);
+        let styles = custom_styles(&html);
         let source = self.source_of(site, route);
         let mut update = match self.shown.get(route) {
             // Keep the last drawing of the buffer for as long as the newest text waits for a
-            // save, and tell the browser only when the reason changes.
+            // save, and tell the browser only when the reason or the stylesheet changes.
             Some(shown) if waiting.is_some() && shown.version.is_some() => {
+                let mut update = serde_json::Map::new();
                 if shown.waiting != waiting {
-                    let mut update = serde_json::Map::new();
                     update.insert("wait".to_owned(), json!(waiting));
+                }
+                if shown.styles != styles {
+                    update.insert("styles".to_owned(), json!(styles));
+                }
+                if !update.is_empty() {
                     self.send(route, Value::Object(update));
                 }
                 if let Some(shown) = self.shown.get_mut(route) {
                     shown.waiting = waiting;
+                    shown.styles = styles;
                 }
                 return;
             }
             Some(shown) => {
                 let mut update = shown.main.update(&main);
+                // A saved `custom.css` restyles the page in place.
+                if styles != shown.styles {
+                    update.insert("styles".to_owned(), json!(styles));
+                }
                 // A plugin reads the page metadata, so send it when the change altered it.
                 if metadata != shown.metadata
                     && let Some(value) = metadata
@@ -422,6 +446,7 @@ impl State {
             None => {
                 let mut whole = serde_json::Map::new();
                 whole.insert("main".to_owned(), json!(main.html()));
+                whole.insert("styles".to_owned(), json!(styles));
                 if let Some(value) = metadata
                     .as_deref()
                     .and_then(|text| serde_json::from_str::<Value>(text).ok())
@@ -447,6 +472,7 @@ impl State {
                 version,
                 waiting,
                 metadata,
+                styles,
             },
         );
         self.send(route, Value::Object(update));
@@ -457,6 +483,18 @@ impl State {
         let message = update.to_string();
         self.subscribers
             .retain(|(shown, events)| shown != route || events.send(message.clone()).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::custom_styles;
+
+    #[test]
+    fn finds_the_gardens_stylesheet_in_the_head() {
+        let page = "<head><link rel=\"stylesheet\" href=\"lsg-site.css\"><link rel=\"stylesheet\" href=\"custom.css?v=ab12\"></head><body><link rel=\"stylesheet\" href=\"custom.css?v=no\"></body>";
+        assert_eq!(custom_styles(page).as_deref(), Some("custom.css?v=ab12"));
+        assert_eq!(custom_styles("<head></head><body></body>"), None);
     }
 }
 
