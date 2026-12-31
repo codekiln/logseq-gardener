@@ -53,9 +53,9 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     };
     let lines = LineIndex::new(text);
     let offset = server.session.encoding.offset(text, &lines, at.position);
-    let items = items_at(server, uri, text, offset)
-        .map(|(_, items)| items)
-        .unwrap_or_default();
+    let Some((_, items)) = items_at(server, uri, text, offset) else {
+        return Ok(CompletionList::default());
+    };
     // Always incomplete, so the client asks again as the typed text grows: a client that
     // filtered this list itself would compare the next typed text with filter texts that
     // hold the text typed before it.

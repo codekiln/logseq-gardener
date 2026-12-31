@@ -94,4 +94,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- How do you see which files a rename would change, without changing them? #card
 			  collapsed:: true
 				- Run `lsg rename --dry-run OLD NEW` in a terminal in your graph's folder, which `Ctrl-/` (LazyVim) opens.
-		- This is the last lesson of the book. Keep [[lsg/Ref/Neovim-Cheat-Sheet]] open beside Neovim while you're still learning the keymaps, and review the book's deck with `\f` when its cards come due. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what else Logseq's app does and how to do each thing in Neovim.
+		- Next you'll see the page you're writing drawn much as Logseq draws it, in a browser beside Neovim, and edit it from there. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___11-See-and-Edit-a-Page-Live-in-a-Browser.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/11-See-and-Edit-a-Page-Live-in-a-Browser]] in this window, as at the end of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]].
