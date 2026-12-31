@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.283](https://github.com/codekiln/logseq-gardener/compare/v0.0.282...v0.0.283) - 2026-12-31
+
+### Added
+
+- *(lsp)* indent blocks in Neovim with the live view's server command (#2228)
+- *(live)* let plugins insert and remove blocks (#2168) (#2223)
+
+### Fixed
+
+- *(live)* tell a browser that subscribes what the view holds now (#2221) (#2230)
+
 ## [0.0.282](https://github.com/codekiln/logseq-gardener/compare/v0.0.281...v0.0.282) - 2026-12-31
 
 - Added moving Neovim's cursor to the block you click in the live view, while `<leader>uV` following is on (#2207)
