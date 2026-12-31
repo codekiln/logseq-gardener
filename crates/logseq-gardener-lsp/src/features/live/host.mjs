@@ -29,6 +29,8 @@ export default (host) => {
 
   window.logseqGardenerLiveHost = {
     whole: () => host.active.some(adoptsOnly),
+    // The page metadata a change altered, which plugins read from their next adoption on.
+    page: (meta) => host.page(meta),
     changed({ old, version, all, replaced, changes }) {
       if (all) {
         for (const controller of signals.values()) controller.abort();

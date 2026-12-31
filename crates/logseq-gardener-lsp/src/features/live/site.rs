@@ -52,6 +52,16 @@ struct Shown {
     version: Option<i32>,
     /// Why the newest text is not drawn, until a render succeeds.
     waiting: Option<String>,
+    /// The page metadata its head gives plugins, as last sent to the browser.
+    metadata: Option<String>,
+}
+
+/// The JSON of the page metadata a page's head gives plugins, when it has plugins.
+fn page_metadata(html: &str) -> Option<String> {
+    const OPEN: &str = " data-lsg-page>";
+    let start = html.find(OPEN)? + OPEN.len();
+    let end = start + html[start..].find("</script>")?;
+    Some(html[start..end].to_owned())
 }
 
 /// What the thread keeps between preparations.
@@ -370,6 +380,7 @@ impl State {
                 serial,
                 version,
                 waiting,
+                metadata: page_metadata(&html),
             },
         );
         Some(Answer::Ready(page.into_bytes()))
@@ -377,9 +388,10 @@ impl State {
 
     /// Render the page at `route` again and send each browser that shows it what changed.
     fn redraw(&mut self, site: &mut PreviewSite<'_>, route: &str) {
-        let Some((_, main, version, waiting)) = self.render(site, route) else {
+        let Some((html, main, version, waiting)) = self.render(site, route) else {
             return;
         };
+        let metadata = page_metadata(&html);
         let source = self.source_of(site, route);
         let mut update = match self.shown.get(route) {
             // Keep the last drawing of the buffer for as long as the newest text waits for a
@@ -395,7 +407,18 @@ impl State {
                 }
                 return;
             }
-            Some(shown) => shown.main.update(&main),
+            Some(shown) => {
+                let mut update = shown.main.update(&main);
+                // A plugin reads the page metadata, so send it when the change altered it.
+                if metadata != shown.metadata
+                    && let Some(value) = metadata
+                        .as_deref()
+                        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+                {
+                    update.insert("page".to_owned(), value);
+                }
+                update
+            }
             None => {
                 let mut whole = serde_json::Map::new();
                 whole.insert("main".to_owned(), json!(main.html()));
@@ -417,6 +440,7 @@ impl State {
                 serial: self.serial,
                 version,
                 waiting,
+                metadata,
             },
         );
         self.send(route, Value::Object(update));

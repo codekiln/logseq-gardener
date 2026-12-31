@@ -19,7 +19,9 @@ refuses a stale name, follows an id:: to its new line, and settles as stale or t
 Neovim drops the edit or sends nothing. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
-empties its block in the buffer. Prints one JSON line of results.
+empties its block in the buffer. A third garden checks that a page first-party plugins serve,
+with `maturity::` and a podcast recording, redraws before a save, and that each plugin gets its
+adoption call again with the page's new metadata. Prints one JSON line of results.
 """
 import argparse
 import json
@@ -177,6 +179,64 @@ class Neovim:
         self.request('shutdown', None)
         self.notify('exit', None)
         self.process.wait(timeout=10)
+
+
+EPISODE = ('maturity:: budding\nlogseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n'
+           '- # Pilot\n\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01 Intro\n\t- notes\n')
+# Stands in for page-maturity and podcast-episode: each keeps the metadata of every adoption.
+ADOPTIONS = '''export default { id: '%s', apiVersion: 1, setup(host) {
+  const calls = window['__%s'] = [];
+  host.onPageAdopted(({ metadata }) => { calls.push(metadata); });
+} };
+'''
+
+
+def first_party_redraw(lsg, results):
+    """Type on a page that page-maturity and podcast-episode serve, and check it redraws."""
+    with tempfile.TemporaryDirectory(prefix='lsg-live-first-party-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(
+            '{:file/name-format :triple-lowbar :lsg/plugins [:page-maturity :podcast-episode]}\n')
+        (garden / 'pages' / 'Episode.md').write_text(EPISODE)
+        uri = (garden / 'pages' / 'Episode.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, EPISODE)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def probe(body):
+                    return lambda route: route.fulfill(body=body, content_type='text/javascript')
+                for plugin, name in [('page-maturity', 'maturity'), ('podcast-episode', 'episode')]:
+                    page.route(f'**/plugins/{plugin}/{plugin}.mjs', probe(ADOPTIONS % (plugin, name)))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__maturity?.length === 1 && window.__episode?.length === 1')
+
+                # Typing in a block redraws the page before a save, and each plugin is called again.
+                neovim.change(None, neovim.text.replace('- notes', '- notes, typed'))
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("notes, typed")')
+                page.wait_for_function('window.__maturity.length === 2 && window.__episode.length === 2')
+                typed = page.evaluate('''() => ({ stage: window.__maturity[1].stage,
+                  chapters: window.__episode[1].chapters.length,
+                  notice: document.querySelector('.lsg-live-notice')?.textContent ?? '' })''')
+                assert typed['stage'] == 'budding' and typed['chapters'] == 1, typed
+                assert 'save' not in typed['notice'], typed
+                assert (garden / 'pages' / 'Episode.md').read_text() == EPISODE, 'the file stays unsaved'
+                results['first_party_page_redraws'] = True
+
+                # A new chapter reaches the plugin's metadata in its next adoption.
+                neovim.change(None, neovim.text.replace('\t- notes', '\t- ### 02:00 Main\n\t- notes'))
+                page.wait_for_function('window.__episode.at(-1).chapters.length === 2')
+                results['new_metadata_reaches_plugins'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
 
 
 def wait_events(page, count):
@@ -401,6 +461,7 @@ def main():
         finally:
             neovim.stop()
     check_garden_plugin(lsg, results)
+    first_party_redraw(lsg, results)
     print(json.dumps(results))
 
 
