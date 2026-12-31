@@ -7,9 +7,13 @@ import re
 import unicodedata
 from pathlib import Path
 import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import journal_entries  # noqa: E402
 
 DOCS = Path('logseq-gardener-docs')
 # Markdown documents outside the graph, such as the parity reports, whose local links docs:check also checks.
@@ -319,29 +323,18 @@ def display_width(line):
     return sum(2 if unicodedata.east_asian_width(char) in 'WF' else 1 for char in line.expandtabs(TABSTOP))
 
 
-def journal_blocks(journal):
-    """The top-level blocks of a journal: (line number, text), where a block runs from its `- ` line to the next."""
-    blocks = []
-    for number, line in enumerate(journal.read_text(encoding='utf-8').splitlines(), 1):
-        if line.startswith('- ') or not blocks:
-            blocks.append([number, line])
-        else:
-            blocks[-1][1] += '\n' + line
-    return [(number, text.rstrip()) for number, text in blocks if text.strip()]
-
-
 def check_journal_repeats():
-    """No journal holds the same top-level block twice. Git merges journals by keeping the lines from both sides, so
-    an entry that both sides of a merge carry ends up in the journal twice."""
+    """No journal, with the entries that will fold into it, holds the same top-level block twice. Git merges journals
+    by keeping the lines from both sides, so an entry that both sides of a merge carry ends up in the journal twice,
+    and an entry file can repeat a block that a journal already has."""
     errors = []
-    for journal in sorted((DOCS / 'journals').glob('*.md')):
+    for blocks in journal_entries.days().values():
         first = {}
-        for number, text in journal_blocks(journal):
+        for path, number, text in blocks:
             if text in first:
-                errors.append(f'{journal}:{number}: this entry repeats line {first[text]}, probably copied by a merge that '
-                              f'keeps the lines from both sides; delete this copy')
+                errors.append(f'{path}:{number}: this entry repeats {first[text]}; delete this copy')
             else:
-                first[text] = number
+                first[text] = f'{path}:{number}'
     return errors
 
 
@@ -548,7 +541,8 @@ QUOTATION = re.compile(r'^\t*(?:- )?>')
 
 def key_link_pages():
     """The prose pages of the docs graph whose keys link to their pages: every page and journal but the lessons."""
-    for page in sorted([*(DOCS / 'pages').glob('*.md'), *(DOCS / 'journals').glob('*.md')]):
+    for page in sorted([*(DOCS / 'pages').glob('*.md'), *(DOCS / 'journals').glob('*.md'),
+                        *journal_entries.ENTRIES.glob('*/*.md')]):
         title = page_title(page, page_properties(page.read_text(encoding='utf-8')))
         if not title.startswith(BOOK + '/') and title not in KEY_LINK_PLAIN_PAGES:
             yield page, title
@@ -1087,7 +1081,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_introduction(), *check_page_names_linked(),
           *check_rejected_phrases(), *check_rewritten_sentences(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_key_links(),
-          *check_audit_rows(), *check_journal_repeats(),
+          *check_audit_rows(), *journal_entries.check_entries(), *check_journal_repeats(),
           *check_help_file()]
 if errors:
     raise SystemExit('\n'.join(errors))
