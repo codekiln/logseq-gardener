@@ -5,7 +5,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Follow a Link and Come Back
 	- ## Introduction
 		- In a knowledge garden you read by following links from one page to the next, so you need a sure way back to where you started.
-		- You'll leave this page by its links, the way you'd click through a [[lsg/Graph]] in Logseq, and come back to the line you left each time.
+		- You'll leave this page by its links, the way you'd click through a [[lsg/Graph]] in Logseq ([Logseq's documentation on page and block references](https://docs.logseq.com/#/page/page%20and%20block%20references)), and come back to the line you left each time.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals

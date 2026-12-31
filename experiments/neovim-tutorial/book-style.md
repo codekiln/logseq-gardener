@@ -321,6 +321,12 @@ After:
 
 > `K` comes from Vim, where it looks up the word under the cursor ([`:help K`](https://vimhelp.org/various.txt.html#K)); Neovim maps it to the language server's hover ([`K-lsp-default`](https://neovim.io/doc/user/lsp.html#K-lsp-default)), which in a garden shows the page a link names.
 
+Logseq is an editor too. When a sentence says how Logseq behaves, link [Logseq's documentation](https://docs.logseq.com/), which describes the 0.10.x app: open the page and check that it covers the claim, because some of its pages are empty stubs, such as Tags and Namespaces. When the documentation doesn't cover the claim, link Logseq's code at the `0.10.15` tag instead, as [Logseq parity](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/logseq-parity.md) does for requirements, with link text such as "Logseq 0.10.15's code for renaming a page". Never link Logseq's code on `master`, where a line number points at different code after each commit.
+
+In each lesson, link Logseq's documentation for the lesson's practice, such as tasks or flashcards, in the Introduction, where the lesson first names the practice. A reader who knows Logseq Desktop can then compare, and a reader new to Logseq can see the practice in the app. Write the link text as "Logseq's documentation on tasks", so the reader knows where the link goes before following it.
+
+`mise run docs:check` fails when a lesson's Introduction links neither Logseq's documentation nor Logseq's code at `0.10.15`, and when a lesson links Logseq's code at any other version.
+
 ### Quote the exact text the cursor goes on
 
 Name the target of a step by quoting the text the cursor goes on, and say where it is on the page. "The same link", "that page" and "the nested block" make the reader search for what you meant.

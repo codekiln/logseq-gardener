@@ -5,7 +5,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Capture and Nest a Thought
 	- ## Introduction
 		- A knowledge garden starts with a thought written down the moment you have it.
-		- You'll write in today's [[lsg/Journal]] in your graph: a thought as a [[lsg/Block]], a second thought nested under it, and a long thought kept in one block. Then you'll save the journal as a Markdown file, and write one more thought in the Journals view, where today's journal sits above the days before it.
+		- You'll write in today's [[lsg/Journal]] in your graph ([Logseq's documentation on the Journals page](https://docs.logseq.com/#/page/getting%20started%20with%20the%20journals%20page)): a thought as a [[lsg/Block]], a second thought nested under it ([Logseq's documentation on indentation](https://docs.logseq.com/#/page/what%20is%20indentation%20and%20why%20does%20it%20matter%3F)), and a long thought kept in one block. Then you'll save the journal as a Markdown file, and write one more thought in the Journals view, where today's journal sits above the days before it.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]] is done, and it ended with a page of your [[lsg/Graph]] on the left and this lesson on the right.
 		- Practice in a copy of this documentation graph
