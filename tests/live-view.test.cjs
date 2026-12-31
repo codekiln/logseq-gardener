@@ -52,7 +52,7 @@ test('subscribes to updates for its page and the render it was drawn from', () =
   const { streams, listeners, window } = page({ token: 't', route: 'Fruit/', serial: 7, version: 1, source: 'pages/Fruit.md', wait: null });
   assert.equal(streams.length, 1);
   assert.equal(streams[0].url, '/_lsg/live/events?route=Fruit%2F&serial=7');
-  assert.equal(window.logseqGardenerLive, true);
+  assert.equal(window.logseqGardenerLive.route, 'Fruit/', 'the live module reads the settings here');
   assert.ok(listeners.has('click'), 'a click on a block edits it');
 });
 
