@@ -185,18 +185,17 @@ def main():
                 # the editor opens at the end of the last pasted block. A pasted line sends
                 # nothing.
                 def paste(text):
-                    page.evaluate('''(text) => {
+                    # Whether the browser keeps its own paste, which sends nothing.
+                    return page.evaluate('''(text) => {
                       const data = new DataTransfer();
                       data.setData('text/plain', text);
-                      document.activeElement.dispatchEvent(new ClipboardEvent('paste',
+                      return document.activeElement.dispatchEvent(new ClipboardEvent('paste',
                         { clipboardData: data, bubbles: true, cancelable: true }));
                     }''', text)
                 edits = neovim.edits
                 open_editor(page, 10, 0)
-                paste('plain')
-                page.wait_for_timeout(300)
-                assert neovim.edits == edits, neovim.edits
-                paste('- p\n  - q')
+                assert paste('plain'), 'a pasted line keeps the browser paste'
+                assert not paste('- p\n  - q'), 'a pasted outline is sent'
                 where = wait_editor(page, 13)
                 assert where['value'] == 'q' and where['start'] == 1, where
                 assert neovim.text.endswith('-0000000000bb\n- p\n\t- q\n'), neovim.text
