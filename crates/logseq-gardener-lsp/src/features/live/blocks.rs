@@ -1076,13 +1076,23 @@ pub(crate) fn paste(
     Some((rejoin(&lines, trailing), last + 1))
 }
 
-/// The page `text` without the block whose bullet is on `line`, counted from 1, and its
-/// children, as Logseq's `removeBlock` removes them. `None` when that line starts no block.
-pub(crate) fn remove(text: &str, line: usize) -> Option<String> {
-    let (mut lines, trailing) = split_lines(text);
-    let (at, _, end) = subtree(&lines, line)?;
-    lines.drain(at..end);
-    Some(rejoin(&lines, trailing))
+/// The page `text` without each block whose bullet is on one of `starts`, counted from 1, and
+/// their children, as Logseq's `removeBlock` removes one block and `delete-selection` removes
+/// the selected blocks. A block inside
+/// another named block goes with it. `None` when a line starts no block.
+pub(crate) fn remove_all(text: &str, starts: &[usize]) -> Option<String> {
+    let (lines, trailing) = split_lines(text);
+    let mut gone = vec![false; lines.len()];
+    for &line in starts {
+        let (at, _, end) = subtree(&lines, line)?;
+        gone[at..end].fill(true);
+    }
+    let kept: Vec<String> = lines
+        .into_iter()
+        .zip(gone)
+        .filter_map(|(line, gone)| (!gone).then_some(line))
+        .collect();
+    Some(rejoin(&kept, trailing))
 }
 
 /// The text that confirms an edit which writes `written` at `line`, counted from 0, of
@@ -1809,22 +1819,42 @@ mod tests {
     }
 
     #[test]
+    fn a_selection_removes_each_block_with_its_children() {
+        let text = "- a\n- b\n\t- b1\n- c\n- d\n";
+        assert_eq!(remove_all(text, &[2, 4]), Some("- a\n- d\n".to_owned()));
+        // A selected child goes with its selected parent.
+        assert_eq!(
+            remove_all(text, &[2, 3]),
+            Some("- a\n- c\n- d\n".to_owned())
+        );
+        // Blocks apart from each other are removed in one change.
+        assert_eq!(
+            remove_all(text, &[1, 5]),
+            Some("- b\n\t- b1\n- c\n".to_owned())
+        );
+        assert_eq!(remove_all(text, &[2, 9]), None);
+    }
+
+    #[test]
     fn a_plugin_removes_a_block_with_its_children() {
         let text = "- a\n\t- a1\n\t\t- a11\n\t- a2\n- b\n";
-        assert_eq!(remove(text, 2), Some("- a\n\t- a2\n- b\n".to_owned()));
-        assert_eq!(remove(text, 1), Some("- b\n".to_owned()));
         assert_eq!(
-            remove(text, 5),
+            remove_all(text, &[2]),
+            Some("- a\n\t- a2\n- b\n".to_owned())
+        );
+        assert_eq!(remove_all(text, &[1]), Some("- b\n".to_owned()));
+        assert_eq!(
+            remove_all(text, &[5]),
             Some("- a\n\t- a1\n\t\t- a11\n\t- a2\n".to_owned())
         );
-        assert_eq!(remove("- only\n", 1), Some(String::new()));
-        assert_eq!(remove(text, 9), None);
+        assert_eq!(remove_all("- only\n", &[1]), Some(String::new()));
+        assert_eq!(remove_all(text, &[9]), None);
     }
 
     #[test]
     fn a_removal_is_confirmed_by_the_line_next_to_it() {
         let text = "- a\n\t- a1\n- b\n";
-        let new = remove(text, 2).unwrap();
+        let new = remove_all(text, &[2]).unwrap();
         let change = super::change(text, &new);
         assert_eq!(change.text, "");
         let (line, written, end) = confirmation(&new, change.line, &change.text);
@@ -1835,7 +1865,7 @@ mod tests {
             "a dropped removal is stale"
         );
 
-        let new = remove(text, 3).unwrap();
+        let new = remove_all(text, &[3]).unwrap();
         let change = super::change(text, &new);
         let (line, written, end) = confirmation(&new, change.line, &change.text);
         assert_eq!((line, written.as_str(), end), (1, "\t- a1\n", true));
@@ -1854,7 +1884,7 @@ mod tests {
         // On a page without a final newline, the removal leaves a shorter last line, which
         // the old page starts with too.
         let text = "- a\n- b";
-        let new = remove(text, 2).unwrap();
+        let new = remove_all(text, &[2]).unwrap();
         let change = super::change(text, &new);
         let (line, written, end) = confirmation(&new, change.line, &change.text);
         assert!(holds(&new, line, &written, end));
