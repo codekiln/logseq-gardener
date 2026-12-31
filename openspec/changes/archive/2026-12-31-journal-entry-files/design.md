@@ -33,7 +33,7 @@ The issue offered three options:
 
 ### Where entry files live
 
-`logseq-gardener-docs/.journal-entries/` sits beside the journals it feeds, and its leading dot hides it from the graph: Logseq skips hidden folders, `lsg` skips names that start with a dot ([lsg/Ref/Garden-Loading](../../../logseq-gardener-docs/pages/lsg___Ref___Garden-Loading.md)), and `docs:check` already skips dotted paths when it looks for stray documents. Without the dot, every entry would load as a page of its own. The folder is named for the day in the journal file format, so the fold knows the journal without reading the entry, and the file is named for the branch, which is unique, so two pull requests never pick the same name.
+`logseq-gardener-docs/.journal-entries/` sits beside the journals it feeds, and its leading dot hides it from the graph: Logseq skips hidden folders, `lsg` skips names that start with a dot ([lsg/Ref/Garden-Loading](../../../../logseq-gardener-docs/pages/lsg___Ref___Garden-Loading.md)), and `docs:check` already skips dotted paths when it looks for stray documents. Without the dot, every entry would load as a page of its own. The folder is named for the day in the journal file format, so the fold knows the journal without reading the entry, and the file is named for the branch, which is unique, so two pull requests never pick the same name.
 
 ### Fold order follows the merges
 
