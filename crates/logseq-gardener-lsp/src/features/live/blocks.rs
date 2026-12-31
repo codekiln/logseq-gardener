@@ -517,7 +517,12 @@ pub(crate) fn join(text: &str, line: usize, content: &str, key: Join) -> Option<
                 None => {
                     // Logseq removes the page's first block only when it is blank, has no
                     // children and is not the page's only block.
-                    if !content.trim().is_empty() || children[k] || starts.len() < 2 {
+                    // Logseq's editor doesn't show `id::` and `collapsed::`, so a block that
+                    // holds only them is blank.
+                    let blank = content
+                        .split('\n')
+                        .all(|line| line.trim().is_empty() || hidden_property(line));
+                    if !blank || children[k] || starts.len() < 2 {
                         return Some(unchanged);
                     }
                     lines.drain(at..own_end[k]);
@@ -592,6 +597,15 @@ pub(crate) fn join(text: &str, line: usize, content: &str, key: Join) -> Option<
                 .any(|other| property_key(other) == property_key(line))
         });
         kept.extend(lower_properties);
+        // The lower block's properties replace the upper block's of the same name.
+        let mut first = true;
+        joined.retain(|line| {
+            std::mem::take(&mut first)
+                || !property(line)
+                || !lower_properties
+                    .iter()
+                    .any(|other| property_key(other) == property_key(line))
+        });
     }
     let join_line = joined.len() - 1;
     let before = joined[join_line].clone();
@@ -986,6 +1000,11 @@ mod tests {
             "a blank first block goes, and the editor closes"
         );
         assert_eq!(
+            joined("-\n  id:: 1111\n- b\n", 1, "\nid:: 1111", back),
+            ("- b\n".to_owned(), None, None),
+            "a first block that holds only its id is blank"
+        );
+        assert_eq!(
             joined("-\n", 1, "", back),
             ("-\n".to_owned(), Some(1), None),
             "the page's only block stays"
@@ -1032,6 +1051,17 @@ mod tests {
             joined("- a\n  more\n- b\n  id:: 2222\n", 3, "b\nid:: 2222", back),
             ("- a\n  id:: 2222\n  moreb\n".to_owned(), Some(1), Some(16)),
             "the caret follows the properties above the join"
+        );
+        assert_eq!(
+            joined(
+                "- a\n  foo:: 1\n- b\n  id:: 2222\n  foo:: 2\n",
+                3,
+                "b\nid:: 2222\nfoo:: 2",
+                back
+            )
+            .0,
+            "- ab\n  id:: 2222\n  foo:: 2\n",
+            "the referenced block's property wins"
         );
         assert_eq!(
             joined("- é\n- b\n", 2, "b", back).2,

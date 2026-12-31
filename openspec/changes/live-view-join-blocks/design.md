@@ -26,6 +26,8 @@ Logseq 0.10.15's editor, in [`editor.cljs`](https://github.com/logseq/logseq/blo
 - Logseq's other Backspace cases: a numbered list's own order, the `/` and `<` command menus, deleting a pair of brackets, and blocks in an embed or a zoomed-in block, which the live view doesn't show.
 - Removing selected blocks, which Logseq does with Backspace on a block selection. The live view has no block selection.
 - Logseq's logbook drawers, which `move-to-prev-block` strips. The live view shows them as text.
+- Joining the first block into the page's properties. In Logseq, `key:: value` lines at the top of a page are a block of their own, and Backspace on the first bullet joins into it; the live view draws them as the page's properties, so Backspace on the first bullet keeps its text.
+- `key:: value` lines inside a code fence. The join treats them as properties, as `with_collapsed` already does.
 
 ## Decisions
 
@@ -37,13 +39,17 @@ Alternative considered: always allow the join and let the children follow the jo
 
 ### Treat a block that writes `id::` as referenced
 
-Logseq decides which block's identity survives from the database: a referenced lower block gives the joined block its UUID. `lsg lsp` reads Markdown, where Logseq writes `id::` on a block once something references it. So when the lower block has an `id::`, the joined block takes that `id::` and the lower block's other property lines, and the upper block's `id::` is dropped; otherwise the upper block keeps its own. Looking up references in the index would be closer, but it could miss references from pages that aren't indexed yet, and a block with `id::` that nothing references is rare.
+Logseq decides which block's identity survives from the database: a referenced lower block gives the joined block its UUID. `lsg lsp` reads Markdown, where Logseq writes `id::` on a block when something references it, and leaves it there after the reference is gone. So `lsg` treats any `id::` as a reference: when the lower block has one, the joined block takes that `id::` and the lower block's other property lines, which replace the upper block's of the same name, and the upper block's `id::` is dropped; otherwise the upper block keeps its own. Looking up references in the index would be closer, but it could miss references from pages that aren't indexed yet.
 
 The upper block's references break when both blocks have an `id::`. The issue accepts this: it is what Logseq does.
 
 ### Keep the properties the way each key does
 
 Backspace drops the lower block's property lines when the lower block has no `id::`, and Delete keeps them as text, because Logseq's `move-to-prev-block` strips properties and `delete-concat` doesn't. Both keys put the joined block's property lines right after its first line, where Logseq writes them.
+
+### Delete at the end means the end Logseq shows
+
+The live view's editor shows a block's `id::` and `collapsed::` lines, which Logseq's editor hides. So Delete joins with the cursor at the end of the text, or at the end of the text before those lines when they end it, where Logseq's cursor would be. Backspace and Delete with Ctrl, Alt, Meta or Shift held stay the text box's own, as Logseq binds only the plain keys.
 
 ### One function for the join, beside `plan`
 

@@ -405,9 +405,13 @@
       if (event.isComposing) return;
       if (event.key === 'Escape') { event.preventDefault(); send(); }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
-      // Backspace at the start and Delete at the end join blocks, as in Logseq.
-      else if ((event.key === 'Backspace' || event.key === 'Delete') && editor.selectionStart === editor.selectionEnd
-        && editor.selectionStart === (event.key === 'Backspace' ? 0 : editor.value.length)) {
+      // Backspace at the start and Delete at the end join blocks, as in Logseq. The end is
+      // also before the `id::` and `collapsed::` lines Logseq's editor doesn't show.
+      else if ((event.key === 'Backspace' || event.key === 'Delete') && !event.ctrlKey && !event.altKey
+        && !event.metaKey && !event.shiftKey && editor.selectionStart === editor.selectionEnd
+        && (event.key === 'Backspace' ? editor.selectionStart === 0
+          : [editor.value.length, editor.value.replace(/(\n(id|collapsed)::[^\n]*)+\n*$/, '').length]
+            .includes(editor.selectionStart))) {
         event.preventDefault();
         send(event.key === 'Backspace' ? 'backspace' : 'delete');
       }
