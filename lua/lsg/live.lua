@@ -54,12 +54,13 @@ function M.cursor(bufnr)
   if next(M.opened) == nil or bufnr ~= vim.api.nvim_get_current_buf() then
     return
   end
-  local line = block_start(bufnr, vim.api.nvim_win_get_cursor(0)[1])
-  if sent[bufnr] == line then
-    return
-  end
+  -- The client first, so a buffer with no `lsg lsp`, such as a large log file, reads no lines.
   local client = following_client(bufnr, "lsg.liveCursor")
   if not client then
+    return
+  end
+  local line = block_start(bufnr, vim.api.nvim_win_get_cursor(0)[1])
+  if sent[bufnr] == line then
     return
   end
   sent[bufnr] = line
@@ -94,6 +95,16 @@ function M.set_follow(on)
   require("lsg").config.live_follow = on
   if on then
     M.follow()
+    return
+  end
+  -- The view forgets the cursor lines it remembered, so a page the browser opens while
+  -- following is off is not marked or scrolled.
+  local server = require("lsg.server")
+  for id in pairs(M.opened) do
+    local client = vim.lsp.get_client_by_id(id)
+    if client and server.offers(client, "lsg.liveCursor") then
+      client:request("workspace/executeCommand", { command = "lsg.liveCursor", arguments = {} }, function() end)
+    end
   end
 end
 

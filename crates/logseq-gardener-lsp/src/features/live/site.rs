@@ -39,6 +39,8 @@ pub(crate) enum ToSite {
     Follow(PathBuf),
     /// Neovim's cursor is in the block of this file that starts at this line, counted from 1.
     Cursor(PathBuf, u64),
+    /// Following was turned off, or another editor leads: forget every cursor line.
+    ForgetCursors,
     /// A browser that shows the page at `route`, drawn as render `serial`, waits for updates.
     Subscribe {
         route: String,
@@ -75,7 +77,8 @@ struct State {
     subscribers: Vec<(String, Sender<String>)>,
     shown: HashMap<String, Shown>,
     serial: u64,
-    /// The line of the block under Neovim's cursor, by the source path of its page.
+    /// The line of the block under Neovim's cursor, by the source path of its page, until
+    /// following is turned off or another editor leads.
     cursors: HashMap<PathBuf, u64>,
 }
 
@@ -190,6 +193,7 @@ impl State {
             ToSite::Cursor(path, line) => {
                 self.cursors.insert(path, line);
             }
+            ToSite::ForgetCursors => self.cursors.clear(),
             ToSite::Get(_, reply) => {
                 let _ = reply.send(None);
             }
@@ -270,6 +274,10 @@ impl State {
                     ToSite::Cursor(path, line) => {
                         self.cursors.insert(path.clone(), line);
                         cursors.insert(path);
+                    }
+                    ToSite::ForgetCursors => {
+                        self.cursors.clear();
+                        cursors.clear();
                     }
                     ToSite::Open(source, reply) => {
                         let answer = match site.route(&source) {

@@ -26,7 +26,7 @@ Logseq 0.10.15 scrolls to a block and adds `block-highlight` to it, removing the
 
 ### Neovim sends the block's first line, and only when it changes
 
-On `CursorMoved` and `CursorMovedI`, the plugin finds the block's first line by looking up from the cursor for a line that starts a block (`- ` or a lone `-` after any indent), and sends `lsg.liveCursor` only when that line differs from the last one sent for the buffer. The look-up reads only the lines of the current block, and the plugin returns at once while this Neovim has not opened the view, so a person who never presses `\V` pays one table lookup per cursor move. A `- ` line inside a code fence can make the plugin send a line that starts no block; the browser maps it to the block around it, so the only cost is an extra message. Entering a buffer forgets the last line sent, so the browser hears the cursor after following a page.
+On `CursorMoved` and `CursorMovedI`, the plugin finds the block's first line by looking up from the cursor for a line that starts a block (`- ` or a lone `-` after any indent), and sends `lsg.liveCursor` only when that line differs from the last one sent for the buffer. The plugin returns at once while this Neovim has not opened the view, so a person who never presses `\V` pays one table lookup per cursor move. After `\V`, it looks for the block only in a buffer that `lsg lsp` serves, so a large log file or a terminal reads no lines, and in a page the look-up reads only the lines of the current block. A `- ` line inside a code fence can make the plugin send a line that starts no block; the browser maps it to the block around it, so the only cost is an extra message. Entering a buffer forgets the last line sent, so the browser hears the cursor after following a page.
 
 Alternative considered: send every cursor line and let the server drop repeats. Rejected: the issue asks for no message per cursor move, and the plugin has the lines at hand.
 
@@ -38,11 +38,11 @@ The browser marks the last block of the page's own outline whose `data-lsg-line`
 
 ### The site thread remembers the line for each page
 
-The site thread keeps the last line it heard for each route and sends it to a browser when that browser subscribes, after the browser's page is up to date. A browser that follows Neovim to a page loads it with a new event stream; without the remembered line it would wait for the next cursor move. Cursor lines in a batch of events go out after that batch's redraws, so a line for a new block reaches the browser after the block does.
+The site thread keeps the last line it heard for each page's file and sends it to a browser when that browser subscribes, after the browser's page is up to date. A browser that follows Neovim to a page loads it with a new event stream; without the remembered line it would wait for the next cursor move. Cursor lines in a batch of events go out after that batch's redraws, so a line for a new block reaches the browser after the block does. The thread forgets every line when following is turned off, which the plugin says with `lsg.liveCursor` and no arguments, and when another Neovim presses `\V`, so a page the browser opens then is not marked from an old line.
 
 ### Mark the block with `block-highlight` for as long as the cursor stays
 
-The browser puts Logseq's class `block-highlight` on the block's `<li>` and leaves it there until the cursor moves to another block, as Logseq's editor box stays on the block being edited. Using Logseq's class name lets a garden's `custom.css` restyle it as it would in Logseq. The color is `var(--ls-block-highlight-color, var(--lsg-panel))`, the theme's panel gray, close to the gray Logseq uses. The block's child list gets the page's background, so the mark covers the block's own lines and not its children. Logseq's four-second highlight marks a jump to a block, not the block being edited, so it does not fit a mark that tracks the cursor.
+The browser puts Logseq's class `block-highlight` on the block's `<li>` and leaves it there until the cursor moves to another block, as Logseq's editor box stays on the block being edited. Using Logseq's class name lets a garden's `custom.css` restyle it as it would in Logseq. The color is `var(--ls-block-highlight-color, var(--lsg-panel))`: Logseq's own variable when a garden sets it, else the theme's panel color, as Logseq falls back to a gray of its theme ([`common.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/common.css#L349-L354)). The block's child list gets the page's background, so the mark covers the block's own lines and not its children. Logseq's four-second highlight marks a jump to a block, not the block being edited, so it does not fit a mark that tracks the cursor.
 
 ### Open the collapsed blocks around the cursor's block
 
@@ -50,7 +50,7 @@ In Logseq the block being edited always shows, because a person can't edit insid
 
 ### Scroll only when the block is off screen
 
-The browser scrolls when the top of the block's own text is above or below the window, and then puts it in the middle of the window. A block already on screen does not move, so moving the cursor among visible blocks keeps the page still. A page that just opened hears the cursor while it loads, so the browser scrolls once the load ends.
+The browser scrolls when the top of the block is above or below the window, and then puts the block's first line in the middle of the window. A block already on screen does not move, so moving the cursor among visible blocks keeps the page still. A redraw that rebuilds the marked block marks it again without scrolling, so a person who scrolled away to read while typing in Neovim keeps their place. While the person edits a block in the browser, cursor updates change nothing there. A page that just opened hears the cursor while it loads, so the browser scrolls once the load ends.
 
 ### One switch
 
@@ -64,7 +64,7 @@ The cursor mark decides no page that `lsg` knows: it marks a block on a page the
 
 - [The browser and Neovim can disagree on line numbers for a moment while the person types, because the view redraws after Neovim's change.] → The browser marks the remembered line again after each redraw.
 - [A tall block that holds the cursor near its end shows its top line in the middle of the window, and its end can be below the window.] → The block's first line is the name the view and plugins already use; following the exact line can come later if a person asks.
-- [A person who reads another part of the page in the browser while moving in Neovim loses their place.] → `<leader>uV` turns following off; a block already on screen never scrolls.
+- [A person who reads another part of the page in the browser loses their place when they move Neovim's cursor to another block.] → `<leader>uV` turns following off; typing inside one block never scrolls the browser.
 
 ## Migration Plan
 

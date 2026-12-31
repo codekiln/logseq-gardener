@@ -1,7 +1,7 @@
 ## 1. Language server
 
 - [x] 1.1 Add `lsg.liveCursor`: list it in the server's commands, check the leader as `lsg.liveFollow` does, and send the site thread `Cursor`
-- [x] 1.2 In the site thread, remember the last line for each route, send `{ "cursor": line }` to that route's streams after the batch's redraws, and send it to each new subscriber
+- [x] 1.2 In the site thread, remember the last line for each page's file, forget them all when following goes off or another editor leads, send `{ "cursor": line }` to that route's streams after the batch's redraws, and send it to each new subscriber
 - [x] 1.3 In `live.js` and `live.css`, mark the block that holds the line with `block-highlight`, open the collapsed blocks around it, scroll it into view when off screen, and mark again after each update that changes blocks
 - [x] 1.4 Tests in `tests/lsp_live_view.rs` and `tests/live-view.test.cjs` for the spec's scenarios
 

@@ -1,6 +1,7 @@
 -- After `:Lsg live`, moving the cursor to another block sends `lsg.liveCursor` with the page's URI
 -- and the block's first line; a move inside one block sends nothing, and `<leader>uV` turns it off
--- and on, sending the cursor's block when it comes back on. On a copy of the LSP fixture garden's
+-- and on, telling the view to forget the cursor when it goes off and sending the cursor's block
+-- when it comes back on. On a copy of the LSP fixture garden's
 -- pages/Recipes.md. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -23,7 +24,9 @@ local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf })[1]
 local sent = {}
 local request = client.request
 client.request = function(self, method, params, ...)
-  if method == "workspace/executeCommand" and params.command == "lsg.liveCursor" then
+  if method == "workspace/executeCommand" and params.command == "lsg.liveCursor" and #params.arguments == 0 then
+    sent[#sent + 1] = "forget"
+  elseif method == "workspace/executeCommand" and params.command == "lsg.liveCursor" then
     if not vim.endswith(params.arguments[1], "/pages/Recipes.md") then
       fail("lsg.liveCursor named " .. params.arguments[1])
     end
@@ -73,8 +76,8 @@ say("moving to another block sends lsg.liveCursor with the block's first line, a
 local toggle = require("lsg.toggle").toggles.lsg_live_follow
 toggle.set(false)
 move(1)
-expect({ 1, 3, 4 }, "with following off, a move sent a line")
+expect({ 1, 3, 4, "forget" }, "turning following off did not tell the view to forget, or a move sent a line")
 toggle.set(true)
-expect({ 1, 3, 4, 1 }, "turning following on did not send the cursor's block")
+expect({ 1, 3, 4, "forget", 1 }, "turning following on did not send the cursor's block")
 say("<leader>uV turns cursor following off, and back on with the cursor's block")
 vim.cmd("qall!")

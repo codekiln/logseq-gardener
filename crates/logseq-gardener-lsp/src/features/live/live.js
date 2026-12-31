@@ -132,12 +132,15 @@
     return changes;
   });
 
-  // Mark the block under Neovim's cursor with Logseq's `block-highlight`, and scroll it into
-  // view when its first line is off screen. The block is the one of the page's own outline that
-  // starts last at or before the cursor's line: blocks come in source order, so it is the
-  // deepest block that holds the line.
+  // Mark the block under Neovim's cursor with Logseq's `block-highlight`, open the collapsed
+  // blocks around it, and scroll its first line to the middle of the window when it is off
+  // screen. The block is the one of the page's own outline that starts last at or before the
+  // cursor's line: blocks come in source order, so it is the deepest block that holds the line.
+  // A redraw that only rebuilds the same block marks it again without scrolling, so a person
+  // who scrolled away to read stays where they are.
+  let revealed = null;
   const markCursor = () => {
-    if (state.cursor == null) return;
+    if (state.cursor == null || document.querySelector('.lsg-live-editor')) return;
     let found = null;
     for (const item of outline()?.querySelectorAll('li[data-lsg-line]') ?? []) {
       if (Number(item.dataset.lsgLine) <= state.cursor) found = item;
@@ -147,6 +150,8 @@
     }
     if (!found || found.classList.contains('block-highlight')) return;
     found.classList.add('block-highlight');
+    if (found.dataset.lsgLine === revealed) return;
+    revealed = found.dataset.lsgLine;
     // Open the collapsed blocks around it, as the block Logseq edits always shows. Only the
     // browser changes; the page's `collapsed::` properties stay as they are.
     for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
@@ -159,9 +164,7 @@
       if (!found.isConnected) return;
       const top = found.getBoundingClientRect().top;
       const height = window.innerHeight;
-      if (top < 0 || top > height - 32) {
-        found.scrollIntoView({ block: found.offsetHeight < height ? 'center' : 'start' });
-      }
+      if (top < 0 || top > height - 32) window.scrollBy(0, top - height / 2);
     };
     // A page that just opened hears the cursor while it loads, and the browser puts the scroll
     // back at the top when the load ends, so scroll after it.
@@ -175,7 +178,8 @@
       if (!document.querySelector('.lsg-live-editor')) location.assign(update.follow);
       return;
     }
-    // Neovim's cursor moved to another block of this page.
+    // Neovim's cursor moved to another block of this page. A block being edited here keeps the
+    // page still.
     if (update.cursor != null) {
       state.cursor = update.cursor;
       markCursor();

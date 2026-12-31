@@ -340,10 +340,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 
                                  *lsg-<Space>uV* *lsg-keys.toggle_live_follow*
 <Space>uV
-	Turns off the live view's following of Neovim, so the browser stays on
-	its page and its place while you switch pages and move the cursor in
-	Neovim, or turns it back on and brings the browser to the page and the
-	block you are on.
+	Turns off the live view's following of Neovim, so the browser keeps
+	its page and scroll position while you switch pages and move the
+	cursor in Neovim, or turns it back on and brings the browser to the
+	page and the block you are on.
 	Remember it: V as in `\V`, the key that opens the live View. It sits
 	in LazyVim's `<Space>u` group of switches.
 	Name in |lsg-option-keys|: `toggle_live_follow`.

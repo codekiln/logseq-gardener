@@ -41,7 +41,8 @@ pub(crate) const LIVE_VIEW: &str = "lsg.liveView";
 /// Neovim entered the buffer whose URI is the argument: the browser follows it to that page.
 pub(crate) const LIVE_FOLLOW: &str = "lsg.liveFollow";
 /// Neovim's cursor moved to the block that starts at the line, counted from 1, of the document
-/// whose URI is the first argument: the browser marks that block and keeps it in view.
+/// whose URI is the first argument: the browser marks that block and keeps it in view. With no
+/// arguments, the view forgets the lines it remembered, as when following is turned off.
 pub(crate) const LIVE_CURSOR: &str = "lsg.liveCursor";
 
 /// The browser's script and styles, written into each page the view serves.
@@ -135,7 +136,11 @@ pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Op
         });
     }
     let live = server.shared.live.as_mut().expect("the view runs");
-    // The person looks at the browser from the Neovim that opened it last.
+    // The person looks at the browser from the Neovim that opened it last. A new leader's
+    // cursor replaces the lines the last one left.
+    if live.leader != server.session.id {
+        let _ = live.site.send(ToSite::ForgetCursors);
+    }
     live.leader = server.session.id;
     let file = uri_to_path(uri).unwrap_or_default();
     let encoded: String = file
@@ -174,6 +179,14 @@ pub(crate) fn live_follow(server: &mut Server, arguments: Vec<Value>) -> Answer<
 /// `lsg.liveCursor`: when the view runs and this session leads it, tell each browser on the
 /// document's page which line the cursor's block starts at. Anything else changes nothing.
 pub(crate) fn live_cursor(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    if arguments.is_empty() {
+        if let Some(live) = &server.shared.live
+            && live.leader == server.session.id
+        {
+            let _ = live.site.send(ToSite::ForgetCursors);
+        }
+        return Ok(None);
+    }
     let (Some(Value::String(uri)), Some(line)) =
         (arguments.first(), arguments.get(1).and_then(Value::as_u64))
     else {

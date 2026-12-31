@@ -85,6 +85,8 @@ test('keeps the page while a block is being edited', () => {
 // Blocks that start at these lines, each at a place on screen, in an outline under <main>.
 function blocks(document, window, lines, tops) {
   window.innerHeight = 800;
+  window.scrolled = [];
+  window.scrollBy = (x, y) => window.scrolled.push(y);
   const items = lines.map((line, index) => {
     const classes = new Set();
     return {
@@ -94,11 +96,8 @@ function blocks(document, window, lines, tops) {
         remove: name => classes.delete(name),
         contains: name => classes.has(name),
       },
-      offsetHeight: 24,
       getBoundingClientRect: () => ({ top: tops[index] }),
-      scrolled: [],
       isConnected: true,
-      scrollIntoView(options) { this.scrolled.push(options); },
     };
   });
   const outline = {
@@ -121,14 +120,35 @@ test('marks the block that holds the cursor line, and only that block', () => {
   assert.deepEqual(marked(items), [false, true, false]);
   streams[0].onmessage({ data: JSON.stringify({ cursor: 5 }) });
   assert.deepEqual(marked(items), [false, false, true]);
-  assert.deepEqual(items.map(item => item.scrolled.length), [0, 0, 0], 'a block on screen does not scroll');
+  assert.deepEqual(window.scrolled, [], 'a block on screen does not scroll');
 });
 
-test('scrolls a block off screen to the middle of the window', () => {
+test("scrolls a block off screen so its first line is in the middle of the window", () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(window.scrolled, [1600]);
+});
+
+test('a redraw of the same block marks it again without scrolling', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  // The person scrolled away to read; a keystroke redraws the cursor's block off screen.
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.deepEqual(window.scrolled, []);
+});
+
+test('leaves the page still while a block is being edited in the browser', () => {
   const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
   const items = blocks(document, window, [1, 40], [0, 2000]);
+  const querySelector = document.querySelector;
+  document.querySelector = selector => selector === '.lsg-live-editor' ? {} : querySelector(selector);
   streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
-  assert.deepEqual(JSON.parse(JSON.stringify(items[1].scrolled)), [{ block: 'center' }]);
+  assert.deepEqual(marked(items), [false, false]);
+  assert.deepEqual(window.scrolled, []);
 });
 
 test('marks the cursor line again after a redraw', () => {
@@ -151,9 +171,9 @@ test('scrolls after the page loads when the cursor arrives during the load', () 
   document.readyState = 'interactive';
   streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
   assert.deepEqual(marked(items), [false, true]);
-  assert.equal(items[1].scrolled.length, 0);
+  assert.deepEqual(window.scrolled, []);
   loads.forEach(([name, callback]) => name === 'load' && callback());
-  assert.equal(items[1].scrolled.length, 1);
+  assert.deepEqual(window.scrolled, [1600]);
 });
 
 test('opens the collapsed blocks around the marked block', () => {
