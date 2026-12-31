@@ -19,7 +19,8 @@ end, 50) then
 end
 local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf })[1]
 
--- Every page sent to follow, by the end of its URI.
+-- Every page sent to follow. The plugin sends from the BufEnter and LspAttach autocommands, which
+-- run before `:edit` returns and while the client attaches, so a check right after needs no wait.
 local followed = {}
 local request = client.request
 client.request = function(self, method, params, ...)
@@ -38,7 +39,6 @@ vim.cmd("edit " .. vim.fn.fnameescape(fruit))
 vim.wait(20000, function()
   return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0
 end, 50)
-vim.wait(200)
 if #followed > 0 then
   fail("a Neovim that never opened the live view sent " .. last())
 end
@@ -66,7 +66,6 @@ say("entering a page sends lsg.liveFollow with its URI")
 
 local count = #followed
 vim.cmd("terminal")
-vim.wait(300)
 if #followed ~= count then
   fail("a terminal buffer sent " .. last())
 end
@@ -80,7 +79,6 @@ local toggle = require("lsg.toggle").toggles.lsg_live_follow
 toggle.set(false)
 count = #followed
 vim.cmd("edit " .. vim.fn.fnameescape(fruit))
-vim.wait(300)
 if #followed ~= count then
   fail("with following off, a switch sent " .. last())
 end
