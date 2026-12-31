@@ -9,13 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.281](https://github.com/codekiln/logseq-gardener/compare/v0.0.280...v0.0.281) - 2026-12-31
 
-### Added
-
-- *(live)* move a block up and down in the live view's block editor (#2190) (#2212)
-
-### Fixed
-
-- *(plugins)* start a build plugin its writer just closed (#2216) (#2222)
+- Added `Mod+Shift+Up` and `Mod+Shift+Down` (`Alt+Shift+Up` and `Alt+Shift+Down` off macOS) to move a block with its children in the live view's block editor (#2212)
+- Fixed a build plugin sometimes failing with `Text file busy` on Linux when its script was written just before `lsg build` started it (#2222)
 
 ## [0.0.280](https://github.com/codekiln/logseq-gardener/compare/v0.0.279...v0.0.280) - 2026-12-31
 
