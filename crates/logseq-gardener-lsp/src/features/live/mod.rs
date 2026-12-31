@@ -791,6 +791,10 @@ fn edit(
             (new, Some(line), None)
         } else if let EditAction::Remove = action {
             (blocks::remove(&text, line).ok_or("stale")?, None, None)
+        } else if let EditAction::Command { caret, label } = action {
+            let (new, focus, caret) =
+                complete::run(server, &uri, &text, line, content, *caret, label).ok_or("stale")?;
+            (new, Some(focus), Some(caret))
         } else if let Some(key) = join {
             let joined = blocks::join(&text, line, content, key).ok_or("stale")?;
             (joined.text, joined.line, joined.caret)
@@ -801,6 +805,7 @@ fn edit(
                 | EditAction::Delete
                 | EditAction::Insert(_)
                 | EditAction::Remove
+                | EditAction::Command { .. }
                 | EditAction::Cycle => blocks::Action::Text,
                 EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
                 EditAction::Indent => blocks::Action::Indent,

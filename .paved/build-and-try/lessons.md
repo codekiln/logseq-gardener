@@ -121,3 +121,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** Every Neovim on a garden shares one `lsg lsp --serve-garden <garden>`, and the server of the first try outlived its Neovim, so the second try's Neovim joined it instead of starting the new build.
 - **Paved way:** Before a new try on a garden copy, stop the server you started for it: `pgrep -af "serve-garden .*\.try/gardens"` lists it. Check the try's server runs the new build when the behavior you test looks unchanged.
 - **Link:** [Issue #2189 · Move Neovim's cursor to the block you click in the live view](https://github.com/codekiln/logseq-gardener/issues/2189)
+
+## 2026-12-31 A --lua try on macOS found no Chromium at the path the earlier lesson gave, and one `u` undid two browser edits
+
+- **Symptom:** A `mise run nvim:try --lua` script that waited for the client named `lsg` failed with "lsg lsp never attached". With the client found, Playwright still showed its "Looks like Playwright was just installed" box although `PLAYWRIGHT_BROWSERS_PATH` was `$HOME/.cache/ms-playwright`. Once the browser ran, two `Mod+Enter` presses each landed, and a single `undo` in the script took back both.
+- **Cause:** The plugin names its client `logseq_gardener`. On macOS, Playwright keeps its browsers in `~/Library/Caches/ms-playwright`; `~/.cache/ms-playwright` is the Linux path. Headless Neovim closes an undo block only between keys a person types, so edits a script waits for with `vim.wait` join one undo block.
+- **Paved way:** Find the client with `vim.lsp.get_clients({ bufnr = buf, name = "logseq_gardener" })`. Set `PLAYWRIGHT_BROWSERS_PATH` to `~/Library/Caches/ms-playwright` on macOS and `~/.cache/ms-playwright` on Linux. Check undo steps with a test that counts `workspace/applyEdit` requests, as `tests/lsp_live_view.rs` does, not with `undo` in a `--lua` try.
+- **Link:** [Issue #2268 · Cycle a task's marker with Mod+Enter in the live view's block editor, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2268)
