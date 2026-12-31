@@ -17,7 +17,9 @@ change while the other keeps its signal, change events name changed, added and r
 with signals that end with them, block names carry the id:: and the line, and host.edit lands,
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
 Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
-puts it and names it, and host.remove takes a block with its children. host.text reads a block's unsaved text in the form
+puts it and names it, and host.remove takes a block with its children. A command a plugin adds
+with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
+picking it saves the block without the typed text and runs the plugin with the block's name. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer. A third garden checks that a page first-party plugins serve,
@@ -469,6 +471,7 @@ def main():
             neovim.stop()
     check_garden_plugin(lsg, results)
     insert_and_remove(lsg, results)
+    slash_command(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
 
@@ -587,6 +590,115 @@ def insert_and_remove(lsg, results):
                 assert stale == [{'landed': False, 'reason': 'stale'}] * 2, stale
                 assert neovim.edits == asked
                 results['insert_remove_stale'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+# Stands in for sequence-header: adds `/` commands to the block editor's menu.
+SLASH = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
+  window.__host = host;
+  window.__calls = [];
+  host.registerSlashCommand('Insert weather', async ({ block }) => {
+    window.__calls.push(block);
+    const read = await host.text(block);
+    window.__edit = await host.edit({ block: read.block, content: read.content + 'sunny' });
+  });
+  host.registerSlashCommand('Broken command', () => { window.__calls.push('broken'); throw new Error('broken on purpose'); });
+  host.registerSlashCommand('Gone', () => {})();
+  host.registerSlashCommand('Steps', [['editor/insert', 'x']]);
+} };'''
+
+
+def menu_labels(page):
+    return page.evaluate("() => [...document.querySelectorAll('.lsg-live-menu .lsg-live-menu-label')].map((label) => label.textContent)")
+
+
+def slash_command(lsg, results):
+    """A plugin's `/` command joins the block editor's menu and runs with the saved block's name."""
+    text = '- first\n- second\n- third\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-slash-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors, warnings = [], []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('console', lambda message: message.type == 'warning' and warnings.append(message.text))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=SLASH, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+
+                def type_in(line, typed):
+                    page.locator(f'li[data-lsg-line="{line}"]').first.click(position={'x': 40, 'y': 10})
+                    page.wait_for_function(f'() => document.activeElement?.closest("li")?.dataset.lsgLine === "{line}"')
+                    page.keyboard.press('End')
+                    page.keyboard.type(typed)
+
+                # The command follows lsg's own, filtered by the typed text; a removed command and
+                # one given editor steps stay out.
+                type_in(2, ' /wea')
+                expect(page.locator('.lsg-live-menu')).to_contain_text('Insert weather')
+                assert 'Broken command' not in menu_labels(page), menu_labels(page)
+                page.keyboard.press('Backspace')
+                page.keyboard.press('Backspace')
+                page.keyboard.press('Backspace')
+                page.keyboard.type('go')
+                page.wait_for_timeout(300)
+                assert 'Gone' not in menu_labels(page), menu_labels(page)
+                page.keyboard.press('Backspace')
+                page.keyboard.press('Backspace')
+                page.keyboard.type('ste')
+                page.wait_for_timeout(300)
+                assert 'Steps' not in menu_labels(page), menu_labels(page)
+                results['slash_menu_filters'] = True
+
+                # Picking saves the block without the typed text, then the plugin edits it.
+                page.keyboard.press('Backspace')
+                page.keyboard.press('Backspace')
+                page.keyboard.press('Backspace')
+                page.keyboard.type('wea')
+                expect(page.locator('.lsg-live-menu')).to_contain_text('Insert weather')
+                page.locator('.lsg-live-menu li', has_text='Insert weather').dispatch_event('mousedown')
+                page.wait_for_function('() => window.__edit')
+                edit = page.evaluate('window.__edit')
+                assert edit['landed'], edit
+                assert neovim.text == '- first\n- second sunny\n- third\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                calls = page.evaluate('window.__calls')
+                assert calls == [{'uuid': None, 'line': 2, 'version': 2}], calls
+                results['slash_command_runs'] = True
+
+                # A callback that throws is logged under the plugin's id, and editing goes on.
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("second sunny")')
+                type_in(3, ' /broken')
+                page.locator('.lsg-live-menu li', has_text='Broken command').dispatch_event('mousedown')
+                page.wait_for_function('() => window.__calls.includes("broken")')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                assert any('sequence-header' in warning and 'broken on purpose' in warning for warning in warnings), warnings
+                type_in(3, '!')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("!")')
+                assert neovim.text.endswith('!\n'), neovim.text
+                results['slash_command_error_contained'] = True
                 assert not errors, errors
                 browser.close()
         finally:

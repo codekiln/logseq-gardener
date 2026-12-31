@@ -2214,6 +2214,86 @@ fn the_block_editor_runs_slash_and_block_commands_on_its_text() {
 }
 
 #[test]
+fn the_slash_menu_lists_matching_plugin_commands_after_its_own() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap();
+    let version = &settings["version"];
+    let plugins = json!(["Insert weather", "Add checklist", "Zzz plugin command"]);
+    let ask = |content: &str| {
+        let caret = content.encode_utf16().count();
+        let body = json!({"source": FRUIT, "line": 3, "version": version, "content": content,
+            "caret": caret, "plugins": plugins});
+        answer(&post(&host, "complete", Some(token), &body))
+    };
+
+    // The plugins' commands follow lsg's own, each with its index and the typed text's span.
+    let menu = ask("buy pears /t");
+    let items = menu["items"].as_array().unwrap();
+    let first = items
+        .iter()
+        .position(|item| item.get("plugin").is_some())
+        .expect("a plugin item");
+    assert!(first > 0, "{menu}");
+    assert!(
+        items[first..]
+            .iter()
+            .all(|item| item.get("plugin").is_some()),
+        "{menu}"
+    );
+    let weather = item(&menu, "Insert weather");
+    assert_eq!(weather["plugin"], 0, "{weather}");
+    assert_eq!(weather["from"], 10, "{weather}");
+    assert_eq!(weather["to"], 12, "{weather}");
+
+    // The typed text filters the plugin's commands.
+    let check = ask("/check");
+    assert!(
+        check["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["plugin"] == 1),
+        "{check}"
+    );
+    assert!(
+        !check["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["plugin"] == 0),
+        "{check}"
+    );
+
+    // A plugin's command can match alone.
+    let alone = ask("/zzz");
+    let items = alone["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{alone}");
+    assert_eq!(items[0]["plugin"], 2, "{alone}");
+
+    // No menu in a URL, and none of the plugin's commands after `<`.
+    assert!(
+        ask("https://example.com/zzz")["items"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let quote = ask("<zzz");
+    assert!(
+        !quote["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item.get("plugin").is_some()),
+        "{quote}"
+    );
+    client.shutdown();
+}
+
+#[test]
 fn a_command_that_changes_other_blocks_goes_to_the_buffer() {
     let garden = garden();
     garden.write(

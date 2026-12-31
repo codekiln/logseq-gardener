@@ -40,6 +40,8 @@ pub(crate) enum ToMain {
         version: i32,
         content: String,
         caret: usize,
+        /// The labels of the `/` commands the page's plugins registered.
+        plugins: Vec<String>,
         reply: Sender<Result<Value, String>>,
     },
     /// Replace the own text of that block with `content` and then change the outline as
@@ -589,6 +591,9 @@ struct CompleteBody {
     version: i32,
     content: String,
     caret: usize,
+    /// The labels of the `/` commands the page's plugins registered, in registration order.
+    #[serde(default)]
+    plugins: Vec<String>,
 }
 
 fn complete(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
@@ -611,6 +616,7 @@ fn complete(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::
         version: body.version,
         content: body.content,
         caret: body.caret,
+        plugins: body.plugins,
         reply,
     });
     match asked

@@ -391,9 +391,10 @@
 
   // The block editor's completion menu: the page names, tags, properties and blocks `lsg lsp`
   // offers at the caret, as Logseq's `[[`, `#`, `::` and `((` menus do, and its `/` and `<`
-  // commands. `where` names the block and the page version. A chosen item changes only the
-  // editor's text, except a command that changes other blocks, which `run` sends to the
-  // buffer. A chosen block without an id leaves a write, which goes with the editor's text
+  // commands, followed by the plugins' `/` commands. `where` names the block and the page
+  // version. A chosen item changes only the editor's text, except a command that changes
+  // other blocks, which `run` sends to the buffer, and a plugin's command, which `run` hands
+  // to the plugin. A chosen block without an id leaves a write, which goes with the editor's text
   // when it is saved.
   const completionMenu = (editor, where, run) => {
     let box = null, doc = null, items = [], selected = 0, asked = 0;
@@ -414,7 +415,7 @@
       const item = items[index];
       close();
       if (!item) return;
-      if (item.buffer) { run(item); return; }
+      if (item.buffer || item.plugin != null) { run(item); return; }
       if (item.content != null) {
         editor.value = item.content;
         const [first = item.content.length, ...rest] = item.stops ?? [];
@@ -498,7 +499,8 @@
       const before = value.slice(value.lastIndexOf('\n', at - 1) + 1, at);
       if (at !== end || !/\[\[|#|::|\(\(|\/|^</.test(before)) { close(); return; }
       const mine = ++asked;
-      const body = JSON.stringify({ ...where(), content: value, caret: at });
+      const plugins = window.logseqGardenerLiveHost?.commands() ?? [];
+      const body = JSON.stringify({ ...where(), content: value, caret: at, plugins });
       const answer = await ask('/_lsg/live/complete', { method: 'POST', body })
         .then(response => (response.ok ? response.json() : { items: [] }))
         .catch(() => ({ items: [] }));
@@ -641,9 +643,18 @@
       const at = Math.min(typeof caret === 'function' ? caret(editor.value) : caret, editor.value.length);
       editor.setSelectionRange(at, at);
     }
-    // A command that changes other blocks goes to the buffer with the caret and its label.
-    const menu = completionMenu(editor, () => ({ source: state.source, line, version }),
-      item => send('command', editor.value, undefined, null, { caret: editor.selectionStart, label: item.label }));
+    // A command that changes other blocks goes to the buffer with the caret and its label. A
+    // plugin's command removes the typed `/` text, as Logseq's `editor/clear-current-slash`
+    // does, saves the block as leaving it does, and then runs with the saved block's name.
+    const menu = completionMenu(editor, () => ({ source: state.source, line, version }), item => {
+      if (item.plugin == null) {
+        send('command', editor.value, undefined, null, { caret: editor.selectionStart, label: item.label });
+        return;
+      }
+      const content = editor.value.slice(0, item.from) + editor.value.slice(item.to);
+      send('text', content, undefined, null, {},
+        found => window.logseqGardenerLiveHost?.runCommand(item.plugin, item.label, found));
+    });
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       menu.close();
@@ -663,13 +674,15 @@
     // After an outline change, the editor opens on the block the answer names, once the page
     // shows it, at the answer's `caret` after a join or a command. With `then`, a block and a
     // caret, the editor opens on that block instead, found again at its position.
+    // With `after`, once the page shows the saved text, `after` receives the block's element.
     // Resolves to whether the text landed, or needed no edit.
-    const send = (action = 'text', content = editor.value, rest = undefined, then = null, more = {}) => {
+    const send = (action = 'text', content = editor.value, rest = undefined, then = null, more = {}, after = null) => {
       if (sent) return Promise.resolve(false);
       sent = true;
       if (action === 'text' && content === answer.text) {
         close();
         if (then) { visit(then.item); edit(then.item, then.caret); }
+        after?.(item);
         return Promise.resolve(true);
       }
       const thenPath = then && pathOf(then.item);
@@ -687,6 +700,10 @@
         if (result.result !== 'landed') { report(item, result.result); return false; }
         // The next editor names the page version that holds this edit.
         await drawn(result.version);
+        if (after) {
+          const saved = outline()?.querySelector(`li[data-lsg-line="${result.line ?? line}"]`);
+          if (saved) after(saved);
+        }
         if (then) {
           next = itemAt(main(), thenPath);
           caret = then.caret;
