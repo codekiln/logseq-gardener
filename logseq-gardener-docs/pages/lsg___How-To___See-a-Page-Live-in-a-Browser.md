@@ -26,7 +26,8 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.
 	- ## What the live view leaves out
-		- The same as the preview: site plugins, flashcards, offline reading and redirects from a page's old address.
+		- The same as the preview: flashcards, offline reading and redirects from a page's old address.
+		- A garden's own site plugins, from `--plugin` manifests. The plugins that ship with `lsg`, which `:lsg/plugins` turns on, run in the live view and follow your typing. [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140) tracks the rest.
 		- The browser does not follow Neovim's cursor or the buffer you switch to; press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) again on the page you want.
 		- In the browser you change a block's text. Adding, removing, moving and indenting blocks happens in Neovim.
 	- ## Safety

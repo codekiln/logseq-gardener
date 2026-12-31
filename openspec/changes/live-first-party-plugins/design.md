@@ -51,7 +51,7 @@ Alternative: send the metadata in every update. Most keystrokes leave it alone, 
 
 ## Risks / Trade-offs
 
-- [A first-party step added later reads other pages in a way the lookup doesn't cover] → The lookup is the only way the inputs give a step another page's outline, and a test runs each first-party step on one page and on all pages and compares the edited page's metadata.
+- [A first-party step added later reads other pages in a way the lookup doesn't cover] → The lookup is the only way the inputs give a step another page's outline, and `tests/one_page_render.rs` draws a page of each first-party plugin from new text and compares it, metadata and anchors included, with a fresh preparation of that text.
 - [Diagnostics a step finds on the edited text, such as a recording that isn't published] → The live render drops them; the save reports them, as it reports every other diagnostic.
 
 ## Migration Plan

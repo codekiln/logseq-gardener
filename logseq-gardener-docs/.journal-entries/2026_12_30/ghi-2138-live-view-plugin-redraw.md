@@ -1,0 +1,1 @@
+- Today the live web view started redrawing pages that `lsg`'s own plugins serve, such as a page with `maturity::` or a podcast episode, as you type and before you save, and each plugin gets the page's new metadata. See [Issue #2138 · Redraw pages that first-party plugins contribute to in the live view](https://github.com/codekiln/logseq-gardener/issues/2138).
