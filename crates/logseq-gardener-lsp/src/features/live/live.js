@@ -328,7 +328,8 @@
   // Whether the modifiers with an arrow key move the block, as Logseq 0.10.15 binds
   // `:editor/move-block-up` and `-down`: Mod+Shift on macOS, where Mod is Command, and
   // Alt+Shift elsewhere.
-  const mac = /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+  const mac = typeof navigator !== 'undefined'
+    && /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
   const moveKey = event => event.shiftKey && !event.ctrlKey
     && (mac ? event.metaKey && !event.altKey : event.altKey && !event.metaKey);
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
