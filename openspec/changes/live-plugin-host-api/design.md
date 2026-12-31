@@ -18,7 +18,7 @@ Logseq 0.10.15 answers the same needs in [`@logseq/libs`](https://github.com/log
 - Logseq adds a hook to the same API with an `@added` version instead of changing the API's version.
 - Logseq runs no plugins on its published site.
 
-The live view itself, [Issue #1905 · Serve a live web view from lsg lsp that stays in sync with Neovim](https://github.com/codekiln/logseq-gardener/issues/1905), is not built yet, and it depends on [Issue #1904 · Render one page from the index's current text without preparing the whole site](https://github.com/codekiln/logseq-gardener/issues/1904). Open [PR #1893 · turn on each first-party plugin's parts in every lsg layer](https://github.com/codekiln/logseq-gardener/pull/1893) is changing how first-party plugins are turned on in the language server and Neovim; this change touches none of its files.
+The live view, [Issue #1905 · Serve a live web view from lsg lsp that stays in sync with Neovim](https://github.com/codekiln/logseq-gardener/issues/1905), was built by [PR #1925 · serve a live web view of the page you are editing](https://github.com/codekiln/logseq-gardener/pull/1925). It numbers each page's versions across every editor that shares the server, marks each block of the page's own outline with `data-lsg-line`, sends the browser the deepest block that changed as a replace or a splice, and settles an edit from the browser on Neovim's next change. It loaded no plugins: a preview, which the view prepares the garden as, never added the plugin host to a page.
 
 ## Goals / Non-Goals
 
@@ -38,9 +38,17 @@ The live view itself, [Issue #1905 · Serve a live web view from lsg lsp that st
 
 ## Decisions
 
-### Build nothing until the live view exists
+### Build on the live view, and ship the published members with the live ones
 
-Every addition serves a page that changes while it is open, and only the live view has such pages. How the live view sends a change, whole pages or changed blocks, and how it marks blocks, will be settled by [Issue #1905](https://github.com/codekiln/logseq-gardener/issues/1905), and the API may need to change once that is known. The parts that would also run on the published site, `onPageChanged` and `block`, are worth adding there only so a plugin keeps one code path for both views; on their own they serve no plugin today, since no change arrives on a published site and no plugin keeps state per block. So the change is a plan, its tasks start after Issue #1905 serves the live view, and the published members ship with the live ones. Issue #1906 stays open for the implementation. This follows [My/Principle/Simplify/Minimize Surface Area](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Minimize%20Surface%20Area.md).
+Every addition serves a page that changes while it is open, and only the live view has such pages, so this change was built after [Issue #1905](https://github.com/codekiln/logseq-gardener/issues/1905). The parts that also run on the published site, `onPageChanged` and `block`, are worth adding there only so a plugin keeps one code path for both views, so they ship with the live ones. This follows [My/Principle/Simplify/Minimize Surface Area](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Minimize%20Surface%20Area.md).
+
+### Load the host and the turned-on plugins in the live view
+
+The live view's pages load the plugin host and the browser modules of the plugins that `:lsg/plugins` turns on, as a published site does. `SiteOptions::live_host` carries the URL of the live module; when it is set, a preview adds the page metadata and the host to each page, and the metadata names the module under `live`. The live view sets it; `lsg preview` and publishing leave it unset, so their pages do not change.
+
+### Leave navigation to the browser in the live view
+
+The live view's script subscribes to the changes of one page, so a page the host adopted in place would keep showing the old page's changes. In the live view the host does not take over links or history, and a link loads the next page normally. The pages carry the revision `live`, which nothing compares.
 
 ### Keep API version 1 and add members
 
@@ -64,11 +72,13 @@ Alternative considered: one signal per change event. Rejected, because a plugin 
 
 ### Keep version 1 plugins correct in the live view
 
-A plugin written for version 1 sets up its work in `onPageAdopted` and expects a fresh `<main>` each time it is called; work it added to a block, such as a button, would be added twice if the host called it again on a `<main>` patched in place. So in the live view, while any active plugin has no `onPageChanged` listener, the host replaces `<main>` with a new element on each change, as navigation does, and then calls again the `onPageAdopted` listeners of each plugin without an `onPageChanged` listener, with a new signal for that plugin and the previous one aborted. Plugins that do listen for changes receive every block as `changed` in that case. When every active plugin listens for changes, the host updates only the changed blocks.
+A plugin written for version 1 sets up its work in `onPageAdopted` and expects a fresh `<main>` each time it is called; work it added to a block, such as a button, would be added twice if the host called it again on a `<main>` patched in place. So in the live view, while any active plugin has an `onPageAdopted` listener and no `onPageChanged` listener, the host replaces `<main>` with a new element on each change, as navigation does, and then calls again the `onPageAdopted` listeners of each such plugin, with a new signal for that plugin and the previous one aborted. Plugins that do listen for changes receive every block as `changed` in that case. When no such plugin is active, the host updates only the changed blocks. A plugin with no listeners at all, such as one that only keeps a persistent region, does not force the slower path.
+
+The new `<main>` comes from a copy that the live view's script makes of `<main>` as the server drew it, before any page script or plugin changes it, and keeps up to date with every change. The script runs right after `</main>` so it can make that copy, and keeps it only on a page that loads plugins.
 
 Each plugin gets its own `onPageAdopted` signal in the live view, so calling one plugin again aborts none of another's work. The signal of a plugin with an `onPageChanged` listener stays unaborted across changes until the reader leaves the page. Persistent regions stay, so a playing recording keeps playing.
 
-With Neovim's default `debounce_text_changes` of 150 ms, a plugin is called again at most every 150 ms while a person types. If Issue #1905 lowers that setting, the host may need to limit the calls itself.
+With Neovim's default `debounce_text_changes` of 150 ms, a plugin is called again at most every 150 ms while a person types. If the live view lowers that setting, the host may need to limit the calls itself.
 
 ### Name a block by its `id::`, or by its first line in a page version
 
@@ -101,7 +111,9 @@ Neovim's `applied: true` alone never settles the promise, because Neovim answers
 
 ### Load the live parts only in the live view
 
-The published host stays one module under its 4 KB gzip budget. The live view's code, the change events' delivery and `edit`, goes in a second module that the host imports only when the page metadata says the page is live. A published page never requests it, and the host stays within [Requirement: Plugin budgets](../../specs/published-plugin-host/spec.md).
+The published host stays one module under its 4 KB gzip budget. The live view's code, the change events' delivery and `edit`, goes in a second module, which the live view serves at `/_lsg/live/host.mjs` and the host imports only when the page metadata names it. A published page never requests it, and the host stays within [Requirement: Plugin budgets](../../specs/published-plugin-host/spec.md).
+
+The live view's own script applies each change from Neovim, as before. After a change it tells the live module which blocks it replaced, removed and added, and the module turns them into `onPageChanged` events. A replaced block and the blocks under it pair up in order as `changed`; the rest are `removed` or `added`. An edit goes through the endpoint the live view's own block editor uses, which already settles an edit on Neovim's next change; the answer for a landed edit now carries the page version as well as the line. An answer that the page is no longer open in Neovim settles as `stale`.
 
 ### Logseq parity rule
 
@@ -110,11 +122,12 @@ This change decides no page that `lsg` knows, offers, shows or publishes, so the
 ## Risks / Trade-offs
 
 - [A name without a `uuid` goes stale after any change above the block, so an edit sent while the person types above it fails as `stale`.] → The promise says so, and the plugin can read the block's new name and try again. A plugin that must hold a block across changes can ask the person to give the block an `id::`.
-- [Calling a version 1 plugin's `onPageAdopted` after each change repeats its setup while the person types.] → With Neovim's default `debounce_text_changes`, changes come at most every 150 ms while a person types, and the plugin can register `onPageChanged` to do less. If Issue #1905 lowers that setting, the host limits the calls itself.
+- [Calling a version 1 plugin's `onPageAdopted` after each change repeats its setup while the person types.] → With Neovim's default `debounce_text_changes`, changes come at most every 150 ms while a person types, and the plugin can register `onPageChanged` to do less. If the live view lowers that setting, the host limits the calls itself.
 - [While any plugin lacks `onPageChanged`, every change replaces the whole `<main>`, which the prototype found slow on a very large page.] → First-party plugins move to `onPageChanged` as they are written for the live view, so the slow path lasts only while an older plugin is turned on.
 - [When the person types in the same block before Neovim sends the change that carries an edit, the block no longer equals `content`, and an edit that landed settles as `stale`.] → The plugin reads the block again and decides whether to retry; the result never claims an edit landed when the text says otherwise.
-- [The 2-second timeout is a guess: the prototype measured 3 ms from edit to buffer, but not a busy Neovim.] → The implementation measures it in the live view's tests and adjusts the number in this spec if needed.
-- [Issue #1905 may find that the live view sends changes differently than this plan assumes, such as whole pages before changed blocks.] → The events are defined by what a plugin sees, the changed blocks, not by what the server sends; the host can compute changed blocks from whole pages.
+- [The 2-second timeout is a guess: the prototype measured 3 ms from edit to buffer, but not a busy Neovim.] → Measured on 2026-12-30 with a debug build on logseq-encode-garden's largest page, 1,602 lines: an edit settled in 72 ms median and 103 ms at most over 20 edits, so 2 seconds stays.
+- [The first-party plugins that ship today get a page's metadata only from their build step, and the live view cannot yet redraw such a page before it is saved: `render_text` answers `PrepareAgain::Plugins`.] → The API works for any plugin on any page the view can redraw, as the live view's browser test shows. [Issue #2138 · Redraw pages that first-party plugins contribute to in the live view](https://github.com/codekiln/logseq-gardener/issues/2138) lets the view redraw them.
+- [The live view sends the deepest changed block whole, so a change to a block's own text reports the blocks under it as `changed` too, and ends their signals.] → A plugin sets their work up again from the event; the blocks around the changed one keep their signals.
 
 ## Migration Plan
 
