@@ -1045,9 +1045,10 @@ pub(crate) fn paste(
     let blank = content
         .split('\n')
         .all(|line| line.trim().is_empty() || line.trim().starts_with("collapsed::"));
-    let referable = content.split('\n').any(|line| line.trim().starts_with("id::"));
-    let (index, base, replace) = if blank && !referable && (!has_children || blocks.len() == 1)
-    {
+    let referable = content
+        .split('\n')
+        .any(|line| line.trim().starts_with("id::"));
+    let (index, base, replace) = if blank && !referable && (!has_children || blocks.len() == 1) {
         (at, indent, true)
     } else if has_children {
         (own_end, leading(&lines[own_end]).to_owned(), false)
@@ -1063,7 +1064,10 @@ pub(crate) fn paste(
     let mut last = index;
     for (depth, content) in &blocks {
         last = index + new.len();
-        new.extend(block_lines(&format!("{base}{}", "\t".repeat(*depth)), content));
+        new.extend(block_lines(
+            &format!("{base}{}", "\t".repeat(*depth)),
+            content,
+        ));
     }
     let removed = if replace { own_end - at } else { 0 };
     lines.splice(index..index + removed, new);
@@ -1923,7 +1927,10 @@ mod tests {
         );
         assert_eq!(
             paste(text, 1, "first", "- a\n- b"),
-            Some(("- first\n\t- a\n\t- b\n\t- child\n- second\n  continued\n- third\n".to_owned(), 3)),
+            Some((
+                "- first\n\t- a\n\t- b\n\t- child\n- second\n  continued\n- third\n".to_owned(),
+                3
+            )),
             "as first children of a block with children"
         );
         assert_eq!(
@@ -1950,7 +1957,12 @@ mod tests {
             "an empty block with an id stays"
         );
         assert_eq!(
-            paste("- a\n  collapsed:: true\n\t- a1\n", 1, "a\ncollapsed:: true", "- x"),
+            paste(
+                "- a\n  collapsed:: true\n\t- a1\n",
+                1,
+                "a\ncollapsed:: true",
+                "- x"
+            ),
             Some(("- a\n  collapsed:: true\n\t- x\n\t- a1\n".to_owned(), 3)),
             "under a collapsed block"
         );
