@@ -3,7 +3,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 
 - # How To See a Page Live in a Browser with the [[lsg/CLI]]
 	- ## Overview
-		- Press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]), for live **V**iew, on a page of a Logseq graph in LazyVim, and the page opens in your browser, drawn as `lsg publish` draws it. As you type in Neovim, the browser redraws the page, before you save. Click a block in the browser, change its text and press Enter, and the change goes into the Neovim buffer, unsaved, as if you had typed it there.
+		- Press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]), for live **V**iew, on a page of a Logseq graph in LazyVim, and the page opens in your browser, drawn as `lsg publish` draws it. As you type in Neovim, the browser redraws the page, before you save, and when you go to another page in Neovim, the browser goes there too. Click a block in the browser, change its text and press Enter, and the change goes into the Neovim buffer, unsaved, as if you had typed it there.
 		- [`\v`]([[lsg/Keymap/Backslash-v]]), the preview, shows the file on disk and catches up after you save. Use [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) when you want the browser to follow your typing, and [`\v`]([[lsg/Keymap/Backslash-v]]) when you only want to see the saved page.
 	- ## Prerequisites
 		- `lsg` and its Neovim plugin, set up as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] describes, with `lsg lsp` attached to the page.
@@ -21,13 +21,19 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- The change goes into the Neovim buffer and stays unsaved, so `u` in Neovim undoes it and `:w` saves it. When it cannot land, for example because you typed in Neovim at the same moment or the page closed, the browser says so beside the block, and the buffer stays as it was.
 		- ### 4. Follow links
 			- Click a link, and the view shows the page it names. A page open in Neovim shows its buffer; any other page shows its file. You can edit only pages open in Neovim.
+		- ### 5. Switch pages in Neovim
+			- Go to another page in Neovim, by [`gd`]([[lsg/Keymap/gd]]) on a link, a picker or any other buffer switch, and the browser shows that page. You don't press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) again. Switching to a buffer that isn't a page of the garden, such as a terminal or the file explorer, leaves the browser where it is, and so does a block you are editing in the browser.
+			- The browser's Back button returns to the page before.
+			- To keep the browser on one page while you work elsewhere, press [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]) to turn following off, and again to turn it back on; turning it on brings the browser to the page you are on. `live_follow = false` in `require("lsg").setup()` starts with it off.
+			- When several Neovims share one `lsg lsp`, the browser follows the Neovim where you pressed [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) last. Press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) in another Neovim to make the browser follow that one.
 	- ## Optional Steps
 		- ### Open the live view from another editor
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.
+			- To make the browser follow it, the editor sends the command `lsg.liveFollow` with a page's file URI each time the person enters that page. The view follows only the editor that sent `lsg.liveView` last.
 	- ## What the live view leaves out
 		- The same as the preview: flashcards, offline reading and redirects from a page's old address.
-		- The browser does not follow Neovim's cursor or the buffer you switch to; press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) again on the page you want.
+		- The browser follows the page you switch to, but not the cursor within a page. [Issue #2166 · Keep the block under Neovim's cursor in view in the live view](https://github.com/codekiln/logseq-gardener/issues/2166) plans that.
 		- In the browser you change a block's text. Adding, removing, moving and indenting blocks happens in Neovim.
 	- ## Safety
 		- The view listens only on `127.0.0.1` and answers only requests whose `Host` names that address and its port. It accepts an edit only with a random token that it writes into its own pages and that changes each time `lsg lsp` starts, so another web site cannot change your buffers.
