@@ -157,6 +157,9 @@ pub(crate) enum Action {
     /// Shift+Tab: move the block with its children out of its parent; with `logical`, after
     /// the parent's other children.
     Outdent { logical: bool },
+    /// `Mod+Shift+Up` or `Mod+Shift+Down`: move the block with its children above the block
+    /// before it, or below the block after it.
+    Move { up: bool },
 }
 
 /// A page's lines without their newlines, and whether the last one ended with a newline.
@@ -290,6 +293,10 @@ pub(crate) fn plan(
                 }
             }
         }
+        Action::Move { up } => {
+            lines.splice(at..at + own_count, block_lines(&own.indent, content));
+            move_block(&mut lines, at, *up)
+        }
         Action::Indent | Action::Outdent { .. } => {
             lines.splice(at..at + own_count, block_lines(&own.indent, content));
             let starts = outline(&lines);
@@ -376,6 +383,99 @@ pub(crate) fn plan(
         out.push('\n');
     }
     Some((out, focus + 1))
+}
+
+/// Move the block whose bullet is on line `at`, counted from 0, with its children above the
+/// block before it or below the block after it, as Logseq 0.10.15's `move-blocks-up-down`
+/// does and as `move_block` in `lua/lsg/outline.lua` does for Neovim's `Alt+k` and `Alt+j`.
+/// The block keeps its indentation: a first child moving up goes to the end of its parent's
+/// previous sibling's children, and a last child moving down goes to the start of its parent's
+/// next sibling's children. Returns the block's new first line; a block with nowhere to go
+/// stays.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L760-L799
+fn move_block(lines: &mut Vec<String>, at: usize, up: bool) -> usize {
+    let starts = outline(lines);
+    let Some(k) = starts.iter().position(|(index, _)| *index == at) else {
+        return at;
+    };
+    let width = starts[k].1;
+    // The first line of block `i` and the line after its last child, without the blank lines
+    // after it.
+    let range = |i: usize| {
+        let mut end = starts[i + 1..]
+            .iter()
+            .find(|(_, w)| *w <= starts[i].1)
+            .map_or(lines.len(), |(index, _)| *index);
+        while end > starts[i].0 + 1 && lines[end - 1].is_empty() {
+            end -= 1;
+        }
+        (starts[i].0, end)
+    };
+    let (first, last) = range(k);
+    // The block before it at the same level, its parent, and the first block after it at the
+    // same or a smaller indent.
+    let mut prev = None;
+    let mut parent = None;
+    for i in (0..k).rev() {
+        if starts[i].1 < width {
+            parent = Some(i);
+            break;
+        }
+        if starts[i].1 == width && prev.is_none() {
+            prev = Some(i);
+        }
+    }
+    let after = (k + 1..starts.len()).find(|&i| starts[i].1 <= width);
+    let block = lines[first..last].to_vec();
+    if up {
+        if let Some(prev) = prev {
+            let (pf, pl) = range(prev);
+            let mut new = block;
+            new.extend_from_slice(&lines[pl..first]);
+            new.extend_from_slice(&lines[pf..pl]);
+            lines.splice(pf..last, new);
+            return pf;
+        }
+        // A first child goes after the last line of its parent's previous sibling.
+        let Some(parent) = parent else {
+            return at;
+        };
+        let parent_width = starts[parent].1;
+        let uncle = (0..parent)
+            .rev()
+            .take_while(|&i| starts[i].1 >= parent_width)
+            .find(|&i| starts[i].1 == parent_width);
+        let Some(uncle) = uncle else {
+            return at;
+        };
+        let (_, ul) = range(uncle);
+        let mut new = block;
+        new.extend_from_slice(&lines[ul..first]);
+        lines.splice(ul..last, new);
+        return ul;
+    }
+    if let Some(after) = after.filter(|&i| starts[i].1 == width) {
+        let (nf, nl) = range(after);
+        let mut new = lines[nf..nl].to_vec();
+        new.extend_from_slice(&lines[last..nf]);
+        new.extend(block);
+        lines.splice(first..nl, new);
+        return first + (nl - last);
+    }
+    // A last child goes before the first child of its parent's next sibling.
+    let Some(after) = after.filter(|&i| parent.is_some_and(|p| starts[i].1 == starts[p].1)) else {
+        return at;
+    };
+    let mut head_end = starts
+        .get(after + 1)
+        .map_or(lines.len(), |(index, _)| *index);
+    while head_end > starts[after].0 + 1 && lines[head_end - 1].is_empty() {
+        head_end -= 1;
+    }
+    let mut new = lines[last..head_end].to_vec();
+    new.extend(block);
+    lines.splice(first..head_end, new);
+    first + (head_end - last)
 }
 
 /// The smallest run of whole lines that turns `old` into `new`: the first line it replaces,
@@ -1043,6 +1143,67 @@ mod tests {
             planned(text, 1, "a", Action::Outdent { logical: false }),
             (text.to_owned(), 1),
             "a top-level block stays"
+        );
+    }
+
+    #[test]
+    fn mod_shift_up_and_down_move_the_block_with_its_children() {
+        let up = Action::Move { up: true };
+        let down = Action::Move { up: false };
+        let text = "- a\n- b\n\t- b1\n- c\n";
+        assert_eq!(
+            planned(text, 2, "b", up.clone()),
+            ("- b\n\t- b1\n- a\n- c\n".to_owned(), 1)
+        );
+        assert_eq!(
+            planned(text, 2, "b", down.clone()),
+            ("- a\n- c\n- b\n\t- b1\n".to_owned(), 3)
+        );
+        assert_eq!(
+            planned(text, 2, "b!", up.clone()).0,
+            "- b!\n\t- b1\n- a\n- c\n",
+            "with the new text"
+        );
+        let nested = "- a\n\t- a1\n- b\n\t- b1\n";
+        assert_eq!(
+            planned(nested, 4, "b1", up.clone()),
+            ("- a\n\t- a1\n\t- b1\n- b\n".to_owned(), 3),
+            "a first child goes to the end of the previous parent's children"
+        );
+        assert_eq!(
+            planned(nested, 2, "a1", down.clone()),
+            ("- a\n- b\n\t- a1\n\t- b1\n".to_owned(), 3),
+            "a last child goes to the start of the next parent's children"
+        );
+        assert_eq!(
+            planned(nested, 1, "a", up.clone()),
+            (nested.to_owned(), 1),
+            "the first block stays"
+        );
+        assert_eq!(
+            planned(nested, 3, "b", down.clone()),
+            (nested.to_owned(), 3),
+            "the last block stays"
+        );
+        assert_eq!(
+            planned(nested, 2, "a1", up.clone()),
+            (nested.to_owned(), 2),
+            "no block before the parent"
+        );
+        assert_eq!(
+            planned("- a\n\n- b\n", 3, "b", up.clone()).0,
+            "- b\n\n- a\n",
+            "the blank lines between them stay between them"
+        );
+        assert_eq!(
+            planned(
+                "- a\n- b\n  ```\n  - not a block\n  ```\n",
+                2,
+                "b\n```\n- not a block\n```",
+                up
+            )
+            .0,
+            "- b\n  ```\n  - not a block\n  ```\n- a\n",
         );
     }
 

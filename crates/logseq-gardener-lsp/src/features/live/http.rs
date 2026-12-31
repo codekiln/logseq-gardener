@@ -213,6 +213,8 @@ pub(crate) enum EditAction {
     Insert(blocks::Place),
     /// A plugin's `host.remove`: remove the block with its children.
     Remove,
+    /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
+    Move(bool),
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -245,6 +247,8 @@ impl EditBody {
             Some("delete") => EditAction::Delete,
             Some("insert") => EditAction::Insert(blocks::Place::new(self.sibling, self.before)),
             Some("remove") => EditAction::Remove,
+            Some("move-up") => EditAction::Move(true),
+            Some("move-down") => EditAction::Move(false),
             Some(_) => return None,
         })
     }

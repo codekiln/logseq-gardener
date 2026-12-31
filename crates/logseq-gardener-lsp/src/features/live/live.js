@@ -325,6 +325,13 @@
   let busy = Promise.resolve();
 
   // Whether the cursor at `at` is inside a code fence of `text`.
+  // Whether the modifiers with an arrow key move the block, as Logseq 0.10.15 binds
+  // `:editor/move-block-up` and `-down`: Mod+Shift on macOS, where Mod is Command, and
+  // Alt+Shift elsewhere.
+  const mac = typeof navigator !== 'undefined'
+    && /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+  const moveKey = event => event.shiftKey && !event.ctrlKey
+    && (mac ? event.metaKey && !event.altKey : event.altKey && !event.metaKey);
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
   // Open the editor on a block. `caret` places the cursor in its text.
@@ -374,9 +381,9 @@
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
-    // text after the cursor as `rest`, `indent`, `outdent`, `backspace` or `delete`. After an
-    // outline change, the editor opens on the block the answer names, once the page shows it,
-    // at the answer's `caret` after a join.
+    // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
+    // `backspace` or `delete`. After an outline change, the editor opens on the block the
+    // answer names, once the page shows it, at the answer's `caret` after a join.
     const send = (action = 'text', content = editor.value, rest = undefined) => {
       if (sent) return;
       sent = true;
@@ -405,6 +412,10 @@
       if (event.isComposing) return;
       if (event.key === 'Escape') { event.preventDefault(); send(); }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
+      else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
+        event.preventDefault();
+        send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
+      }
       // Backspace at the start and Delete at the end join blocks, as in Logseq. The end is
       // also before the `id::` and `collapsed::` lines Logseq's editor doesn't show.
       else if ((event.key === 'Backspace' || event.key === 'Delete') && !event.ctrlKey && !event.altKey
