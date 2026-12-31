@@ -20,4 +20,4 @@
 - [x] 4.1 Update "Log finished work in the docs journal" in `.rulesync/rules/goals.md` and run `rulesync generate`
 - [x] 4.2 Update `lsg/Ref/Project-Checks` with the fold and the Journal fold workflow
 - [x] 4.3 Log this change in an entry file
-- [ ] 4.4 Open a follow-up issue to remove the Journal conflicts workflow once no open pull request changes a journal
+- [x] 4.4 Open a follow-up issue to remove the Journal conflicts workflow once no open pull request changes a journal: [Issue #2136](https://github.com/codekiln/logseq-gardener/issues/2136)
