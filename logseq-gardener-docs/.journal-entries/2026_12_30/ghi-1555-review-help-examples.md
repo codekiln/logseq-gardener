@@ -1,1 +1,0 @@
-- Today [[lsg/How-To/Review-Help-Examples]] moved its troubleshooting into step 4 and collapsed the log of recorded reviews. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

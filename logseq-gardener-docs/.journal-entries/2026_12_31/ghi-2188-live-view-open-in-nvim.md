@@ -1,1 +1,0 @@
-- Today a link you click in the live view opens its page in Neovim too, so the browser and Neovim follow each other both ways and you can edit the page from either side. See [Issue #2188 · Open the page you click in the live view in Neovim, so you can edit it from either side](https://github.com/codekiln/logseq-gardener/issues/2188).

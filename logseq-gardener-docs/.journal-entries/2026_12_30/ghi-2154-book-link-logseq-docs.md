@@ -1,1 +1,0 @@
-- Today each lesson of the LazyVim Logseq book started linking Logseq's own documentation for the practice it covers, such as tasks or flashcards, so a reader can see how Logseq's app does it. See [Issue #2154 · Link Logseq's own documentation from each LazyVim Logseq book lesson](https://github.com/codekiln/logseq-gardener/issues/2154).

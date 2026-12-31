@@ -1,1 +1,0 @@
-- Today the parity check's Logseq export started titling a garden's `pages/contents.md` as `Contents`, as the Logseq app and `lsg publish` do, so `mise run parity:pages` no longer reports the page in another spelling. See [Issue #2110 · The parity export titles pages/contents.md as contents, not Contents as the app does](https://github.com/codekiln/logseq-gardener/issues/2110).

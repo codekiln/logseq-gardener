@@ -1,1 +1,0 @@
-- Today a click on a block in the live view started moving Neovim's cursor to that block, so I can find a block by reading the rendered page and keep writing there in Neovim. See [Issue #2189 · Move Neovim's cursor to the block you click in the live view](https://github.com/codekiln/logseq-gardener/issues/2189).

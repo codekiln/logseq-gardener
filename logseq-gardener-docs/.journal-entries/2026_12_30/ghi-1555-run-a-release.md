@@ -1,1 +1,0 @@
-- Today [[lsg/How-To/Run-a-Release]] moved each troubleshooting item into the step where it bites and folded starting release preparation by hand and repairing an older release under optional steps. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

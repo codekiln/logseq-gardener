@@ -1,1 +1,0 @@
-- Today [[lsg/How-To/Finish-an-OpenSpec-Change-After-Merge]] links the new [[OpenSpec]] page from its title, the last step in reshaping the How-To pages. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

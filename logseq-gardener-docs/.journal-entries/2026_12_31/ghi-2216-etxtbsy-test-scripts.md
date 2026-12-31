@@ -1,1 +1,0 @@
-- Today `lsg` learned to wait a moment and try again when Linux refuses to start a build plugin with `Text file busy`, which had stopped the v0.0.278 release at its checks. See [Issue #2216 · Stop build-plugin tests from failing with Text file busy when they run a script they just wrote](https://github.com/codekiln/logseq-gardener/issues/2216).

@@ -1,1 +1,0 @@
-- Today a site plugin in the live web view learned to read a block's text from the Neovim buffer with `host.text` before it changes the block with `host.edit`, so it can turn a `TODO` into `DONE` without losing the block's links or properties. See [Issue #2139 · Let a live view plugin read a block's own text](https://github.com/codekiln/logseq-gardener/issues/2139).
