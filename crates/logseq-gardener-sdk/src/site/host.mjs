@@ -1,7 +1,9 @@
 // The plugin host, API version 1. Pages of a site built with --plugin import this module after
 // first paint. It loads plugins, owns same-document navigation and calls plugins in this order:
 // prepare the next page, abort the old page's signal, swap <main>, run lsg's page initializers,
-// notify plugins, then reveal the fragment. lsg/Ref/Plugin-Host-API, in
+// notify plugins, then reveal the fragment. In the live web view, whose page metadata names a
+// live module, it imports that module first, which adds host.edit and delivers page changes,
+// and leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
 // The build trims each line and drops comment lines, so end every statement with a semicolon.
 const PLUGINS = __LSG_PLUGINS__;
@@ -20,6 +22,7 @@ let page = read(doc);
 let controller = new AbortController();
 let path = location.pathname;
 let serial = 0;
+let live = null;
 const loaded = new Set();
 const active = [];
 // lsg's per-page setup. Each script installs its document listeners once and exposes a function
@@ -54,22 +57,41 @@ window.logseqGardenerPage = (init) => {
   inits.push(init);
   run(init);
 };
-const adoption = (plugin) => hold({
-  page: hold({ id: page.id, title: page.title, url: page.url }),
+const current = () => hold({ id: page.id, title: page.title, url: page.url });
+// Each plugin's page signal is its own, so the live view can call one plugin again alone.
+const adoption = (state) => hold({
+  page: current(),
   main: main(),
   revision: page.revision,
-  metadata: hold({ ...page.plugins?.[plugin.id] }),
-  signal: controller.signal,
+  metadata: hold({ ...page.plugins?.[state.plugin.id] }),
+  signal: state.ac.signal,
 });
-const call = (plugin, listener) => {
+const call = (state, listener, value = adoption(state)) => {
   try {
-    listener(adoption(plugin));
+    listener(value);
   } catch (error) {
-    warn(plugin.id, error);
+    warn(state.plugin.id, error);
   }
+};
+// Abort a plugin's page signal and call its onPageAdopted listeners on the current page.
+const adopt = (state) => {
+  state.ac.abort();
+  state.ac = new AbortController();
+  for (const listener of state.listeners) call(state, listener);
+};
+// The name of the block that holds an element: its id:: from the block's #block-<uuid> anchor,
+// and in the live view its first line and the page version that line belongs to. An element in
+// an embed belongs to the block that shows the embed.
+const block = (element) => {
+  let item = element?.closest?.('li');
+  for (let embed; item && (embed = item.closest('.embed-page,.embed-block'));) item = embed.closest('li');
+  const uuid = item?.querySelector(':scope>span[id^="block-"]')?.id.slice(6) || null;
+  const line = item?.dataset.lsgLine ? Number(item.dataset.lsgLine) : null;
+  return uuid || line ? hold({ uuid, line, version: line && live ? live.version() : null }) : null;
 };
 const dispose = (state) => {
   state.listeners.clear();
+  state.changes.clear();
   for (const region of state.regions) region.remove();
   state.regions.clear();
 };
@@ -81,9 +103,15 @@ function hostFor(plugin, state) {
     onPageAdopted(listener) {
       const entry = (a) => listener(a);
       state.listeners.add(entry);
-      call(plugin, entry);
+      call(state, entry);
       return () => state.listeners.delete(entry);
     },
+    onPageChanged(listener) {
+      const entry = (a) => listener(a);
+      state.changes.add(entry);
+      return () => state.changes.delete(entry);
+    },
+    block,
     persistentRegion(localId) {
       const element = doc.createElement('div');
       element.dataset.lsgPlugin = plugin.id;
@@ -92,6 +120,7 @@ function hostFor(plugin, state) {
       state.regions.add(element);
       return hold({ element, dispose: () => { element.remove(); state.regions.delete(element); } });
     },
+    ...live && { edit: live.edit },
   });
 }
 async function activate(plugin) {
@@ -107,7 +136,7 @@ async function activate(plugin) {
   if (module?.id !== plugin.id || module.apiVersion !== 1 || typeof module.setup !== 'function') {
     return warn(plugin.id, 'its default export must have this id, apiVersion 1 and setup(host); setup skipped');
   }
-  const state = { plugin, listeners: new Set(), regions: new Set(), cleanup: null };
+  const state = { plugin, listeners: new Set(), changes: new Set(), regions: new Set(), cleanup: null, ac: new AbortController() };
   try {
     const cleanup = module.setup(hostFor(plugin, state));
     state.cleanup = typeof cleanup === 'function' ? cleanup : null;
@@ -191,6 +220,7 @@ async function go(url, push) {
     return notice(url);
   }
   controller.abort();
+  for (const state of active) state.ac.abort();
   if (push) {
     history.replaceState({ ...history.state, lsgY: scrollY }, '');
     history.pushState(null, '', url);
@@ -205,12 +235,34 @@ async function go(url, push) {
   controller = new AbortController();
   inits.forEach(run);
   activateAll();
-  for (const state of active) for (const listener of state.listeners) call(state.plugin, listener);
+  for (const state of active) adopt(state);
   scrollTo(0, push ? 0 : history.state?.lsgY || 0);
   reveal(url.hash);
   performance.mark('lsg-host-adopted', { detail: url.pathname });
 }
-function start() {
+async function start() {
+  if (page.live) {
+    try {
+      live = (await import(new URL(page.live, location.href).href)).default({ active, adopt, block, current, call, main, redraw: () => { controller.abort(); controller = new AbortController(); inits.forEach(run); } });
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  addEventListener('pagehide', (event) => {
+    if (event.persisted) return;
+    controller.abort();
+    for (const state of active.splice(0)) {
+      state.ac.abort();
+      try {
+        state.cleanup?.();
+      } catch (error) {
+        warn(state.plugin.id, error);
+      }
+      dispose(state);
+    }
+  });
+  activateAll();
+  if (page.live) return;
   history.scrollRestoration = 'manual';
   doc.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -224,18 +276,5 @@ function start() {
   addEventListener('popstate', () => {
     if (location.pathname !== path) go(new URL(location.href), false);
   });
-  addEventListener('pagehide', (event) => {
-    if (event.persisted) return;
-    controller.abort();
-    for (const state of active.splice(0)) {
-      try {
-        state.cleanup?.();
-      } catch (error) {
-        warn(state.plugin.id, error);
-      }
-      dispose(state);
-    }
-  });
-  activateAll();
 }
 if (page) start();

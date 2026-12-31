@@ -153,6 +153,11 @@ jobs:
       - run: mise run plugins:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that site plugins hear page changes and edit blocks in
+      # the live web view.
+      - run: mise run live:plugin-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium a site published with --readable-urls.
       - run: mise run readable:browser-test
         env:
