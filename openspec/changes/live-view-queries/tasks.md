@@ -13,6 +13,6 @@
 
 ## 3. Try it and document it
 
-- [ ] 3.1 Try the live view with `mise run nvim:try --garden <copy>` on a copy of logseq-encode-garden: type on a page with a query and on today's journal, and see the results follow
-- [ ] 3.2 Update `lsg/How-To/See-a-Page-Live-in-a-Browser` and the "See a page as Logseq draws it" row on the Links and Pages audit page
-- [ ] 3.3 Write the journal entry file and the pull request's Changelog bullet
+- [x] 3.1 Try the live view with `mise run nvim:try --garden <copy>` on a copy of logseq-encode-garden: type on a page with a query and on today's journal, and see the results follow
+- [x] 3.2 Update `lsg/How-To/See-a-Page-Live-in-a-Browser` and the "See a page as Logseq draws it" row on the Links and Pages audit page
+- [x] 3.3 Write the journal entry file and the pull request's Changelog bullet

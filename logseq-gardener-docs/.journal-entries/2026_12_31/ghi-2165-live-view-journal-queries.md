@@ -1,0 +1,1 @@
+- Today the live view started redrawing today's journal and pages with a query as you type, with the query results following each change instead of waiting for a save. See [PR #2171 · redraw pages with queries and today's journal as you type](https://github.com/codekiln/logseq-gardener/pull/2171).
