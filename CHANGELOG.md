@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.292](https://github.com/codekiln/logseq-gardener/compare/v0.0.291...v0.0.292) - 2026-12-31
 
-### Added
-
-- *(live)* edit the selected blocks with Logseq's keys in the live view (#2273) (#2293)
+- Added Tab, Shift+Tab and the move keys for the blocks selected in the live view, which move them together in one undo step (#2293)
+- Added `Mod+C` and `Mod+X` to copy and cut the blocks selected in the live view as a Markdown outline (#2293)
 
 ## [0.0.291](https://github.com/codekiln/logseq-gardener/compare/v0.0.290...v0.0.291) - 2026-12-31
 
