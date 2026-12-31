@@ -1,1 +1,0 @@
-- Today [[lsg/How-To/Set-Up-Release-Automation]] folded storing the secrets by hand under optional steps. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

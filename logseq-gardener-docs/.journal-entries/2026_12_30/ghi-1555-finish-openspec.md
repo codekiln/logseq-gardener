@@ -1,1 +1,0 @@
-- Today [[lsg/How-To/Finish-an-OpenSpec-Change-After-Merge]] kept its six steps as main steps, put each special case's condition first in bold, and folded finding pending cleanup under optional steps. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

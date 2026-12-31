@@ -1,1 +1,0 @@
-- Today's journal now shows the journal template in the Journals view when it has no file or an empty one, as Logseq does, and `:w` saves it. See [Issue #2085 · Give today's journal its template in the Journals view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2085).

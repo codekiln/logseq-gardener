@@ -1,1 +1,0 @@
-- Today the live view started following Neovim's cursor: the browser marks the block you are writing and scrolls to it on a long page, and [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]) turns that off with page following. See [Issue #2166 · Keep the block under Neovim's cursor in view in the live view](https://github.com/codekiln/logseq-gardener/issues/2166).

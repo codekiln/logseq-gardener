@@ -1,1 +1,0 @@
-- Today we made the live view's block editor write an outline: Enter starts the next block and Tab and Shift+Tab indent and outdent it, each step landing in the Neovim buffer as one unsaved edit. See [Issue #2167 · Add a block with Enter and indent it with Tab in the live view's block editor](https://github.com/codekiln/logseq-gardener/issues/2167).

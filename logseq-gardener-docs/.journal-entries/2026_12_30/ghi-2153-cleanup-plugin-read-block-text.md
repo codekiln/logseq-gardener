@@ -1,1 +1,0 @@
-- Today we moved the requirements for `host.text`, which lets a live view plugin read a block's own text, into the main specs and archived the OpenSpec change. See [Issue #2153 · Finish OpenSpec change plugin-read-block-text after PR #2147 merges](https://github.com/codekiln/logseq-gardener/issues/2153).

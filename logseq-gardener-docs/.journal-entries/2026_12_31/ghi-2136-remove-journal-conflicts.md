@@ -1,1 +1,0 @@
-- Today we removed the Journal conflicts workflow and the union merge for the docs journals, now that no open pull request adds to a journal. See [Issue #2136 · Remove the Journal conflicts workflow once no open pull request adds to a journal](https://github.com/codekiln/logseq-gardener/issues/2136).
