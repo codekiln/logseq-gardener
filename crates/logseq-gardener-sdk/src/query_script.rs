@@ -1588,10 +1588,15 @@ mod tests {
             previous = format!("b{n}");
         }
         source.push_str(&format!("] (count {previous})))"));
-        let started = std::time::Instant::now();
-        let thrown = run(&source, Vec::new()).unwrap_err();
+        let script = parse_script(&read_form(&source, 0).unwrap()).unwrap();
+        let mut meter = Meter::default();
+        let thrown = script.call(Vec::new(), &mut meter).unwrap_err();
         assert_eq!(thrown, Thrown::Limit(Limit::Steps));
-        assert!(started.elapsed().as_secs() < 2, "{:?}", started.elapsed());
+        // `concat` is charged before it builds, so the meter refuses the first doubling that
+        // would pass the limit, and no more than the limit's worth of work was done.
+        let steps = meter.steps();
+        assert!(steps > STEP_LIMIT, "{steps}");
+        assert!(steps <= 2 * STEP_LIMIT, "{steps}");
     }
 
     /// Results of the same expressions in Logseq 0.10.15, read from its own export of a

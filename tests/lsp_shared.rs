@@ -530,6 +530,8 @@ fn a_runtime_folder_too_deep_for_a_socket_serves_alone_at_once() {
     let runtime = Runtime::at(deep.clone());
     let started = Instant::now();
     let mut client = Client::start_shared(&garden, Options::default(), &runtime);
+    // clock-bound: a client that waited for a shared server would take START_WAIT, ten
+    // seconds; five tells serving at once apart from waiting.
     assert!(started.elapsed() < Duration::from_secs(5));
     assert_eq!(status(&mut client)["shared"], false);
     client.shutdown();
