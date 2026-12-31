@@ -39,7 +39,7 @@ Alternative considered: call the callback with the editor still open and let `ho
 
 ### Registration lives in the host module, keyed by plugin
 
-The SDK's `host.mjs` adds `registerSlashCommand` to the live host object through the live module, passing the plugin's state, so the callback runs through `call` and a thrown error is logged under the plugin's id. The live module keeps one list of `{ label, callback, state }` and gives `live.js` the labels and a function that runs one by index. The registry is cleared when the reader leaves the page, with the plugins' other state. The SDK host grows by one line, inside its size budget.
+The SDK's `host.mjs` adds `registerSlashCommand` to the live host object through the live module, passing the plugin's state, so the callback runs through `call` and a thrown error is logged under the plugin's id. The live module keeps one list of `{ label, run, state }`, where `run` calls the callback and gives `live.js` the labels and a function that runs one by index. The registry is cleared when the reader leaves the page, and a plugin whose `setup` throws loses its commands with its regions. The SDK host grows by one line, inside its size budget.
 
 ### Logseq parity rule
 
@@ -48,7 +48,7 @@ The commands decide no page that `lsg` knows, so the page cases of [`.claude/rul
 ## Risks / Trade-offs
 
 - [The menu's labels can change between the request and the pick, if a plugin removes a command.] → The item carries the index from the request, and the browser checks that the label at that index still matches before it runs the command; otherwise picking does nothing.
-- [Sibling changes in the same `live.js` editor code, such as [Issue #2268](https://github.com/codekiln/logseq-gardener/issues/2268).] → The change touches only `choose` in the completion menu and adds one branch in `edit`, so merges stay small.
+- [Sibling changes in the same `live.js` editor code, such as [Issue #2268](https://github.com/codekiln/logseq-gardener/issues/2268).] → The change stays in the completion menu's request and pick, the editor's menu callback, and an optional last argument to `send`, so merges stay small.
 
 ## Migration Plan
 

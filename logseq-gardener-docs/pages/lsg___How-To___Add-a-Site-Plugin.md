@@ -78,7 +78,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- If the build stops and names a plugin, its program failed to start, exited non-zero, ran past `timeoutSeconds`, wrote something other than one contributions document, or returned a contribution the build rejected. The program's standard error appears in `lsg`'s.
 		- ### Edit a block where an edit can land
 		  collapsed:: true
-			- In the live web view, which [[lsg/How-To/See-a-Page-Live-in-a-Browser]] shows, a plugin can read a block's text from the Neovim buffer with `host.text`, change it with `host.edit`, add or remove blocks with `host.insert` and `host.remove`, and add a command to the block editor's `/` menu with `host.registerSlashCommand`. A published site has none of these, so offer an edit only when the member exists.
+			- In the live web view, which [[lsg/How-To/See-a-Page-Live-in-a-Browser]] shows, a plugin can read a block's text from the Neovim buffer with `host.text`, change it with `host.edit`, and add or remove blocks with `host.insert` and `host.remove`. A published site has none of these, so offer an edit only when the member exists.
 			- This module adds a Done button to each block that starts with `TODO`. The button reads the block's text, changes `TODO` to `DONE` and writes the text back, so the block's links, references and properties stay as you wrote them:
 			- ```javascript
 			  export default {
@@ -153,7 +153,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			  };
 			  ```
 			- With no options, `host.insert` adds the new block as the last child, as Logseq's `insertBlock` does. Pass `sibling: true` to add it after the block instead, and `before: true` as well to add it right before the block; `before: true` alone makes it the first child. `host.remove` takes the block's children with it.
-			- A plugin can also add its own command to the block editor's `/` menu with `host.registerSlashCommand`. When you pick the command, the editor saves the block without the typed `/` text and closes, and your callback receives the block's name. This command adds a `TODO` child under the block:
+			- `host.registerSlashCommand` adds a command to the block editor's `/` menu. When you pick the command, the editor saves the block without the typed `/` text and closes, and your callback receives the block's name. This command adds a `TODO` child under the block:
 			- ```js
 			  export default {
 			    id: 'steps',

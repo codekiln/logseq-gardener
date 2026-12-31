@@ -38,8 +38,9 @@ export default (host) => {
     // holds `element`, once the page shows the block's saved text.
     runCommand(index, label, element) {
       const command = commands[index];
+      if (command?.label !== label) return;
       const block = host.block(element);
-      if (command?.label !== label || !block) return;
+      if (!block) return console.warn(`lsg plugin ${command.state.plugin.id}: no block to run "${label}" on`);
       host.call(command.state, command.run, freeze({ block }));
     },
     // The page metadata a change altered, which plugins read from their next adoption on.

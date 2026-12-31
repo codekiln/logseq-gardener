@@ -702,7 +702,7 @@
         await drawn(result.version);
         if (after) {
           const saved = outline()?.querySelector(`li[data-lsg-line="${result.line ?? line}"]`);
-          if (saved) after(saved);
+          after(saved ?? null);
         }
         if (then) {
           next = itemAt(main(), thenPath);

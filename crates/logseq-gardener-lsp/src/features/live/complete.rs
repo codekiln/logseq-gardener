@@ -272,7 +272,6 @@ impl From<&BlockIdWrite> for IdWrite {
     }
 }
 
-/// Whether `context` is a `/` or `<` command's.
 /// The browser's items for the plugins' `/` commands whose labels match the text typed after
 /// `/`: each carries its label's index in `plugins` and the typed text's span, which picking
 /// it removes before the plugin runs. None after `<`.
@@ -304,6 +303,7 @@ fn plugin_items(
         .collect()
 }
 
+/// Whether `context` is a `/` or `<` command's.
 fn is_command(context: &CompletionContext) -> bool {
     matches!(
         context.kind,

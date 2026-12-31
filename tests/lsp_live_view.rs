@@ -2222,7 +2222,12 @@ fn the_slash_menu_lists_matching_plugin_commands_after_its_own() {
     let (host, _, settings) = open_view(&mut client, &uri);
     let token = settings["token"].as_str().unwrap();
     let version = &settings["version"];
-    let plugins = json!(["Insert weather", "Add checklist", "Zzz plugin command"]);
+    let plugins = json!([
+        "Insert weather",
+        "Add checklist",
+        "Zzz plugin command",
+        "Quote it"
+    ]);
     let ask = |content: &str| {
         let caret = content.encode_utf16().count();
         let body = json!({"source": FRUIT, "line": 3, "version": version, "content": content,
@@ -2281,7 +2286,15 @@ fn the_slash_menu_lists_matching_plugin_commands_after_its_own() {
             .unwrap()
             .is_empty()
     );
-    let quote = ask("<zzz");
+    // The span counts UTF-16 code units, as the browser's editor does.
+    let wide = ask("café 🍐 /zzz");
+    let zzz = item(&wide, "Zzz plugin command");
+    assert_eq!(zzz["from"], 8, "{zzz}");
+    assert_eq!(zzz["to"], 12, "{zzz}");
+
+    // A label `<quo` would match stays out of the `<` menu, which lists lsg's own commands.
+    let quote = ask("<quo");
+    assert!(!quote["items"].as_array().unwrap().is_empty(), "{quote}");
     assert!(
         !quote["items"]
             .as_array()

@@ -23,5 +23,5 @@ A site plugin in the live view can read and change blocks, but it has no place i
 ## Impact
 
 - `crates/logseq-gardener-lsp/src/features/live/` (`host.mjs`, `live.js`, `complete.rs`, `http.rs`, `mod.rs`), `crates/logseq-gardener-sdk/src/site/host.mjs`, and the SDK's command ranking.
-- `tests/lsp_live_view.rs`, the unit tests in `complete.rs`, and the browser test of live plugins.
+- `tests/lsp_live_view.rs`, a unit test in `block_commands.rs`, and the browser tests of live and published plugins.
 - Docs: `lsg/Ref/Plugin-Host-API`, `lsg/How-To/Add-a-Site-Plugin`, and the Logseq-Desktop-in-Neovim audit row for plugins.

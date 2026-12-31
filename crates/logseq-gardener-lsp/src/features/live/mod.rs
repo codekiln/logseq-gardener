@@ -759,8 +759,6 @@ fn block_text(
         .ok_or_else(|| "stale".to_owned())
 }
 
-/// The block editor's completion items, from the editor that made the version the browser
-/// names, over that editor's text with the block holding `content`.
 /// Where the browser's block editor asks for completion: the block on `line` of page version
 /// `version`, the editor's text, the caret in it, and the labels of the plugins' `/` commands.
 struct Caret<'a> {
@@ -771,6 +769,8 @@ struct Caret<'a> {
     plugins: &'a [String],
 }
 
+/// The block editor's completion items, from the editor that made the version the browser
+/// names, over that editor's text with the block holding `content`.
 fn completion(hub: &mut Hub, path: &std::path::Path, at: &Caret) -> Result<Value, String> {
     let Caret {
         line,

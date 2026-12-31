@@ -612,6 +612,13 @@ SLASH = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
 } };'''
 
 
+# Stands in for page-maturity: registers a command and then fails, so the host drops the command.
+HALF_DONE = '''export default { id: 'page-maturity', apiVersion: 1, setup(host) {
+  host.registerSlashCommand('Half done', () => {});
+  throw new Error('setup fails on purpose');
+} };'''
+
+
 def menu_labels(page):
     return page.evaluate("() => [...document.querySelectorAll('.lsg-live-menu .lsg-live-menu-label')].map((label) => label.textContent)")
 
@@ -641,7 +648,7 @@ def slash_command(lsg, results):
                     route.fulfill(body=body, content_type='text/javascript')
                 page.route('**/lsg-host-*.mjs', host_module)
                 page.route('**/plugins/page-maturity/page-maturity.mjs',
-                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                           lambda route: route.fulfill(body=HALF_DONE,
                                                        content_type='text/javascript'))
                 page.route('**/plugins/sequence-header/sequence-header.mjs',
                            lambda route: route.fulfill(body=SLASH, content_type='text/javascript'))
@@ -665,6 +672,14 @@ def slash_command(lsg, results):
                 page.keyboard.type('go')
                 page.wait_for_timeout(300)
                 assert 'Gone' not in menu_labels(page), menu_labels(page)
+                page.keyboard.press('Backspace')
+                page.keyboard.press('Backspace')
+                page.keyboard.type('half')
+                page.wait_for_timeout(300)
+                assert 'Half done' not in menu_labels(page), menu_labels(page)
+                for _ in 'half':
+                    page.keyboard.press('Backspace')
+                page.keyboard.type('go')
                 page.keyboard.press('Backspace')
                 page.keyboard.press('Backspace')
                 page.keyboard.type('ste')

@@ -94,6 +94,8 @@ const dispose = (state) => {
   state.changes.clear();
   for (const region of state.regions) region.remove();
   state.regions.clear();
+  for (const remove of state.commands) remove();
+  state.commands.clear();
 };
 function hostFor(plugin, state) {
   return hold({
@@ -120,7 +122,11 @@ function hostFor(plugin, state) {
       state.regions.add(element);
       return hold({ element, dispose: () => { element.remove(); state.regions.delete(element); } });
     },
-    ...live && { edit: live.edit, insert: live.insert, remove: live.remove, text: live.text, registerSlashCommand: (label, callback) => live.command(state, label, callback) },
+    ...live && { edit: live.edit, insert: live.insert, remove: live.remove, text: live.text, registerSlashCommand(label, callback) {
+      const remove = live.command(state, label, callback);
+      state.commands.add(remove);
+      return remove;
+    } },
   });
 }
 async function activate(plugin) {
@@ -136,7 +142,7 @@ async function activate(plugin) {
   if (module?.id !== plugin.id || module.apiVersion !== 1 || typeof module.setup !== 'function') {
     return warn(plugin.id, 'its default export must have this id, apiVersion 1 and setup(host); setup skipped');
   }
-  const state = { plugin, listeners: new Set(), changes: new Set(), regions: new Set(), cleanup: null, ac: new AbortController() };
+  const state = { plugin, listeners: new Set(), changes: new Set(), regions: new Set(), commands: new Set(), cleanup: null, ac: new AbortController() };
   try {
     const cleanup = module.setup(hostFor(plugin, state));
     state.cleanup = typeof cleanup === 'function' ? cleanup : null;
