@@ -5,7 +5,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Link the Things You Keep
 	- ## Introduction
 		- A thought you wrote on one day is hard to find a month later, unless it links to the project or the person it's about.
-		- You'll write a block in today's [[lsg/Journal]] that links a project you keep and a person you work with, a block nested under it that links a page you picked by typing its name one part at a time, and a new page for the person, saved as its own file.
+		- You'll write a block in today's [[lsg/Journal]] that links a project you keep and a person you work with, a block nested under it that links a page you picked by typing its name one part at a time, and a new page for the person, saved as its own file. Logseq starts a page the moment you link its name ([Logseq's documentation on creating pages](https://docs.logseq.com/#/page/how%20to%20create%20pages%20in%20logseq)).
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals

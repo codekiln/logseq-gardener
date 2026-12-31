@@ -4,7 +4,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Track Tasks
 	- ## Introduction
 		- Tasks come up in the middle of a day's thoughts, and you can keep each one where it came up, next to the reason for it.
-		- In today's [[lsg/Journal]], the block `- Read [[lsg/How-To/Install-with-mise]] first` becomes a task that you start and finish, with the time it took. Two new tasks follow it, each with a priority, a query block that lists every task you haven't finished, a date that puts one task in the list of what's due in the coming days, and starting the other puts it in the list of what's in progress.
+		- In today's [[lsg/Journal]], the block `- Read [[lsg/How-To/Install-with-mise]] first` becomes a task ([Logseq's documentation on tasks](https://docs.logseq.com/#/page/tasks)) that you start and finish, with the time it took. Two new tasks follow it, each with a priority, a query block that lists every task you haven't finished, a date that puts one task in the list of what's due in the coming days, and starting the other puts it in the list of what's in progress.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals
