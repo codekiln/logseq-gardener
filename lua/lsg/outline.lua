@@ -149,13 +149,20 @@ end
 -- The server's `lsg.indentBlocks` decides the move, as it does for Tab in the live view, and
 -- Neovim applies the lines it answers with while the key runs, so a count is one undo step and
 -- `.` repeats the move. When the server can't answer, the page stays as it is and a notice says
--- why: typing the key's own Tab would change the outline in a way the person did not ask for.
+-- why: typing the key's own Tab in a block would change the outline in a way the person did not
+-- ask for. A third result, true, tells a count to stop after such a failure.
 -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L802-L853
 local function indent_outdent_block(indent, top, bottom)
   local buf = vim.api.nvim_get_current_buf()
   local row, col = unpack(vim.api.nvim_win_get_cursor(0))
   top = top or row
   bottom = bottom or top
+  -- A line above the first block or in a code fence keeps the key's own meaning, even when the
+  -- server can't answer.
+  local starts, in_code = outline(vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+  if in_code[top] or not starts[1] or starts[1].lnum > top then
+    return false
+  end
   local server = require("lsg.server")
   -- A page opened a moment ago gets its client soon after, so a key typed at once waits for it.
   local client
@@ -165,11 +172,11 @@ local function indent_outdent_block(indent, top, bottom)
   end, 10)
   if not client then
     indent_notice("lsg lsp is not attached to this buffer, so Tab can't move the block.")
-    return true, 0
+    return true, 0, true
   end
   if not server.offers(client, "lsg.indentBlocks") then
     indent_notice("This lsg can't move blocks with Tab. Update lsg.")
-    return true, 0
+    return true, 0, true
   end
   local argument = {
     textDocument = { uri = vim.uri_from_bufnr(buf) },
@@ -185,11 +192,15 @@ local function indent_outdent_block(indent, top, bottom)
   local response, err = client:request_sync("workspace/executeCommand", params, 1000, buf)
   if err == "timeout" then
     indent_notice("lsg is still reading the garden. Tab moves blocks once it has read every page.")
-    return true, 0
+    return true, 0, true
   end
   if not response or response.err then
-    indent_notice(response and response.err.message or tostring(err))
-    return true, 0
+    local message = response and response.err.message or err
+    -- Ctrl-C while Neovim waits needs no message.
+    if err ~= "interrupted" then
+      indent_notice(message or "lsg lsp did not answer, so Tab can't move the block.")
+    end
+    return true, 0, true
   end
   local answer = response.result
   if type(answer) ~= "table" then
@@ -617,12 +628,16 @@ local indent_outdent_repeat
 -- Move the cursor's block with its children `count` levels in or out, in one undo step, and make
 -- `.` repeat the move. Returns false when the cursor is in no block or in a code fence.
 local function indent_outdent_in_normal_mode(indent, count)
-  if not indent_outdent_block(indent) then
+  local ok, _, failed = indent_outdent_block(indent)
+  if not ok then
     return false
   end
-  for _ = 2, count do
+  for _ = 2, failed and 1 or count do
     pcall(vim.cmd.undojoin)
-    indent_outdent_block(indent)
+    local _, _, failed = indent_outdent_block(indent)
+    if failed then
+      break
+    end
   end
   indent_outdent_repeat = nil
   vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_indent_outdent"
@@ -1027,10 +1042,13 @@ function M.attach(buf)
       vim.cmd("normal! \27")
       local moved = 0
       for _ = 1, count do
-        local ok, shift = indent_outdent_block(indent, top + moved, bottom + moved)
+        local ok, shift, failed = indent_outdent_block(indent, top + moved, bottom + moved)
         if not ok then
           vim.api.nvim_feedkeys(vim.keycode("gv" .. key), "n", false)
           return
+        end
+        if failed then
+          break
         end
         moved = moved + shift
       end

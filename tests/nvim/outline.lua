@@ -370,6 +370,11 @@ expect({ "- Apple", "- Pear" }, "<Tab> with no lsg lsp attached")
 if not (notices[1] or ""):find("not attached", 1, true) then
   fail("<Tab> with no lsg lsp attached said " .. vim.inspect(notices))
 end
+-- In a code fence the key keeps its own meaning, with or without a server.
+reset({ "- Code", "\t```", "\tone", "\t```" })
+vim.api.nvim_win_set_cursor(0, { 3, 1 })
+type_keys("i<Tab><Esc>")
+expect({ "- Code", "\t```", "\t\tone", "\t```" }, "insert-mode <Tab> in a code fence with no lsg lsp attached")
 vim.lsp.buf_attach_client(0, client.id)
-io.stdout:write("<Tab> with no lsg lsp attached leaves the page and says why\n")
+io.stdout:write("<Tab> with no lsg lsp attached leaves the page and says why, and types a tab in a code fence\n")
 vim.cmd("qall!")

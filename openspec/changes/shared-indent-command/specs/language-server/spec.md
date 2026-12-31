@@ -19,7 +19,7 @@ The answer SHALL hold `start` and `end`, the first replaced line and the line af
 #### Scenario: Indent a block with its child
 
 - **WHEN** a client runs `lsg.indentBlocks` with `indent` true at `- Pear` in a page that reads `- Apple`, `- Pear`, `\t- Asian`
-- **THEN** the answer replaces lines 1 to 3 with `\t- Pear` and `\t\t- Asian`, and the server sends no `workspace/applyEdit`
+- **THEN** the answer has `start` 1 and `end` 3 and `lines` `\t- Pear` and `\t\t- Asian`, and the server sends no `workspace/applyEdit`
 
 #### Scenario: Indent under a collapsed block
 
