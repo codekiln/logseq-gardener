@@ -1209,6 +1209,8 @@ fn a_click_from_an_older_drawing_or_another_site_does_not_reach_neovim() {
     assert_eq!(post_check(&host, Some("not-the-token"), &click).status, 403);
 
     client.replace(&uri, 2, TASK_TEXT, "milk", "oat milk");
+    // An answer to a request says the server has handled the change before it.
+    client.request("workspace/symbol", json!({"query": ""}));
     let stale = post_check(&host, Some(&token), &click);
     let stale: Value = serde_json::from_str(&stale.body).unwrap();
     assert_eq!(stale["result"], "stale");
