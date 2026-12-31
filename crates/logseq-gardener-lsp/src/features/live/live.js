@@ -147,11 +147,26 @@
     }
     if (!found || found.classList.contains('block-highlight')) return;
     found.classList.add('block-highlight');
-    const top = found.getBoundingClientRect().top;
-    const height = window.innerHeight;
-    if (top < 0 || top > height - 32) {
-      found.scrollIntoView({ block: found.offsetHeight < height ? 'center' : 'start' });
+    // Open the collapsed blocks around it, as the block Logseq edits always shows. Only the
+    // browser changes; the page's `collapsed::` properties stay as they are.
+    for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
+      const details = item.querySelector(':scope > details');
+      if (details && !details.open) details.open = true;
+      item.classList.remove('folded');
+      item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
     }
+    const reveal = () => {
+      if (!found.isConnected) return;
+      const top = found.getBoundingClientRect().top;
+      const height = window.innerHeight;
+      if (top < 0 || top > height - 32) {
+        found.scrollIntoView({ block: found.offsetHeight < height ? 'center' : 'start' });
+      }
+    };
+    // A page that just opened hears the cursor while it loads, and the browser puts the scroll
+    // back at the top when the load ends, so scroll after it.
+    if (document.readyState === 'complete') reveal();
+    else window.addEventListener('load', reveal, { once: true });
   };
 
   const apply = update => {

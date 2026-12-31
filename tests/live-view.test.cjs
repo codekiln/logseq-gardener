@@ -16,6 +16,7 @@ function page(settings) {
   };
   const byId = new Map();
   const document = {
+    readyState: 'complete',
     querySelector(selector) {
       if (selector === 'script[data-lsg-live]') return { textContent: JSON.stringify(settings) };
       if (selector === 'main') return main;
@@ -96,6 +97,7 @@ function blocks(document, window, lines, tops) {
       offsetHeight: 24,
       getBoundingClientRect: () => ({ top: tops[index] }),
       scrolled: [],
+      isConnected: true,
       scrollIntoView(options) { this.scrolled.push(options); },
     };
   });
@@ -139,4 +141,35 @@ test('marks the cursor line again after a redraw', () => {
   items = blocks(document, window, [1, 2, 3], [0, 30, 60]);
   streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
   assert.deepEqual(marked(items), [false, false, true]);
+});
+
+test('scrolls after the page loads when the cursor arrives during the load', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  const loads = [];
+  window.addEventListener = (name, callback) => loads.push([name, callback]);
+  document.readyState = 'interactive';
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.equal(items[1].scrolled.length, 0);
+  loads.forEach(([name, callback]) => name === 'load' && callback());
+  assert.equal(items[1].scrolled.length, 1);
+});
+
+test('opens the collapsed blocks around the marked block', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 2], [0, 30]);
+  const details = { open: false };
+  const classes = new Set(['folded']);
+  const arrow = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
+  const parent = {
+    classList: { remove: name => classes.delete(name) },
+    querySelector: selector => selector === ':scope > details' ? details : selector === ':scope > .lsg-arrow' ? arrow : null,
+    parentElement: null,
+  };
+  items[1].parentElement = { closest: selector => selector === 'li' ? parent : null };
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 2 }) });
+  assert.equal(details.open, true);
+  assert.equal(classes.has('folded'), false);
+  assert.equal(arrow.attributes['aria-expanded'], 'true');
 });

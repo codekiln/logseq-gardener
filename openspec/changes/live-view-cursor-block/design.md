@@ -1,6 +1,6 @@
 ## Decision
 
-When the person moves Neovim's cursor to another block of a page shown in the live view, Neovim sends `lsg.liveCursor` with the page's URI and the block's first line. The view passes the line to each browser on that page and remembers it for browsers that open the page later. The browser marks the block whose `data-lsg-line` is the largest one at or before the line with `block-highlight`, and scrolls it to the middle of the window when its first line is off screen. The existing `live_follow` switch, `<leader>uV`, turns this off along with page following. Nothing here waits on codekiln.
+When the person moves Neovim's cursor to another block of a page shown in the live view, Neovim sends `lsg.liveCursor` with the page's URI and the block's first line. The view passes the line to each browser on that page and remembers it for browsers that open the page later. The browser marks the block whose `data-lsg-line` is the largest one at or before the line with `block-highlight`, opens the collapsed blocks around it, and scrolls it to the middle of the window when its first line is off screen. The existing `live_follow` switch, `<leader>uV`, turns this off along with page following. Nothing here waits on codekiln.
 
 ## Context
 
@@ -44,9 +44,13 @@ The site thread keeps the last line it heard for each route and sends it to a br
 
 The browser puts Logseq's class `block-highlight` on the block's `<li>` and leaves it there until the cursor moves to another block, as Logseq's editor box stays on the block being edited. Using Logseq's class name lets a garden's `custom.css` restyle it as it would in Logseq. The color is `var(--ls-block-highlight-color, var(--lsg-panel))`, the theme's panel gray, close to the gray Logseq uses. The block's child list gets the page's background, so the mark covers the block's own lines and not its children. Logseq's four-second highlight marks a jump to a block, not the block being edited, so it does not fit a mark that tracks the cursor.
 
+### Open the collapsed blocks around the cursor's block
+
+In Logseq the block being edited always shows, because a person can't edit inside a collapsed block. In Neovim the cursor can be inside a block whose parent has `collapsed:: true`, since Neovim's folds open on their own. The browser then opens each collapsed block around the cursor's block, in the browser only, and leaves the file's `collapsed::` properties alone. Trying the view on a podcast page of logseq-encode-garden showed why: its notes sit under collapsed "Transcript" blocks, and a hidden block can't be scrolled to.
+
 ### Scroll only when the block is off screen
 
-The browser scrolls when the top of the block's own text is above or below the window, and then puts it in the middle of the window. A block already on screen does not move, so moving the cursor among visible blocks keeps the page still.
+The browser scrolls when the top of the block's own text is above or below the window, and then puts it in the middle of the window. A block already on screen does not move, so moving the cursor among visible blocks keeps the page still. A page that just opened hears the cursor while it loads, so the browser scrolls once the load ends.
 
 ### One switch
 
