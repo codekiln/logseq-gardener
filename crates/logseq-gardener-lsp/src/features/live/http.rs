@@ -30,12 +30,14 @@ pub(crate) enum ToMain {
         version: i32,
         reply: Sender<Result<String, String>>,
     },
-    /// Replace the own text of that block with `content`; the reply is the edit's result.
+    /// Replace the own text of that block with `content` and then change the outline as
+    /// `action` says; the reply is the edit's result.
     Edit {
         path: PathBuf,
         line: usize,
         version: i32,
         content: String,
+        action: EditAction,
         reply: Sender<Value>,
     },
     /// Check or uncheck the task of that block, as a click on its checkbox does; the reply is
@@ -168,20 +170,53 @@ fn authorized(request: &Request, shared: &Shared) -> bool {
     request.token.as_deref() == Some(shared.token.as_str())
 }
 
-/// The body of an edit request.
+/// What an edit from the browser does besides setting the block's text: the key the person
+/// pressed in the block editor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum EditAction {
+    Text,
+    /// Enter, with the text after the cursor.
+    Split(String),
+    /// Tab.
+    Indent,
+    /// Shift+Tab.
+    Outdent,
+}
+
+/// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
+/// the cursor for `split`.
 #[derive(Deserialize)]
 struct EditBody {
     source: PathBuf,
     line: usize,
     version: i32,
     content: String,
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    rest: Option<String>,
+}
+
+impl EditBody {
+    fn action(&self) -> Option<EditAction> {
+        Some(match self.action.as_deref() {
+            None | Some("text") => EditAction::Text,
+            Some("split") => EditAction::Split(self.rest.clone().unwrap_or_default()),
+            Some("indent") => EditAction::Indent,
+            Some("outdent") => EditAction::Outdent,
+            Some(_) => return None,
+        })
+    }
 }
 
 fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
     if !authorized(request, shared) {
         return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
     }
-    let Ok(body) = serde_json::from_slice::<EditBody>(&request.body) else {
+    let parsed = serde_json::from_slice::<EditBody>(&request.body)
+        .ok()
+        .and_then(|body| body.action().map(|action| (body, action)));
+    let Some((body, action)) = parsed else {
         return send(
             stream,
             "400 Bad Request",
@@ -196,6 +231,7 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         line: body.line,
         version: body.version,
         content: body.content,
+        action,
         reply,
     });
     // The main loop settles every edit within its deadline; wait a little longer.
