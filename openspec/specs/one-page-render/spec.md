@@ -41,7 +41,7 @@ The SDK's `PreviewSite`, which `preview_site` hands its caller once the garden i
 - `Transcluded`: a block that the page's Linked References or Unlinked References list shows blocks of this page, directly or through other pages, by an embed, or by a block reference to a block whose own lines the text changes.
 - `Queries`: the page as rendered from the new text shows a query, including the default journal queries on the build date's journal.
 - `Flashcards`: flashcards are on and the page's card blocks change.
-- `Plugins`: a build plugin placed rows, anchors or metadata on the page, a first-party plugin would place anchors on the page as the new text writes it, or a build plugin runs an external command.
+- `Plugins`: the garden has a build plugin that is not first-party, such as a `--plugin` build step or one a program using the SDK adds, because such a plugin reads every page; or the metadata a first-party plugin gives the page from the new text is over the metadata limit.
 
 Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them, is covered as follows. Logseq 0.10.15 makes a page for every name a link, a tag or a page-valued property writes ([Logseq/Concept/Logical-Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md)), so a name that would make a page answers `PageNames`:
 
@@ -100,7 +100,7 @@ Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them,
 #### Scenario: An outline a first-party plugin starts to serve
 
 - **WHEN** the garden turns on `:podcast-episode`, and the new text of an episode page adds a recording and chapter headings
-- **THEN** `render_text` answers `PrepareAgain` with `Plugins`
+- **THEN** `render_text` answers the page, whose metadata lists the chapters
 
 #### Scenario: A file the site did not prepare
 
@@ -115,3 +115,24 @@ Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them,
 
 - **WHEN** the timing program runs on a copy of logseq-encode-garden with its largest page and a journal
 - **THEN** it reports the median and 95th percentile of `render_text` for each, and that each render matched a fresh preparation
+
+### Requirement: Draw a page that first-party plugins serve
+
+When the garden has no build plugin other than the first-party plugins that `:lsg/plugins` turns on, `render_text` SHALL draw a page from new text even when a first-party build step contributed metadata or anchors to the page. It SHALL run each first-party build step on the edited page alone, give the step the prepared site's other pages only through a lookup by route, and use the metadata and `source-block` anchors the step gives that page, so the page matches what a fresh preparation of the edited text would draw for it. When the metadata a step gives the page is over the metadata limit with the page's visible plugin properties, `render_text` SHALL answer `PrepareAgain` with `Plugins`, so the save reports it. The time `render_text` takes SHALL still grow with the size of the edited page, not with the number of pages.
+
+A first-party step chooses pages by their properties and outline, never by which pages link where, so the page cases Logseq parity lists change nothing here: a page with a file and a journal with a file draw as above; a page with no file has no text to edit and answers `NotPrepared`; an alias, `public:: false` or a different letter case changes the page's leading properties or names and answers as the requirement "Say when the garden must be prepared again" says.
+
+#### Scenario: Typing on a page with a maturity
+
+- **WHEN** the garden turns on `:page-maturity`, `pages/Fruit.md` starts with `maturity:: budding`, and its new text adds a letter to a block
+- **THEN** `render_text` answers the page, which shows the letter and whose head names the `page-maturity` plugin with the stage `budding`
+
+#### Scenario: Chapters added to an episode
+
+- **WHEN** the garden turns on `:podcast-episode`, an episode page with a recording gets a new chapter heading in its new text
+- **THEN** `render_text` answers the page, whose metadata lists the new chapter and which carries the anchor of the new chapter's block
+
+#### Scenario: A Set's tracks
+
+- **WHEN** the garden turns on `:ableton-set` and the new text of a Set page adds a block to the Set
+- **THEN** `render_text` answers the page, whose metadata still lists the tracks the Set embeds
