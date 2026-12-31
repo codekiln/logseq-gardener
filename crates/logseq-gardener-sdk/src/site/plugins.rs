@@ -135,20 +135,25 @@ pub(super) fn page_plugins(
 
 /// The tags added before `</head>` of a page when plugins with a browser module are configured:
 /// the page metadata and a module that imports the host after first paint, as the search loader
-/// does. `entries` comes from [`page_plugins`].
+/// does. `entries` comes from [`page_plugins`]. `live` is the URL of the live web view's part
+/// of the host, for a page the live view serves.
 pub(super) fn page_head(
     page: &SitePage,
     revision: &str,
     entries: Map<String, Value>,
     host_route: &str,
+    live: Option<&str>,
 ) -> String {
-    let metadata = json!({
+    let mut metadata = json!({
         "id": page.id,
         "title": page.title,
         "url": page.url,
         "revision": revision,
         "plugins": entries,
     });
+    if let Some(live) = live {
+        metadata["live"] = json!(live);
+    }
     let metadata = script_json(&serde_json::to_string(&metadata).expect("JSON values serialize"));
     format!(
         "<script type=\"application/json\" data-lsg-page>{metadata}</script><script type=\"module\" data-lsg-host>requestAnimationFrame(()=>requestAnimationFrame(()=>import('./{host_route}')))</script>"

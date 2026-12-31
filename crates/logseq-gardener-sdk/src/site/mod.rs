@@ -108,6 +108,11 @@ pub struct SiteOptions {
     /// Without it, only the blocks that search or linked references open carry the anchor.
     /// The live web view turns it on to name each block by its line.
     pub source_anchors: bool,
+    /// The URL of the live web view's part of the plugin host. When set, a preview loads the
+    /// plugin host and the browser modules of the plugins the garden turns on, as a published
+    /// site does, and each page's metadata names this URL, so the host imports it and leaves
+    /// navigation to the browser. Publishing ignores it.
+    pub live_host: Option<String>,
 }
 
 /// A selected-source construct that could not be published faithfully.
@@ -1524,6 +1529,23 @@ fn build_site(
         if let Some(contents) = &stylesheet {
             files.insert("custom.css".to_owned(), contents.clone());
         }
+        // The live view loads the plugin host as a published site does. Its pages keep one
+        // revision, since the view never adopts a page from another preparation.
+        let live_host = options.live_host.as_deref().filter(|_| {
+            plugin_manifests
+                .iter()
+                .any(|plugin| plugin.module.is_some())
+        });
+        let host_route = live_host.map(|_| {
+            let (route, script) = plugins::host(&plugin_manifests, readable);
+            files.insert(route.clone(), script.into_bytes());
+            files.extend(
+                plugins::files(&plugin_manifests)
+                    .into_iter()
+                    .map(|(route, contents)| (route, contents.to_vec())),
+            );
+            route
+        });
         // The blocks each page anchors for search, and the search files, built on their own
         // thread at the first request for one of them.
         let search_anchors = search
@@ -1575,6 +1597,28 @@ fn build_site(
         }
         // What publishing adds to a page's head once every page is rendered, in its order.
         let finish = |route: &str, mut html: String| -> String {
+            if let (Some(live), Some(host_route), Some((title, _))) =
+                (live_host, &host_route, pages.get(route))
+            {
+                let none = Vec::new();
+                let visible = property_views
+                    .get(route)
+                    .map_or(&none, |view| &view.visible);
+                let entries = plugins::page_plugins(
+                    &plugin_manifests,
+                    visible,
+                    contributions.metadata.get(route),
+                );
+                let page = plugins::SitePage {
+                    id: Some(lookup_key(title)),
+                    title: (*title).to_owned(),
+                    url: route.to_owned(),
+                    kind: "page",
+                    properties: Some(route.to_owned()),
+                };
+                let head = plugins::page_head(&page, "live", entries, host_route, Some(live));
+                html = html.replacen("</head>", &(head + "</head>"), 1);
+            }
             if searched && loads_search(route) {
                 html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
             }
@@ -2651,7 +2695,7 @@ fn build_site(
     );
     if let Some(((host_route, host), pages)) = plugin_pages {
         for (page, entries, _) in pages {
-            let head = plugins::page_head(page, &revision, entries, &host_route);
+            let head = plugins::page_head(page, &revision, entries, &host_route, None);
             if let Some(html) = documents.get_mut(&page.url) {
                 *html = html.replacen("</head>", &(head + "</head>"), 1);
             }
