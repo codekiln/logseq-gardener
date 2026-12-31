@@ -13,6 +13,6 @@
 
 ## 3. Docs and try-out
 
-- [ ] 3.1 Try it with `mise run nvim:try --garden <copy of logseq-encode-garden>`
-- [ ] 3.2 Update the user guide where it covers `((` in the live view, and the audit row for block references
-- [ ] 3.3 Add the journal entry file and the Changelog bullet
+- [x] 3.1 Try it with `mise run nvim:try --garden <copy of logseq-encode-garden>`
+- [x] 3.2 Update the user guide where it covers `((` in the live view, and the audit row for block references
+- [x] 3.3 Add the journal entry file and the Changelog bullet
