@@ -842,8 +842,15 @@ fn send_edit(
         let (new, focus, caret) = if let EditAction::Insert(place) = action {
             let (new, line) = blocks::insert(&base, line, content, *place).ok_or("stale")?;
             (new, Some(line), None)
-        } else if let EditAction::Remove = action {
-            (blocks::remove(&base, line).ok_or("stale")?, None, None)
+        } else if let EditAction::Remove(others) = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            (
+                blocks::remove_all(&base, &starts).ok_or("stale")?,
+                None,
+                None,
+            )
         } else if let EditAction::Command { caret, label } = action {
             let (new, focus, caret) =
                 complete::run(server, &uri, &base, line, content, *caret, label).ok_or("stale")?;
@@ -857,7 +864,7 @@ fn send_edit(
                 | EditAction::Backspace
                 | EditAction::Delete
                 | EditAction::Insert(_)
-                | EditAction::Remove
+                | EditAction::Remove(_)
                 | EditAction::Command { .. } => blocks::Action::Text,
                 EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
                 EditAction::Indent => blocks::Action::Indent,

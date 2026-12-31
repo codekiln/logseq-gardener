@@ -1561,6 +1561,41 @@ fn a_plugin_inserts_and_removes_blocks_in_the_buffer() {
 }
 
 #[test]
+fn backspace_on_selected_blocks_removes_them_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // `first` with its child and `third`, apart from each other, in one workspace/applyEdit.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        TEXT,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "", "action": "remove",
+               "lines": [2, 5]}),
+    );
+    assert_eq!(text, "- second\n  continued\n");
+    assert_eq!(result, json!({"result": "landed", "version": 2}));
+
+    // A line that starts no block makes the whole removal stale.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 2, "content": "", "action": "remove",
+                "lines": [2]}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result["result"], "stale");
+    client.shutdown();
+}
+
+#[test]
 fn a_removal_that_neovim_drops_is_stale() {
     let garden = garden();
     let mut client = Client::start(&garden, Options::default());
