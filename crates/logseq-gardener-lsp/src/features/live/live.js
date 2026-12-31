@@ -358,6 +358,7 @@
     stale: 'The page changed in Neovim before this change arrived, so Neovim did not apply it.',
     refused: 'Neovim refused the change.',
     timeout: 'Neovim did not confirm the change in time.',
+    clipboard: 'The browser refused to write the clipboard, so nothing was copied or cut.',
     closed: 'The page is no longer open in Neovim.',
     unsupported: "Undo in the live view needs lsg's Neovim plugin in the editor that has the page open.",
   };
@@ -918,24 +919,94 @@
   // Remove the selected blocks with their children in one edit, so Neovim records one undo
   // step, as Logseq's `delete-selection` does, and then edit the shown block above them at its
   // end, as Logseq's `delete-blocks!` does. The block above keeps its line.
+  // Remove the selection now, inside a step of `busy`, and resolve to the block to edit next.
+  const removeSelected = async () => {
+    const items = selection.filter(item => item.isConnected && item.dataset.lsgLine);
+    if (!items.length || state.version == null || !state.source) return null;
+    const shown = shownBlocks();
+    const aboveLine = shown[shown.indexOf(items[0]) - 1]?.dataset.lsgLine;
+    const lines = items.map(item => Number(item.dataset.lsgLine));
+    const body = JSON.stringify({
+      source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action: 'remove',
+    });
+    const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+      .then(response => response.json())
+      .catch(() => ({ result: 'refused' }));
+    if (result.result !== 'landed') { report(items[0], result.result); return null; }
+    select([]);
+    await drawn(result.version);
+    return aboveLine == null ? null : outline()?.querySelector(`li[data-lsg-line="${aboveLine}"]`) ?? null;
+  };
   const removeSelection = () => {
     let next = null;
+    busy = busy.then(async () => { next = await removeSelected(); }).catch(error => console.error(error));
+    busy.then(() => { if (next) edit(next, Infinity); });
+  };
+
+  // The selected blocks still on the page and their lines, or null when nothing can be sent.
+  const selectedLines = () => {
+    const items = selection.filter(item => item.isConnected && item.dataset.lsgLine);
+    if (!items.length || state.version == null || !state.source) return null;
+    return { items, lines: items.map(item => Number(item.dataset.lsgLine)) };
+  };
+
+  // Tab, Shift+Tab and the move keys move the selected blocks in one edit, so Neovim records
+  // one undo step, as Logseq's `on-tab` and `move-up-down` move the selection. The request
+  // names the first and the last selected block; the server moves the first and each block
+  // after it at its level, with their children, and stops at a shallower block. The moved
+  // lines keep their order and distances, so the answer's new first line places the moved
+  // blocks again, and a selected block outside the run leaves the selection.
+  const shiftSelection = action => {
     busy = busy.then(async () => {
-      const items = selection.filter(item => item.isConnected && item.dataset.lsgLine);
-      if (!items.length || state.version == null || !state.source) return;
-      const shown = shownBlocks();
-      const aboveLine = shown[shown.indexOf(items[0]) - 1]?.dataset.lsgLine;
-      const lines = items.map(item => Number(item.dataset.lsgLine));
+      const found = selectedLines();
+      if (!found) return;
+      const { items, lines } = found;
+      const depth = item => { let count = 0; for (let up = item.parentElement?.closest('li'); up; up = up.parentElement?.closest('li')) count++; return count; };
+      const top = depth(items[0]);
+      const run = items.findIndex(item => depth(item) < top);
+      const moving = run < 0 ? lines : lines.slice(0, run);
       const body = JSON.stringify({
-        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action: 'remove',
+        source: state.source, line: lines[0], last: lines[lines.length - 1], version: state.version, content: '', action,
       });
       const result = await ask('/_lsg/live/edit', { method: 'POST', body })
         .then(response => response.json())
         .catch(() => ({ result: 'refused' }));
       if (result.result !== 'landed') { report(items[0], result.result); return; }
-      select([]);
       await drawn(result.version);
-      if (aboveLine != null) next = outline()?.querySelector(`li[data-lsg-line="${aboveLine}"]`) ?? null;
+      const shift = (result.line ?? lines[0]) - lines[0];
+      const moved = moving.map(line => outline()?.querySelector(`li[data-lsg-line="${line + shift}"]`));
+      select(moved, grew);
+      selection[0]?.scrollIntoView?.({ block: 'nearest' });
+    }).catch(error => console.error(error));
+  };
+
+  // Mod+C copies the selected blocks with their children as a Markdown outline, as Logseq's
+  // `copy-selection-blocks` does, and Mod+X then removes them as Backspace does, in the same
+  // step of `busy`. The server writes the outline from the shown version. The clipboard write
+  // starts during the key press with a promise of the text, as Safari allows only then, and a
+  // refused write removes nothing.
+  const copySelection = cut => {
+    let next = null;
+    let settle;
+    const text = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+    text.catch(() => {});
+    const written = typeof ClipboardItem === 'function' && navigator.clipboard?.write
+      ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(value => new Blob([value], { type: 'text/plain' })) })])
+      : text.then(value => navigator.clipboard.writeText(value));
+    written.catch(() => {});
+    busy = busy.then(async () => {
+      const found = selectedLines();
+      if (!found) { settle.reject(new Error('nothing selected')); return; }
+      const { items, lines } = found;
+      const query = new URLSearchParams({
+        source: state.source, line: String(lines[0]), version: String(state.version), lines: lines.slice(1).join(','),
+      });
+      const response = await ask('/_lsg/live/block?' + query);
+      const answer = await response.json().catch(() => ({ result: 'refused' }));
+      if (!response.ok) { settle.reject(new Error(answer.result)); report(items[0], answer.result); return; }
+      settle.resolve(answer.text);
+      try { await written; } catch { report(items[0], 'clipboard'); return; }
+      if (cut) next = await removeSelected();
     }).catch(error => console.error(error));
     busy.then(() => { if (next) edit(next, Infinity); });
   };
@@ -974,13 +1045,23 @@
     if (!event.shiftKey && selection.length) select([]);
   }, true);
 
+  // Whether the key is Mod with `letter`, where Mod is Command on macOS and Ctrl elsewhere.
+  const modLetter = (event, letter) => !event.altKey && !event.shiftKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
+    && event.key.toLowerCase() === letter;
+
   // The selection's keys, while the focus is outside every text field.
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || !selection.length) return;
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const target = event.target;
     if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
-    if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) extend(event.key === 'ArrowUp');
+    const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    if (arrow && moveKey(event)) shiftSelection(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
+    else if (modLetter(event, 'c')) copySelection(false);
+    else if (modLetter(event, 'x')) copySelection(true);
+    else if (event.ctrlKey || event.altKey || event.metaKey) return;
+    else if (event.key === 'Tab') shiftSelection(event.shiftKey ? 'outdent' : 'indent');
+    else if (event.shiftKey && arrow) extend(event.key === 'ArrowUp');
     else if (event.shiftKey) return;
     else if (event.key === 'Escape') select([]);
     // Enter edits the last selected block at its end, as Logseq's `open-selected-block!` does.
