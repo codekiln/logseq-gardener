@@ -244,6 +244,8 @@ pub(crate) enum EditAction {
     Remove,
     /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
     Move(bool),
+    /// `Mod+Enter`: the block's next task state, after its new text.
+    Cycle,
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -278,6 +280,7 @@ impl EditBody {
             Some("remove") => EditAction::Remove,
             Some("move-up") => EditAction::Move(true),
             Some("move-down") => EditAction::Move(false),
+            Some("cycle") => EditAction::Cycle,
             Some(_) => return None,
         })
     }

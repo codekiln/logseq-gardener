@@ -163,6 +163,11 @@ jobs:
       - run: mise run live:editor-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that Mod+Enter in the live web view's block editor
+      # cycles a task's marker.
+      - run: mise run live:cycle-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium a site published with --readable-urls.
       - run: mise run readable:browser-test
         env:

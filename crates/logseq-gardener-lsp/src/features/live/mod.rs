@@ -35,6 +35,7 @@ pub(crate) use http::ToMain;
 use http::{EditAction, VisitBlock, VisitPage};
 use site::ToSite;
 
+use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
 use crate::features::commands;
 use crate::positions::uri_to_path;
@@ -799,7 +800,8 @@ fn edit(
                 | EditAction::Backspace
                 | EditAction::Delete
                 | EditAction::Insert(_)
-                | EditAction::Remove => blocks::Action::Text,
+                | EditAction::Remove
+                | EditAction::Cycle => blocks::Action::Text,
                 EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
                 EditAction::Indent => blocks::Action::Indent,
                 EditAction::Move(up) => blocks::Action::Move { up: *up },
@@ -809,6 +811,11 @@ fn edit(
             };
             let (new, focus) = blocks::plan(&text, line, content, &action).ok_or("stale")?;
             (new, Some(focus), None)
+        };
+        let (new, label) = if let EditAction::Cycle = action {
+            cycled(server, &new, line)?
+        } else {
+            (new, String::new())
         };
         let change = blocks::change(&text, &new);
         let (confirm, written, end) = blocks::confirmation(&new, change.line, &change.text);
@@ -834,8 +841,9 @@ fn edit(
             range,
             new_text: change.text.clone(),
         };
-        let request = commands::edit_request(server, &uri, Some(buffer_version), vec![edit], "")
-            .map_err(|_| "refused")?;
+        let request =
+            commands::edit_request(server, &uri, Some(buffer_version), vec![edit], &label)
+                .map_err(|_| "refused")?;
         let Some(live) = &mut server.shared.live else {
             return Err("closed");
         };
@@ -854,4 +862,29 @@ fn edit(
         });
         Ok(())
     })
+}
+
+/// `text` after the block whose bullet is on `line`, counted from 1, moves to its next task
+/// state, as `lsg.cycleTask` plans it but over `text`, which holds the block editor's text
+/// before the index does, and the edit's title. `refused` when the block holds no text to
+/// mark.
+fn cycled(server: &Server, text: &str, line: usize) -> Result<(String, String), &'static str> {
+    let own = blocks::own_lines(text, line).ok_or("stale")?;
+    // Just after the bullet, which only this block's range holds.
+    let bullet = own.start + text[own.start..].find('-').ok_or("stale")? + 1;
+    let step = server
+        .shared
+        .index
+        .next_task_state_in(text, bullet, clock::now())
+        .map_err(|_| "refused")?;
+    let mut new = text.to_owned();
+    let mut replacements: Vec<_> = step.edits.iter().collect();
+    replacements.sort_by_key(|replacement| replacement.range.start);
+    for replacement in replacements.iter().rev() {
+        new.replace_range(
+            replacement.range.start..replacement.range.end,
+            &replacement.text,
+        );
+    }
+    Ok((new, step.title()))
 }

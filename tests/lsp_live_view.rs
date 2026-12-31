@@ -1403,6 +1403,133 @@ fn mod_shift_up_and_down_in_the_browser_move_a_block() {
     client.shutdown();
 }
 
+/// A view of `text` in `pages/Fruit.md`, in a garden whose `config.edn` holds `config`:
+/// the client, the view's host and its token.
+fn cycle_view(garden: &Garden, config: &str, text: &str) -> (Client, String, String) {
+    garden.write("logseq/config.edn", config);
+    garden.write(FRUIT, text);
+    let mut client = Client::start(garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    (client, host, token)
+}
+
+#[test]
+fn mod_enter_in_the_browser_cycles_the_task_with_the_typed_text() {
+    let garden = garden();
+    let text = "- buy milk\n- \n- ## plans\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let uri = garden.uri(FRUIT);
+
+    // The typed text and the garden's first marker land as one edit.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "buy oat milk", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- \n- ## plans\n");
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 2}));
+
+    // An empty block gets the marker and a space, and a heading keeps its marks.
+    let (_, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &edited,
+        json!({"source": FRUIT, "line": 2, "version": 2, "content": "", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- LATER \n- ## plans\n");
+    let (_, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &edited,
+        json!({"source": FRUIT, "line": 3, "version": 3, "content": "## plans", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- LATER \n- ## LATER plans\n");
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
+fn mod_enter_follows_the_todo_workflow_and_tracks_time() {
+    let garden = garden();
+    let text = "- buy milk\n";
+    let config = "{:file/name-format :triple-lowbar :preferred-workflow :todo}\n";
+    let (mut client, host, token) = cycle_view(&garden, config, text);
+    let uri = garden.uri(FRUIT);
+    let mut edited = text.to_owned();
+    let mut shown = Vec::new();
+    for version in 1..=4 {
+        // The browser sends the block's text as its editor shows it.
+        let content = edited
+            .strip_prefix("- ")
+            .unwrap()
+            .trim_end()
+            .replace("\n  ", "\n");
+        let (result, next) = outline_edit(
+            &mut client,
+            &host,
+            &token,
+            &uri,
+            version + 1,
+            &edited,
+            json!({"source": FRUIT, "line": 1, "version": version, "content": content, "action": "cycle"}),
+        );
+        assert_eq!(result["result"], "landed", "{result}");
+        edited = next;
+        shown.push(edited.lines().next().unwrap().to_owned());
+    }
+    assert_eq!(
+        shown,
+        [
+            "- TODO buy milk",
+            "- DOING buy milk",
+            "- DONE buy milk",
+            "- buy milk"
+        ]
+    );
+    assert!(
+        edited.contains(":LOGBOOK:") && edited.contains("CLOCK: [") && edited.contains("] =>  "),
+        "DOING opens a clock and DONE closes it: {edited}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn mod_enter_on_a_block_with_no_text_to_mark_is_refused() {
+    let garden = garden();
+    let text = "- ```\n  x\n  ```\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 1, "content": "```\nx\n```", "action": "cycle"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result["result"], "refused");
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert!(
+        !client
+            .server_requests
+            .iter()
+            .any(|request| request["method"] == "workspace/applyEdit")
+    );
+    client.shutdown();
+}
+
 #[test]
 fn backspace_and_delete_in_the_browser_join_blocks_in_the_buffer() {
     let garden = garden();
