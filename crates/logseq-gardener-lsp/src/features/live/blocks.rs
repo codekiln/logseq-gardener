@@ -412,10 +412,17 @@ pub(crate) fn change(old: &str, new: &str) -> Change {
     }
 }
 
-/// Whether `text` holds `written` from the start of `line`, counted from 0.
-pub(crate) fn holds(text: &str, line: usize, written: &str) -> bool {
+/// Whether `text` holds `written` from the start of `line`, counted from 0, and with `end`,
+/// nothing after it.
+pub(crate) fn holds(text: &str, line: usize, written: &str, end: bool) -> bool {
     let start: usize = text.split_inclusive('\n').take(line).map(str::len).sum();
-    text.split_inclusive('\n').count() >= line && text[start..].starts_with(written)
+    let rest = &text[start..];
+    text.split_inclusive('\n').count() >= line
+        && if end {
+            rest == written
+        } else {
+            rest.starts_with(written)
+        }
 }
 
 /// `line`, a block's first line counted from 0, after `change`: a change that ends above the
@@ -644,6 +651,120 @@ pub(crate) fn join(text: &str, line: usize, content: &str, key: Join) -> Option<
         line: Some(upper_start + 1),
         caret: Some(caret),
     })
+}
+
+/// Where a plugin's new block goes, relative to the block it names, as Logseq 0.10.15's
+/// `insertBlock` places it by its `sibling` and `before` options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Place {
+    /// `sibling` alone: after the block and its children.
+    After,
+    /// `sibling` and `before`: right before the block.
+    Before,
+    /// Neither: the block's last child.
+    LastChild,
+    /// `before` alone: the block's first child.
+    FirstChild,
+}
+
+impl Place {
+    pub(crate) fn new(sibling: bool, before: bool) -> Self {
+        match (sibling, before) {
+            (true, false) => Place::After,
+            (true, true) => Place::Before,
+            (false, false) => Place::LastChild,
+            (false, true) => Place::FirstChild,
+        }
+    }
+}
+
+/// The block whose bullet is on `line`, counted from 1: the index of its first line, counted
+/// from 0, the line after its own lines, and the line after its children.
+fn subtree(lines: &[String], line: usize) -> Option<(usize, usize, usize)> {
+    let at = line.checked_sub(1)?;
+    let starts = outline(lines);
+    let k = starts.iter().position(|(index, _)| *index == at)?;
+    let width = starts[k].1;
+    let own_end = starts.get(k + 1).map_or(lines.len(), |(index, _)| *index);
+    let end = starts[k + 1..]
+        .iter()
+        .find(|(_, w)| *w <= width)
+        .map_or(lines.len(), |(index, _)| *index);
+    Some((at, own_end, end))
+}
+
+/// Lines joined back into a page, with a final newline when the page had one.
+fn rejoin(lines: &[String], trailing: bool) -> String {
+    let mut out = lines.join("\n");
+    if trailing && !lines.is_empty() {
+        out.push('\n');
+    }
+    out
+}
+
+/// The page `text` with a new block holding `content` placed by `place` next to the block
+/// whose bullet is on `line`, counted from 1, and the new block's line, counted from 1.
+/// `None` when that line starts no block. The named block keeps its text and its fold, as
+/// Logseq's `insertBlock` leaves it.
+pub(crate) fn insert(
+    text: &str,
+    line: usize,
+    content: &str,
+    place: Place,
+) -> Option<(String, usize)> {
+    let (mut lines, trailing) = split_lines(text);
+    let (at, own_end, end) = subtree(&lines, line)?;
+    let indent = leading(&lines[at]).to_owned();
+    // A sibling or a last child goes after the children, before the blank lines that end
+    // them, as Enter's new block does.
+    let mut after = end;
+    while after > own_end && lines[after - 1].trim().is_empty() {
+        after -= 1;
+    }
+    let has_children = end > own_end;
+    let child_indent = if has_children {
+        leading(&lines[own_end]).to_owned()
+    } else {
+        // Logseq indents with tabs, and so do the Neovim keys.
+        format!("{indent}\t")
+    };
+    let (index, indent) = match place {
+        Place::After => (after, indent),
+        Place::Before => (at, indent),
+        Place::LastChild => (after, child_indent),
+        Place::FirstChild if has_children => (own_end, child_indent),
+        Place::FirstChild => (after, child_indent),
+    };
+    let content = content.trim_end_matches('\n');
+    lines.splice(index..index, block_lines(&indent, content));
+    Some((rejoin(&lines, trailing), index + 1))
+}
+
+/// The page `text` without the block whose bullet is on `line`, counted from 1, and its
+/// children, as Logseq's `removeBlock` removes them. `None` when that line starts no block.
+pub(crate) fn remove(text: &str, line: usize) -> Option<String> {
+    let (mut lines, trailing) = split_lines(text);
+    let (at, _, end) = subtree(&lines, line)?;
+    lines.drain(at..end);
+    Some(rejoin(&lines, trailing))
+}
+
+/// The text that confirms an edit which writes `written` at `line`, counted from 0, of
+/// `new`, and the line it starts on. An edit that only removes lines writes nothing, so the
+/// line after the removal confirms it; at the end of the page, the line before it, which
+/// must then end the page. The last value says whether the text must end the page.
+pub(crate) fn confirmation(new: &str, line: usize, written: &str) -> (usize, String, bool) {
+    if !written.is_empty() {
+        return (line, written.to_owned(), false);
+    }
+    let lines: Vec<&str> = new.split_inclusive('\n').collect();
+    match lines.get(line) {
+        Some(next) => (line, (*next).to_owned(), false),
+        None => match line.checked_sub(1).and_then(|before| lines.get(before)) {
+            Some(before) => (line - 1, (*before).to_owned(), true),
+            None => (line, String::new(), true),
+        },
+    }
 }
 
 #[cfg(test)]
@@ -932,8 +1053,8 @@ mod tests {
         assert_eq!(change.line, 2);
         assert_eq!(&TEXT[change.start..change.end], "- second\n  continued\n");
         assert_eq!(change.text, "- second, edited\n");
-        assert!(holds(new, 2, &change.text));
-        assert!(!holds(TEXT, 2, &change.text));
+        assert!(holds(new, 2, &change.text, false));
+        assert!(!holds(TEXT, 2, &change.text, false));
         let same = super::change(TEXT, TEXT);
         assert_eq!(
             (same.start, same.end, same.text.as_str()),
@@ -1113,6 +1234,101 @@ mod tests {
             joined("- a\n  id:: 1111\n- b\n", 1, "a\nid:: 1111", delete),
             ("- ab\n  id:: 1111\n".to_owned(), Some(1), Some(1)),
             "the end of the text with its id"
+        );
+    }
+
+    #[test]
+    fn a_plugin_inserts_a_block_where_logseq_s_insert_block_puts_it() {
+        let text = "- a\n\t- a1\n\t- a2\n\n- b\n";
+        assert_eq!(
+            insert(text, 1, "new", Place::LastChild),
+            Some(("- a\n\t- a1\n\t- a2\n\t- new\n\n- b\n".to_owned(), 4)),
+            "the last child goes before the blank line that ends the children"
+        );
+        assert_eq!(
+            insert(text, 1, "new", Place::FirstChild),
+            Some(("- a\n\t- new\n\t- a1\n\t- a2\n\n- b\n".to_owned(), 2))
+        );
+        assert_eq!(
+            insert(text, 1, "new", Place::After),
+            Some(("- a\n\t- a1\n\t- a2\n- new\n\n- b\n".to_owned(), 4))
+        );
+        assert_eq!(
+            insert(text, 5, "new", Place::Before),
+            Some(("- a\n\t- a1\n\t- a2\n\n- new\n- b\n".to_owned(), 5))
+        );
+        assert_eq!(
+            insert(text, 4, "new", Place::After),
+            None,
+            "a blank line is no block"
+        );
+    }
+
+    #[test]
+    fn a_child_of_a_block_without_children_goes_one_tab_deeper() {
+        let text = "- a\n\t- a1\n\t  more\n- b";
+        assert_eq!(
+            insert(text, 2, "new\nid:: 6512a0f4-0000-4000-8000-000000000003", Place::FirstChild),
+            Some((
+                "- a\n\t- a1\n\t  more\n\t\t- new\n\t\t  id:: 6512a0f4-0000-4000-8000-000000000003\n- b"
+                    .to_owned(),
+                4
+            ))
+        );
+        assert_eq!(
+            insert(text, 4, "new", Place::LastChild),
+            Some(("- a\n\t- a1\n\t  more\n- b\n\t- new".to_owned(), 5)),
+            "no newline the page did not have"
+        );
+        let collapsed = "- a\n  collapsed:: true\n\t- a1\n";
+        assert_eq!(
+            insert(collapsed, 1, "new", Place::LastChild),
+            Some(("- a\n  collapsed:: true\n\t- a1\n\t- new\n".to_owned(), 4)),
+            "the block keeps its fold"
+        );
+    }
+
+    #[test]
+    fn a_plugin_removes_a_block_with_its_children() {
+        let text = "- a\n\t- a1\n\t\t- a11\n\t- a2\n- b\n";
+        assert_eq!(remove(text, 2), Some("- a\n\t- a2\n- b\n".to_owned()));
+        assert_eq!(remove(text, 1), Some("- b\n".to_owned()));
+        assert_eq!(
+            remove(text, 5),
+            Some("- a\n\t- a1\n\t\t- a11\n\t- a2\n".to_owned())
+        );
+        assert_eq!(remove("- only\n", 1), Some(String::new()));
+        assert_eq!(remove(text, 9), None);
+    }
+
+    #[test]
+    fn a_removal_is_confirmed_by_the_line_next_to_it() {
+        let text = "- a\n\t- a1\n- b\n";
+        let new = remove(text, 2).unwrap();
+        let change = super::change(text, &new);
+        assert_eq!(change.text, "");
+        let (line, written, end) = confirmation(&new, change.line, &change.text);
+        assert_eq!((line, written.as_str(), end), (1, "- b\n", false));
+        assert!(holds(&new, line, &written, end));
+        assert!(
+            !holds(text, line, &written, end),
+            "a dropped removal is stale"
+        );
+
+        let new = remove(text, 3).unwrap();
+        let change = super::change(text, &new);
+        let (line, written, end) = confirmation(&new, change.line, &change.text);
+        assert_eq!((line, written.as_str(), end), (1, "\t- a1\n", true));
+        assert!(holds(&new, line, &written, end));
+        assert!(
+            !holds(text, line, &written, end),
+            "a dropped removal is stale"
+        );
+
+        assert_eq!(
+            confirmation(&new, 0, "- x\n"),
+            (0, "- x\n".to_owned(), false),
+            "an edit that writes text is confirmed by it"
         );
     }
 }

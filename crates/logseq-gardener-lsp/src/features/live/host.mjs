@@ -1,5 +1,5 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
-// plugins on a page whose metadata names it, and receives `edit` and `text` for the host
+// plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove` and `text` for the host
 // object and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
@@ -81,23 +81,43 @@ export default (host) => {
   };
 
   const settle = (result) => freeze({ landed: false, reason: result === 'refused' || result === 'timeout' ? result : 'stale' });
-  // Ask Neovim to replace a block's own text. The live view's server sends the edit and answers
-  // once Neovim's next change shows whether it landed, or after its time limit.
-  const edit = async ({ block, content } = {}) => {
+  // Send an edit of the named block to the live view's server, which asks Neovim and answers
+  // once Neovim's next change shows whether it landed, or after its time limit. Neovim drops
+  // an edit made against an older version, so it is not sent. A name from a newer version,
+  // such as the one a landed edit returns before the page update arrives, goes to the
+  // server, which knows the latest version.
+  const send = async (block, fields) => {
     const { uuid, line, version } = resolve(block);
-    // Neovim drops an edit made against an older version, so it is not sent. A name from a
-    // newer version, such as the one a landed edit returns before the page update arrives,
-    // goes to the server, which knows the latest version.
-    if (!line || version < view.version || typeof content !== 'string') return settle('stale');
+    if (!line || version < view.version) return { uuid, result: 'stale' };
     const answer = await fetch('/_lsg/live/edit', {
       method: 'POST',
       cache: 'no-store',
       headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: view.source, line, version, content }),
+      body: JSON.stringify({ source: view.source, line, version, ...fields }),
     }).then((response) => response.json()).catch(() => ({ result: 'refused' }));
+    return { uuid, ...answer };
+  };
+  // Replace a block's own text.
+  const edit = async ({ block, content } = {}) => {
+    if (typeof content !== 'string') return settle('stale');
+    const answer = await send(block, { content });
     if (answer.result !== 'landed') return settle(answer.result);
+    return freeze({ landed: true, block: freeze({ uuid: answer.uuid, line: answer.line, version: answer.version }) });
+  };
+  // Add a block holding `content` where Logseq's insertBlock puts it: the last child, the
+  // first child with `before`, the next sibling with `sibling`, and the previous one with both.
+  const insert = async ({ block, content, sibling = false, before = false } = {}) => {
+    if (typeof content !== 'string') return settle('stale');
+    const answer = await send(block, { content, action: 'insert', sibling: Boolean(sibling), before: Boolean(before) });
+    if (answer.result !== 'landed') return settle(answer.result);
+    const uuid = /^id:: *(\S+) *$/m.exec(content)?.[1] ?? null;
     return freeze({ landed: true, block: freeze({ uuid, line: answer.line, version: answer.version }) });
   };
+  // Remove a block with its children, as Logseq's removeBlock does.
+  const remove = async ({ block } = {}) => {
+    const answer = await send(block, { content: '', action: 'remove' });
+    return answer.result === 'landed' ? freeze({ landed: true }) : settle(answer.result);
+  };
 
-  return { edit, text, version: () => view.version };
+  return { edit, insert, remove, text, version: () => view.version };
 };

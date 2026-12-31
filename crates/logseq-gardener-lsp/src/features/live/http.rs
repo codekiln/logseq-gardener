@@ -12,6 +12,7 @@ use logseq_gardener_sdk::site::serving::{content_type, percent_decode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::blocks;
 use super::site::ToSite;
 
 /// How often an idle update stream writes a comment, so a closed tab ends its thread.
@@ -207,6 +208,11 @@ pub(crate) enum EditAction {
     Backspace,
     /// Delete at the end of the block.
     Delete,
+    /// A plugin's `host.insert`: a new block holding the request's `content`, placed next to
+    /// the block.
+    Insert(blocks::Place),
+    /// A plugin's `host.remove`: remove the block with its children.
+    Remove,
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -221,6 +227,11 @@ struct EditBody {
     action: Option<String>,
     #[serde(default)]
     rest: Option<String>,
+    /// For `insert`, Logseq's `insertBlock` options.
+    #[serde(default)]
+    sibling: bool,
+    #[serde(default)]
+    before: bool,
 }
 
 impl EditBody {
@@ -232,6 +243,8 @@ impl EditBody {
             Some("outdent") => EditAction::Outdent,
             Some("backspace") => EditAction::Backspace,
             Some("delete") => EditAction::Delete,
+            Some("insert") => EditAction::Insert(blocks::Place::new(self.sibling, self.before)),
+            Some("remove") => EditAction::Remove,
             Some(_) => return None,
         })
     }

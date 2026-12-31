@@ -16,7 +16,8 @@ live-plugin-host capability: the version 1 plugin gets a new <main> and a new si
 change while the other keeps its signal, change events name changed, added and removed blocks
 with signals that end with them, block names carry the id:: and the line, and host.edit lands,
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
-Neovim drops the edit or sends nothing. host.text reads a block's unsaved text in the form
+Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
+puts it and names it, and host.remove takes a block with its children. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer. A third garden checks that a page first-party plugins serve,
@@ -467,6 +468,7 @@ def main():
         finally:
             neovim.stop()
     check_garden_plugin(lsg, results)
+    insert_and_remove(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
 
@@ -507,6 +509,85 @@ def check_garden_plugin(lsg, results):
                 expect(button).to_have_count(1)
                 assert not errors, errors
                 results['garden_plugin_clears_block'] = True
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+def insert_and_remove(lsg, results):
+    """A plugin adds blocks with host.insert and removes one with host.remove, in the unsaved
+    buffer."""
+    text = '- first\n- second\n\t- child\n- third\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-insert-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+                # Find a block by the start of its first line and pass its name to host.insert or
+                # host.remove with the given options.
+                call = '''async ([member, text, options]) => {
+                  const item = [...document.querySelectorAll('main li[data-lsg-line]')]
+                    .find((li) => li.textContent.trim().startsWith(text));
+                  return window.__host[member]({ block: window.__host.block(item), ...options });
+                }'''
+
+                # With neither option, the new block is the last child, and its name comes back.
+                inserted = page.evaluate(call, ['insert', 'second', {'content': 'Water the plants'}])
+                assert inserted == {'landed': True, 'block': {'uuid': None, 'line': 4, 'version': 2}}, inserted
+                assert neovim.text == '- first\n- second\n\t- child\n\t- Water the plants\n- third\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("Water the plants")')
+                results['insert_lands'] = True
+
+                # The previous sibling, with an id:: that the name carries.
+                uuid = '6512a0f4-0000-4000-8000-000000000003'
+                before = page.evaluate(call, ['insert', 'first', {'content': f'Call Ann\nid:: {uuid}',
+                                                                   'sibling': True, 'before': True}])
+                assert before == {'landed': True, 'block': {'uuid': uuid, 'line': 1, 'version': 3}}, before
+                assert neovim.text.startswith(f'- Call Ann\n  id:: {uuid}\n- first\n'), neovim.text
+                # A new id:: changes the page's block ids, so the view draws it after a save.
+                neovim.save(garden / 'pages' / 'Fruit.md')
+                page.wait_for_function(f'() => document.getElementById("block-{uuid}")')
+                results['insert_names_id'] = True
+
+                # Removing a block takes its children.
+                removed = page.evaluate(call, ['remove', 'second', {}])
+                assert removed == {'landed': True}, removed
+                assert neovim.text == f'- Call Ann\n  id:: {uuid}\n- first\n- third\n', neovim.text
+                page.wait_for_function('() => !document.querySelector("main").textContent.includes("Water the plants")')
+                results['remove_lands'] = True
+
+                # A name from an older version is stale for both, and Neovim is not asked.
+                asked = neovim.edits
+                stale = page.evaluate('''async () => [
+                  await window.__host.insert({ block: { uuid: null, line: 1, version: 1 }, content: 'x' }),
+                  await window.__host.remove({ block: { uuid: null, line: 1, version: 1 } })]''')
+                assert stale == [{'landed': False, 'reason': 'stale'}] * 2, stale
+                assert neovim.edits == asked
+                results['insert_remove_stale'] = True
+                assert not errors, errors
                 browser.close()
         finally:
             neovim.stop()

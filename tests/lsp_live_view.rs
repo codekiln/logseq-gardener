@@ -1270,6 +1270,106 @@ fn backspace_and_delete_in_the_browser_join_blocks_in_the_buffer() {
     client.shutdown();
 }
 
+#[test]
+fn a_plugin_inserts_and_removes_blocks_in_the_buffer() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // With neither option, the new block is the last child, as in Logseq's insertBlock.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        TEXT,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "Water the plants", "action": "insert"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n\t- Water the plants\n- second\n  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 2}));
+
+    // The previous sibling, with both options.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &text,
+        json!({"source": FRUIT, "line": 6, "version": 2, "content": "before third",
+               "action": "insert", "sibling": true, "before": true}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n\t- Water the plants\n- second\n  continued\n- before third\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 6, "version": 3}));
+
+    // A name from an older version is stale.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 2, "content": "late", "action": "insert"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result["result"], "stale");
+
+    // Removing a block takes its children.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &text,
+        json!({"source": FRUIT, "line": 1, "version": 3, "content": "", "action": "remove"}),
+    );
+    assert_eq!(text, "- second\n  continued\n- before third\n- third\n");
+    assert_eq!(result, json!({"result": "landed", "version": 4}));
+
+    // Removing the last block.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        5,
+        &text,
+        json!({"source": FRUIT, "line": 4, "version": 4, "content": "", "action": "remove"}),
+    );
+    assert_eq!(text, "- second\n  continued\n- before third\n");
+    assert_eq!(result, json!({"result": "landed", "version": 5}));
+    client.shutdown();
+}
+
+#[test]
+fn a_removal_that_neovim_drops_is_stale() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let edit = json!({"source": FRUIT, "line": 3, "version": 1, "content": "", "action": "remove"});
+    let sent = {
+        let (host, token) = (host.clone(), token.clone());
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    client.wait_for_server_request("workspace/applyEdit");
+    // Neovim answers `applied: true` but its next change is the person's own typing.
+    client.replace(&uri, 2, TEXT, "first", "first!");
+    let result: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(result["result"], "stale");
+    client.shutdown();
+}
+
 /// The path the view serves the page of `relative` at, such as `/Pear/`.
 fn route_of(host: &str, garden: &Garden, relative: &str) -> String {
     let file = garden.path(relative);
