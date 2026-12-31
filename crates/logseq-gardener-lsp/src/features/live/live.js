@@ -343,18 +343,19 @@
     return null;
   };
   // Ask Neovim to undo the last change to the page, or redo it, once the edit on its way has
-  // settled. Neovim's change redraws the page; with nothing to undo, nothing happens, as in
-  // Logseq.
-  const undo = which => {
+  // settled, and only when `saved`, the block editor's text, landed: an undo after a lost save
+  // would take back an older change. Neovim's change redraws the page; with nothing to undo,
+  // nothing happens, as in Logseq.
+  const undo = (which, saved = Promise.resolve(true)) => {
     busy = busy.then(async () => {
-      if (state.version == null || !state.source) return;
+      if (!(await saved) || state.version == null || !state.source) return;
       const body = JSON.stringify({ source: state.source, version: state.version, redo: which === 'redo' });
       const result = await ask('/_lsg/live/undo', { method: 'POST', body })
         .then(response => response.json())
         .catch(() => ({ result: 'refused' }));
       if (result.result === 'landed') { if (result.version != null) await drawn(result.version); }
       else if (result.result !== 'nothing') report(null, result.result);
-    });
+    }).catch(error => console.error(error));
   };
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
@@ -410,10 +411,11 @@
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
     // `backspace` or `delete`. After an outline change, the editor opens on the block the
     // answer names, once the page shows it, at the answer's `caret` after a join.
+    // Resolves to whether the text landed, or needed no edit.
     const send = (action = 'text', content = editor.value, rest = undefined) => {
-      if (sent) return;
+      if (sent) return Promise.resolve(false);
       sent = true;
-      if (action === 'text' && content === answer.text) { close(); return; }
+      if (action === 'text' && content === answer.text) { close(); return Promise.resolve(true); }
       editor.readOnly = true;
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
@@ -425,14 +427,16 @@
           .catch(() => ({ result: 'refused' }));
         // A landed edit redraws the block from Neovim's change.
         if (editor.isConnected) close();
-        if (result.result !== 'landed') { report(item, result.result); return; }
+        if (result.result !== 'landed') { report(item, result.result); return false; }
         // The next editor names the page version that holds this edit.
         await drawn(result.version);
-        if (action === 'text' || result.line == null) return;
+        if (action === 'text' || result.line == null) return true;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
         caret = result.caret ?? caretAt;
+        return true;
       })();
       busy.then(() => { if (next) edit(next, caret); });
+      return busy;
     };
     editor.addEventListener('keydown', event => {
       if (event.isComposing) return;
@@ -440,7 +444,7 @@
       if (event.key === 'Escape') { event.preventDefault(); send(); }
       // Undo first keeps the block's text, as Logseq saves the block before it undoes, and
       // closes the editor.
-      else if (which) { event.preventDefault(); send(); undo(which); }
+      else if (which) { event.preventDefault(); undo(which, send()); }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();

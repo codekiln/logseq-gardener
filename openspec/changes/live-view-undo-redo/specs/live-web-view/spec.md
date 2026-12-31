@@ -12,7 +12,7 @@ The browser SHALL send the page version it shows, and `lsg lsp` SHALL send an `l
 - `unsupported` when the editor answers with an error or with anything but `applied`, as Neovim without lsg's plugin does; the browser SHALL say that undo in the live view needs lsg's Neovim plugin;
 - `timeout` when no change arrives in time.
 
-In the block editor, the browser SHALL first send the editor's text when it changed, as Logseq's `undo!` saves the block before it undoes ([`history.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/history.cljs#L40-L63)), and close the editor, and then undo or redo once that edit has settled. A redo after changed text therefore finds nothing to redo, as in Neovim after typing.
+In the block editor, the browser SHALL first send the editor's text when it changed, as Logseq's `undo!` saves the block before it undoes ([`history.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/history.cljs#L40-L63)), and close the editor, and then undo or redo once that edit has landed. When the edit doesn't land, the browser SHALL report why beside the block and SHALL NOT undo, since an undo then would take back an older change. A redo after changed text therefore finds nothing to redo, as in Neovim after typing.
 
 Undo and redo change one page's text and decide no page `lsg` knows, so the page cases of Logseq parity don't apply.
 
@@ -30,6 +30,11 @@ Undo and redo change one page's text and decide no page `lsg` knows, so the page
 
 - **WHEN** the person changes a block's text in the editor and presses `Mod+Z`
 - **THEN** the browser sends the text as an edit, closes the editor, and once the edit lands sends the undo, which takes the text back
+
+#### Scenario: A save that doesn't land
+
+- **WHEN** the person changes a block's text in the editor and presses `Mod+Z`, and the text edit settles as `stale`
+- **THEN** the browser reports `stale` beside the block and sends no undo
 
 #### Scenario: Nothing to undo
 
