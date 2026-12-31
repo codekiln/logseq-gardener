@@ -1,0 +1,1 @@
+- Today [[lsg/How-To/Rotate-the-Release-App-Key]] moved its troubleshooting into step 2, where the store task runs. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).
