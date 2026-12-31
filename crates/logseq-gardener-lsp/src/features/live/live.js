@@ -324,6 +324,12 @@
   let busy = Promise.resolve();
 
   // Whether the cursor at `at` is inside a code fence of `text`.
+  // Whether the modifiers with an arrow key move the block, as Logseq 0.10.15 binds
+  // `:editor/move-block-up` and `-down`: Mod+Shift on macOS, where Mod is Command, and
+  // Alt+Shift elsewhere.
+  const mac = /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+  const moveKey = event => event.shiftKey && !event.ctrlKey
+    && (mac ? event.metaKey && !event.altKey : event.altKey && !event.metaKey);
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
   // Open the editor on a block. `caret` places the cursor in its text.
@@ -373,7 +379,7 @@
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
-    // text after the cursor as `rest`, `indent` or `outdent`. After an outline change, the
+    // text after the cursor as `rest`, `indent`, `outdent`, `move-up` or `move-down`. After an outline change, the
     // editor opens on the block the answer names, once the page shows it.
     const send = (action = 'text', content = editor.value, rest = undefined) => {
       if (sent) return;
@@ -401,6 +407,10 @@
       if (event.isComposing) return;
       if (event.key === 'Escape') { event.preventDefault(); send(); }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
+      else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
+        event.preventDefault();
+        send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
+      }
       else if (event.key === 'Enter' && !event.shiftKey) {
         const { selectionStart: from, selectionEnd: to, value } = editor;
         // In a code fence, Enter adds a line, as in Logseq.

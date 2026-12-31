@@ -194,6 +194,8 @@ pub(crate) enum EditAction {
     Indent,
     /// Shift+Tab.
     Outdent,
+    /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
+    Move(bool),
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -217,6 +219,8 @@ impl EditBody {
             Some("split") => EditAction::Split(self.rest.clone().unwrap_or_default()),
             Some("indent") => EditAction::Indent,
             Some("outdent") => EditAction::Outdent,
+            Some("move-up") => EditAction::Move(true),
+            Some("move-down") => EditAction::Move(false),
             Some(_) => return None,
         })
     }

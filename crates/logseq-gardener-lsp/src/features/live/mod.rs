@@ -624,6 +624,7 @@ fn edit(
             EditAction::Text => blocks::Action::Text,
             EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
             EditAction::Indent => blocks::Action::Indent,
+            EditAction::Move(up) => blocks::Action::Move { up: *up },
             EditAction::Outdent => blocks::Action::Outdent {
                 logical: server.shared.index.settings().logical_outdenting,
             },
