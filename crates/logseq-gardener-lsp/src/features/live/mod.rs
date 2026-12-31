@@ -788,8 +788,15 @@ fn edit(
         let (new, focus, caret) = if let EditAction::Insert(place) = action {
             let (new, line) = blocks::insert(&text, line, content, *place).ok_or("stale")?;
             (new, Some(line), None)
-        } else if let EditAction::Remove = action {
-            (blocks::remove(&text, line).ok_or("stale")?, None, None)
+        } else if let EditAction::Remove(others) = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            (
+                blocks::remove_all(&text, &starts).ok_or("stale")?,
+                None,
+                None,
+            )
         } else if let Some(key) = join {
             let joined = blocks::join(&text, line, content, key).ok_or("stale")?;
             (joined.text, joined.line, joined.caret)
@@ -799,7 +806,7 @@ fn edit(
                 | EditAction::Backspace
                 | EditAction::Delete
                 | EditAction::Insert(_)
-                | EditAction::Remove => blocks::Action::Text,
+                | EditAction::Remove(_) => blocks::Action::Text,
                 EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
                 EditAction::Indent => blocks::Action::Indent,
                 EditAction::Move(up) => blocks::Action::Move { up: *up },

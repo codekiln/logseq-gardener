@@ -5,7 +5,7 @@ In Logseq, Escape leaves a block's editor with the block selected, and Shift+Up 
 ## What Changes
 
 - Escape in the block editor saves the text, closes the editor and selects the block. Shift+Up on the editor's first line and Shift+Down on its last line do the same.
-- With blocks selected, Shift+Up and Shift+Down extend the selection to the shown block above or below, or shrink it when pressed the other way. Shift+click selects every shown block between the selection's first block and the clicked one.
+- With blocks selected, Shift+Up and Shift+Down extend the selection to the shown block above or below, or shrink it when pressed the other way. Shift+click selects every shown block between the block the selection started from and the clicked one.
 - Enter opens the last selected block in the editor, with the cursor at the end.
 - Backspace or Delete removes the selected blocks with their children in one edit, which Neovim records as one undo step, and then opens the editor at the end of the block before them.
 - Escape, or a click that isn't a Shift+click, clears the selection.

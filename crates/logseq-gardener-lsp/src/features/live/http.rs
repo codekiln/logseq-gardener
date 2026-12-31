@@ -240,8 +240,9 @@ pub(crate) enum EditAction {
     /// A plugin's `host.insert`: a new block holding the request's `content`, placed next to
     /// the block.
     Insert(blocks::Place),
-    /// A plugin's `host.remove`: remove the block with its children.
-    Remove,
+    /// A plugin's `host.remove`, or Backspace on the selected blocks: remove the block with
+    /// its children, and each block on these other lines with its children.
+    Remove(Vec<usize>),
     /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
     Move(bool),
 }
@@ -263,6 +264,9 @@ struct EditBody {
     sibling: bool,
     #[serde(default)]
     before: bool,
+    /// For `remove`, the lines of the other selected blocks.
+    #[serde(default)]
+    lines: Vec<usize>,
 }
 
 impl EditBody {
@@ -275,7 +279,7 @@ impl EditBody {
             Some("backspace") => EditAction::Backspace,
             Some("delete") => EditAction::Delete,
             Some("insert") => EditAction::Insert(blocks::Place::new(self.sibling, self.before)),
-            Some("remove") => EditAction::Remove,
+            Some("remove") => EditAction::Remove(self.lines.clone()),
             Some("move-up") => EditAction::Move(true),
             Some("move-down") => EditAction::Move(false),
             Some(_) => return None,
