@@ -373,6 +373,7 @@ mod tests {
             .collect();
         reference_only::find(
             &documents,
+            &documents,
             &index.first_load(),
             &|name| {
                 !matches!(
