@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.283](https://github.com/codekiln/logseq-gardener/compare/v0.0.282...v0.0.283) - 2026-12-31
+
+- Added `host.insert` and `host.remove`, so a live view plugin can add a block next to or under another one, and remove a block with its children, in the Neovim buffer (#2223)
+- Changed `<Tab>` and `<S-Tab>` in Neovim to indent and outdent blocks through `lsg lsp`, so they move blocks exactly as Tab does in the live view (#2228)
+- Fixed the live view reporting a block as removed, after Backspace on the first block or from a plugin, when Neovim had dropped the removal (#2223)
+- Fixed the live view keeping the old `custom.css`, or showing no reason the garden can't be prepared, when the browser connected after the change (#2230)
+- Fixed the live view showing a page as it was before a save, when the save came between opening the page and the browser connecting (#2230)
+- Fixed the live view still saying it can't prepare the garden after the fix was saved, while the page waited for a save (#2230)
+
 ## [0.0.282](https://github.com/codekiln/logseq-gardener/compare/v0.0.281...v0.0.282) - 2026-12-31
 
 - Added moving Neovim's cursor to the block you click in the live view, while `<leader>uV` following is on (#2207)
