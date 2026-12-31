@@ -1015,6 +1015,49 @@ mod tests {
         assert!(error.contains("more than 100 bytes"), "{error}");
     }
 
+    /// Issue #2216: on Linux, starting a script fails with `ETXTBSY` while any process holds
+    /// it open for writing. A process that another thread forks between writing the script and
+    /// closing it holds the script open until that process starts its own program, so a
+    /// script written just before it runs, as every build-plugin test does, could fail to
+    /// start. Other threads fork here on purpose, to make that overlap likely. macOS does not refuse
+    /// to start such a script, so the test runs on Linux only.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_script_written_while_other_threads_start_processes_still_starts() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = Folder::new();
+        let script = folder.0.join("player/build.sh");
+        fs::write(&script, "").unwrap();
+        let manifest = read_manifest(&folder.manifest("lsg-plugin.json", BUILD_ONLY)).unwrap();
+        let plugin = ProcessPlugin::new(&manifest).unwrap();
+        let view = crate::publication::PublicationView::default();
+        let stop = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    while !stop.load(Ordering::Relaxed) {
+                        let _ = Command::new("true").status();
+                    }
+                });
+            }
+            for round in 0..300 {
+                let _ = fs::remove_file(&script);
+                fs::write(
+                    &script,
+                    "#!/bin/sh\ncat > /dev/null\necho '{\"apiVersion\":1,\"contributions\":[]}'\n",
+                )
+                .unwrap();
+                fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+                let result = plugin.contribute(&PluginView::new(&view, &[], false));
+                if let Err(error) = result {
+                    stop.store(true, Ordering::Relaxed);
+                    panic!("round {round}: {error}");
+                }
+            }
+            stop.store(true, Ordering::Relaxed);
+        });
+    }
+
     #[test]
     fn page_values_keep_only_named_visible_properties() {
         let folder = Folder::new();
