@@ -132,10 +132,38 @@
     return changes;
   });
 
+  // Mark the block under Neovim's cursor with Logseq's `block-highlight`, and scroll it into
+  // view when its first line is off screen. The block is the one of the page's own outline that
+  // starts last at or before the cursor's line: blocks come in source order, so it is the
+  // deepest block that holds the line.
+  const markCursor = () => {
+    if (state.cursor == null) return;
+    let found = null;
+    for (const item of outline()?.querySelectorAll('li[data-lsg-line]') ?? []) {
+      if (Number(item.dataset.lsgLine) <= state.cursor) found = item;
+    }
+    for (const item of outline()?.querySelectorAll('li.block-highlight') ?? []) {
+      if (item !== found) item.classList.remove('block-highlight');
+    }
+    if (!found || found.classList.contains('block-highlight')) return;
+    found.classList.add('block-highlight');
+    const top = found.getBoundingClientRect().top;
+    const height = window.innerHeight;
+    if (top < 0 || top > height - 32) {
+      found.scrollIntoView({ block: found.offsetHeight < height ? 'center' : 'start' });
+    }
+  };
+
   const apply = update => {
     // Neovim entered another page's buffer. A block being edited here keeps the page.
     if (update.follow != null) {
       if (!document.querySelector('.lsg-live-editor')) location.assign(update.follow);
+      return;
+    }
+    // Neovim's cursor moved to another block of this page.
+    if (update.cursor != null) {
+      state.cursor = update.cursor;
+      markCursor();
       return;
     }
     const host = window.logseqGardenerLiveHost;
@@ -168,6 +196,8 @@
         : [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].map(to => ({ change: 'changed', from: null, to }));
       host.changed({ old, version: state.version, all: !pairs, replaced: Boolean(whole), changes });
     }
+    // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
+    if (structural) markCursor();
   };
 
   const listen = () => {

@@ -37,6 +37,8 @@ pub(crate) enum ToSite {
     Changed,
     /// Neovim entered the buffer of this file: each browser on another page opens its page.
     Follow(PathBuf),
+    /// Neovim's cursor is in the block of this file that starts at this line, counted from 1.
+    Cursor(PathBuf, u64),
     /// A browser that shows the page at `route`, drawn as render `serial`, waits for updates.
     Subscribe {
         route: String,
@@ -73,6 +75,8 @@ struct State {
     subscribers: Vec<(String, Sender<String>)>,
     shown: HashMap<String, Shown>,
     serial: u64,
+    /// The line of the block under Neovim's cursor, by the source path of its page.
+    cursors: HashMap<PathBuf, u64>,
 }
 
 /// Prepare the garden at `root` and answer `events` until every sender is gone.
@@ -83,6 +87,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         subscribers: Vec::new(),
         shown: HashMap::new(),
         serial: 0,
+        cursors: HashMap::new(),
     };
     let mut left_out: BTreeSet<String> = BTreeSet::new();
     loop {
@@ -182,6 +187,9 @@ impl State {
                 self.snapshots.remove(&path);
             }
             ToSite::Subscribe { route, events, .. } => self.subscribers.push((route, events)),
+            ToSite::Cursor(path, line) => {
+                self.cursors.insert(path, line);
+            }
             ToSite::Get(_, reply) => {
                 let _ = reply.send(None);
             }
@@ -235,6 +243,7 @@ impl State {
             batch.extend(events.try_iter());
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
             let mut subscriptions = Vec::new();
+            let mut cursors = BTreeSet::new();
             for event in batch {
                 match event {
                     ToSite::Changed => changed_at = Some(Instant::now()),
@@ -257,6 +266,10 @@ impl State {
                         if let Some(route) = site.route(&path).map(str::to_owned) {
                             self.follow(&route);
                         }
+                    }
+                    ToSite::Cursor(path, line) => {
+                        self.cursors.insert(path.clone(), line);
+                        cursors.insert(path);
                     }
                     ToSite::Open(source, reply) => {
                         let answer = match site.route(&source) {
@@ -291,6 +304,13 @@ impl State {
                     self.redraw(site, &route);
                 }
             }
+            // A cursor line goes out after the redraw, so a new block is there to mark.
+            for path in cursors {
+                if let Some(route) = site.route(&path).map(str::to_owned) {
+                    let line = self.cursors[&path];
+                    self.send(&route, json!({ "cursor": line }));
+                }
+            }
             for (route, serial, events) in subscriptions {
                 self.subscribe(site, route, serial, events);
             }
@@ -300,7 +320,8 @@ impl State {
     /// Add a browser that shows the page at `route`, drawn as render `serial`. A browser that
     /// missed a render gets its page whole. One that missed none still hears why the newest
     /// text waits: the buffer can change between serving the page and this subscription, and
-    /// that change keeps the serial.
+    /// that change keeps the serial. Each browser also hears the line of the block under
+    /// Neovim's cursor on the page, when Neovim sent one.
     fn subscribe(
         &mut self,
         site: &mut PreviewSite<'_>,
@@ -308,17 +329,29 @@ impl State {
         serial: u64,
         events: Sender<String>,
     ) {
+        let cursor = self
+            .cursors
+            .iter()
+            .find(|(path, _)| site.route(path) == Some(route.as_str()))
+            .map(|(_, line)| json!({ "cursor": line }).to_string());
         match self.shown.get(&route) {
             Some(shown) if shown.serial == serial => {
                 if let Some(waiting) = &shown.waiting {
                     let _ = events.send(json!({ "wait": waiting }).to_string());
                 }
+                if let Some(cursor) = cursor {
+                    let _ = events.send(cursor);
+                }
                 self.subscribers.push((route, events));
             }
             _ => {
                 self.shown.remove(&route);
-                self.subscribers.push((route.clone(), events));
+                self.subscribers.push((route.clone(), events.clone()));
                 self.redraw(site, &route);
+                // After the page is drawn, the browser hears where the cursor is.
+                if let Some(cursor) = cursor {
+                    let _ = events.send(cursor);
+                }
             }
         }
     }

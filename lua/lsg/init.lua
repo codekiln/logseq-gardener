@@ -232,7 +232,8 @@ M.defaults = {
   start_screen = "dashboard",
   -- Once you open the live view with `\V`, show in the browser each page you enter in Neovim, by a
   -- link, a picker or any other buffer switch. When several Neovims share one `lsg lsp`, the
-  -- browser follows the one that pressed `\V` last.
+  -- browser follows the one that pressed `\V` last. The browser also marks the block under the
+  -- cursor and scrolls to it when it is off screen.
   live_follow = true,
   -- Write a line to `lsg-stalls.log` in Neovim's log folder each time Neovim stops for a second or
   -- more while you type in a Logseq page, with the mode and memory at the time, and list those
@@ -307,6 +308,12 @@ function M.setup(opts)
     group = M.group,
     callback = function(args)
       require("lsg.live").follow(args.buf)
+    end,
+  })
+  vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+    group = M.group,
+    callback = function(args)
+      require("lsg.live").cursor(args.buf)
     end,
   })
   vim.api.nvim_create_autocmd("VimLeavePre", {

@@ -42,7 +42,7 @@ The site thread keeps the last line it heard for each route and sends it to a br
 
 ### Mark the block with `block-highlight` for as long as the cursor stays
 
-The browser puts Logseq's class `block-highlight` on the block's `<li>` and leaves it there until the cursor moves to another block, as Logseq's editor box stays on the block being edited. Using Logseq's class name lets a garden's `custom.css` restyle it as it would in Logseq. The color is `var(--ls-block-highlight-color, var(--lsg-sidebar))`. The block's child list gets the page's background, so the mark covers the block's own lines and not its children. Logseq's four-second highlight marks a jump to a block, not the block being edited, so it does not fit a mark that tracks the cursor.
+The browser puts Logseq's class `block-highlight` on the block's `<li>` and leaves it there until the cursor moves to another block, as Logseq's editor box stays on the block being edited. Using Logseq's class name lets a garden's `custom.css` restyle it as it would in Logseq. The color is `var(--ls-block-highlight-color, var(--lsg-panel))`, the theme's panel gray, close to the gray Logseq uses. The block's child list gets the page's background, so the mark covers the block's own lines and not its children. Logseq's four-second highlight marks a jump to a block, not the block being edited, so it does not fit a mark that tracks the cursor.
 
 ### Scroll only when the block is off screen
 

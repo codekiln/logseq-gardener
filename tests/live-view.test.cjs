@@ -80,3 +80,63 @@ test('keeps the page while a block is being edited', () => {
   streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
   assert.deepEqual(assigned, []);
 });
+
+// Blocks that start at these lines, each at a place on screen, in an outline under <main>.
+function blocks(document, window, lines, tops) {
+  window.innerHeight = 800;
+  const items = lines.map((line, index) => {
+    const classes = new Set();
+    return {
+      dataset: { lsgLine: String(line) },
+      classList: {
+        add: name => classes.add(name),
+        remove: name => classes.delete(name),
+        contains: name => classes.has(name),
+      },
+      offsetHeight: 24,
+      getBoundingClientRect: () => ({ top: tops[index] }),
+      scrolled: [],
+      scrollIntoView(options) { this.scrolled.push(options); },
+    };
+  });
+  const outline = {
+    querySelectorAll(selector) {
+      if (selector === 'li[data-lsg-line]') return items;
+      if (selector === 'li.block-highlight') return items.filter(item => item.classList.contains('block-highlight'));
+      return [];
+    },
+  };
+  document.querySelector('main').querySelector = selector => selector === ':scope > ul.outline' ? outline : null;
+  return items;
+}
+
+const marked = items => items.map(item => item.classList.contains('block-highlight'));
+
+test('marks the block that holds the cursor line, and only that block', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 2, 5], [0, 30, 60]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 4 }) });
+  assert.deepEqual(marked(items), [false, true, false]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 5 }) });
+  assert.deepEqual(marked(items), [false, false, true]);
+  assert.deepEqual(items.map(item => item.scrolled.length), [0, 0, 0], 'a block on screen does not scroll');
+});
+
+test('scrolls a block off screen to the middle of the window', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(items[1].scrolled)), [{ block: 'center' }]);
+});
+
+test('marks the cursor line again after a redraw', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  // Neovim made a block at line 3 before the view drew it.
+  let items = blocks(document, window, [1, 2], [0, 30]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 3 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  // A whole <main> arrives with the new block, and the script marks it.
+  items = blocks(document, window, [1, 2, 3], [0, 30, 60]);
+  streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
+  assert.deepEqual(marked(items), [false, false, true]);
+});
