@@ -172,6 +172,47 @@
     else window.addEventListener('load', reveal, { once: true });
   };
 
+  // The selected blocks of the page's own outline, in page order, and the way the selection
+  // last grew, `'up'` or `'down'`, as Logseq keeps its block selection. Only the browser draws
+  // the selection; a selected block carries Logseq's class `selected`.
+  let selection = [];
+  let grew = null;
+  const drawSelection = () => {
+    for (const item of outline()?.querySelectorAll('li.selected') ?? []) {
+      if (!selection.includes(item)) item.classList.remove('selected');
+    }
+    for (const item of selection) item.classList.add('selected');
+  };
+  const select = (items, way = null) => {
+    selection = items.filter(Boolean);
+    grew = way;
+    drawSelection();
+  };
+  // Whether a block hides its children, as the site's outline script tells.
+  const closed = item => item.classList.contains('folded') || item.querySelector(':scope > details')?.open === false;
+  // The blocks a person can see, in page order: those inside no collapsed block.
+  const shownBlocks = () => [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].filter(item => {
+    for (let above = item.parentElement?.closest('li'); above; above = above.parentElement?.closest('li')) {
+      if (closed(above)) return false;
+    }
+    return true;
+  });
+  // Shift+Up and Shift+Down add the shown block above or below the selection, or drop the
+  // block added last when the selection grew the other way, as Logseq's
+  // `select-block-up-down` does.
+  const extend = up => {
+    if (selection.length > 1 && grew === (up ? 'down' : 'up')) {
+      select(up ? selection.slice(0, -1) : selection.slice(1), grew);
+      return;
+    }
+    const shown = shownBlocks();
+    const at = shown.indexOf(up ? selection[0] : selection[selection.length - 1]);
+    const next = at < 0 ? null : shown[at + (up ? -1 : 1)];
+    if (!next) return;
+    select(up ? [next, ...selection] : [...selection, next], up ? 'up' : 'down');
+    next.scrollIntoView?.({ block: 'nearest' });
+  };
+
   // Put the garden's custom.css at `href` in place of the page's link, or remove the link when
   // `href` is null. The old link stays until the new file loads, so the page never shows
   // without the garden's styles.
@@ -241,6 +282,8 @@
     const host = window.logseqGardenerLiveHost;
     const structural = update.main != null || update.replace || update.splice;
     const old = state.version;
+    // A whole redraw keeps no element, so the selection finds its blocks again by path.
+    const selectedPaths = structural ? selection.map(pathOf) : [];
     let pairs = [];
     if (structural && pristine) {
       patch(pristine, update);
@@ -271,6 +314,22 @@
     }
     // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
     if (structural) markCursor();
+    if (structural && selection.length) {
+      if (pairs) {
+        // A replaced block's blocks pair up in order only when the change kept their number;
+        // otherwise only the replaced block itself is sure to be the same block.
+        for (const [from, to] of pairs) {
+          const old = own(from), now = own(to);
+          const matched = old.length === now.length ? old.map((item, index) => [item, now[index]]) : [[from, to]];
+          for (const [before, after] of matched) {
+            const at = before ? selection.indexOf(before) : -1;
+            if (at >= 0) selection[at] = after;
+          }
+        }
+      } else selection = selectedPaths.map(path => itemAt(main(), path));
+      selection = selection.filter(item => item?.isConnected && outline()?.contains(item));
+      drawSelection();
+    }
     if (structural || 'version' in update || 'source' in update) enableChecks();
     release();
   };
@@ -651,6 +710,8 @@
     editor.setAttribute('aria-label', 'Block text');
     hidden.after(editor);
     editor.focus();
+    // An open editor ends any selection, as editing a block does in Logseq.
+    select([]);
     // `caret` is a position in the text, or a function of the text that gives one.
     if (caret != null) {
       const at = Math.min(typeof caret === 'function' ? caret(editor.value) : caret, editor.value.length);
@@ -720,7 +781,24 @@
     editor.addEventListener('keydown', event => {
       if (event.isComposing || menu.key(event)) return;
       const which = undoKey(event);
-      if (event.key === 'Escape') { event.preventDefault(); send(); }
+      // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
+      // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do. The
+      // moving end of a text selection is the caret Logseq measures.
+      const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      const edge = arrow && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && (() => {
+        const caretAt = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
+        if (event.key === 'ArrowUp') return sameRow(editor, caretAt, 0);
+        const end = shownText(editor.value).length;
+        return caretAt > end || sameRow(editor, caretAt, end);
+      })();
+      if (event.key === 'Escape' || edge) {
+        event.preventDefault();
+        const path = pathOf(item);
+        send().then(() => {
+          const found = item.isConnected ? item : itemAt(main(), path);
+          if (found) select([found]);
+        });
+      }
       // Undo first keeps the block's text, as Logseq saves the block before it undoes, and
       // closes the editor.
       else if (which) { event.preventDefault(); undo(which, send()); }
@@ -791,6 +869,85 @@
     editor.addEventListener('blur', () => { menu.close(); send(); });
   };
 
+  // Remove the selected blocks with their children in one edit, so Neovim records one undo
+  // step, as Logseq's `delete-selection` does, and then edit the shown block above them at its
+  // end, as Logseq's `delete-blocks!` does. The block above keeps its line.
+  const removeSelection = () => {
+    let next = null;
+    busy = busy.then(async () => {
+      const items = selection.filter(item => item.isConnected && item.dataset.lsgLine);
+      if (!items.length || state.version == null || !state.source) return;
+      const shown = shownBlocks();
+      const aboveLine = shown[shown.indexOf(items[0]) - 1]?.dataset.lsgLine;
+      const lines = items.map(item => Number(item.dataset.lsgLine));
+      const body = JSON.stringify({
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action: 'remove',
+      });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result !== 'landed') { report(items[0], result.result); return; }
+      select([]);
+      await drawn(result.version);
+      if (aboveLine != null) next = outline()?.querySelector(`li[data-lsg-line="${aboveLine}"]`) ?? null;
+    }).catch(error => console.error(error));
+    busy.then(() => { if (next) edit(next, Infinity); });
+  };
+
+  // Shift+click selects the shown blocks from where the selection started to the clicked block,
+  // as Logseq's `highlight-selection-area!` does. With the editor open, the range starts at the
+  // edited block once its text is sent.
+  const selectTo = async target => {
+    const editor = document.querySelector('.lsg-live-editor');
+    let from = selection.length ? (grew === 'up' ? selection[selection.length - 1] : selection[0]) : target;
+    if (editor) {
+      const paths = [pathOf(editor.closest('li')), pathOf(target)];
+      editor.blur();
+      await busy;
+      [from, target] = paths.map(path => itemAt(main(), path));
+      if (!target) return;
+      from ??= target;
+    }
+    const shown = shownBlocks();
+    const [a, b] = [shown.indexOf(from), shown.indexOf(target)];
+    if (a < 0 || b < 0) { select([target]); return; }
+    select(shown.slice(Math.min(a, b), Math.max(a, b) + 1), b < a ? 'up' : 'down');
+  };
+
+  // A Shift+click on a block selects instead of selecting text, and keeps the editor's focus
+  // until the click sends its text.
+  document.addEventListener('mousedown', event => {
+    const target = event.target;
+    if (!event.shiftKey || event.button !== 0 || !(target instanceof Element) || state.version == null) return;
+    if (target.closest('a,button,input,textarea,select,summary,.lsg-arrow')) return;
+    const item = target.closest('li[data-lsg-line]');
+    if (item && outline()?.contains(item)) event.preventDefault();
+  }, true);
+  // Any other click clears the selection, as in Logseq.
+  document.addEventListener('click', event => {
+    if (!event.shiftKey && selection.length) select([]);
+  }, true);
+
+  // The selection's keys, while the focus is outside every text field.
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || !selection.length) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) extend(event.key === 'ArrowUp');
+    else if (event.shiftKey) return;
+    else if (event.key === 'Escape') select([]);
+    // Enter edits the last selected block at its end, as Logseq's `open-selected-block!` does.
+    else if (event.key === 'Enter') {
+      const last = selection[selection.length - 1];
+      select([]);
+      edit(last, Infinity);
+    }
+    else if (event.key === 'Backspace' || event.key === 'Delete') removeSelection();
+    else return;
+    event.preventDefault();
+  });
+
   // A click on a block's text, away from its links and controls, edits the block, and moves
   // Neovim's cursor to it while Neovim's following switch is on. The block counts as the one
   // the browser last scrolled to, so Neovim's report of its cursor there scrolls nothing.
@@ -798,9 +955,10 @@
     const target = event.target;
     if (!(target instanceof Element) || state.version == null || !state.source) return;
     if (target.closest('a,button,input,textarea,select,summary,audio,video,iframe,label,.lsg-live-editor')) return;
-    if (String(window.getSelection?.() ?? '')) return;
     const item = target.closest('li[data-lsg-line]');
     if (!item || !outline()?.contains(item)) return;
+    if (event.shiftKey) { event.preventDefault(); selectTo(item); return; }
+    if (String(window.getSelection?.() ?? '')) return;
     event.preventDefault();
     visit(item);
     edit(item);

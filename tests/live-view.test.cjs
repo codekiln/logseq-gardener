@@ -439,3 +439,79 @@ test('an editor without the plugin says undo needs it, and nothing to undo says 
   await settled(); await settled(); await settled();
   assert.match(shown().join('\n'), /needs lsg's Neovim plugin/);
 });
+
+// Blocks the person can select: blocks that start at these lines, with no children.
+function selectable(document, window, lines) {
+  const items = blocks(document, window, lines, lines.map(() => 0));
+  for (const item of items) Object.assign(item, { querySelector: () => null, parentElement: null });
+  const outline = document.querySelector('main').querySelector(':scope > ul.outline');
+  const all = outline.querySelectorAll;
+  outline.querySelectorAll = selector => selector === 'li.selected'
+    ? items.filter(item => item.classList.contains('selected')) : all(selector);
+  outline.querySelector = selector => items.find(item => selector === `li[data-lsg-line="${item.dataset.lsgLine}"]`) ?? null;
+  return items;
+}
+const selected = items => items.map(item => item.classList.contains('selected'));
+const shiftClick = (document, Element, item) => {
+  const event = { ...clickBlock(document, Element, item), shiftKey: true };
+  item.querySelector = () => null;
+  return event;
+};
+
+test('Shift+click selects a block, and Shift+Down and Shift+Up grow and shrink the selection', async () => {
+  const { listeners, document, window, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const items = selectable(document, window, [1, 2, 5, 7]);
+  listeners.get('click')(shiftClick(document, Element, items[1]));
+  await settled();
+  assert.deepEqual(selected(items), [false, true, false, false]);
+  assert.equal(fetched.length, 0, 'a Shift+click opens no editor and moves no cursor');
+  const down = keyOnPage(Element, 'ArrowDown', { ctrlKey: false, shiftKey: true });
+  listeners.get('keydown')(down);
+  listeners.get('keydown')(keyOnPage(Element, 'ArrowDown', { ctrlKey: false, shiftKey: true }));
+  assert.ok(down.prevented);
+  assert.deepEqual(selected(items), [false, true, true, true]);
+  listeners.get('keydown')(keyOnPage(Element, 'ArrowUp', { ctrlKey: false, shiftKey: true }));
+  assert.deepEqual(selected(items), [false, true, true, false], 'the other way drops the block added last');
+  // A Shift+click above selects the range from where the selection started.
+  listeners.get('click')(shiftClick(document, Element, items[0]));
+  await settled();
+  assert.deepEqual(selected(items), [true, true, false, false]);
+  listeners.get('keydown')(keyOnPage(Element, 'Escape', { ctrlKey: false }));
+  assert.deepEqual(selected(items), [false, false, false, false]);
+});
+
+test('Backspace removes the selected blocks in one edit, then edits the block above at its end', async () => {
+  const { streams, listeners, document, window, fetched, answers, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const items = selectable(document, window, [1, 2, 5, 7]);
+  listeners.get('click')(shiftClick(document, Element, items[1]));
+  await settled();
+  listeners.get('click')(shiftClick(document, Element, items[2]));
+  await settled();
+  answers.push({ result: 'landed', version: 4 }, { text: 'first' });
+  // The editor stops once it has asked for the block's text.
+  let asked = 0;
+  items[0].querySelector = () => (asked++ ? {} : null);
+  listeners.get('keydown')(keyOnPage(Element, 'Backspace', { ctrlKey: false }));
+  await settled(); await settled();
+  assert.equal(fetched[0].url, '/_lsg/live/edit');
+  assert.deepEqual(JSON.parse(fetched[0].body), {
+    source: 'pages/Fruit.md', line: 2, lines: [5], version: 3, content: '', action: 'remove',
+  });
+  assert.deepEqual(selected(items), [false, false, false, false]);
+  streams[0].onmessage({ data: JSON.stringify({ version: 4 }) });
+  await settled(); await settled(); await settled();
+  assert.equal(fetched[1].url, '/_lsg/live/block?source=pages%2FFruit.md&line=1&version=4');
+});
+
+test('a removal that does not land keeps the selection', async () => {
+  const { listeners, document, window, fetched, answers, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const items = selectable(document, window, [1, 2]);
+  for (const item of items) item.append = () => {};
+  listeners.get('click')(shiftClick(document, Element, items[0]));
+  await settled();
+  answers.push({ result: 'stale' });
+  listeners.get('keydown')(keyOnPage(Element, 'Delete', { ctrlKey: false }));
+  await settled(); await settled(); await settled();
+  assert.equal(fetched.length, 1);
+  assert.deepEqual(selected(items), [true, false]);
+});
