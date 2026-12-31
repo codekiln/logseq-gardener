@@ -42,6 +42,10 @@ pub(crate) const LIVE_VIEW: &str = "lsg.liveView";
 /// The browser's script and styles, written into each page the view serves.
 const LIVE_JS: &str = include_str!("live.js");
 const LIVE_CSS: &str = include_str!("live.css");
+/// The live view's part of the plugin host, which the host imports on a page the view serves.
+const LIVE_HOST: &str = include_str!("host.mjs");
+/// Where the view serves [`LIVE_HOST`].
+const LIVE_HOST_ROUTE: &str = "/_lsg/live/host.mjs";
 
 /// How long an edit waits for Neovim's next change before it settles as `timeout`.
 const EDIT_DEADLINE: Duration = Duration::from_secs(2);
@@ -78,10 +82,12 @@ struct Pending {
 }
 
 impl Pending {
-    fn settle(self, result: &str, line: Option<u32>) {
+    /// `at` is the block's first line, counted from 0, and the page version that holds it.
+    fn settle(self, result: &str, at: Option<(u32, i32)>) {
         let mut answer = json!({ "result": result });
-        if let Some(line) = line {
+        if let Some((line, version)) = at {
             answer["line"] = json!(line + 1);
+            answer["version"] = json!(version);
         }
         let _ = self.reply.send(answer);
     }
@@ -287,6 +293,13 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
         return;
     }
     let text = server.session.buffers.get(uri).cloned().unwrap_or_default();
+    // The change has already been sent to the view as the page's latest version.
+    let version = server
+        .session
+        .paths
+        .relative_uri(uri)
+        .and_then(|path| live.pages.get(&path))
+        .map_or(0, |page| page.number);
     let (settled, waiting) = std::mem::take(&mut live.pending)
         .into_iter()
         .partition(mine);
@@ -296,7 +309,7 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
         let landed = blocks::own_lines(&text, line as usize + 1)
             .is_some_and(|own| own.text == pending.content.trim_end_matches('\n'));
         if landed {
-            pending.settle("landed", Some(line));
+            pending.settle("landed", Some((line, version)));
         } else {
             pending.settle("stale", None);
         }
