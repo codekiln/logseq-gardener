@@ -4,7 +4,7 @@ see-also:: [[lsg/Ref/Parity-Tasks]], [[lsg/Ref/Logseq-Compatibility/Comparison-H
 - # How To Compare a Build with [[Logseq]]
 	- ## Overview
 		- The `parity:` tasks build the whole encode garden with `lsg` and compare the result with Logseq's own build of it, the `gh-pages` branch of `codekiln/logseq-encode-garden`. Use them to find where an `lsg` page differs from Logseq's and to show a change's progress. [[lsg/Ref/Logseq-Compatibility/Comparison-Harness]] describes what the two builds contain, and [[lsg/Ref/Parity-Tasks]] lists every task and what it writes.
-		- `parity:logseq-export` builds Logseq's own export of a garden, the docs graph by default, and compares the text of every page with an `lsg` site of the same garden. It needs no `gh-pages` build; its steps are under Compare page text with Logseq's own export, in Optional Steps.
+		- `parity:logseq-export` builds Logseq's own export of a garden, the fixture garden by default, and compares the text of every page with an `lsg` site of the same garden. It needs no `gh-pages` build; its steps are under Compare page text with Logseq's own export, in Optional Steps.
 	- ## Prerequisites
 		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`.
 		- The encode garden checked out with `ghq`. To publish another garden instead, pass `parity:build --garden <path>`.
@@ -32,12 +32,15 @@ see-also:: [[lsg/Ref/Parity-Tasks]], [[lsg/Ref/Logseq-Compatibility/Comparison-H
 		- ### Compare page text with Logseq's own export
 		  collapsed:: true
 			- If you want to check the words on every page rather than which pages exist, compare with Logseq's export. It needs no `gh-pages` build.
-			- Run `mise run parity:logseq-export` from the repository root. It builds Logseq 0.10.15's export of the docs graph and an `lsg` site of it with the options `docs:site` uses, then reads every page of both in headless Chromium. It writes into a new directory, `.try/parity/<UTC time>/`, and takes a few minutes.
+			- Run `mise run parity:logseq-export` from the repository root. It builds Logseq 0.10.15's export of the fixture garden in `tests/fixtures/parity-garden/` and an `lsg` site of it, then reads every page of both in headless Chromium. It writes into a new directory, `.try/parity/<UTC time>/`, takes about a minute and a half, and fits in 1 GB of memory.
 			- Logseq's export uses the publishing frontend inside `/Applications/Logseq.app` when that is Logseq 0.10.15. Otherwise the first run downloads the official 0.10.15 release, 202 MB, and keeps the frontend in `~/.cache/logseq-gardener/`. Pass `--static-dir <folder>` to use another Logseq 0.10.15 `app` folder.
 			- Open `logseq-export.md` in the run directory. For each page that differs, it names the words only one build shows and the property rows only one build shows. The task exits 1 when any page differs.
+			- To compare the docs graph, pass `--garden logseq-gardener-docs`; the task uses the options `docs:site` uses. Its comparison needs more than 1 GB, so pass `--full` as well when you run under a memory limit.
 			- To compare another garden, pass its folder and the `lsg publish` options that select its pages after `--`:
 			- ```sh
 			  mise run parity:logseq-export --garden ~/notes -- --include Notes --journals
 			  ```
+			- To compare logseq-encode-garden, pass `--full`. The task runs in a systemd scope of its own with 8 GB of memory, which `--memory` changes, so a large garden doesn't run out of memory.
+			- **If the task stops because Logseq's export ran out of memory**, run it again with `--full`. If a `--full` run runs out too, raise its limit with `--memory`, such as `--memory 12G`. [[lsg/Ref/Parity-Tasks]] explains the memory limits.
 			- **If `parity:logseq-export` stops because the `--static-dir` folder has another digest**, that folder holds another build than the Logseq 0.10.15 release. Leave out `--static-dir`, and the task uses Logseq.app or the release.
 			- [[lsg/Ref/Parity-Tasks]] describes how Logseq's export is built and what the comparison leaves out.
