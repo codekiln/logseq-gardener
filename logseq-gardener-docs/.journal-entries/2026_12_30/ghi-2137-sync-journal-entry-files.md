@@ -1,0 +1,1 @@
+- Today we moved the requirements for journal entry files into the project workflow and docs site specs and archived the change. See [Issue #2137 · Sync and archive journal-entry-files](https://github.com/codekiln/logseq-gardener/issues/2137).
