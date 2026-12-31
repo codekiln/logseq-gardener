@@ -263,9 +263,9 @@ On a page that shows a query of its own, and on today's journal in a garden with
 
 ### Requirement: Keep the block under Neovim's cursor in view
 
-`lsg lsp` SHALL answer the `workspace/executeCommand` command `lsg.liveCursor`, whose arguments are the URI of a document and a line of it counted from 1, with `null`. When the live view runs, the editor that sent the command is the one that last sent `lsg.liveView`, and the document is a page the view publishes, the view SHALL send each browser that shows the page an update whose `cursor` is the line, after any redraw of the page from the same batch of changes, and SHALL send the latest such line to a browser that opens the page later. The command SHALL change nothing when the view does not run, when another editor sent `lsg.liveView` since, or when the document is not a page the view publishes. With no arguments, from the leading editor, the view SHALL forget every line it remembered; it SHALL also forget them when another editor sends `lsg.liveView`.
+`lsg lsp` SHALL answer the `workspace/executeCommand` command `lsg.liveCursor`, whose arguments are the URI of a document and a line of it counted from 1, with `null`. When the live view runs, the editor that sent the command is the one that last sent `lsg.liveView`, and the document is a page the view publishes, the view SHALL send each browser that shows the page an update whose `cursor` is the line, after any redraw of the page from the same batch of changes, and SHALL send the latest such line to a browser that opens the page later. The command SHALL change nothing when the view does not run, when another editor sent `lsg.liveView` since, or when the document is not a page the view publishes. With no arguments, from the leading editor, the view SHALL forget every line it remembered and send each browser of the view an update whose `cursor` is `null`; it SHALL do the same when another editor sends `lsg.liveView`.
 
-On a `cursor` update, the browser SHALL put the class `block-highlight` on the last block of the page's own outline whose `data-lsg-line` is at most the line, take it off every other block, open each collapsed block around it in the browser without changing the page's file, and scroll that block's first line to the middle of the window when the line is off screen. After each update that changes blocks, the browser SHALL mark the line again, and scroll only when the marked block is another block than the one it last scrolled to. While the person edits a block in the browser, a `cursor` update SHALL change nothing on the page.
+On a `cursor` update with a line, the browser SHALL put the class `block-highlight` on the last block of the page's own outline whose `data-lsg-line` is at most the line, take it off every other block, open each collapsed block around it in the browser without changing the page's file, and scroll that block's first line to the middle of the window when the line is off screen. After each update that changes blocks, the browser SHALL mark the line again, and scroll only when the marked block is another block than the one it last scrolled to. On a `cursor` update of `null`, the browser SHALL take `block-highlight` off every block, mark no block after later updates until a `cursor` line arrives, and scroll to the block that line marks when it is off screen, even when it is the block it last scrolled to. While the person edits a block in the browser, a `cursor` update with a line SHALL change nothing on the page.
 
 The Neovim plugin SHALL send `lsg.liveCursor` with the buffer's URI and the first line of the block under the cursor each time the cursor moves to another block, in normal or insert mode, under the same conditions that send `lsg.liveFollow`: after this Neovim has opened the live view and while `live_follow` is on. Entering a buffer SHALL send its cursor's block again. The `lsg_live_follow` switch on `<leader>uV` SHALL turn cursor following on and off with page following, and turning it off SHALL send `lsg.liveCursor` with no arguments.
 
@@ -315,6 +315,18 @@ This decides no page that `lsg` knows: the view marks a block on a page it alrea
 
 - **WHEN** the person turns off `lsg_live_follow` with `<leader>uV` and moves the cursor to another block
 - **THEN** Neovim sends `lsg.liveCursor` with no arguments once, and nothing for the move
+
+#### Scenario: The mark goes when following is turned off
+
+- **WHEN** two browsers show pages of the view, one with the block at line 3 of `pages/Fruit.md` marked, and the editor sends `lsg.liveCursor` with no arguments
+- **THEN** each browser receives an update whose `cursor` is `null`
+- **AND** no block of either page carries `block-highlight`
+
+#### Scenario: The mark comes back when following is turned on
+
+- **WHEN** the browser dropped its mark on the block at line 40 after a `cursor` of `null`, a change redraws the page, and the browser then receives `cursor` 40
+- **THEN** the redraw marks no block
+- **AND** the browser marks the block at line 40 and scrolls it to the middle of the window when it is off screen
 
 #### Scenario: A page opened while following is off
 
