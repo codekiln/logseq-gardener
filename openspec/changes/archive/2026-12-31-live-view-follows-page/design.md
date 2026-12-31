@@ -1,6 +1,6 @@
 ## Context
 
-The live view ([`openspec/changes/archive/2026-12-30-live-web-view/design.md`](../archive/2026-12-30-live-web-view/design.md)) runs inside `lsg lsp` and shows one page per browser tab, chosen by `\V`. Its design left following Neovim out on purpose. Each tab keeps a server-sent event stream open for its page's route, and the site thread sends updates to the streams of that route.
+The live view ([`openspec/changes/archive/2026-12-30-live-web-view/design.md`](../2026-12-30-live-web-view/design.md)) runs inside `lsg lsp` and shows one page per browser tab, chosen by `\V`. Its design left following Neovim out on purpose. Each tab keeps a server-sent event stream open for its page's route, and the site thread sends updates to the streams of that route.
 
 The language server hears `didOpen`, `didChange` and `didClose`, but no message says which buffer is on screen: Neovim opens a buffer once and keeps it open while the person moves between buffers. Only the editor knows which buffer the person entered. Several Neovims can share one `lsg lsp` ([Issue #1936](https://github.com/codekiln/logseq-gardener/issues/1936)), so the server has to choose whose switches move the browser.
 
@@ -45,7 +45,7 @@ Alternative considered: swap `<main>` in place over the existing stream. Rejecte
 
 ### `live_follow` and `<leader>uV`
 
-Following is on by default, because the epic asks for the two views kept in step and a person who opened the browser beside Neovim expects it to keep up. Per [Turn a Logseq feature into idiomatic LazyVim](../../../.claude/rules/logseq-to-lazyvim.md), a display switch is a `setup()` option plus a `Snacks.toggle` with an `lsg_` id and a buffer-local `<leader>u` key. `V` matches `\V`, the key that opens the live view; LazyVim and its extras leave `<leader>uV` free. Turning the switch on sends the current buffer, so the browser catches up at once.
+Following is on by default, because the epic asks for the two views kept in step and a person who opened the browser beside Neovim expects it to keep up. Per [Turn a Logseq feature into idiomatic LazyVim](../../../../.claude/rules/logseq-to-lazyvim.md), a display switch is a `setup()` option plus a `Snacks.toggle` with an `lsg_` id and a buffer-local `<leader>u` key. `V` matches `\V`, the key that opens the live view; LazyVim and its extras leave `<leader>uV` free. Turning the switch on sends the current buffer, so the browser catches up at once.
 
 ### Logseq parity rule
 
