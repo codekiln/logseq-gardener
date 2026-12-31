@@ -53,6 +53,14 @@ pub(crate) enum ToMain {
     /// leads the view opens it while following is on, with the cursor on the block when the
     /// visit names one.
     Visit(VisitPage, Option<VisitBlock>),
+    /// Undo the last change to the buffer of `path`, or redo it, in the editor that made
+    /// `version`; the reply is the result.
+    Undo {
+        path: PathBuf,
+        version: i32,
+        redo: bool,
+        reply: Sender<Value>,
+    },
     /// Add `collapsed:: true` to that block, or remove its `collapsed::` line; the reply is
     /// the edit's result.
     Fold {
@@ -176,6 +184,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("POST", "_lsg/live/edit") => edit(&mut stream, shared, &request),
         ("POST", "_lsg/live/check") => check(&mut stream, shared, &request),
         ("POST", "_lsg/live/fold") => fold(&mut stream, shared, &request),
+        ("POST", "_lsg/live/undo") => undo(&mut stream, shared, &request),
         ("POST", "_lsg/live/visit") => visit(&mut stream, shared, &request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
@@ -376,6 +385,49 @@ fn fold(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         reply,
     });
     // The main loop settles every edit within its deadline; wait a little longer.
+    let result = asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+        .unwrap_or_else(|| json!({ "result": "timeout" }));
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        result.to_string().as_bytes(),
+        "POST",
+    )
+}
+
+/// The body of an undo request: the page, the version the browser shows and whether to redo.
+#[derive(Deserialize)]
+struct UndoBody {
+    source: PathBuf,
+    version: i32,
+    #[serde(default)]
+    redo: bool,
+}
+
+fn undo(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<UndoBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad undo\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Undo {
+        path: body.source,
+        version: body.version,
+        redo: body.redo,
+        reply,
+    });
+    // The main loop settles every undo within its deadline; wait a little longer.
     let result = asked
         .ok()
         .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())

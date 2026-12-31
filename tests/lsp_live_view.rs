@@ -1959,3 +1959,107 @@ fn a_click_on_a_block_another_editor_drew_moves_no_cursor() {
     settled(&host, &token, &mut first);
     assert_eq!(selections(&first).last(), Some(&at(1, 6)));
 }
+
+/// Send `Mod+Z`, or `Mod+Shift+Z` with `redo`, from the browser on a thread, answer the
+/// `lsg/undo` request it causes with `answer`, and return the request's params and the result.
+fn undo_with(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    version: i32,
+    redo: bool,
+    answer: Value,
+) -> (Value, std::thread::JoinHandle<Value>) {
+    client.answers.insert("lsg/undo".to_owned(), answer);
+    client.server_requests.clear();
+    let body = json!({"source": FRUIT, "version": version, "redo": redo});
+    let sent = {
+        let (host, token) = (host.to_owned(), token.to_owned());
+        std::thread::spawn(move || {
+            let reply = post(&host, "undo", Some(&token), &body);
+            assert_eq!(reply.status, 200, "{}", reply.body);
+            serde_json::from_str(&reply.body).unwrap()
+        })
+    };
+    let params = client.wait_for_server_request("lsg/undo");
+    (params, sent)
+}
+
+#[test]
+fn mod_z_in_the_browser_undoes_and_redoes_through_the_editor() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let text = client.replace(&uri, 2, TEXT, "first", "first!");
+
+    // The editor undoes the change and sends it: the undo lands in the page's next version.
+    let applied = json!({"result": {"applied": true}});
+    let (params, sent) = undo_with(&mut client, &host, &token, 2, false, applied.clone());
+    assert_eq!(params, json!({"textDocument": {"uri": uri}, "redo": false}));
+    client.replace(&uri, 3, &text, "first!", "first");
+    assert_eq!(
+        sent.join().unwrap(),
+        json!({"result": "landed", "version": 3})
+    );
+
+    let (params, sent) = undo_with(&mut client, &host, &token, 3, true, applied);
+    assert_eq!(params["redo"], true);
+    client.replace(&uri, 4, TEXT, "first", "first!");
+    assert_eq!(
+        sent.join().unwrap(),
+        json!({"result": "landed", "version": 4})
+    );
+
+    // An editor with nothing to redo answers `applied: false`.
+    let (_, sent) = undo_with(
+        &mut client,
+        &host,
+        &token,
+        4,
+        true,
+        json!({"result": {"applied": false}}),
+    );
+    assert_eq!(sent.join().unwrap(), json!({"result": "nothing"}));
+
+    // An editor without lsg's plugin doesn't know the request.
+    let missing = json!({"error": {"code": -32601, "message": "method not found"}});
+    let (_, sent) = undo_with(&mut client, &host, &token, 4, false, missing);
+    assert_eq!(sent.join().unwrap(), json!({"result": "unsupported"}));
+    let (_, sent) = undo_with(
+        &mut client,
+        &host,
+        &token,
+        4,
+        false,
+        json!({"result": null}),
+    );
+    assert_eq!(sent.join().unwrap(), json!({"result": "unsupported"}));
+
+    // A browser that shows an older version is told so, and the editor is not asked.
+    client.server_requests.clear();
+    let reply = post(
+        &host,
+        "undo",
+        Some(&token),
+        &json!({"source": FRUIT, "version": 2}),
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&reply.body).unwrap(),
+        json!({"result": "stale"})
+    );
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert!(
+        client
+            .server_requests
+            .iter()
+            .all(|request| request["method"] != "lsg/undo")
+    );
+
+    // Another site cannot undo.
+    let reply = post(&host, "undo", None, &json!({"source": FRUIT, "version": 4}));
+    assert_eq!(reply.status, 403);
+    client.shutdown();
+}

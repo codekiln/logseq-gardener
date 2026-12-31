@@ -16,7 +16,7 @@
 
 #![allow(dead_code)]
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -426,8 +426,12 @@ pub struct Client {
     pub initialize_result: Value,
     /// Notifications the server sent that no call has taken yet, oldest first.
     pub notifications: VecDeque<Value>,
-    /// Requests the server sent, each answered with `null`, oldest first.
+    /// Requests the server sent, oldest first, each answered with `null` unless `answers`
+    /// names its method.
     pub server_requests: Vec<Value>,
+    /// The answer to give a server request, by method: the response's `result` or `error`
+    /// member, such as `{"result": {"applied": true}}`.
+    pub answers: HashMap<String, Value>,
 }
 
 impl Client {
@@ -506,6 +510,7 @@ impl Client {
             initialize_result: Value::Null,
             notifications: VecDeque::new(),
             server_requests: Vec::new(),
+            answers: HashMap::new(),
         }
     }
 
@@ -608,11 +613,18 @@ impl Client {
     }
 
     /// File a message that is no response to a pending request: answer a server request
-    /// with `null`, and queue a notification.
+    /// with its method's entry in `answers` or `null`, and queue a notification.
     fn keep(&mut self, message: Value) {
         match (message.get("id"), message.get("method")) {
-            (Some(id), Some(_)) => {
-                self.send(json!({"jsonrpc": "2.0", "id": id, "result": null}));
+            (Some(id), Some(method)) => {
+                let mut answer = method
+                    .as_str()
+                    .and_then(|method| self.answers.get(method))
+                    .cloned()
+                    .unwrap_or_else(|| json!({"result": null}));
+                answer["jsonrpc"] = json!("2.0");
+                answer["id"] = id.clone();
+                self.send(answer);
                 self.server_requests.push(message);
             }
             (None, Some(_)) => self.notifications.push_back(message),

@@ -375,3 +375,51 @@ test("Neovim's cursor on the clicked block marks it without scrolling", () => {
   assert.deepEqual(marked(items), [true, false]);
   assert.deepEqual(window.scrolled, [-900]);
 });
+
+// A key pressed on the page, away from every text field, with Ctrl as Mod off macOS.
+const keyOnPage = (Element, key, options = {}) => ({
+  key, ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, isComposing: false,
+  target: Object.assign(new Element(), { closest: () => null }),
+  preventDefault() { this.prevented = true; },
+  ...options,
+});
+
+test('Mod+Z undoes and Mod+Shift+Z and Mod+Y redo in Neovim', async () => {
+  const { listeners, fetched, answers, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  answers.push({ result: 'nothing' }, { result: 'nothing' }, { result: 'nothing' });
+  const undo = keyOnPage(Element, 'z');
+  listeners.get('keydown')(undo);
+  listeners.get('keydown')(keyOnPage(Element, 'Z', { shiftKey: true }));
+  listeners.get('keydown')(keyOnPage(Element, 'y'));
+  await settled(); await settled(); await settled();
+  assert.ok(undo.prevented);
+  assert.deepEqual(fetched.map(request => request.url), ['/_lsg/live/undo', '/_lsg/live/undo', '/_lsg/live/undo']);
+  assert.deepEqual(fetched.map(request => JSON.parse(request.body)), [
+    { source: 'pages/Fruit.md', version: 3, redo: false },
+    { source: 'pages/Fruit.md', version: 3, redo: true },
+    { source: 'pages/Fruit.md', version: 3, redo: true },
+  ]);
+});
+
+test("Mod+Z in another text field, or without Mod, is the browser's", async () => {
+  const { listeners, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const field = Object.assign(new Element(), { closest: selector => (selector.includes('input') ? {} : null) });
+  listeners.get('keydown')(keyOnPage(Element, 'z', { target: field }));
+  listeners.get('keydown')(keyOnPage(Element, 'z', { ctrlKey: false }));
+  listeners.get('keydown')(keyOnPage(Element, 'z', { altKey: true }));
+  await settled();
+  assert.equal(fetched.length, 0);
+});
+
+test('an editor without the plugin says undo needs it, and nothing to undo says nothing', async () => {
+  const { listeners, answers, prepended, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const shown = () => prepended.map(node => node.textContent).filter(Boolean);
+  answers.push({ result: 'nothing' });
+  listeners.get('keydown')(keyOnPage(Element, 'z'));
+  await settled(); await settled();
+  assert.deepEqual(shown(), []);
+  answers.push({ result: 'unsupported' });
+  listeners.get('keydown')(keyOnPage(Element, 'z'));
+  await settled(); await settled(); await settled();
+  assert.match(shown().join('\n'), /needs lsg's Neovim plugin/);
+});

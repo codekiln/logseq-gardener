@@ -296,6 +296,7 @@
     refused: 'Neovim refused the change.',
     timeout: 'Neovim did not confirm the change in time.',
     closed: 'The page is no longer open in Neovim.',
+    unsupported: "Undo in the live view needs lsg's Neovim plugin in the editor that has the page open.",
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
@@ -332,6 +333,29 @@
     && /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
   const moveKey = event => event.shiftKey && !event.ctrlKey
     && (mac ? event.metaKey && !event.altKey : event.altKey && !event.metaKey);
+  // Whether the key undoes (`'undo'`) or redoes (`'redo'`), as Logseq 0.10.15 binds
+  // `:editor/undo` to Mod+Z and `:editor/redo` to Mod+Shift+Z and Mod+Y, or `null`.
+  const undoKey = event => {
+    if (event.altKey || (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey)) return null;
+    const key = event.key.toLowerCase();
+    if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
+    if (key === 'y' && !event.shiftKey) return 'redo';
+    return null;
+  };
+  // Ask Neovim to undo the last change to the page, or redo it, once the edit on its way has
+  // settled. Neovim's change redraws the page; with nothing to undo, nothing happens, as in
+  // Logseq.
+  const undo = which => {
+    busy = busy.then(async () => {
+      if (state.version == null || !state.source) return;
+      const body = JSON.stringify({ source: state.source, version: state.version, redo: which === 'redo' });
+      const result = await ask('/_lsg/live/undo', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result === 'landed') { if (result.version != null) await drawn(result.version); }
+      else if (result.result !== 'nothing') report(null, result.result);
+    });
+  };
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
   // Open the editor on a block. `caret` places the cursor in its text.
@@ -412,7 +436,11 @@
     };
     editor.addEventListener('keydown', event => {
       if (event.isComposing) return;
+      const which = undoKey(event);
       if (event.key === 'Escape') { event.preventDefault(); send(); }
+      // Undo first keeps the block's text, as Logseq saves the block before it undoes, and
+      // closes the editor.
+      else if (which) { event.preventDefault(); send(); undo(which); }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
@@ -460,6 +488,18 @@
     const body = { route: location.pathname, line: Number(line), version: state.version };
     ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
     edit(item);
+  });
+
+  // Mod+Z and Mod+Shift+Z or Mod+Y outside the block editor undo and redo in Neovim. Other
+  // text fields, such as a plugin's input, keep the browser's own undo.
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || state.version == null || !state.source) return;
+    const which = undoKey(event);
+    if (!which) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    event.preventDefault();
+    undo(which);
   });
 
   // The checkbox of a task in the page's own outline checks or unchecks it in Neovim. The
