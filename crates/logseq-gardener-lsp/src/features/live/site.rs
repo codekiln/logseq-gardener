@@ -95,6 +95,11 @@ struct State {
     /// The line of the block under Neovim's cursor, by the source path of its page, until
     /// following is turned off or another editor leads.
     cursors: HashMap<PathBuf, u64>,
+    /// Why the garden can't be prepared, until a preparation succeeds.
+    failure: Option<String>,
+    /// The browsers that subscribed while the garden couldn't be prepared: the route, the
+    /// serial and the updates of each. They join once the garden is prepared again.
+    pending: Vec<(String, u64, Sender<String>)>,
 }
 
 /// Prepare the garden at `root` and answer `events` until every sender is gone.
@@ -106,6 +111,8 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         shown: HashMap::new(),
         serial: 0,
         cursors: HashMap::new(),
+        failure: None,
+        pending: Vec::new(),
     };
     let mut left_out: BTreeSet<String> = BTreeSet::new();
     loop {
@@ -145,14 +152,21 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                     site.report().pages,
                     started.elapsed().as_millis()
                 );
-                // Each browser gets its page as the new preparation draws it.
+                state.failure = None;
+                // Each browser gets its page as the new preparation draws it. A page that no
+                // browser subscribes to isn't drawn, so the view forgets what it showed: a
+                // browser that subscribes to it later gets the page whole.
                 let routes: BTreeSet<String> = state
                     .subscribers
                     .iter()
                     .map(|(route, _)| route.clone())
                     .collect();
+                state.shown.retain(|route, _| routes.contains(route));
                 for route in routes {
                     state.redraw(site, &route);
+                }
+                for (route, serial, events) in std::mem::take(&mut state.pending) {
+                    state.subscribe(Some(site), route, serial, events);
                 }
                 changed = state.answer(site, events);
             },
@@ -204,7 +218,11 @@ impl State {
             ToSite::Closed(path) => {
                 self.snapshots.remove(&path);
             }
-            ToSite::Subscribe { route, events, .. } => self.subscribers.push((route, events)),
+            ToSite::Subscribe {
+                route,
+                serial,
+                events,
+            } => self.subscribe(None, route, serial, events),
             ToSite::Cursor(path, line) => {
                 self.cursors.insert(path, line);
             }
@@ -237,11 +255,19 @@ impl State {
         }
     }
 
-    /// Tell every browser that the garden cannot be prepared.
+    /// Tell every browser that the garden cannot be prepared, and remember why for the
+    /// browsers that subscribe before it can.
     fn fail(&mut self, reason: &str) {
+        self.failure = Some(reason.to_owned());
+        // Each page now shows this reason, so the next redraw tells the browser the page's own.
+        for shown in self.shown.values_mut() {
+            shown.waiting = Some(reason.to_owned());
+        }
         let message = json!({ "wait": reason }).to_string();
         self.subscribers
             .retain(|(_, events)| events.send(message.clone()).is_ok());
+        self.pending
+            .retain(|(_, _, events)| events.send(message.clone()).is_ok());
     }
 
     /// Answer events until a file changes on disk and the garden has been quiet for
@@ -354,53 +380,63 @@ impl State {
             let before = follow.as_ref().map_or(subscriptions.len(), |(_, at)| *at);
             let after = subscriptions.split_off(before);
             for (route, serial, events) in subscriptions {
-                self.subscribe(site, route, serial, events);
+                self.subscribe(Some(site), route, serial, events);
             }
             if let Some((route, _)) = follow {
                 self.follow(&route);
             }
             for (route, serial, events) in after {
-                self.subscribe(site, route, serial, events);
+                self.subscribe(Some(site), route, serial, events);
             }
         }
     }
 
-    /// Add a browser that shows the page at `route`, drawn as render `serial`. A browser that
-    /// missed a render gets its page whole. One that missed none still hears why the newest
-    /// text waits: the buffer can change between serving the page and this subscription, and
-    /// that change keeps the serial. Each browser also hears the line of the block under
-    /// Neovim's cursor on the page, when Neovim sent one.
+    /// Add a browser that shows the page at `route`, drawn as render `serial`, and tell it what
+    /// the view holds now that its page may not show: the page, why the garden or the newest
+    /// text waits, the stylesheet and the cursor line.
+    ///
+    /// - When `site` is `None`, the garden can't be prepared. The browser hears why, and
+    ///   subscribes again here once the garden is prepared.
+    /// - A browser that missed a render gets its page whole, with its stylesheet.
+    /// - One that missed none hears why the newest text waits, when it does, and the
+    ///   stylesheet: while the text waits the page keeps its serial, even when the buffer or
+    ///   `custom.css` changes after the page was served.
+    /// - Each browser hears the line of the block under Neovim's cursor on the page, when
+    ///   Neovim sent one, after its page is drawn.
     fn subscribe(
         &mut self,
-        site: &mut PreviewSite<'_>,
+        site: Option<&mut PreviewSite<'_>>,
         route: String,
         serial: u64,
         events: Sender<String>,
     ) {
-        let cursor = self
-            .cursors
-            .iter()
-            .find(|(path, _)| site.route(path) == Some(route.as_str()))
-            .map(|(_, line)| json!({ "cursor": line }).to_string());
+        let Some(site) = site else {
+            if let Some(reason) = &self.failure {
+                let _ = events.send(json!({ "wait": reason }).to_string());
+            }
+            self.pending.push((route, serial, events));
+            return;
+        };
         match self.shown.get(&route) {
             Some(shown) if shown.serial == serial => {
                 if let Some(waiting) = &shown.waiting {
-                    let _ = events.send(json!({ "wait": waiting }).to_string());
+                    let caught_up = json!({ "wait": waiting, "styles": shown.styles });
+                    let _ = events.send(caught_up.to_string());
                 }
-                if let Some(cursor) = cursor {
-                    let _ = events.send(cursor);
-                }
-                self.subscribers.push((route, events));
+                self.subscribers.push((route.clone(), events.clone()));
             }
             _ => {
                 self.shown.remove(&route);
                 self.subscribers.push((route.clone(), events.clone()));
                 self.redraw(site, &route);
-                // After the page is drawn, the browser hears where the cursor is.
-                if let Some(cursor) = cursor {
-                    let _ = events.send(cursor);
-                }
             }
+        }
+        if let Some((_, line)) = self
+            .cursors
+            .iter()
+            .find(|(path, _)| site.route(path) == Some(route.as_str()))
+        {
+            let _ = events.send(json!({ "cursor": line }).to_string());
         }
     }
 
