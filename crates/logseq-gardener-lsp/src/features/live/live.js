@@ -204,6 +204,21 @@
     }
   };
 
+  // What waits for the page to be drawn at a version: the version and the function to call.
+  const waiting = [];
+  const release = () => {
+    for (let index = waiting.length - 1; index >= 0; index--) {
+      if (state.version >= waiting[index][0]) waiting.splice(index, 1)[0][1]();
+    }
+  };
+  // Resolves once the page is drawn at `version`, or after a few seconds when no update
+  // arrives, so a lost update never keeps the person from editing.
+  const drawn = version => new Promise(resolve => {
+    if (state.version != null && state.version >= version) { resolve(); return; }
+    waiting.push([version, resolve]);
+    setTimeout(resolve, 3000);
+  });
+
   const apply = update => {
     // Neovim entered another page's buffer. A block being edited here keeps the page.
     if (update.follow != null) {
@@ -250,6 +265,7 @@
     }
     // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
     if (structural) markCursor();
+    release();
   };
 
   const listen = () => {
@@ -301,14 +317,24 @@
     || (node.tagName === 'SPAN' && (node.id.startsWith('source-block-') || node.id.startsWith('block-') || node.hasAttribute('data-lsg-source'))));
   const ownNodes = item => [...item.childNodes].filter(node => !kept(node));
 
-  const edit = async item => {
-    if (item.querySelector(':scope > .lsg-live-editor')) return;
+  // The edit on its way to Neovim, if any. A new editor waits for it, so the new editor names
+  // the page version that holds it.
+  let busy = Promise.resolve();
+
+  // Whether the cursor at `at` is inside a code fence of `text`.
+  const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
+
+  // Open the editor on a block. `caret` places the cursor in its text.
+  const edit = async (item, caret) => {
+    await busy;
+    if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
     const line = Number(item.dataset.lsgLine);
     const version = state.version;
     const query = new URLSearchParams({ source: state.source, line: String(line), version: String(version) });
     const response = await ask('/_lsg/live/block?' + query);
     const answer = await response.json().catch(() => ({ result: 'refused' }));
     if (!response.ok) { report(item, answer.result); return; }
+    if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
     const own = ownNodes(item);
     const hidden = Object.assign(document.createElement('span'), { hidden: true });
     own[0]?.before(hidden);
@@ -321,34 +347,54 @@
     editor.setAttribute('aria-label', 'Block text');
     hidden.after(editor);
     editor.focus();
+    if (caret != null) {
+      const at = Math.min(caret, editor.value.length);
+      editor.setSelectionRange(at, at);
+    }
     const close = () => {
       editor.remove();
       hidden.replaceWith(...hidden.childNodes);
     };
     let sent = false;
-    const send = async () => {
+    // Send the text, and with `action` the key that changes the outline: `split` with the
+    // text after the cursor as `rest`, `indent` or `outdent`. After an outline change, the
+    // editor opens on the block the answer names, once the page shows it.
+    const send = (action = 'text', content = editor.value, rest = undefined) => {
       if (sent) return;
       sent = true;
-      if (editor.value === answer.text) { close(); return; }
+      if (action === 'text' && content === answer.text) { close(); return; }
       editor.readOnly = true;
-      const body = JSON.stringify({ source: state.source, line, version, content: editor.value });
-      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
-        .then(response => response.json())
-        .catch(() => ({ result: 'refused' }));
-      // A landed edit redraws the block from Neovim's change.
-      if (result.result === 'landed') {
+      const caretAt = action === 'split' ? 0 : editor.selectionStart;
+      const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
+      let next = null;
+      busy = (async () => {
+        const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+          .then(response => response.json())
+          .catch(() => ({ result: 'refused' }));
+        // A landed edit redraws the block from Neovim's change.
         if (editor.isConnected) close();
-        return;
-      }
-      if (editor.isConnected) close();
-      report(item, result.result);
+        if (result.result !== 'landed') { report(item, result.result); return; }
+        if (action === 'text') return;
+        await drawn(result.version);
+        next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
+      })();
+      busy.then(() => { if (next) edit(next, caretAt); });
     };
     editor.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); sent = true; close(); }
-      else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); }
+      if (event.isComposing) return;
+      if (event.key === 'Escape') { event.preventDefault(); send(); }
+      else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
+      else if (event.key === 'Enter' && !event.shiftKey) {
+        const { selectionStart: from, selectionEnd: to, value } = editor;
+        // In a code fence, Enter adds a line, as in Logseq.
+        if (inFence(value, from)) return;
+        event.preventDefault();
+        send('split', value.slice(0, from), value.slice(to));
+      }
     });
     editor.addEventListener('input', () => { editor.rows = Math.max(1, editor.value.split('\n').length); });
-    editor.addEventListener('blur', () => { if (!sent) { sent = true; close(); } });
+    // Leaving the block keeps its text, as Logseq saves a block when you leave it.
+    editor.addEventListener('blur', () => send());
   };
 
   // A click on a block's text, away from its links and controls, edits the block.
