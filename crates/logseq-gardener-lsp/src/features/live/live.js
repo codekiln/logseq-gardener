@@ -404,19 +404,24 @@
     return point;
   };
 
-  // The block editor's completion menu: the page names, tags and properties `lsg lsp` offers
-  // at the caret, as Logseq's `[[`, `#` and `::` menus do, and its `/` and `<` commands. `where`
-  // names the block and the page version. A chosen item changes only the editor's text, except
-  // a command that changes other blocks, which `run` sends to the buffer.
+  // The block editor's completion menu: the page names, tags, properties and blocks `lsg lsp`
+  // offers at the caret, as Logseq's `[[`, `#`, `::` and `((` menus do, and its `/` and `<`
+  // commands. `where` names the block and the page version. A chosen item changes only the
+  // editor's text, except a command that changes other blocks, which `run` sends to the
+  // buffer. A chosen block without an id leaves a write, which goes with the editor's text
+  // when it is saved.
   const completionMenu = (editor, where, run) => {
-    let box = null, items = [], selected = 0, asked = 0;
+    let box = null, doc = null, items = [], selected = 0, asked = 0;
+    const writes = [];
     // A chosen command's caret stops still ahead, which `Tab` visits in order, as Neovim's
     // snippet session does, and the change the browser is about to make to the text.
     let stops = [], typing = null;
     const close = () => {
       asked++;
       box?.remove();
+      doc?.remove();
       box = null;
+      doc = null;
       items = [];
       editor.removeAttribute('aria-expanded');
     };
@@ -432,9 +437,17 @@
         stops = rest;
       } else {
         // A link or tag written while stops remain moves the stops after it.
-        const change = item.text.length - (item.to - item.from);
+        let text = item.text;
+        if (item.write) {
+          // A block chosen again keeps the id of its first choice, so both references name
+          // the id its page gains.
+          const earlier = writes.find(write => write.path === item.write.path && write.blockStart === item.write.blockStart);
+          if (earlier) text = text.replace(item.write.id, earlier.id);
+          else writes.push(item.write);
+        }
+        const change = text.length - (item.to - item.from);
         stops = stops.map(stop => (stop >= item.to ? stop + change : stop));
-        editor.setRangeText(item.text, item.from, item.to, 'end');
+        editor.setRangeText(text, item.from, item.to, 'end');
       }
       editor.rows = Math.max(1, editor.value.split('\n').length);
     };
@@ -465,6 +478,20 @@
       Object.assign(box.style, { left: point.left + 'px', top: point.top + 'px' });
       editor.setAttribute('aria-expanded', 'true');
       box.children[selected]?.scrollIntoView?.({ block: 'nearest' });
+      // The selected item's documentation, such as a block's whole text, beside the menu as
+      // blink.cmp shows it, or under the menu when the page is too narrow.
+      const text = items[selected]?.documentation;
+      if (!text) { doc?.remove(); doc = null; return; }
+      if (!doc) {
+        doc = Object.assign(document.createElement('div'), { className: 'lsg-live-menu-doc' });
+        document.body.append(doc);
+      }
+      doc.textContent = text;
+      const right = box.offsetLeft + box.offsetWidth + 4;
+      const beside = right + doc.offsetWidth <= window.scrollX + document.documentElement.clientWidth;
+      Object.assign(doc.style, beside
+        ? { left: right + 'px', top: box.offsetTop + 'px' }
+        : { left: box.offsetLeft + 'px', top: box.offsetTop + box.offsetHeight + 4 + 'px' });
     };
     // Text typed or removed before a stop moves the stop with it.
     editor.addEventListener('beforeinput', () => {
@@ -478,13 +505,13 @@
       stops = stops.map(stop => (stop > at ? Math.max(at, stop + change) : stop));
       typing = null;
     };
-    // Ask after a change when the caret's line, before the caret, holds `[[`, `#`, `::` or
-    // `/`, or starts with `<`.
+    // Ask after a change when the caret's line, before the caret, holds `[[`, `#`, `::`, `((`
+    // or `/`, or starts with `<`.
     const update = async () => {
       shift();
       const { selectionStart: at, selectionEnd: end, value } = editor;
       const before = value.slice(value.lastIndexOf('\n', at - 1) + 1, at);
-      if (at !== end || !/\[\[|#|::|\/|^</.test(before)) { close(); return; }
+      if (at !== end || !/\[\[|#|::|\(\(|\/|^</.test(before)) { close(); return; }
       const mine = ++asked;
       const body = JSON.stringify({ ...where(), content: value, caret: at });
       const answer = await ask('/_lsg/live/complete', { method: 'POST', body })
@@ -523,7 +550,7 @@
     };
     editor.addEventListener('mousedown', () => { stops = []; });
     editor.setAttribute('aria-autocomplete', 'list');
-    return { update, key, close };
+    return { update, key, close, writes: () => writes };
   };
 
   // Open the editor on a block. `caret` places the cursor in its text.
@@ -664,7 +691,7 @@
       const thenPath = then && pathOf(then.item);
       editor.readOnly = true;
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
-      const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ...more });
+      const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ids: menu.writes(), ...more });
       let next = null;
       let caret = caretAt;
       busy = (async () => {

@@ -2219,6 +2219,27 @@ pub(crate) fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)>
         })
 }
 
+/// Write only the `id::` line of the block that starts at `block_start` of `path`, as
+/// `lsg.writeBlockId` does without a reference: to the open buffer when one has the file, and
+/// otherwise to the file's text.
+pub(crate) fn write_id_line(
+    server: &mut Server,
+    path: PathBuf,
+    block_start: usize,
+    first_line: String,
+    id: String,
+) -> Answer<()> {
+    let argument = WriteBlockId {
+        path,
+        block_start,
+        first_line,
+        id,
+        reference: None,
+    };
+    let argument = serde_json::to_value(argument).map_err(|error| failed(error.to_string()))?;
+    write_block_id(server, vec![argument]).map(|_| ())
+}
+
 fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let argument: WriteBlockId = arguments
         .into_iter()
