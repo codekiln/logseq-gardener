@@ -615,11 +615,10 @@ mod tests {
         }
         body.push_str(&format!("] {previous})"));
         let source = format!("{{:query {QUERY} :result-transform (fn [rows] {body})}}");
-        let started = std::time::Instant::now();
+        // `query_script`'s `limits_stop_runaway_work` checks where the meter stops.
         let failure = run_advanced(&parse(&source), &pages()).unwrap_err();
         assert_eq!(failure.stage, Stage::Query);
         assert!(failure.message.contains("limit of 20000000 steps"));
-        assert!(started.elapsed().as_secs() < 2);
     }
 
     #[test]

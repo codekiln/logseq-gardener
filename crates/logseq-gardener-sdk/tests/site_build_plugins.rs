@@ -715,7 +715,7 @@ printf '%s' '{"apiVersion":1,"contributions":[{"kind":"rows","pageId":"home","ro
             ),
             (
                 "slow",
-                "sleep 5",
+                "exec sleep 20",
                 r#","timeoutSeconds":1"#,
                 "timeout of 1 seconds",
             ),
@@ -731,7 +731,9 @@ printf '%s' '{"apiVersion":1,"contributions":[{"kind":"rows","pageId":"home","ro
             );
             assert!(message.contains(expected), "{message}");
             assert!(!fixture.0.join(folder).exists());
-            assert!(started.elapsed() < Duration::from_secs(4), "{folder}");
+            // clock-bound: the slow plugin would outlast the bound, so finishing within it shows
+            // the build stops the plugin at its timeout instead of waiting for it.
+            assert!(started.elapsed() < Duration::from_secs(10), "{folder}");
         }
     }
 }

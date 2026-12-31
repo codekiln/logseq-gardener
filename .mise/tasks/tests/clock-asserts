@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Fail on a Rust test assert that compares elapsed time with a bound; check what the code guarantees instead, or mark a bound that is the behavior under test with a clock-bound: comment that says why"
+#USAGE flag "-h --help" help="Show task help"
+#USAGE arg "[file]..." help="Rust files to check (default: every tracked Rust file)"
+set -euo pipefail
+python3 "$(dirname "$0")/clock_asserts.py" "$@"
