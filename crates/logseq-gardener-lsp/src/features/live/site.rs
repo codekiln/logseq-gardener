@@ -266,6 +266,7 @@ impl State {
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
             let mut subscriptions = Vec::new();
             let mut cursors = BTreeSet::new();
+            let mut follow = None;
             for event in batch {
                 match event {
                     ToSite::Changed => changed_at = Some(Instant::now()),
@@ -291,9 +292,11 @@ impl State {
                         });
                         let _ = reply.send(page);
                     }
+                    // Only the page Neovim entered last matters: a browser sent to one page
+                    // leaves before it could hear of the next.
                     ToSite::Follow(path) => {
                         if let Some(route) = site.route(&path).map(str::to_owned) {
-                            self.follow(&route);
+                            follow = Some(route);
                         }
                     }
                     ToSite::Cursor(path, line) => {
@@ -346,6 +349,11 @@ impl State {
             }
             for (route, serial, events) in subscriptions {
                 self.subscribe(site, route, serial, events);
+            }
+            // A follow goes out after the batch's subscriptions, so a browser whose
+            // subscription arrived in the same batch, before or after the follow, hears of it.
+            if let Some(route) = follow {
+                self.follow(&route);
             }
         }
     }

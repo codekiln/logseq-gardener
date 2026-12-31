@@ -1,0 +1,1 @@
+- Today we fixed the live view sometimes leaving the browser on its page when you switched pages in Neovim just as the browser connected, which also made a live view test fail at random in CI. See [Issue #2219 · Fix the intermittent timeout in the_browser_follows_the_page_neovim_enters](https://github.com/codekiln/logseq-gardener/issues/2219).

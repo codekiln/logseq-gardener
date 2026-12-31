@@ -122,8 +122,9 @@ fn open_view(client: &mut Client, uri: &str) -> (String, String, Value) {
 }
 
 /// Read the updates of the page at `route` on a thread, one JSON value per update. Returns
-/// once the stream's headers arrive, which the view sends after it has the subscription, so a
-/// change the test makes next reaches the subscribed browser.
+/// once the stream's headers arrive, which the view sends after it queues the subscription.
+/// The view may take that subscription in one batch with the change the test makes next, so
+/// a change in the same batch must still reach the browser that subscribed.
 fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
     let mut stream = TcpStream::connect(host).unwrap();
     write!(
