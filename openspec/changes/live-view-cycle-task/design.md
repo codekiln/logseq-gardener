@@ -15,7 +15,7 @@ Logseq 0.10.15 binds `mod+enter` to `:editor/cycle-todo` ([`config.cljs`](https:
 
 **Non-Goals:**
 
-- Cycling several selected blocks, which Logseq's `cycle-todos!` does. The live view selects no blocks yet.
+- Cycling several selected blocks, which Logseq's `cycle-todos!` does. The live view's block selection takes no keys with Control or Command; [Issue #2292](https://github.com/codekiln/logseq-gardener/issues/2292) adds `Mod+Enter` there.
 - A change to the completion menu. The menu takes only keys without Control or Command, so `Mod+Enter` with the menu open cycles the block with the text as typed so far.
 
 ## Decisions
