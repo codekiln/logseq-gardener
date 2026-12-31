@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.282](https://github.com/codekiln/logseq-gardener/compare/v0.0.281...v0.0.282) - 2026-12-31
+
+- Added moving Neovim's cursor to the block you click in the live view, while `<leader>uV` following is on (#2207)
+- Fixed the live view sometimes staying on the old page when you switched pages in Neovim just as the browser connected (#2220)
+
 ## [0.0.281](https://github.com/codekiln/logseq-gardener/compare/v0.0.280...v0.0.281) - 2026-12-31
 
 - Added `Mod+Shift+Up` and `Mod+Shift+Down` (`Alt+Shift+Up` and `Alt+Shift+Down` off macOS) to move a block with its children in the live view's block editor (#2212)
