@@ -86,6 +86,9 @@ test('swaps the garden\'s custom.css when it changes, after the new file loads',
   assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=1', 'custom.css?v=3'], 'a newer change replaces a file still loading');
   links[2].onload();
   assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=3']);
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=4' }) });
+  links[2].onerror();
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=3'], 'a file that fails to load keeps the styles the page had');
   streams[0].onmessage({ data: JSON.stringify({ styles: null }) });
   assert.deepEqual(hrefs(), ['lsg-site.css'], 'a removed file takes its link away');
 });

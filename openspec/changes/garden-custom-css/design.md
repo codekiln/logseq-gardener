@@ -6,7 +6,7 @@
 
 Logseq 0.10.15 loads `logseq/custom.css` after its own styles for every graph ([`ui.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/ui.cljs#L110-L116), [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/config.cljs#L346)), and loads it again when the file changes on disk ([`watcher_handler.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/fs/watcher_handler.cljs#L124-L126)). Relative links inside it resolve against the graph's folder ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/config.cljs#L462)).
 
-`lsg` already gives a task's title the class Logseq gives it, such as `done`, so a rule written for Logseq, like `.done { text-decoration: none }`, styles `lsg`'s page the same way. `lsg publish --stylesheet` copies one file to the site's `custom.css` and links it after `lsg-site.css`. Both local views already prepare the garden again when a file in `logseq/` changes, because both watch that folder for `config.edn`.
+`lsg` already gives a task's title the class Logseq gives it, such as `done`, so a rule written for Logseq, like `.done { text-decoration: none }`, styles `lsg`'s page the same way. `lsg publish --stylesheet` copies one file to the site's `custom.css` and links it after `lsg-site.css`. `lsg preview` already prepares the garden again when a file in `logseq/` changes. `lsg lsp` asks Neovim to watch the garden's Markdown files, `config.edn` and `assets/`, so it also asks Neovim to watch `logseq/custom.css`, and the live view hears of a save.
 
 ## Goals / Non-Goals
 
@@ -34,11 +34,11 @@ A link of `custom.css?v=<digest>` changes exactly when the file changes, which g
 
 ### Swap the link in the live view
 
-The live view sends only what changed in `<main>`, so a reload would lose the scroll position and a block being edited. Each update instead carries `styles`, the new link's address, when it differs from the one the browser has, or `null` when the file is gone. `live.js` sets the link's `href`, adds the link after `lsg-site.css` when the page had none, and removes it on `null`.
+The live view sends only what changed in `<main>`, so a reload would lose the scroll position and a block being edited. Each update instead carries `styles`, the new link's address, when it differs from the one the browser has, or `null` when the file is gone. `live.js` adds a link to the new address next to the old one and removes the old link once the new file loads, so the page never shows without the garden's styles. It adds the link after `lsg-site.css` when the page had none, and removes it on `null`. A file that fails to load leaves the old link in place.
 
 ### Keep `--stylesheet`'s rules, inside the garden
 
-The file must be a regular file whose name ends in `.css`, as `--stylesheet` requires. The symbolic link check covers the garden's `logseq/` folder and the file itself, not the folders above the garden, because a garden often lives beneath a linked folder such as a synced home directory. A missing or empty file adds no link. A file that breaks a rule stops the preparation with an error that names the file: the preview reports it as it reports a broken `config.edn`, and the live view shows it in the page's notice until the file changes.
+The file must be a regular file, as `--stylesheet` requires. The symbolic link check covers the garden's `logseq/` folder and the file itself, not the folders above the garden, because a garden often lives beneath a linked folder such as a synced home directory. A missing or empty file adds no link, and a garden without the file prepares as before even when its `logseq/` folder is a link. A file that breaks a rule stops the preparation with an error that names the file: the preview reports it as it reports a broken `config.edn`, and the live view shows it at the top of the page until a file changes.
 
 ### Relative links resolve against the garden's folder
 
@@ -46,5 +46,5 @@ The site serves `custom.css` at its root and the garden's `assets/` folder at `a
 
 ## Risks / Trade-offs
 
-- [A rule written for Logseq's own class names, such as `.cp__header`, matches nothing in `lsg`'s pages] → The How To says which class names `lsg` shares with Logseq, such as `.done`, and that other rules may need `lsg`'s names.
+- [A rule written for Logseq's own class names, such as `.cp__header`, matches nothing in `lsg`'s pages] → The How To names a class `lsg` shares with Logseq, `.done`, and says that a rule for other parts of Logseq's page matches nothing.
 - [An `@import` of a theme from the web loads that theme's rules, which target Logseq's markup] → The browser loads it as Logseq does; rules that don't match do nothing.

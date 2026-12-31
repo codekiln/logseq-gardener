@@ -29,7 +29,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 				  .done { text-decoration: none }
 				  ```
 			- A rule that names other parts of Logseq's own page, such as its header, matches nothing in the view, because `lsg` draws the page with its own names.
-			- The file must be a regular file, not a symbolic link, in a `logseq/` folder that isn't a link either. When it breaks that rule, `lsg` names the file and the problem until you fix it.
+			- The file must be a regular file, and neither it nor the `logseq/` folder may be a symbolic link. When the file breaks that rule, the view names the file and the problem at the top of the page until you fix it.
 		- ### Open the live view from another editor
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.

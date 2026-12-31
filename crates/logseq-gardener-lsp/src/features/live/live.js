@@ -148,8 +148,13 @@
     link.setAttribute('href', href);
     if (old) {
       loading = link;
-      link.onload = link.onerror = () => {
+      // A file that fails to load leaves the page with the styles it had.
+      link.onload = () => {
         old.remove();
+        if (loading === link) loading = null;
+      };
+      link.onerror = () => {
+        link.remove();
         if (loading === link) loading = null;
       };
       old.after(link);

@@ -1,6 +1,6 @@
 ## Why
 
-Logseq users change how their graph looks with one file, `logseq/custom.css`, which Logseq 0.10.15 loads after its own styles for every graph and loads again when the file changes. codekiln's own example is a preference for finished tasks without a line through them ([Issue #1306](https://github.com/codekiln/logseq-gardener/issues/1306)): in Logseq that is one rule in this file. The live view and `lsg preview` ignore the file, so a person who already keeps one sees a different page in the browser than in Logseq, and has to pass the file by hand to `lsg publish`. Reading the garden's own file in the two local views, with no flag, makes them look as Logseq does. Publishing stays opt-in, because a published site goes to readers who didn't choose the CSS ([Issue #2163](https://github.com/codekiln/logseq-gardener/issues/2163)). The design's Context gives Logseq's source.
+Logseq users change how their graph looks with one file, `logseq/custom.css`, which Logseq 0.10.15 loads after its own styles for every graph and loads again when the file changes. codekiln's own example is a preference for finished tasks without a line through them ([Issue #1306](https://github.com/codekiln/logseq-gardener/issues/1306)): in Logseq that is one rule in this file. The live view and `lsg preview` ignore the file, so a person who already keeps one sees a different page in the browser than in Logseq, and has to pass the file by hand to `lsg publish`. Reading the garden's own file in the two local views, with no flag, makes them look as Logseq does. Publishing stays opt-in, because a published site goes to readers who didn't choose the CSS ([Issue #2163](https://github.com/codekiln/logseq-gardener/issues/2163)).
 
 ## What Changes
 
@@ -22,6 +22,7 @@ None.
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/site/mod.rs` and `serving.rs`: a site option that reads the garden's `custom.css`, and a stylesheet link that names the file's contents, so a changed file is fetched again.
+- `crates/logseq-gardener-lsp/src/features/watch.rs`: Neovim is asked to watch `logseq/custom.css` too.
 - `crates/logseq-gardener-lsp/src/features/live/`: an update carries the stylesheet link when it changed, and `live.js` swaps it.
 - Docs: [lsg/How-To/See-a-Page-Live-in-a-Browser](https://codekiln.github.io/logseq-gardener/lsg/How-To/See-a-Page-Live-in-a-Browser/), [lsg/How-To/Preview-a-Page-in-a-Browser](https://codekiln.github.io/logseq-gardener/lsg/How-To/Preview-a-Page-in-a-Browser/), and the Logseq Desktop in Neovim audit row for custom CSS.
 

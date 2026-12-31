@@ -167,3 +167,15 @@ fn a_linked_custom_css_stops_the_preparation() {
         "{error}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_linked_logseq_folder_without_custom_css_still_prepares() {
+    let garden = Garden::new();
+    let real = garden.0.join("settings");
+    fs::rename(garden.0.join("logseq"), &real).unwrap();
+    std::os::unix::fs::symlink(&real, garden.0.join("logseq")).unwrap();
+    let (page, served) = garden.preview().unwrap();
+    assert_eq!(custom_link(&page), None);
+    assert_eq!(served, None);
+}

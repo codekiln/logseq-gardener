@@ -331,14 +331,16 @@ fn garden_stylesheet_contents(root: &Path) -> Result<Option<Vec<u8>>, SiteError>
         path: path.clone(),
         reason,
     };
+    // A garden without the file loads as before, even when its `logseq/` folder is a link.
+    match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(io_error(&path, error)),
+        Ok(_) => {}
+    }
     for part in [&folder, &path] {
-        match fs::symlink_metadata(part) {
-            Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(invalid("stylesheet path must have no symlink components"));
-            }
-            Ok(_) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(io_error(part, error)),
+        let metadata = fs::symlink_metadata(part).map_err(|error| io_error(part, error))?;
+        if metadata.file_type().is_symlink() {
+            return Err(invalid("stylesheet path must have no symlink components"));
         }
     }
     if !fs::symlink_metadata(&path)
