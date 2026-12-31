@@ -374,8 +374,9 @@
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
-    // text after the cursor as `rest`, `indent` or `outdent`. After an outline change, the
-    // editor opens on the block the answer names, once the page shows it.
+    // text after the cursor as `rest`, `indent`, `outdent`, `backspace` or `delete`. After an
+    // outline change, the editor opens on the block the answer names, once the page shows it,
+    // at the answer's `caret` after a join.
     const send = (action = 'text', content = editor.value, rest = undefined) => {
       if (sent) return;
       sent = true;
@@ -384,6 +385,7 @@
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
       let next = null;
+      let caret = caretAt;
       busy = (async () => {
         const result = await ask('/_lsg/live/edit', { method: 'POST', body })
           .then(response => response.json())
@@ -393,15 +395,22 @@
         if (result.result !== 'landed') { report(item, result.result); return; }
         // The next editor names the page version that holds this edit.
         await drawn(result.version);
-        if (action === 'text') return;
+        if (action === 'text' || result.line == null) return;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
+        caret = result.caret ?? caretAt;
       })();
-      busy.then(() => { if (next) edit(next, caretAt); });
+      busy.then(() => { if (next) edit(next, caret); });
     };
     editor.addEventListener('keydown', event => {
       if (event.isComposing) return;
       if (event.key === 'Escape') { event.preventDefault(); send(); }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
+      // Backspace at the start and Delete at the end join blocks, as in Logseq.
+      else if ((event.key === 'Backspace' || event.key === 'Delete') && editor.selectionStart === editor.selectionEnd
+        && editor.selectionStart === (event.key === 'Backspace' ? 0 : editor.value.length)) {
+        event.preventDefault();
+        send(event.key === 'Backspace' ? 'backspace' : 'delete');
+      }
       else if (event.key === 'Enter' && !event.shiftKey) {
         const { selectionStart: from, selectionEnd: to, value } = editor;
         // In a code fence, Enter adds a line, as in Logseq.

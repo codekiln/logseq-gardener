@@ -92,20 +92,28 @@ struct Pending {
     written: String,
     /// How many lines after `line` the block the browser's editor opens on next starts, or
     /// before it when negative: after a text edit, the first line that changed can be below
-    /// the block's first line.
-    focus: i64,
+    /// the block's first line. `None` when no block is left to open.
+    focus: Option<i64>,
+    /// Where the cursor goes in that block's text after a join, in UTF-16 code units.
+    caret: Option<usize>,
     request: RequestId,
     deadline: Instant,
     reply: mpsc::Sender<Value>,
 }
 
 impl Pending {
-    /// `at` is the block's first line, counted from 0, and the page version that holds it.
-    fn settle(self, result: &str, at: Option<(u32, i32)>) {
+    /// `at` is the block's first line, counted from 0, when a block is left to open, and the
+    /// page version that holds it.
+    fn settle(self, result: &str, at: Option<(Option<u32>, i32)>) {
         let mut answer = json!({ "result": result });
         if let Some((line, version)) = at {
-            answer["line"] = json!(line + 1);
+            if let Some(line) = line {
+                answer["line"] = json!(line + 1);
+            }
             answer["version"] = json!(version);
+            if let Some(caret) = self.caret {
+                answer["caret"] = json!(caret);
+            }
         }
         let _ = self.reply.send(answer);
     }
@@ -402,7 +410,9 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
     for pending in settled {
         let line = pending.line;
         if blocks::holds(&text, line as usize, &pending.written) {
-            let focus = u32::try_from((i64::from(line) + pending.focus).max(0)).unwrap_or(u32::MAX);
+            let focus = pending
+                .focus
+                .map(|focus| u32::try_from((i64::from(line) + focus).max(0)).unwrap_or(u32::MAX));
             pending.settle("landed", Some((focus, version)));
         } else {
             pending.settle("stale", None);
@@ -631,21 +641,37 @@ fn edit(
         if server.session.versions.get(&uri) != Some(&buffer_version) {
             return Err("stale");
         }
-        let action = match action {
-            EditAction::Text => blocks::Action::Text,
-            EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
-            EditAction::Indent => blocks::Action::Indent,
-            EditAction::Outdent => blocks::Action::Outdent {
-                logical: server.shared.index.settings().logical_outdenting,
-            },
+        let join = match action {
+            EditAction::Backspace => Some(blocks::Join::Backspace),
+            EditAction::Delete => Some(blocks::Join::Delete),
+            _ => None,
         };
-        let (new, focus) = blocks::plan(&text, line, content, &action).ok_or("stale")?;
+        let (new, focus, caret) = if let Some(key) = join {
+            let joined = blocks::join(&text, line, content, key).ok_or("stale")?;
+            (joined.text, joined.line, joined.caret)
+        } else {
+            let action = match action {
+                EditAction::Text | EditAction::Backspace | EditAction::Delete => {
+                    blocks::Action::Text
+                }
+                EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
+                EditAction::Indent => blocks::Action::Indent,
+                EditAction::Outdent => blocks::Action::Outdent {
+                    logical: server.shared.index.settings().logical_outdenting,
+                },
+            };
+            let (new, focus) = blocks::plan(&text, line, content, &action).ok_or("stale")?;
+            (new, Some(focus), None)
+        };
         let change = blocks::change(&text, &new);
         let first = u32::try_from(change.line).unwrap_or(u32::MAX);
-        let focus = u32::try_from(focus - 1).unwrap_or(u32::MAX);
+        let focus = focus.map(|focus| u32::try_from(focus - 1).unwrap_or(u32::MAX));
         if change.text == text[change.start..change.end] {
-            let _ =
-                reply.send(json!({ "result": "landed", "line": focus + 1, "version": version }));
+            let mut answer = json!({ "result": "landed", "version": version });
+            if let Some(focus) = focus {
+                answer["line"] = json!(focus + 1);
+            }
+            let _ = reply.send(answer);
             return Ok(());
         }
         let lines = LineIndex::new(&text);
@@ -670,7 +696,8 @@ fn edit(
             uri,
             line: first,
             written: change.text,
-            focus: i64::from(focus) - i64::from(first),
+            focus: focus.map(|focus| i64::from(focus) - i64::from(first)),
+            caret,
             request,
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,

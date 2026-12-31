@@ -434,6 +434,204 @@ pub(crate) fn follow(line: u32, change: &TextDocumentContentChangeEvent) -> u32 
     (line + added).saturating_sub(removed)
 }
 
+/// Backspace at the start of a block, or Delete at the end of one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Join {
+    Backspace,
+    Delete,
+}
+
+/// The page after a join: its text, the line of the block the browser's editor opens on next,
+/// counted from 1, or `None` when the key removed the page's first block, and the place of the
+/// join in that block's text in UTF-16 code units, as the browser counts, or `None` when the
+/// key changed only the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Joined {
+    pub(crate) text: String,
+    pub(crate) line: Option<usize>,
+    pub(crate) caret: Option<usize>,
+}
+
+/// The key of a property line, such as `id` for `id:: 1234`.
+fn property_key(line: &str) -> &str {
+    line.split_once("::").map_or(line, |(key, _)| key).trim()
+}
+
+/// The page `text` after the block whose bullet is on `line`, counted from 1, takes `content`
+/// as its own text and then `key` joins two blocks, as Logseq 0.10.15's `delete-block!` and
+/// `delete-concat` do in `editor.cljs`. Backspace joins the block to the previous block the
+/// page shows, and Delete joins the block's first child, when it is expanded, or the block
+/// after it at its level. A join Logseq refuses changes only the text. `None` when that line
+/// starts no block.
+pub(crate) fn join(text: &str, line: usize, content: &str, key: Join) -> Option<Joined> {
+    let (edited, _) = plan(text, line, content, &Action::Text)?;
+    let (mut lines, trailing) = split_lines(&edited);
+    let finish = |lines: Vec<String>| {
+        let mut out = lines.join("\n");
+        if trailing {
+            out.push('\n');
+        }
+        out
+    };
+    let at = line - 1;
+    let starts = outline(&lines);
+    let k = starts.iter().position(|(index, _)| *index == at)?;
+    let width = starts[k].1;
+    // Where each block's own lines end, whether it has children and whether it is collapsed.
+    let own_end: Vec<usize> = (0..starts.len())
+        .map(|j| starts.get(j + 1).map_or(lines.len(), |(index, _)| *index))
+        .collect();
+    let children: Vec<bool> = (0..starts.len())
+        .map(|j| starts.get(j + 1).is_some_and(|(_, w)| *w > starts[j].1))
+        .collect();
+    let collapsed: Vec<bool> = (0..starts.len())
+        .map(|j| (starts[j].0 + 1..own_end[j]).any(|i| collapsed_line(&lines[i])))
+        .collect();
+    let unchanged = Joined {
+        text: edited.clone(),
+        line: Some(line),
+        caret: None,
+    };
+    let (upper, lower) = match key {
+        Join::Backspace => {
+            // Logseq joins a block with children only into the block above it at its level,
+            // and only when that block has no children, so the two sets of children never mix.
+            if children[k] && !(k > 0 && starts[k - 1].1 == width) {
+                return Some(unchanged);
+            }
+            // The nearest block above that no collapsed block hides.
+            let mut shown = None;
+            let mut parents: Vec<(usize, bool)> = Vec::new();
+            for j in 0..k {
+                while parents.last().is_some_and(|(w, _)| *w >= starts[j].1) {
+                    parents.pop();
+                }
+                let hidden = parents.last().is_some_and(|(_, hides)| *hides);
+                if !hidden {
+                    shown = Some(j);
+                }
+                parents.push((starts[j].1, hidden || collapsed[j]));
+            }
+            match shown {
+                Some(upper) => (upper, k),
+                None => {
+                    // Logseq removes the page's first block only when it is blank, has no
+                    // children and is not the page's only block.
+                    if !content.trim().is_empty() || children[k] || starts.len() < 2 {
+                        return Some(unchanged);
+                    }
+                    lines.drain(at..own_end[k]);
+                    return Some(Joined {
+                        text: finish(lines),
+                        line: None,
+                        caret: None,
+                    });
+                }
+            }
+        }
+        Join::Delete => {
+            let lower = if children[k] && !collapsed[k] {
+                // Logseq joins the first child only when it has no children of its own.
+                if children[k + 1] {
+                    return Some(unchanged);
+                }
+                k + 1
+            } else {
+                let next = (k + 1..starts.len()).find(|&j| starts[j].1 <= width);
+                match next.filter(|&j| starts[j].1 == width) {
+                    Some(j) if !(collapsed[k] && children[j]) => j,
+                    _ => return Some(unchanged),
+                }
+            };
+            (k, lower)
+        }
+    };
+    let upper_own = own_lines(&edited, starts[upper].0 + 1)?;
+    let lower_own = own_lines(&edited, starts[lower].0 + 1)?;
+    // The upper block's text without its blank lines at the end, which stay after it, and
+    // without the properties Logseq's editor doesn't show.
+    let mut upper_lines: Vec<&str> = upper_own.text.split('\n').collect();
+    let mut blank = 0;
+    while upper_lines.len() > 1 && upper_lines.last() == Some(&"") {
+        upper_lines.pop();
+        blank += 1;
+    }
+    let (mut kept, rest): (Vec<&str>, Vec<&str>) = upper_lines[1..]
+        .iter()
+        .partition(|line| hidden_property(line));
+    let mut joined: Vec<String> = std::iter::once(upper_lines[0])
+        .chain(rest)
+        .map(str::to_owned)
+        .collect();
+    // The lower block's text without its blank lines at the end, which stay in the page.
+    let mut lower_lines: Vec<&str> = lower_own.text.split('\n').collect();
+    while lower_lines.len() > 1 && lower_lines.last() == Some(&"") {
+        lower_lines.pop();
+    }
+    let properties = 1 + lower_lines[1..]
+        .iter()
+        .take_while(|line| property(line))
+        .count();
+    let lower_properties = &lower_lines[1..properties];
+    // Logseq writes `id::` only for a block something references, and the joined block then
+    // takes the referenced block's identity and properties.
+    let referenced = lower_properties
+        .iter()
+        .any(|line| property_key(line) == "id");
+    let appended: Vec<&str> = if referenced || key == Join::Backspace {
+        std::iter::once(lower_lines[0])
+            .chain(lower_lines[properties..].iter().copied())
+            .collect()
+    } else {
+        lower_lines.clone()
+    };
+    if referenced {
+        kept.retain(|line| {
+            !lower_properties
+                .iter()
+                .any(|other| property_key(other) == property_key(line))
+        });
+        kept.extend(lower_properties);
+    }
+    let join_line = joined.len() - 1;
+    let before = joined[join_line].clone();
+    joined[join_line].push_str(appended[0]);
+    joined.extend(appended[1..].iter().map(|line| (*line).to_owned()));
+    // The properties go after the first line's property lines, where Logseq writes them.
+    let place = 1 + joined[1..].iter().take_while(|line| property(line)).count();
+    let join_line = if place <= join_line {
+        join_line + kept.len()
+    } else {
+        join_line
+    };
+    joined.splice(place..place, kept.iter().map(|line| (*line).to_owned()));
+    let caret = joined[..join_line]
+        .iter()
+        .map(|line| line.encode_utf16().count() + 1)
+        .sum::<usize>()
+        + before.encode_utf16().count();
+    joined.extend(std::iter::repeat_n(String::new(), blank));
+    // The lower block's blank lines at the end stay in the page, and its children follow
+    // the block above them.
+    let lower_start = starts[lower].0;
+    let mut lower_end = own_end[lower];
+    while lower_end > lower_start + 1 && lines[lower_end - 1].trim().is_empty() {
+        lower_end -= 1;
+    }
+    lines.drain(lower_start..lower_end);
+    let upper_start = starts[upper].0;
+    let indent = leading(&lines[upper_start]).to_owned();
+    lines.splice(
+        upper_start..own_end[upper].min(lower_start),
+        block_lines(&indent, &joined.join("\n")),
+    );
+    Some(Joined {
+        text: finish(lines),
+        line: Some(upper_start + 1),
+        caret: Some(caret),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -726,6 +924,165 @@ mod tests {
         assert_eq!(
             (same.start, same.end, same.text.as_str()),
             (TEXT.len(), TEXT.len(), "")
+        );
+    }
+
+    fn joined(
+        text: &str,
+        line: usize,
+        content: &str,
+        key: Join,
+    ) -> (String, Option<usize>, Option<usize>) {
+        let joined = join(text, line, content, key).unwrap();
+        (joined.text, joined.line, joined.caret)
+    }
+
+    #[test]
+    fn backspace_joins_the_block_to_the_block_shown_above() {
+        let back = Join::Backspace;
+        assert_eq!(
+            joined("- first\n- second\n", 2, "second", back),
+            ("- firstsecond\n".to_owned(), Some(1), Some(5))
+        );
+        assert_eq!(
+            joined("- first\n-\n- third\n", 2, "", back),
+            ("- first\n- third\n".to_owned(), Some(1), Some(5)),
+            "an empty block goes"
+        );
+        assert_eq!(
+            joined("- a\n\t- a1\n- b\n", 3, "b", back).0,
+            "- a\n\t- a1b\n",
+            "the last child shown above"
+        );
+        assert_eq!(
+            joined("- a\n  collapsed:: true\n\t- a1\n- b\n", 4, "b", back).0,
+            "- ab\n  collapsed:: true\n\t- a1\n",
+            "a collapsed block's children are hidden"
+        );
+        assert_eq!(
+            joined("- a\n- b\n\t- b1\n", 2, "b", back),
+            ("- ab\n\t- b1\n".to_owned(), Some(1), Some(1)),
+            "the children move with the joined block"
+        );
+        let mixed = "- a\n\t- a1\n- b\n\t- b1\n";
+        assert_eq!(
+            joined(mixed, 3, "b", back),
+            (mixed.to_owned(), Some(3), None),
+            "two sets of children never mix"
+        );
+        assert_eq!(
+            joined("- a\n\t- a1\n\t\t- x\n", 2, "a1", back),
+            ("- a\n\t- a1\n\t\t- x\n".to_owned(), Some(2), None),
+            "a first child with children stays"
+        );
+        assert_eq!(
+            joined("- a\n- b\n", 1, "a", back),
+            ("- a\n- b\n".to_owned(), Some(1), None),
+            "the first block keeps its text"
+        );
+        assert_eq!(
+            joined("-\n\n- b\n", 1, "", back),
+            ("- b\n".to_owned(), None, None),
+            "a blank first block goes, and the editor closes"
+        );
+        assert_eq!(
+            joined("-\n", 1, "", back),
+            ("-\n".to_owned(), Some(1), None),
+            "the page's only block stays"
+        );
+        assert_eq!(
+            joined("- first\n- second\n", 2, "2nd", back).0,
+            "- first2nd\n",
+            "with the new text"
+        );
+        assert_eq!(
+            joined("- a\n\n- b\n\n- c\n", 3, "b\n", back).0,
+            "- ab\n\n\n- c\n",
+            "blank lines stay"
+        );
+    }
+
+    #[test]
+    fn a_join_keeps_the_referenced_id() {
+        let back = Join::Backspace;
+        assert_eq!(
+            joined(
+                "- a\n  id:: 1111\n- b\n  id:: 2222\n",
+                3,
+                "b\nid:: 2222",
+                back
+            ),
+            ("- ab\n  id:: 2222\n".to_owned(), Some(1), Some(1))
+        );
+        assert_eq!(
+            joined("- a\n  id:: 1111\n- b\n", 3, "b", back),
+            ("- ab\n  id:: 1111\n".to_owned(), Some(1), Some(1))
+        );
+        assert_eq!(
+            joined("- a\n- b\n  foo:: bar\n", 2, "b\nfoo:: bar", back).0,
+            "- ab\n",
+            "Backspace drops the properties of a block nothing references"
+        );
+        assert_eq!(
+            joined("- a\n- b\n  foo:: bar\n", 1, "a", Join::Delete).0,
+            "- ab\n  foo:: bar\n",
+            "Delete keeps them"
+        );
+        assert_eq!(
+            joined("- a\n  more\n- b\n  id:: 2222\n", 3, "b\nid:: 2222", back),
+            ("- a\n  id:: 2222\n  moreb\n".to_owned(), Some(1), Some(16)),
+            "the caret follows the properties above the join"
+        );
+        assert_eq!(
+            joined("- é\n- b\n", 2, "b", back).2,
+            Some(1),
+            "the caret counts UTF-16 code units"
+        );
+    }
+
+    #[test]
+    fn delete_joins_the_next_block() {
+        let delete = Join::Delete;
+        assert_eq!(
+            joined("- first\n- second\n", 1, "first", delete),
+            ("- firstsecond\n".to_owned(), Some(1), Some(5))
+        );
+        assert_eq!(
+            joined("- a\n\t- a1\n\t- a2\n", 1, "a", delete).0,
+            "- aa1\n\t- a2\n",
+            "the first child"
+        );
+        assert_eq!(
+            joined("- a\n- b\n\t- b1\n", 1, "a", delete).0,
+            "- ab\n\t- b1\n",
+            "the next block's children follow"
+        );
+        let deep = "- a\n\t- a1\n\t\t- x\n";
+        assert_eq!(
+            joined(deep, 1, "a", delete),
+            (deep.to_owned(), Some(1), None)
+        );
+        let last = "- a\n\t- a1\n- b\n";
+        assert_eq!(
+            joined(last, 2, "a1", delete),
+            (last.to_owned(), Some(2), None),
+            "a last child has no next block at its level"
+        );
+        assert_eq!(
+            joined(
+                "- a\n  collapsed:: true\n\t- a1\n- b\n",
+                1,
+                "a\ncollapsed:: true",
+                delete
+            )
+            .0,
+            "- ab\n  collapsed:: true\n\t- a1\n",
+            "a collapsed block joins the block after it"
+        );
+        assert_eq!(
+            joined("- a\n  id:: 1111\n- b\n", 1, "a\nid:: 1111", delete),
+            ("- ab\n  id:: 1111\n".to_owned(), Some(1), Some(1)),
+            "the end of the text with its id"
         );
     }
 }

@@ -203,6 +203,10 @@ pub(crate) enum EditAction {
     Indent,
     /// Shift+Tab.
     Outdent,
+    /// Backspace at the start of the block.
+    Backspace,
+    /// Delete at the end of the block.
+    Delete,
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -226,6 +230,8 @@ impl EditBody {
             Some("split") => EditAction::Split(self.rest.clone().unwrap_or_default()),
             Some("indent") => EditAction::Indent,
             Some("outdent") => EditAction::Outdent,
+            Some("backspace") => EditAction::Backspace,
+            Some("delete") => EditAction::Delete,
             Some(_) => return None,
         })
     }
