@@ -1,0 +1,1 @@
+- Today [[lsg/How-To/Contribute-a-Change]] kept the path every change takes as its main steps, folded the RuleSync step under optional steps, and links new [[OpenSpec]] and [[RuleSync]] pages. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

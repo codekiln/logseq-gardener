@@ -1,5 +1,6 @@
-// The Clear-button example from lsg/How-To/Add-a-Site-Plugin: each block that starts with
-// `Scratch:` gets a button that empties the block back to `Scratch:` in the Neovim buffer.
+// A Clear button for the live web view, which a garden lists in :lsg/live-plugins: each block
+// that starts with `Scratch:` gets a button that empties the block back to `Scratch:` in the
+// Neovim buffer.
 export default {
   id: 'scratch-clear',
   apiVersion: 1,

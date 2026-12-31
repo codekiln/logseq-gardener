@@ -22,7 +22,7 @@ The live view trusts the garden's own files: a plugin runs because the garden's 
 
 **Goals:**
 
-- The How To's Clear-button example runs in the live view and empties a `Scratch:` block in the buffer.
+- The issue's Clear-button example runs in the live view and empties a `Scratch:` block in the buffer.
 - A person can see which code runs by reading one key in the garden's config.
 - A mistake in the key or a manifest names the file and the problem, and doesn't stop the other pages from showing.
 

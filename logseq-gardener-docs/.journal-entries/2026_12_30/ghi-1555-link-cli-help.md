@@ -1,0 +1,1 @@
+- Today [[lsg/How-To/Link-CLI-Help-to-a-Docs-Page]] moved each troubleshooting item into the step where it bites and folded running the link test against a built site under optional steps. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

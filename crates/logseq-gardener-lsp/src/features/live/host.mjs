@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
-// plugins on a page whose metadata names it, and receives `edit` for the host object and the
-// page version that block names carry. live.js, the view's own script, applies each change
+// plugins on a page whose metadata names it, and receives `edit` and `text` for the host
+// object and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -51,16 +51,38 @@ export default (host) => {
     },
   };
 
-  const settle = (result) => freeze({ landed: false, reason: result === 'refused' || result === 'timeout' ? result : 'stale' });
-  // Ask Neovim to replace a block's own text. The live view's server sends the edit and answers
-  // once Neovim's next change shows whether it landed, or after its time limit.
-  const edit = async ({ block, content } = {}) => {
+  // A name's current line and version: a `uuid` follows the block to its line in the page
+  // the browser shows, and a name without one holds only for its own version.
+  const resolve = (block) => {
     let { uuid = null, line = null, version = null } = block ?? {};
     if (uuid) {
       const item = document.querySelector(`li[data-lsg-line] > [id="block-${CSS.escape(uuid)}"]`)?.parentElement;
       line = item?.dataset.lsgLine ? Number(item.dataset.lsgLine) : null;
       version = view.version;
     }
+    return { uuid, line, version };
+  };
+  // Read a block's own text from the Neovim buffer, unsaved changes included: the text `edit`
+  // replaces. The name that comes back has no `uuid`, so it holds only for the version read,
+  // and an edit with it after anyone changed the page settles as stale instead of
+  // overwriting their typing.
+  const text = async (block) => {
+    const { line, version } = resolve(block);
+    const missing = (reason) => freeze({ found: false, reason });
+    if (!line || version < view.version) return missing('stale');
+    const query = new URLSearchParams({ source: view.source, line: String(line), version: String(version) });
+    const answer = await fetch('/_lsg/live/block?' + query, { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
+      .then((response) => (response.ok || response.status === 409 ? response.json() : { result: 'refused' }))
+      .catch(() => ({ result: 'refused' }));
+    if (typeof answer.text !== 'string') return missing(answer.result === 'refused' ? 'refused' : 'stale');
+    return freeze({ found: true, content: answer.text, block: freeze({ uuid: null, line, version }) });
+  };
+
+  const settle = (result) => freeze({ landed: false, reason: result === 'refused' || result === 'timeout' ? result : 'stale' });
+  // Ask Neovim to replace a block's own text. The live view's server sends the edit and answers
+  // once Neovim's next change shows whether it landed, or after its time limit.
+  const edit = async ({ block, content } = {}) => {
+    const { uuid, line, version } = resolve(block);
     // Neovim drops an edit made against an older version, so it is not sent. A name from a
     // newer version, such as the one a landed edit returns before the page update arrives,
     // goes to the server, which knows the latest version.
@@ -75,5 +97,5 @@ export default (host) => {
     return freeze({ landed: true, block: freeze({ uuid, line: answer.line, version: answer.version }) });
   };
 
-  return { edit, version: () => view.version };
+  return { edit, text, version: () => view.version };
 };

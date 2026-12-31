@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.269](https://github.com/codekiln/logseq-gardener/compare/v0.0.268...v0.0.269) - 2026-12-31
+
+### Added
+
+- *(plugins)* site plugins follow live page changes (#1906) (#2135)
+- *(lsp)* add Link and Image link to the / menu (#2082) (#2092)
+
 ## [0.0.267](https://github.com/codekiln/logseq-gardener/compare/v0.0.266...v0.0.267) - 2026-12-31
 
 ### Added

@@ -8,7 +8,7 @@ see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Ref/Publishing-Cleanup-Veri
 		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`, which include the OpenSpec CLI.
 		- `gh`, signed in to an account that can create sub-issues.
 		- The OpenSpec skills [openspec-verify-change](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/skills/openspec-verify-change/SKILL.md), [openspec-sync-specs](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/skills/openspec-sync-specs/SKILL.md) and [openspec-archive-change](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/skills/openspec-archive-change/SKILL.md).
-	- ## Steps
+	- ## Main Steps
 		- ### 1. Create the cleanup sub-issue
 			- Create the cleanup sub-issue when you submit the implementation pull request. Check the implementation issue's existing children and related cleanup pull requests first. Reuse a child for the same OpenSpec change, including a closed child whose cleanup pull request already merged.
 			- Use GitHub's Create sub-issue or Add existing issue control on the implementation issue. A link in an issue body alone does not establish the parent-child relationship. Check that the child appears in the parent's sub-issue list.
@@ -26,7 +26,7 @@ see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Ref/Publishing-Cleanup-Veri
 			  gh pr view <implementation-pr> --json state,mergedAt,mergeCommit,baseRefName,url
 			  ```
 			- Require `MERGED` and a merge commit. Fetch `origin` and check that the implementation is present on current `origin/main`. For a pull request merged directly into `main`, check that its merge commit is an ancestor of `origin/main`.
-			- A stacked pull request may have merged into another branch. Wait for its integration into `main`, link the integration pull request, and check the integrated commit's ancestry and the implementation files on `main`. Record the source and integration pull requests in the cleanup pull request, so reviewers can trace how the implementation reached `main`. A merged badge, a checked task list or a closed issue alone is insufficient evidence.
+			- **If the pull request was stacked on another branch**, it may have merged there first. Wait for its integration into `main`, link the integration pull request, and check the integrated commit's ancestry and the implementation files on `main`. Record the source and integration pull requests in the cleanup pull request, so reviewers can trace how the implementation reached `main`. A merged badge, a checked task list or a closed issue alone is insufficient evidence.
 			- Create a clean branch and worktree named after the cleanup issue, from current `origin/main`, under the registered repository's `.worktrees/` directory. Keep open implementation worktrees available for their contributors. Record the starting `main` commit and the source pull request in the cleanup pull request's description.
 			- Load the three OpenSpec skills and pass the child's exact change name through their workflows. The repository's instructions require syncing before archiving; run the sync inline and wait for its verification before you move the change.
 			- Run these commands, adding the store flag when the change uses a store:
@@ -44,12 +44,12 @@ see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Ref/Publishing-Cleanup-Veri
 				- Modified descriptions and scenarios match the delta's intent, and unrelated scenarios remain intact.
 				- Removed requirements are absent.
 				- Renamed requirements use the new name, and the old name is absent.
-			- If the delta removes every requirement in a capability, check that the merged implementation has retired that capability, and record the evidence in the cleanup pull request before you delete its empty main spec.
+			- **If the delta removes every requirement in a capability**, check that the merged implementation has retired that capability, and record the evidence in the cleanup pull request before you delete its empty main spec.
 			- Resolve missing inputs, contradictory deltas and failed comparisons before archiving. A successful sync command or summary alone does not establish that every capability matches.
-			- A later merged implementation may supersede part of an earlier delta. Inspect the related pull requests and deltas in merge order, keep the later implemented requirements, and explain the reconciliation in the cleanup pull request. Treat an unresolved contradiction as a reason to stop; newer requirements keep their text.
+			- **If a later merged implementation supersedes part of an earlier delta**, inspect the related pull requests and deltas in merge order, keep the later implemented requirements, and explain the reconciliation in the cleanup pull request. Treat an unresolved contradiction as a reason to stop; newer requirements keep their text.
 		- ### 4. Archive the change
 			- Run the archive workflow only after the comparison succeeds. It moves the completed change and all its supporting files to the resolved archive directory, named by the workflow's date naming.
-			- For a change with no delta specs, record that finding and check the remaining completion conditions before archiving.
+			- **If the change has no delta specs**, record that finding and check the remaining completion conditions before archiving.
 		- ### 5. Open the follow-up pull request
 			- Run `mise run openspec:validate`, `mise run rulesync:check` and `mise run ci`.
 			- Inspect the diff. It holds the selected change's archive move, the synced main specs, and any necessary links or verification records. Unrelated active changes stay as they are.
@@ -58,9 +58,12 @@ see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Ref/Publishing-Cleanup-Veri
 		- ### 6. Check the result on main
 			- After the cleanup pull request merges, inspect current `main` for the resulting specs and archive before you close any remaining child.
 			- An existing archive is evidence to investigate: check its source change, its resulting requirements and its cleanup pull request before you consider the operation complete. Reuse an open cleanup pull request and check a merged one; create no second archive for the same change.
-	- ## Find pending cleanup
-		- Start with open cleanup children, including children of closed implementation issues. Read each linked implementation pull request's live merge state, and reuse any existing cleanup pull request. A pending implementation pull request is not ready for cleanup.
-		- Reconcile `openspec list --json` on current `main` with merged implementation pull requests and their changed paths. For an active change whose implementation merged but has no cleanup child, create the missing child under its implementation issue after checking existing children and archives. Task completion helps identify candidates; the linked pull request establishes whether the implementation merged. Ask who owns a change before you select it when its ownership is unclear.
-		- Process overlapping changes in implementation merge order, and leave unrelated open work as it is.
-		- A contributor or a future monitor follows these steps. A monitor notifies only when cleanup becomes actionable, completes, fails or needs a decision. Scheduling a monitor is a separate request.
-		- [[lsg/Ref/Publishing-Cleanup-Verification]] is the record of one cleanup that archived several publishing changes together.
+	- ## Optional Steps
+		- ### Find pending cleanup
+		  collapsed:: true
+			- If you want to find the changes that still need cleanup, rather than finish one you already have, follow these steps.
+			- Start with open cleanup children, including children of closed implementation issues. Read each linked implementation pull request's live merge state, and reuse any existing cleanup pull request. A pending implementation pull request is not ready for cleanup.
+			- Reconcile `openspec list --json` on current `main` with merged implementation pull requests and their changed paths. For an active change whose implementation merged but has no cleanup child, create the missing child under its implementation issue after checking existing children and archives. Task completion helps identify candidates; the linked pull request establishes whether the implementation merged. Ask who owns a change before you select it when its ownership is unclear.
+			- Process overlapping changes in implementation merge order, and leave unrelated open work as it is.
+			- A contributor or a future monitor follows these steps. A monitor notifies only when cleanup becomes actionable, completes, fails or needs a decision. Scheduling a monitor is a separate request.
+			- [[lsg/Ref/Publishing-Cleanup-Verification]] is the record of one cleanup that archived several publishing changes together.

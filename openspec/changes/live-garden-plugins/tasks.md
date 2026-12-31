@@ -7,7 +7,7 @@
 
 - [x] 2.1 Add `SiteOptions::refuse_build_commands`, and in `site::run` set `SiteOptions::plugins` from the key with that switch on, failing the preparation with the reason when a check fails
 - [x] 2.2 Test that the live page's host lists the garden's plugin and the view serves its module, and that a bad entry fails the preparation with its reason
-- [x] 2.3 Add the How To's Clear-button plugin as a test fixture and test that clicking Clear empties the block in the buffer
+- [x] 2.3 Add the issue's Clear-button plugin as a test fixture and test that clicking Clear empties the block in the buffer
 - [x] 2.4 Test that `lsg publish` ignores the key
 
 ## 3. Docs and try

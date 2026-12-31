@@ -6,7 +6,7 @@ The live view SHALL load the site plugins that the top-level `:lsg/live-plugins`
 
 #### Scenario: A Clear button empties a block
 
-- **WHEN** `config.edn` holds `:lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]`, that manifest names the How To's Clear-button module, and the person clicks Clear on the block `Scratch: buy pears` in the live view
+- **WHEN** `config.edn` holds `:lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]`, that manifest names a module that adds a Clear button to each `Scratch:` block, and the person clicks Clear on the block `Scratch: buy pears` in the live view
 - **THEN** the block in the Neovim buffer becomes `Scratch:`
 
 #### Scenario: A path outside the garden
