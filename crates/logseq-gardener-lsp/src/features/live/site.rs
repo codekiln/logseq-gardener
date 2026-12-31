@@ -83,6 +83,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         let selection = selection.including_all();
         let options = logseq_gardener_sdk::site::SiteOptions {
             source_anchors: true,
+            live_host: Some(super::LIVE_HOST_ROUTE.to_owned()),
             ..local_options()
         };
         let mut changed = false;
@@ -429,21 +430,23 @@ fn page_with_script(
     // `</` cannot end the script early inside the JSON.
     let settings = settings.to_string().replace("</", "<\\/");
     let head = format!(
-        "<script data-lsg-live type=\"application/json\">{settings}</script><style>{}</style><script data-lsg-live-script>{}</script></head>",
+        "<script data-lsg-live type=\"application/json\">{settings}</script><style>{}</style></head>",
         super::LIVE_CSS,
-        super::LIVE_JS
     );
+    // The script runs right after `</main>`, so it can keep a copy of `<main>` as the server
+    // drew it before any page script or plugin changes it.
+    let script = format!("<script data-lsg-live-script>{}</script>", super::LIVE_JS);
     let page = match (html.find("<main"), html.rfind("</main>")) {
         (Some(open), Some(end)) => match html[open..].find('>') {
             Some(close) => format!(
-                "{}{}{}",
+                "{}{}</main>{script}{}",
                 &html[..open + close + 1],
                 main.html(),
-                &html[end..]
+                &html[end + "</main>".len()..]
             ),
-            None => html.to_owned(),
+            None => html.replacen("</body>", &(script + "</body>"), 1),
         },
-        _ => html.to_owned(),
+        _ => html.replacen("</body>", &(script + "</body>"), 1),
     };
     page.replacen("</head>", &head, 1)
 }

@@ -1,0 +1,341 @@
+#!/usr/bin/env -S uv run --quiet --script
+#MISE description="Verify in Chromium that site plugins hear page changes and edit blocks in the live web view"
+#USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
+#USAGE flag "-h --help" help="Show task help"
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["playwright==1.60.0"]
+# ///
+"""Check the plugin host in the live web view, with `lsg lsp` and Chromium.
+
+The script plays Neovim: it starts `lsg lsp`, opens a page, starts the live view and sends each
+change as Neovim would. The garden turns on two first-party plugins, and the browser gets probe
+modules in their place, turned on for every page: one written for API version 1, which only
+listens for adoption, and one that listens for changes. The checks follow the scenarios of the
+live-plugin-host capability: the version 1 plugin gets a new <main> and a new signal after each
+change while the other keeps its signal, change events name changed, added and removed blocks
+with signals that end with them, block names carry the id:: and the line, and host.edit lands,
+refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
+Neovim drops the edit or sends nothing. Prints one JSON line of results.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
+from browser_waits import generous_expect  # noqa: E402
+
+generous_expect(expect)
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'parity'))
+import common as parity  # noqa: E402
+
+UUID = '6512a0f4-0000-4000-8000-000000000001'
+TEXT = f'- first\n  id:: {UUID}\n- second\n\t- child\n- third\n'
+CONFIG = '{:file/name-format :triple-lowbar :lsg/plugins [:page-maturity :sequence-header]}\n'
+
+# Stands in for page-maturity: written for API version 1, it marks every block on adoption and
+# keeps a persistent region.
+VERSION_1 = '''export default { id: 'page-maturity', apiVersion: 1, setup(host) {
+  const calls = window.__v1 = [];
+  const region = host.persistentRegion('kept').element;
+  region.dataset.probe = 'kept';
+  window.__v1Region = region;
+  window.__v1Remove = host.onPageAdopted(({ main, signal }) => {
+    for (const item of main.querySelectorAll('li')) {
+      const mark = document.createElement('span');
+      mark.className = 'v1-mark';
+      item.append(mark);
+    }
+    calls.push({ main, signal });
+  });
+} };
+'''
+# Stands in for sequence-header: listens for changes and keeps each event.
+LISTENER = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
+  window.__host = host;
+  window.__events = [];
+  host.onPageAdopted(({ signal }) => { window.__adopted = (window.__adopted ?? []).concat([signal]); });
+  host.onPageChanged((event) => { window.__events.push(event); });
+} };
+'''
+
+
+class Neovim:
+    """`lsg lsp` and the editor's side of the conversation: open buffers, changes, and edits
+    applied as `mode` says."""
+
+    def __init__(self, lsg, garden):
+        self.process = subprocess.Popen([lsg, 'lsp', '--alone'], stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.next_id = 0
+        self.answers = {}
+        self.answered = threading.Condition()
+        self.lock = threading.Lock()
+        self.text = ''
+        self.version = 0
+        self.uri = ''
+        # `apply`: apply the edit and send the change; `drop`: answer applied and send another
+        # change; `silent`: answer applied and send nothing.
+        self.mode = 'apply'
+        self.edits = 0
+        threading.Thread(target=self.listen, daemon=True).start()
+        root = garden.as_uri()
+        self.request('initialize', {
+            'processId': os.getpid(), 'rootUri': root,
+            'workspaceFolders': [{'uri': root, 'name': 'garden'}],
+            'capabilities': {'workspace': {'didChangeWatchedFiles': {'dynamicRegistration': True},
+                                           'applyEdit': True,
+                                           'workspaceEdit': {'documentChanges': True}}},
+        })
+        self.notify('initialized', {})
+
+    def send(self, message):
+        body = json.dumps(message).encode()
+        with self.lock:
+            self.process.stdin.write(b'Content-Length: %d\r\n\r\n' % len(body) + body)
+            self.process.stdin.flush()
+
+    def notify(self, method, params):
+        self.send({'jsonrpc': '2.0', 'method': method, 'params': params})
+
+    def request(self, method, params):
+        self.next_id += 1
+        mine = self.next_id
+        self.send({'jsonrpc': '2.0', 'id': mine, 'method': method, 'params': params})
+        with self.answered:
+            self.answered.wait_for(lambda: mine in self.answers, timeout=30)
+            return self.answers.pop(mine)
+
+    def listen(self):
+        while True:
+            length = 0
+            while True:
+                line = self.process.stdout.readline()
+                if not line:
+                    return
+                if line == b'\r\n':
+                    break
+                if line.lower().startswith(b'content-length:'):
+                    length = int(line.split(b':')[1])
+            message = json.loads(self.process.stdout.read(length))
+            if 'method' in message and 'id' in message:
+                self.server_request(message)
+            elif 'id' in message:
+                with self.answered:
+                    self.answers[message['id']] = message
+                    self.answered.notify_all()
+
+    def server_request(self, message):
+        if message['method'] != 'workspace/applyEdit':
+            self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': None})
+            return
+        self.edits += 1
+        self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': {'applied': True}})
+        edit = message['params']['edit']['documentChanges'][0]['edits'][0]
+        if self.mode == 'apply':
+            self.change(edit['range'], edit['newText'])
+        elif self.mode == 'drop':
+            self.change(None, self.text.replace('- added too', '- added too, typed meanwhile'))
+
+    def open(self, uri, text):
+        self.uri, self.text, self.version = uri, text, 1
+        self.notify('textDocument/didOpen', {'textDocument': {
+            'uri': uri, 'languageId': 'markdown', 'version': 1, 'text': text}})
+
+    def change(self, range_, text):
+        """Change the buffer as Neovim would: `range_` and its new text, or the whole text."""
+        if range_ is None:
+            self.text = text
+            change = {'text': text}
+        else:
+            lines = self.text.split('\n')
+            offset = lambda position: sum(len(line) + 1 for line in lines[:position['line']]) + position['character']
+            self.text = self.text[:offset(range_['start'])] + text + self.text[offset(range_['end']):]
+            change = {'range': range_, 'text': text}
+        self.version += 1
+        self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
+                                                'contentChanges': [change]})
+
+    def stop(self):
+        self.request('shutdown', None)
+        self.notify('exit', None)
+        self.process.wait(timeout=10)
+
+
+def wait_events(page, count):
+    page.wait_for_function('(count) => window.__events.length >= count', arg=count)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', type=Path, help='lsg binary to run (default: a debug build of this checkout)')
+    args = parser.parse_args()
+    lsg = args.binary or parity.debug_lsg()
+    parity.install_chromium()
+    results = {}
+    with tempfile.TemporaryDirectory(prefix='lsg-live-plugins-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(TEXT)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, TEXT)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        url = answer['result']['url']
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors, live_requests = [], []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('request', lambda request: '/_lsg/live/host.mjs' in request.url and live_requests.append(request.url))
+
+                # Turn both plugins on for every page, and serve the probes as their modules.
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body=VERSION_1, content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(url, wait_until='load')
+                page.wait_for_function('window.__v1?.length === 1 && window.__host')
+                assert page.evaluate("typeof window.__host.edit") == 'function'
+                assert len(live_requests) == 1, live_requests
+                results['live_module_once'] = True
+
+                # Block names carry the id:: and the line in the page version.
+                names = page.evaluate(f'''() => {{
+                  const host = window.__host;
+                  const items = [...document.querySelectorAll('main li[data-lsg-line]')];
+                  return {{
+                    first: host.block(document.getElementById('block-{UUID}')),
+                    second: host.block(items[1].firstElementChild),
+                    title: host.block(document.querySelector('main h1')),
+                  }};
+                }}''')
+                assert names['first'] == {'uuid': UUID, 'line': 1, 'version': 1}, names
+                assert names['second'] == {'uuid': None, 'line': 3, 'version': 1}, names
+                assert names['title'] is None, names
+                results['block_names'] = True
+
+                # A version 1 plugin gets a new <main> and signal after a change; the other
+                # plugin keeps its adoption signal and hears every block as changed.
+                neovim.change(None, TEXT.replace('- second', '- second, changed'))
+                wait_events(page, 1)
+                page.wait_for_function('window.__v1.length === 2')
+                state = page.evaluate('''() => ({
+                  aborted: window.__v1[0].signal.aborted,
+                  fresh: !window.__v1[1].signal.aborted,
+                  newMain: window.__v1[0].main !== window.__v1[1].main && window.__v1[1].main === document.querySelector('main'),
+                  marks: [...document.querySelectorAll('main li')].map((item) => item.querySelectorAll(':scope > .v1-mark').length),
+                  listenerKept: window.__adopted.length === 1 && !window.__adopted[0].aborted,
+                  changes: window.__events[0].blocks.map((entry) => entry.change),
+                  version: window.__events[0].version,
+                  region: window.__v1Region.isConnected && document.querySelector('[data-probe=kept]') === window.__v1Region,
+                  notice: Boolean(document.querySelector('[data-lsg-host-notice]')),
+                })''')
+                assert state['aborted'] and state['fresh'] and state['newMain'], state
+                assert state['marks'] and all(count == 1 for count in state['marks']), state
+                assert state['listenerKept'] and state['region'] and not state['notice'], state
+                assert state['changes'] and set(state['changes']) == {'changed'}, state
+                assert state['version'] == 2, state
+                results['version_1_plugin_redraws'] = True
+
+                # Without the version 1 plugin's listener, only the changed block changes.
+                page.evaluate('window.__v1Remove()')
+                neovim.change(None, neovim.text.replace('- third', '- third, changed'))
+                wait_events(page, 2)
+                event = page.evaluate('''() => {
+                  const event = window.__events[1];
+                  window.__held = event.blocks[0].signal;
+                  window.__heldElement = event.blocks[0].element;
+                  return { blocks: event.blocks.map((entry) => ({ change: entry.change, block: entry.block,
+                    text: entry.element?.textContent.trim(), aborted: entry.signal.aborted })), version: event.version };
+                }''')
+                assert event['version'] == 3, event
+                assert event['blocks'] == [{'change': 'changed', 'block': {'uuid': None, 'line': 5, 'version': 3},
+                                            'text': 'third, changed', 'aborted': False}], event
+                assert page.evaluate('window.__v1.length') == 2
+                results['one_block_changes'] = True
+
+                # A change to another block leaves the held signal; a change to the same block ends it.
+                neovim.change(None, neovim.text.replace('- first', '- first, changed'))
+                wait_events(page, 3)
+                assert page.evaluate('window.__held.aborted') is False
+                neovim.change(None, neovim.text.replace('- third, changed', '- third, again'))
+                wait_events(page, 4)
+                again = page.evaluate('''() => ({ held: window.__held.aborted,
+                  fresh: !window.__events[3].blocks[0].signal.aborted,
+                  replaced: !window.__heldElement.isConnected })''')
+                assert again == {'held': True, 'fresh': True, 'replaced': True}, again
+                results['block_signals'] = True
+
+                # A removed block: element null and its signal aborted.
+                neovim.change(None, neovim.text.replace('- third, again\n', ''))
+                wait_events(page, 5)
+                removed = page.evaluate('''() => window.__events[4].blocks.map((entry) => ({ change: entry.change,
+                  element: entry.element, aborted: entry.signal.aborted, line: entry.block.line, version: entry.block.version }))''')
+                assert removed == [{'change': 'removed', 'element': None, 'aborted': True, 'line': 5, 'version': 5}], removed
+                results['removed_block'] = True
+
+                # An edit lands in the unsaved buffer, and the page redraws.
+                edit = '''async ([text, content]) => {
+                  const item = [...document.querySelectorAll('main li[data-lsg-line]')].find((li) => li.textContent.trim().startsWith(text));
+                  return window.__host.edit({ block: window.__host.block(item), content });
+                }'''
+                result = page.evaluate(edit, ['second', 'second, from a plugin'])
+                assert result == {'landed': True, 'block': {'uuid': None, 'line': 3, 'version': 7}}, result
+                assert '- second, from a plugin\n\t- child\n' in neovim.text, neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == TEXT, 'the file stays unsaved'
+                page.wait_for_function('''() => [...document.querySelectorAll('main li[data-lsg-line]')]
+                  .some((li) => li.textContent.trim().startsWith('second, from a plugin'))''')
+                results['edit_lands'] = True
+
+                # A name from an older version is stale, and Neovim is not asked.
+                asked = neovim.edits
+                stale = page.evaluate("() => window.__host.edit({ block: { uuid: null, line: 3, version: 1 }, content: 'x' })")
+                assert stale == {'landed': False, 'reason': 'stale'}, stale
+                assert neovim.edits == asked
+                results['stale_name'] = True
+
+                # A block with an id:: moved down two lines still takes the edit.
+                old_name = page.evaluate(f"() => window.__host.block(document.getElementById('block-{UUID}'))")
+                neovim.change(None, '- added\n- added too\n' + neovim.text)
+                page.wait_for_function('(version) => window.__events.at(-1).version > version', arg=old_name['version'])
+                moved = page.evaluate('(name) => window.__host.edit({ block: name, content: `first, moved\\nid:: %s` })' % UUID, old_name)
+                assert moved['landed'] is True and moved['block']['line'] == 3 and moved['block']['uuid'] == UUID, moved
+                assert f'- first, moved\n  id:: {UUID}\n' in neovim.text, neovim.text
+                results['id_block_moved'] = True
+
+                # Neovim answers applied and drops the edit: stale. It sends nothing: timeout.
+                page.wait_for_function('(version) => window.__events.at(-1).version >= version', arg=moved['block']['version'])
+                neovim.mode = 'drop'
+                dropped = page.evaluate(edit, ['second', 'second, dropped'])
+                assert dropped == {'landed': False, 'reason': 'stale'}, dropped
+                page.wait_for_function('() => window.__events.at(-1).blocks.some((entry) => entry.element?.textContent.includes("typed meanwhile"))')
+                neovim.mode = 'silent'
+                timed_out = page.evaluate(edit, ['second', 'second, never sent back'])
+                assert timed_out == {'landed': False, 'reason': 'timeout'}, timed_out
+                results['dropped_and_timeout'] = True
+
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+    print(json.dumps(results))
+
+
+if __name__ == '__main__':
+    main()
