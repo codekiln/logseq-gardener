@@ -9,13 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.278](https://github.com/codekiln/logseq-gardener/compare/v0.0.277...v0.0.278) - 2026-12-31
 
-### Added
-
-- *(nvim)* show today's journal template in the Journals view (#2109)
-
-### Fixed
-
-- *(parity)* title pages/contents.md Contents in the Logseq export (#2110) (#2116)
+- Added today's journal template to the Journals view (`\ja`, `:Lsg journals`): when today's journal has no file or an empty one, the view shows the template that `:default-templates {:journals …}` names, and `:w` saves it (#2109)
 
 ## [0.0.277](https://github.com/codekiln/logseq-gardener/compare/v0.0.276...v0.0.277) - 2026-12-31
 
