@@ -1,0 +1,1 @@
+- Today Tab and Shift+Tab in Neovim started asking `lsg lsp` how to move a block, through the same code the live view's Tab runs, so the two editors indent and outdent alike. See [Issue #2200 · Indent blocks in Neovim with the same server command the live view uses](https://github.com/codekiln/logseq-gardener/issues/2200).

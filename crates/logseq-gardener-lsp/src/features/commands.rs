@@ -67,7 +67,7 @@ use serde_json::{Value, json};
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
 use crate::features::definition::location;
-use crate::features::{cards, completion, live, plugins, queries};
+use crate::features::{cards, completion, indent_blocks, live, plugins, queries};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -138,6 +138,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
             RESIZE_IMAGE.to_owned(),
+            indent_blocks::INDENT_BLOCKS.to_owned(),
             live::LIVE_VIEW.to_owned(),
             live::LIVE_FOLLOW.to_owned(),
             live::LIVE_CURSOR.to_owned(),
@@ -243,6 +244,7 @@ pub(crate) fn execute_command(
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
         RESIZE_IMAGE => resize_image(server, params.arguments),
+        indent_blocks::INDENT_BLOCKS => indent_blocks::indent_blocks(server, params.arguments),
         live::LIVE_VIEW => live::live_view(server, params.arguments),
         live::LIVE_FOLLOW => live::live_follow(server, params.arguments),
         live::LIVE_CURSOR => live::live_cursor(server, params.arguments),

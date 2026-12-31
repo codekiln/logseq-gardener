@@ -211,9 +211,8 @@ fn collapsed_line(line: &str) -> bool {
 
 /// The page `text` after the block whose bullet is on `line`, counted from 1, takes `content`
 /// as its own text and then `action`, and the line, counted from 1, of the block the
-/// browser's editor opens on next. `None` when that line starts no block. The outline edits
-/// follow `indent_outdent_block` in `lua/lsg/outline.lua`, so Tab in the browser does what
-/// Tab in Neovim does.
+/// browser's editor opens on next. `None` when that line starts no block. Tab and Shift+Tab
+/// run [`indent_outdent`], as Neovim's Tab does through `lsg.indentBlocks`.
 pub(crate) fn plan(
     text: &str,
     line: usize,
@@ -299,83 +298,11 @@ pub(crate) fn plan(
         }
         Action::Indent | Action::Outdent { .. } => {
             lines.splice(at..at + own_count, block_lines(&own.indent, content));
-            let starts = outline(&lines);
-            let k = starts.iter().position(|(index, _)| *index == at)?;
-            let last = subtree_end(&starts, k, lines.len());
-            // Logseq indents with tabs, and so do the Neovim keys.
-            let unit = "\t";
-            // The block above at the same level, and the parent block.
-            let mut sibling = None;
-            let mut parent = None;
-            for i in (0..k).rev() {
-                if sibling.is_none() && starts[i].1 == width {
-                    sibling = Some(i);
-                }
-                if starts[i].1 < width {
-                    parent = Some(i);
-                    break;
-                }
-            }
-            if *action == Action::Indent {
-                match sibling {
-                    // Logseq indents a block only under the block above it at the same level.
-                    None => at,
-                    Some(sibling) => {
-                        let moved: Vec<String> = lines[at..last]
-                            .iter()
-                            .map(|line| {
-                                if line.is_empty() {
-                                    line.clone()
-                                } else {
-                                    format!("{unit}{line}")
-                                }
-                            })
-                            .collect();
-                        // Logseq expands the block it indents under.
-                        let collapsed = (starts[sibling].0 + 1..starts[sibling + 1].0)
-                            .find(|index| collapsed_line(&lines[*index]));
-                        match collapsed {
-                            Some(collapsed) => {
-                                let mut new = lines[collapsed + 1..at].to_vec();
-                                new.extend(moved);
-                                lines.splice(collapsed..last, new);
-                                at - 1
-                            }
-                            None => {
-                                lines.splice(at..last, moved);
-                                at
-                            }
-                        }
-                    }
-                }
-            } else {
-                match parent {
-                    // Logseq outdents only a block that has a parent block.
-                    None => at,
-                    Some(parent) => {
-                        let moved: Vec<String> = lines[at..last]
-                            .iter()
-                            .map(|line| match line.strip_prefix(unit) {
-                                Some(rest) => rest.to_owned(),
-                                None => line.strip_prefix('\t').unwrap_or(line).to_owned(),
-                            })
-                            .collect();
-                        if *action == (Action::Outdent { logical: true }) {
-                            // The block moves after its parent's other children.
-                            let parent_last = subtree_end(&starts, parent, lines.len());
-                            let mut new = lines[last..parent_last].to_vec();
-                            new.extend(moved);
-                            lines.splice(at..parent_last, new);
-                            at + (parent_last - last)
-                        } else {
-                            // The block keeps its place, so the blocks after it under the same
-                            // parent become its children.
-                            lines.splice(at..last, moved);
-                            at
-                        }
-                    }
-                }
-            }
+            let logical = *action == (Action::Outdent { logical: true });
+            // Logseq indents with tabs.
+            let shifted =
+                indent_outdent(&mut lines, at, at, *action == Action::Indent, "\t", logical)?;
+            shifted.line
         }
     };
     let mut out = lines.join("\n");
@@ -383,6 +310,154 @@ pub(crate) fn plan(
         out.push('\n');
     }
     Some((out, focus + 1))
+}
+
+/// Where [`indent_outdent`] left the blocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Shifted {
+    /// The line, counted from 0, that the range's first line moved to.
+    pub(crate) line: usize,
+    /// How many lines the first block moved by: -1 when a `collapsed:: true` line above it
+    /// went, more than 0 when logical outdenting moved it after its parent's other children.
+    pub(crate) moved: isize,
+}
+
+/// For each line, counted from 0, whether it sits inside a code fence. The line that opens a
+/// fence is outside it and the line that closes it is inside, as `outline` in
+/// `lua/lsg/outline.lua` counts them.
+fn fenced_lines(lines: &[String]) -> Vec<bool> {
+    let mut fenced = false;
+    lines
+        .iter()
+        .map(|line| {
+            let inside = fenced;
+            let body = line.trim_start();
+            if fence(body.strip_prefix("- ").unwrap_or(body)) {
+                fenced = !fenced;
+            }
+            inside
+        })
+        .collect()
+}
+
+/// Move the block that holds line `top`, counted from 0, with its children one level in, with
+/// `indent`, or out, as Logseq 0.10.15's `indent-outdent-blocks` does. Each following block at
+/// the same level, under the same parent, whose first line is at or above `bottom` moves too,
+/// as Logseq moves several selected blocks. Each moved line gains or loses one `unit`.
+///
+/// Indenting moves the blocks under the block above at their level, as its last children, and
+/// opens that block by removing its `collapsed:: true` line; with no block above at their level
+/// nothing moves. Outdenting moves the blocks out of their parent: they keep their place and
+/// the blocks after them under the same parent become their children, or with `logical` they
+/// move after the parent's other children. A top-level block stays.
+///
+/// `None` when `top` is in no block or inside a code fence. Both the live view's Tab and the
+/// `lsg.indentBlocks` command that Neovim's Tab runs call this, so the editors move blocks
+/// alike.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L802-L853
+pub(crate) fn indent_outdent(
+    lines: &mut Vec<String>,
+    top: usize,
+    bottom: usize,
+    indent: bool,
+    unit: &str,
+    logical: bool,
+) -> Option<Shifted> {
+    if *fenced_lines(lines).get(top)? {
+        return None;
+    }
+    let starts = outline(lines);
+    let k = starts.iter().rposition(|(index, _)| *index <= top)?;
+    let (first, width) = starts[k];
+    // The line after the children of block `k`.
+    let subtree_end = |k: usize| {
+        starts[k + 1..]
+            .iter()
+            .find(|(_, w)| *w <= starts[k].1)
+            .map_or(lines.len(), |(index, _)| *index)
+    };
+    // The last block that moves.
+    let mut kk = k;
+    for (i, (index, w)) in starts.iter().enumerate().skip(k + 1) {
+        if *w < width || *index > bottom {
+            break;
+        }
+        if *w == width {
+            kk = i;
+        }
+    }
+    let last = subtree_end(kk);
+    // The block above at the same level, and the parent block.
+    let mut sibling = None;
+    let mut parent = None;
+    for i in (0..k).rev() {
+        if sibling.is_none() && starts[i].1 == width {
+            sibling = Some(i);
+        }
+        if starts[i].1 < width {
+            parent = Some(i);
+            break;
+        }
+    }
+    let stays = Shifted {
+        line: top,
+        moved: 0,
+    };
+    if indent {
+        let Some(sibling) = sibling else {
+            return Some(stays);
+        };
+        let moved: Vec<String> = lines[first..last]
+            .iter()
+            .map(|line| {
+                if line.is_empty() {
+                    line.clone()
+                } else {
+                    format!("{unit}{line}")
+                }
+            })
+            .collect();
+        let collapsed = (starts[sibling].0 + 1..starts[sibling + 1].0)
+            .find(|index| collapsed_line(&lines[*index]));
+        return Some(match collapsed {
+            Some(collapsed) => {
+                let mut new = lines[collapsed + 1..first].to_vec();
+                new.extend(moved);
+                lines.splice(collapsed..last, new);
+                Shifted {
+                    line: top - 1,
+                    moved: -1,
+                }
+            }
+            None => {
+                lines.splice(first..last, moved);
+                stays
+            }
+        });
+    }
+    let Some(parent) = parent else {
+        return Some(stays);
+    };
+    let moved: Vec<String> = lines[first..last]
+        .iter()
+        .map(|line| match line.strip_prefix(unit) {
+            Some(rest) => rest.to_owned(),
+            None => line.strip_prefix('\t').unwrap_or(line).to_owned(),
+        })
+        .collect();
+    if !logical {
+        lines.splice(first..last, moved);
+        return Some(stays);
+    }
+    let parent_last = subtree_end(parent);
+    let mut new = lines[last..parent_last].to_vec();
+    new.extend(moved);
+    lines.splice(first..parent_last, new);
+    let down = parent_last - last;
+    Some(Shifted {
+        line: top + down,
+        moved: isize::try_from(down).unwrap_or(isize::MAX),
+    })
 }
 
 /// Move the block whose bullet is on line `at`, counted from 0, with its children above the
@@ -1085,6 +1160,116 @@ mod tests {
         assert_eq!(
             planned(text, 1, &own.text, split("")),
             ("- a\n  ~~~\n  ```\n-\n- b\n".to_owned(), 4),
+        );
+    }
+
+    /// The page after [`indent_outdent`] on `page`, and where it left the blocks.
+    fn shifted(
+        page: &[&str],
+        top: usize,
+        bottom: usize,
+        indent: bool,
+        unit: &str,
+        logical: bool,
+    ) -> (Vec<String>, Option<Shifted>) {
+        let mut lines: Vec<String> = page.iter().map(|line| (*line).to_owned()).collect();
+        let shifted = indent_outdent(&mut lines, top, bottom, indent, unit, logical);
+        (lines, shifted)
+    }
+
+    #[test]
+    fn indent_outdent_moves_a_block_with_its_children() {
+        let page = ["- Apple", "- Pear", "\t- Asian"];
+        let (lines, at) = shifted(&page, 1, 1, true, "\t", false);
+        assert_eq!(lines, ["- Apple", "\t- Pear", "\t\t- Asian"]);
+        assert_eq!(at, Some(Shifted { line: 1, moved: 0 }));
+        let (back, _) = shifted(
+            &["- Apple", "\t- Pear", "\t\t- Asian"],
+            1,
+            1,
+            false,
+            "\t",
+            false,
+        );
+        assert_eq!(back, page);
+        // From a continuation line of the block.
+        let (lines, _) = shifted(&["- Apple", "- Pear", "  ripe"], 2, 2, true, "\t", false);
+        assert_eq!(lines, ["- Apple", "\t- Pear", "\t  ripe"]);
+    }
+
+    #[test]
+    fn indent_outdent_opens_a_collapsed_block_it_indents_under() {
+        let page = ["- Apple", "  collapsed:: true", "\t- Kiwi", "- Pear"];
+        let (lines, at) = shifted(&page, 3, 3, true, "\t", false);
+        assert_eq!(lines, ["- Apple", "\t- Kiwi", "\t- Pear"]);
+        assert_eq!(at, Some(Shifted { line: 2, moved: -1 }));
+    }
+
+    #[test]
+    fn indent_outdent_outdents_directly_or_logically() {
+        let page = ["- Apple", "\t- Kiwi", "\t- Pear"];
+        let (direct, at) = shifted(&page, 1, 1, false, "\t", false);
+        assert_eq!(direct, ["- Apple", "- Kiwi", "\t- Pear"]);
+        assert_eq!(at, Some(Shifted { line: 1, moved: 0 }));
+        let (logical, at) = shifted(&page, 1, 1, false, "\t", true);
+        assert_eq!(logical, ["- Apple", "\t- Pear", "- Kiwi"]);
+        assert_eq!(at, Some(Shifted { line: 2, moved: 1 }));
+    }
+
+    #[test]
+    fn indent_outdent_moves_the_blocks_of_a_range() {
+        let page = ["- Apple", "- Pear", "\t- Asian", "- Plum", "- Fig"];
+        let (lines, _) = shifted(&page, 1, 3, true, "\t", false);
+        assert_eq!(
+            lines,
+            ["- Apple", "\t- Pear", "\t\t- Asian", "\t- Plum", "- Fig"],
+            "a range ends at the last block whose first line it holds"
+        );
+        // A range stops at a block above the first block's level.
+        let page = ["- Apple", "\t- Kiwi", "\t- Pear", "- Plum"];
+        let (lines, _) = shifted(&page, 2, 3, true, "\t", false);
+        assert_eq!(lines, ["- Apple", "\t- Kiwi", "\t\t- Pear", "- Plum"]);
+    }
+
+    #[test]
+    fn indent_outdent_writes_the_unit_it_is_given() {
+        let (lines, _) = shifted(&["- Apple", "- Pear"], 1, 1, true, "  ", false);
+        assert_eq!(lines, ["- Apple", "  - Pear"]);
+        let (lines, _) = shifted(&["- Apple", "  - Pear"], 1, 1, false, "  ", false);
+        assert_eq!(lines, ["- Apple", "- Pear"]);
+        // A tab goes even when the unit is spaces.
+        let (lines, _) = shifted(&["- Apple", "\t- Pear"], 1, 1, false, "  ", false);
+        assert_eq!(lines, ["- Apple", "- Pear"]);
+    }
+
+    #[test]
+    fn indent_outdent_leaves_a_block_with_nowhere_to_go() {
+        let page = ["- Apple", "\t- Kiwi"];
+        let (lines, at) = shifted(&page, 0, 0, true, "\t", false);
+        assert_eq!(lines, page, "no block above at its level");
+        assert_eq!(at, Some(Shifted { line: 0, moved: 0 }));
+        let (lines, _) = shifted(&page, 1, 1, true, "\t", false);
+        assert_eq!(lines, page, "a first child has no sibling above");
+        let (lines, _) = shifted(&page, 0, 0, false, "\t", true);
+        assert_eq!(lines, page, "a top-level block has no parent");
+    }
+
+    #[test]
+    fn indent_outdent_answers_none_outside_a_block() {
+        let page = [
+            "title:: Fruit",
+            "",
+            "- Apple",
+            "- code",
+            "  ```",
+            "  - not a block",
+            "  ```",
+        ];
+        assert_eq!(shifted(&page, 0, 0, true, "\t", false).1, None);
+        assert_eq!(shifted(&page, 5, 5, true, "\t", false).1, None);
+        assert!(
+            shifted(&page, 4, 4, true, "\t", false).1.is_some(),
+            "the line that opens a fence belongs to its block"
         );
     }
 

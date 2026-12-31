@@ -12,6 +12,7 @@ pub(crate) mod folding;
 pub(crate) mod formatting;
 pub(crate) mod highlights;
 pub(crate) mod hover;
+pub(crate) mod indent_blocks;
 pub(crate) mod inlay_hints;
 pub(crate) mod links;
 pub(crate) mod live;

@@ -13,7 +13,7 @@
 //! which buffer version made each. A page is drawn from the latest change, and an edit from
 //! the browser goes to the editor that made the version the browser shows.
 
-mod blocks;
+pub(crate) mod blocks;
 mod check;
 mod http;
 mod page;
