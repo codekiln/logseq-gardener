@@ -37,7 +37,8 @@ function page(settings) {
       };
       return node;
     },
-    addEventListener(name, callback) { listeners.set(name, callback); },
+    // A listener for the capture phase is kept under `name:capture`.
+    addEventListener(name, callback, capture) { listeners.set(capture ? name + ':capture' : name, callback); },
   };
   class EventSource {
     constructor(url) { this.url = url; this.readyState = 0; streams.push(this); }
@@ -45,10 +46,19 @@ function page(settings) {
   EventSource.CLOSED = 2;
   const window = {};
   const assigned = [];
+  // Each request the script makes, and the answer it gets.
+  const fetched = [];
+  const answers = [];
+  const fetch = (url, options) => {
+    fetched.push({ url, ...options });
+    const answer = answers.shift() ?? { result: 'landed' };
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(answer) });
+  };
+  const Element = class {};
   const location = { assign(url) { assigned.push(url); } };
   const context = {
     window, document, location, EventSource, URLSearchParams, Object, JSON, String, Number, Math, console,
-    Element: class {}, requestAnimationFrame: f => f(), setTimeout,
+    Element, fetch, requestAnimationFrame: f => f(), setTimeout,
   };
   // An element made by the script is found by its id once it has one.
   const createElement = document.createElement;
@@ -58,7 +68,7 @@ function page(settings) {
   };
   context.Object = { ...Object, assign(target, ...sources) { for (const s of sources) for (const k of Object.keys(s)) target[k] = s[k]; return target; } };
   vm.runInNewContext(source, context);
-  return { streams, prepended, listeners, window, links, assigned, document };
+  return { streams, prepended, listeners, window, links, assigned, document, fetched, answers, Element };
 }
 
 test('subscribes to updates for its page and the render it was drawn from', () => {
@@ -220,4 +230,63 @@ test('opens the collapsed blocks around the marked block', () => {
   assert.equal(details.open, true);
   assert.equal(classes.has('folded'), false);
   assert.equal(arrow.attributes['aria-expanded'], 'true');
+});
+
+// A block that starts at `line`, with an arrow, inside the page's <main>.
+function foldable(document, Element, line, folded) {
+  const classes = new Set(folded ? ['folded'] : []);
+  const item = {
+    dataset: { lsgLine: String(line) },
+    classList: { contains: name => classes.has(name) },
+    matches: selector => selector === 'li[data-lsg-line]',
+    querySelector: () => null,
+    appended: [],
+    append(node) { this.appended.push(node); },
+    isConnected: true,
+  };
+  const arrow = Object.assign(new Element(), { closest: selector => selector === '.lsg-arrow' ? arrow : null, parentElement: item });
+  document.querySelector('main').contains = node => node === item;
+  return { item, arrow };
+}
+
+const settled = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test("a click on a block's arrow writes the fold it sets", async () => {
+  const { document, listeners, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const { arrow } = foldable(document, Element, 5, false);
+  listeners.get('click:capture')({ target: arrow });
+  await settled();
+  assert.equal(fetched.length, 1);
+  assert.equal(fetched[0].url, '/_lsg/live/fold');
+  assert.equal(fetched[0].method, 'POST');
+  assert.deepEqual(JSON.parse(fetched[0].body), { source: 'pages/Fruit.md', line: 5, version: 3, collapsed: true });
+
+  const { arrow: open } = foldable(document, Element, 7, true);
+  listeners.get('click:capture')({ target: open });
+  assert.equal(JSON.parse(fetched[1].body).collapsed, false, 'a folded block unfolds');
+});
+
+test('a fold that does not land says why, and a page no editor has open says nothing', async () => {
+  const { document, listeners, answers, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const { item, arrow } = foldable(document, Element, 5, false);
+  answers.push({ result: 'closed' }, { result: 'stale' });
+  listeners.get('click:capture')({ target: arrow });
+  await settled();
+  assert.deepEqual(item.appended, []);
+  listeners.get('click:capture')({ target: arrow });
+  await settled();
+  assert.equal(item.appended.length, 1);
+  assert.match(item.appended[0].textContent, /changed in Neovim/);
+});
+
+test("a click away from an arrow, and the view's own unfolding, write no fold", async () => {
+  const { document, window, streams, listeners, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const text = Object.assign(new Element(), { closest: () => null });
+  listeners.get('click:capture')({ target: text });
+  const items = blocks(document, window, [1, 2], [0, 30]);
+  const parent = { classList: { remove() {} }, querySelector: selector => selector === ':scope > details' ? { open: false } : null, parentElement: null };
+  items[1].parentElement = { closest: selector => selector === 'li' ? parent : null };
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 2 }) });
+  await settled();
+  assert.deepEqual(fetched, []);
 });

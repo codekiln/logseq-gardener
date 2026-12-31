@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.276](https://github.com/codekiln/logseq-gardener/compare/v0.0.275...v0.0.276) - 2026-12-31
+
+### Added
+
+- *(live)* save the fold you set in the live view to the page (#2187) (#2193)
+
+## [0.0.275](https://github.com/codekiln/logseq-gardener/compare/v0.0.274...v0.0.275) - 2026-12-31
+
+### Added
+
+- *(live)* add blocks with Enter and Tab in the live view (#2167) (#2184)
+
 ## [0.0.274](https://github.com/codekiln/logseq-gardener/compare/v0.0.273...v0.0.274) - 2026-12-31
 
 ### Added

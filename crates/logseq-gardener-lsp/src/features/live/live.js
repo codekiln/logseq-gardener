@@ -466,6 +466,24 @@
     if (state.version == null || !state.source) { box.checked = !box.checked; box.disabled = true; return; }
     check(box);
   });
+  // A click on a block's arrow also writes the block's fold to the buffer, as Logseq writes
+  // `collapsed::`. Listening in the capture phase reads the fold before the site's outline
+  // script toggles it. A page no editor has open keeps the fold in the browser only, and the
+  // view's own unfolding around Neovim's cursor writes nothing.
+  document.addEventListener('click', event => {
+    const target = event.target;
+    if (!(target instanceof Element) || state.version == null || !state.source) return;
+    const item = target.closest('.lsg-arrow')?.parentElement;
+    if (!item?.matches('li[data-lsg-line]') || !main()?.contains(item)) return;
+    const folded = item.classList.contains('folded') || item.querySelector(':scope > details')?.open === false;
+    const body = JSON.stringify({ source: state.source, line: Number(item.dataset.lsgLine), version: state.version, collapsed: !folded });
+    ask('/_lsg/live/fold', { method: 'POST', body })
+      .then(response => response.json())
+      .catch(() => ({ result: 'refused' }))
+      .then(result => {
+        if (result.result !== 'landed' && result.result !== 'closed') report(item, result.result);
+      });
+  }, true);
 
   notice(state.wait);
   enableChecks();
