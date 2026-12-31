@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.281](https://github.com/codekiln/logseq-gardener/compare/v0.0.280...v0.0.281) - 2026-12-31
+
+### Added
+
+- *(live)* move a block up and down in the live view's block editor (#2190) (#2212)
+
+### Fixed
+
+- *(plugins)* start a build plugin its writer just closed (#2216) (#2222)
+
 ## [0.0.280](https://github.com/codekiln/logseq-gardener/compare/v0.0.279...v0.0.280) - 2026-12-31
 
 - Added Backspace at the start of a block and Delete at the end of one to join blocks in the live view's block editor, and to remove an empty block (#2214)
