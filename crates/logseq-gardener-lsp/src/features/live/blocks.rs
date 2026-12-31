@@ -915,6 +915,161 @@ pub(crate) fn insert(
     Some((rejoin(&lines, trailing), index + 1))
 }
 
+/// A line that starts with a list marker, `-`, `*` or `+` followed by whitespace or the
+/// line's end: the width of its indentation, a tab counting four columns, and the text after
+/// the marker.
+fn list_item(line: &str) -> Option<(usize, &str)> {
+    let trimmed = line.trim_start_matches([' ', '\t']);
+    let indent = &line[..line.len() - trimmed.len()];
+    let after = trimmed.strip_prefix(['-', '*', '+'])?;
+    if !after.is_empty() && !after.starts_with([' ', '\t']) {
+        return None;
+    }
+    let width = indent.chars().map(|c| if c == '\t' { 4 } else { 1 }).sum();
+    Some((width, after.trim_start_matches([' ', '\t'])))
+}
+
+/// Whether a line, after its indentation, is a Markdown heading: `#` signs followed by
+/// whitespace or the line's end.
+fn heading(line: &str) -> bool {
+    let after = line.trim_start().trim_start_matches('#');
+    after.len() < line.trim_start().len() && (after.is_empty() || after.starts_with([' ', '\t']))
+}
+
+/// Whether pasted text holds Markdown blocks, as Logseq 0.10.15's `markdown-blocks?` tests
+/// it: a line that starts with a list marker or a heading.
+fn markdown_blocks(text: &str) -> bool {
+    text.split('\n')
+        .any(|line| list_item(line).is_some() || heading(line))
+}
+
+/// The blocks of pasted text, each with its depth below the first: Markdown blocks as an
+/// outline, and other text as one block for each paragraph between blank lines, as Logseq
+/// 0.10.15's `paste-text-parseable` and `paste-segmented-text` make them.
+pub(crate) fn pasted_blocks(pasted: &str) -> Vec<(usize, String)> {
+    let mut text = pasted.replace("\r\n", "\n");
+    if !markdown_blocks(&text) {
+        let mut paragraphs = Vec::new();
+        let mut current: Vec<&str> = Vec::new();
+        for line in text.split('\n').chain([""]) {
+            if line.is_empty() {
+                let paragraph = current.join("\n");
+                if !paragraph.trim().is_empty() {
+                    paragraphs.push(format!("- {}", paragraph.trim()));
+                }
+                current.clear();
+            } else {
+                current.push(line);
+            }
+        }
+        text = paragraphs.join("\n");
+    }
+    // Each block's indentation width, its indentation and its lines.
+    let mut blocks: Vec<(usize, String, Vec<String>)> = Vec::new();
+    let mut fenced = false;
+    for line in text.split('\n') {
+        let start = if fenced {
+            None
+        } else if let Some((width, rest)) = list_item(line) {
+            Some((width, rest.to_owned()))
+        } else if heading(line) && !line.starts_with([' ', '\t']) {
+            Some((0, line.to_owned()))
+        } else {
+            None
+        };
+        let body = if let Some((width, rest)) = start {
+            blocks.push((width, leading(line).to_owned(), Vec::new()));
+            rest
+        } else {
+            if blocks.is_empty() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                blocks.push((0, String::new(), Vec::new()));
+            }
+            let indent = blocks.last().map_or("", |block| block.1.as_str());
+            let rest = match line.strip_prefix(indent) {
+                Some(rest) => rest
+                    .strip_prefix("  ")
+                    .or_else(|| rest.strip_prefix('\t'))
+                    .or_else(|| rest.strip_prefix(' '))
+                    .unwrap_or(rest),
+                None => line.trim_start(),
+            };
+            rest.to_owned()
+        };
+        if fence(&body) {
+            fenced = !fenced;
+        }
+        if let Some(block) = blocks.last_mut() {
+            block.2.push(body);
+        }
+    }
+    let mut depths: Vec<usize> = Vec::new();
+    blocks
+        .into_iter()
+        .map(|(width, _, mut lines)| {
+            while lines.len() > 1 && lines.last().is_some_and(|line| line.trim().is_empty()) {
+                lines.pop();
+            }
+            while depths.last().is_some_and(|&top| top >= width) {
+                depths.pop();
+            }
+            let depth = depths.len();
+            depths.push(width);
+            (depth, lines.join("\n"))
+        })
+        .collect()
+}
+
+/// The page `text` after the block whose bullet is on `line`, counted from 1, takes `content`
+/// as its own text and the blocks of `pasted` go in next to it, as Logseq 0.10.15's
+/// `paste-blocks` places them, and the line, counted from 1, of the last pasted block. `None`
+/// when that line starts no block or `pasted` holds no block.
+pub(crate) fn paste(
+    text: &str,
+    line: usize,
+    content: &str,
+    pasted: &str,
+) -> Option<(String, usize)> {
+    let blocks = pasted_blocks(pasted);
+    if blocks.is_empty() {
+        return None;
+    }
+    let (with_text, _) = plan(text, line, content, &Action::Text)?;
+    let (mut lines, trailing) = split_lines(&with_text);
+    let (at, own_end, end) = subtree(&lines, line)?;
+    let indent = leading(&lines[at]).to_owned();
+    let has_children = end > own_end;
+    // A block with an `id::` line may be referenced, so Logseq keeps it.
+    let blank = content
+        .split('\n')
+        .all(|line| line.trim().is_empty() || line.trim().starts_with("collapsed::"));
+    let referable = content.split('\n').any(|line| line.trim().starts_with("id::"));
+    let (index, base, replace) = if blank && !referable && (!has_children || blocks.len() == 1)
+    {
+        (at, indent, true)
+    } else if has_children {
+        (own_end, leading(&lines[own_end]).to_owned(), false)
+    } else {
+        // Right after the block, before the blank lines that follow it.
+        let mut after = end;
+        while after > at + 1 && lines[after - 1].trim().is_empty() {
+            after -= 1;
+        }
+        (after, indent, false)
+    };
+    let mut new = Vec::new();
+    let mut last = index;
+    for (depth, content) in &blocks {
+        last = index + new.len();
+        new.extend(block_lines(&format!("{base}{}", "\t".repeat(*depth)), content));
+    }
+    let removed = if replace { own_end - at } else { 0 };
+    lines.splice(index..index + removed, new);
+    Some((rejoin(&lines, trailing), last + 1))
+}
+
 /// The page `text` without the block whose bullet is on `line`, counted from 1, and its
 /// children, as Logseq's `removeBlock` removes them. `None` when that line starts no block.
 pub(crate) fn remove(text: &str, line: usize) -> Option<String> {
@@ -1700,6 +1855,109 @@ mod tests {
         assert!(
             !holds(text, line, &written, end),
             "a dropped removal is stale"
+        );
+    }
+
+    #[test]
+    fn pasted_text_becomes_blocks_as_logseq_reads_it() {
+        let read = pasted_blocks;
+        let one = |depth: usize, text: &str| (depth, text.to_owned());
+        assert_eq!(
+            read("- a\n  - b\n    more\n- c"),
+            vec![one(0, "a"), one(1, "b\nmore"), one(0, "c")],
+            "an outline indented with spaces"
+        );
+        assert_eq!(
+            read("- a\r\n\t- b\r\n\t\t- c\r\n\t- d\r\n"),
+            vec![one(0, "a"), one(1, "b"), one(2, "c"), one(1, "d")],
+            "tabs and Windows line ends"
+        );
+        assert_eq!(
+            read("* a\n* b\n+ c"),
+            vec![one(0, "a"), one(0, "b"), one(0, "c")],
+            "other list markers"
+        );
+        assert_eq!(
+            read("# Title\ntext\n## Part\n- item"),
+            vec![one(0, "# Title\ntext"), one(0, "## Part"), one(0, "item")],
+            "a heading starts a block"
+        );
+        assert_eq!(
+            read("intro\n- a"),
+            vec![one(0, "intro"), one(0, "a")],
+            "text before the first bullet is a block"
+        );
+        assert_eq!(
+            read("- code\n  ```\n  - not a block\n  ```\n- next"),
+            vec![one(0, "code\n```\n- not a block\n```"), one(0, "next")],
+            "a fence keeps its lines"
+        );
+        assert_eq!(
+            read("One line.\nStill one.\n\n\nTwo.\n"),
+            vec![one(0, "One line.\nStill one."), one(0, "Two.")],
+            "paragraphs"
+        );
+        assert_eq!(read("  - a\n- b"), vec![one(0, "a"), one(0, "b")]);
+        assert_eq!(read("- a\n\n- b"), vec![one(0, "a"), one(0, "b")]);
+    }
+
+    #[test]
+    fn a_paste_places_blocks_as_logseq_s_paste_blocks_does() {
+        let text = "- first\n\t- child\n- second\n  continued\n- third\n";
+        assert_eq!(
+            paste(text, 5, "third", "- a\n  - b\n- c"),
+            Some((
+                "- first\n\t- child\n- second\n  continued\n- third\n- a\n\t- b\n- c\n".to_owned(),
+                8
+            )),
+            "after a block without children"
+        );
+        assert_eq!(
+            paste(text, 5, "third", "One line.\nStill one.\n\nTwo."),
+            Some((
+                "- first\n\t- child\n- second\n  continued\n- third\n- One line.\n  Still one.\n- Two.\n"
+                    .to_owned(),
+                8
+            )),
+            "paragraphs"
+        );
+        assert_eq!(
+            paste(text, 1, "first", "- a\n- b"),
+            Some(("- first\n\t- a\n\t- b\n\t- child\n- second\n  continued\n- third\n".to_owned(), 3)),
+            "as first children of a block with children"
+        );
+        assert_eq!(
+            paste(text, 5, "third, edited", "- a\n- b"),
+            Some((
+                "- first\n\t- child\n- second\n  continued\n- third, edited\n- a\n- b\n".to_owned(),
+                7
+            )),
+            "with the text typed before the paste"
+        );
+        assert_eq!(
+            paste("- a\n\t-\n- b\n", 2, "", "- x\n\t- y"),
+            Some(("- a\n\t- x\n\t\t- y\n- b\n".to_owned(), 3)),
+            "in place of an empty block"
+        );
+        assert_eq!(
+            paste("- a\n\t- a1\n", 1, "", "- x"),
+            Some(("- x\n\t- a1\n".to_owned(), 1)),
+            "one block in place of an empty block with children"
+        );
+        assert_eq!(
+            paste("-\n  id:: 1234\n", 1, "\nid:: 1234", "- x"),
+            Some(("-\n  id:: 1234\n- x\n".to_owned(), 3)),
+            "an empty block with an id stays"
+        );
+        assert_eq!(
+            paste("- a\n  collapsed:: true\n\t- a1\n", 1, "a\ncollapsed:: true", "- x"),
+            Some(("- a\n  collapsed:: true\n\t- x\n\t- a1\n".to_owned(), 3)),
+            "under a collapsed block"
+        );
+        assert_eq!(
+            paste("- a\n\n- b\n", 1, "a\n", "- x"),
+            Some(("- a\n- x\n\n- b\n".to_owned(), 2)),
+            "before the blank lines after the block"
         );
     }
 }

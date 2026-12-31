@@ -242,12 +242,14 @@ pub(crate) enum EditAction {
     Insert(blocks::Place),
     /// A plugin's `host.remove`: remove the block with its children.
     Remove,
+    /// A paste that makes blocks, with the pasted text.
+    Paste(String),
     /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
     Move(bool),
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
-/// the cursor for `split`.
+/// the cursor for `split` and the pasted text for `paste`.
 #[derive(Deserialize)]
 struct EditBody {
     source: PathBuf,
@@ -276,6 +278,7 @@ impl EditBody {
             Some("delete") => EditAction::Delete,
             Some("insert") => EditAction::Insert(blocks::Place::new(self.sibling, self.before)),
             Some("remove") => EditAction::Remove,
+            Some("paste") => EditAction::Paste(self.rest.clone().unwrap_or_default()),
             Some("move-up") => EditAction::Move(true),
             Some("move-down") => EditAction::Move(false),
             Some(_) => return None,

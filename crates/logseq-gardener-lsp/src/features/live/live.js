@@ -522,7 +522,7 @@
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
-    // `backspace` or `delete`. After an outline change, the editor opens on the block the
+    // `backspace`, `delete`, or `paste` with the pasted text as `rest`. After an outline change, the editor opens on the block the
     // answer names, once the page shows it, at the answer's `caret` after a join.
     // Resolves to whether the text landed, or needed no edit.
     const send = (action = 'text', content = editor.value, rest = undefined) => {
@@ -530,7 +530,8 @@
       sent = true;
       if (action === 'text' && content === answer.text) { close(); return Promise.resolve(true); }
       editor.readOnly = true;
-      const caretAt = action === 'split' ? 0 : editor.selectionStart;
+      // A paste opens the last pasted block at its end, as Logseq does.
+      const caretAt = action === 'split' ? 0 : action === 'paste' ? Infinity : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
       let next = null;
       let caret = caretAt;
@@ -580,6 +581,16 @@
         event.preventDefault();
         send('split', value.slice(0, from), value.slice(to));
       }
+    });
+    // Pasted Markdown blocks, or paragraphs split by blank lines, become blocks, as Logseq's
+    // `paste-copied-text` makes them; other text, and a paste in a code fence, goes in at the
+    // caret.
+    editor.addEventListener('paste', event => {
+      const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
+      if (inFence(editor.value, editor.selectionStart)) return;
+      if (!/^\s*(?:[-+*]|#+)(?:\s|$)/m.test(text) && !/\n{2,}/.test(text)) return;
+      event.preventDefault();
+      send('paste', editor.value, text);
     });
     editor.addEventListener('input', () => {
       editor.rows = Math.max(1, editor.value.split('\n').length);

@@ -1318,6 +1318,50 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
 }
 
 #[test]
+fn a_paste_in_the_browser_adds_blocks_in_one_edit() {
+    let garden = garden();
+    let text = "- first\n\t- child\n- third\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // The pasted outline lands with the text typed before it, and the editor opens on the
+    // last pasted block.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 3, "version": 1, "content": "third!", "action": "paste", "rest": "- a\n  - b\n- c"}),
+    );
+    assert_eq!(edited, "- first\n\t- child\n- third!\n- a\n\t- b\n- c\n");
+    assert_eq!(result, json!({"result": "landed", "line": 6, "version": 2}));
+
+    // Paragraphs go in as first children of a block with children.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &edited,
+        json!({"source": FRUIT, "line": 1, "version": 2, "content": "first", "action": "paste", "rest": "One.\n\nTwo."}),
+    );
+    assert_eq!(
+        edited,
+        "- first\n\t- One.\n\t- Two.\n\t- child\n- third!\n- a\n\t- b\n- c\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 3}));
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
 fn shift_tab_follows_logical_outdenting() {
     let garden = garden();
     garden.write(
