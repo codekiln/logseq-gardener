@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-30 parity:pages on a new test garden stopped with "graph data is not tagged"
+
+- **Symptom:** `mise run parity:pages --garden <test garden>` stopped with `logseq_db.FormatError: graph data is not tagged '~#datascript/DB'`, and the export's `index.html` held an empty `window.logseq_db`.
+- **Cause:** The test garden's `logseq/config.edn` didn't set `:publishing/all-pages-public? true`, and no page had `public:: true`, so Logseq's export left out every page.
+- **Paved way:** Give a test garden for the parity tasks `{:meta/version 1 :publishing/all-pages-public? true}` in `logseq/config.edn`.
+- **Link:** [Issue #2110 · The parity export titles pages/contents.md as contents, not Contents as the app does](https://github.com/codekiln/logseq-gardener/issues/2110)
+
 ## 2026-12-30 mise run in a worktree ran the main checkout's copy of a task
 
 - **Symptom:** In a worktree, `mise run search:browser-test` ran `~/ghq/github.com/codekiln/logseq-gardener/.mise/tasks/search/browser-test`, the main checkout's older copy, and failed with the bug the worktree had fixed. `mise tasks ls` listed both `search:browser-test` and `search:browser-test.py`.
