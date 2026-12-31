@@ -822,3 +822,77 @@ fn the_browser_follows_the_neovim_that_opened_it_last() {
     let pear = followed(&updates);
     assert!(pear.to_lowercase().contains("pear"), "{pear}");
 }
+
+fn cursor(client: &mut Client, uri: &str, line: u64) {
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": [uri, line]}),
+    );
+    assert_eq!(answer, Value::Null);
+}
+
+/// The line of the next update that names the cursor's block.
+#[track_caller]
+fn cursor_line(updates: &mpsc::Receiver<Value>) -> u64 {
+    loop {
+        let update = next(updates);
+        if let Some(line) = update["cursor"].as_u64() {
+            return line;
+        }
+    }
+}
+
+#[test]
+fn the_browser_hears_the_line_of_the_cursors_block() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+    let updates = updates(&host, &route, serial);
+
+    // A cursor on another page, or outside the garden, says nothing to this browser.
+    cursor(&mut client, &garden.uri("pages/Pear.md"), 1);
+    let outside = std::env::temp_dir().join("lsg-outside-the-garden.md");
+    cursor(
+        &mut client,
+        &format!("file://{}", outside.to_string_lossy()),
+        1,
+    );
+    cursor(&mut client, &uri, 3);
+    assert_eq!(cursor_line(&updates), 3);
+
+    // A browser that opens the page later hears the line too.
+    let later = self::updates(&host, &route, serial);
+    assert_eq!(cursor_line(&later), 3);
+
+    // Once following is off, a browser that opens the page hears no line. Its first update
+    // with a cursor is the one sent after following comes back.
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    assert_eq!(answer, Value::Null);
+    let after = self::updates(&host, &route, serial);
+    cursor(&mut client, &uri, 5);
+    assert_eq!(cursor_line(&after), 5);
+    client.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn the_browser_hears_the_cursor_of_the_neovim_that_opened_it_last() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    cursor(&mut second, &uri, 2);
+    cursor(&mut first, &uri, 5);
+    assert_eq!(cursor_line(&updates), 5);
+}

@@ -2,3 +2,4 @@
 .lsg-live-result{margin:.25rem 0;font-size:.875em;color:var(--lsg-error)}
 .lsg-live-editor{display:block;box-sizing:border-box;width:100%;font:inherit;color:var(--lsg-text);background:var(--lsg-surface);border:1px solid var(--lsg-focus);border-radius:.2em;padding:.2em .4em;resize:vertical}
 main ul.outline li[data-lsg-line]{cursor:text}
+main ul.outline li.block-highlight{background:var(--ls-block-highlight-color,var(--lsg-panel))}main ul.outline li.block-highlight>ul,main ul.outline li.block-highlight>details>ul{background:var(--lsg-background)}

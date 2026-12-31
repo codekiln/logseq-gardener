@@ -132,6 +132,46 @@
     return changes;
   });
 
+  // Mark the block under Neovim's cursor with Logseq's `block-highlight`, open the collapsed
+  // blocks around it, and scroll its first line to the middle of the window when it is off
+  // screen. The block is the one of the page's own outline that starts last at or before the
+  // cursor's line: blocks come in source order, so it is the deepest block that holds the line.
+  // A redraw that only rebuilds the same block marks it again without scrolling, so a person
+  // who scrolled away to read stays where they are.
+  let revealed = null;
+  const markCursor = () => {
+    if (state.cursor == null || document.querySelector('.lsg-live-editor')) return;
+    let found = null;
+    for (const item of outline()?.querySelectorAll('li[data-lsg-line]') ?? []) {
+      if (Number(item.dataset.lsgLine) <= state.cursor) found = item;
+    }
+    for (const item of outline()?.querySelectorAll('li.block-highlight') ?? []) {
+      if (item !== found) item.classList.remove('block-highlight');
+    }
+    if (!found || found.classList.contains('block-highlight')) return;
+    found.classList.add('block-highlight');
+    if (found.dataset.lsgLine === revealed) return;
+    revealed = found.dataset.lsgLine;
+    // Open the collapsed blocks around it, as the block Logseq edits always shows. Only the
+    // browser changes; the page's `collapsed::` properties stay as they are.
+    for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
+      const details = item.querySelector(':scope > details');
+      if (details && !details.open) details.open = true;
+      item.classList.remove('folded');
+      item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
+    }
+    const reveal = () => {
+      if (!found.isConnected) return;
+      const top = found.getBoundingClientRect().top;
+      const height = window.innerHeight;
+      if (top < 0 || top > height - 32) window.scrollBy(0, top - height / 2);
+    };
+    // A page that just opened hears the cursor while it loads, and the browser puts the scroll
+    // back at the top when the load ends, so scroll after it.
+    if (document.readyState === 'complete') reveal();
+    else window.addEventListener('load', reveal, { once: true });
+  };
+
   // Put the garden's custom.css at `href` in place of the page's link, or remove the link when
   // `href` is null. The old link stays until the new file loads, so the page never shows
   // without the garden's styles.
@@ -170,6 +210,13 @@
       if (!document.querySelector('.lsg-live-editor')) location.assign(update.follow);
       return;
     }
+    // Neovim's cursor moved to another block of this page. A block being edited here keeps the
+    // page still.
+    if (update.cursor != null) {
+      state.cursor = update.cursor;
+      markCursor();
+      return;
+    }
     const host = window.logseqGardenerLiveHost;
     const structural = update.main != null || update.replace || update.splice;
     const old = state.version;
@@ -201,6 +248,8 @@
         : [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].map(to => ({ change: 'changed', from: null, to }));
       host.changed({ old, version: state.version, all: !pairs, replaced: Boolean(whole), changes });
     }
+    // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
+    if (structural) markCursor();
   };
 
   const listen = () => {

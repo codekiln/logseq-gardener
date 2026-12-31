@@ -18,6 +18,7 @@ function page(settings) {
   // The page's stylesheet links, in order, starting with lsg's own.
   const links = [{ getAttribute: () => 'lsg-site.css', after(node) { links.splice(1, 0, node); } }];
   const document = {
+    readyState: 'complete',
     querySelector(selector) {
       if (selector === 'script[data-lsg-live]') return { textContent: JSON.stringify(settings) };
       if (selector === 'main') return main;
@@ -107,4 +108,116 @@ test('keeps the page while a block is being edited', () => {
   document.querySelector = selector => selector === '.lsg-live-editor' ? {} : querySelector(selector);
   streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
   assert.deepEqual(assigned, []);
+});
+
+// Blocks that start at these lines, each at a place on screen, in an outline under <main>.
+function blocks(document, window, lines, tops) {
+  window.innerHeight = 800;
+  window.scrolled = [];
+  window.scrollBy = (x, y) => window.scrolled.push(y);
+  const items = lines.map((line, index) => {
+    const classes = new Set();
+    return {
+      dataset: { lsgLine: String(line) },
+      classList: {
+        add: name => classes.add(name),
+        remove: name => classes.delete(name),
+        contains: name => classes.has(name),
+      },
+      getBoundingClientRect: () => ({ top: tops[index] }),
+      isConnected: true,
+    };
+  });
+  const outline = {
+    querySelectorAll(selector) {
+      if (selector === 'li[data-lsg-line]') return items;
+      if (selector === 'li.block-highlight') return items.filter(item => item.classList.contains('block-highlight'));
+      return [];
+    },
+  };
+  document.querySelector('main').querySelector = selector => selector === ':scope > ul.outline' ? outline : null;
+  return items;
+}
+
+const marked = items => items.map(item => item.classList.contains('block-highlight'));
+
+test('marks the block that holds the cursor line, and only that block', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 2, 5], [0, 30, 60]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 4 }) });
+  assert.deepEqual(marked(items), [false, true, false]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 5 }) });
+  assert.deepEqual(marked(items), [false, false, true]);
+  assert.deepEqual(window.scrolled, [], 'a block on screen does not scroll');
+});
+
+test("scrolls a block off screen so its first line is in the middle of the window", () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(window.scrolled, [1600]);
+});
+
+test('a redraw of the same block marks it again without scrolling', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  // The person scrolled away to read; a keystroke redraws the cursor's block off screen.
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.deepEqual(window.scrolled, []);
+});
+
+test('leaves the page still while a block is being edited in the browser', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  const querySelector = document.querySelector;
+  document.querySelector = selector => selector === '.lsg-live-editor' ? {} : querySelector(selector);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, false]);
+  assert.deepEqual(window.scrolled, []);
+});
+
+test('marks the cursor line again after a redraw', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  // Neovim made a block at line 3 before the view drew it.
+  let items = blocks(document, window, [1, 2], [0, 30]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 3 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  // A whole <main> arrives with the new block, and the script marks it.
+  items = blocks(document, window, [1, 2, 3], [0, 30, 60]);
+  streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
+  assert.deepEqual(marked(items), [false, false, true]);
+});
+
+test('scrolls after the page loads when the cursor arrives during the load', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  const loads = [];
+  window.addEventListener = (name, callback) => loads.push([name, callback]);
+  document.readyState = 'interactive';
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.deepEqual(window.scrolled, []);
+  loads.forEach(([name, callback]) => name === 'load' && callback());
+  assert.deepEqual(window.scrolled, [1600]);
+});
+
+test('opens the collapsed blocks around the marked block', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 2], [0, 30]);
+  const details = { open: false };
+  const classes = new Set(['folded']);
+  const arrow = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
+  const parent = {
+    classList: { remove: name => classes.delete(name) },
+    querySelector: selector => selector === ':scope > details' ? details : selector === ':scope > .lsg-arrow' ? arrow : null,
+    parentElement: null,
+  };
+  items[1].parentElement = { closest: selector => selector === 'li' ? parent : null };
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 2 }) });
+  assert.equal(details.open, true);
+  assert.equal(classes.has('folded'), false);
+  assert.equal(arrow.attributes['aria-expanded'], 'true');
 });
