@@ -567,16 +567,33 @@ fn a_browser_that_subscribes_while_the_garden_cannot_be_prepared_hears_why() {
         }
     };
 
+    // The newest text waits for a save, and Neovim's cursor is on the page.
+    client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    let unsaved = waits(&first);
+    assert!(unsaved.contains("after you save"), "{unsaved}");
+    cursor(&mut client, &uri, 3);
+    assert_eq!(cursor_line(&first), 3);
+
+    let config = garden.uri("logseq/config.edn");
     garden.write(
         "logseq/config.edn",
         "{:lsg/live-plugins [\"../plugins/x/lsg-plugin.json\"]}\n",
     );
-    client.files_changed(&[(&garden.uri("logseq/config.edn"), 2)]);
+    client.files_changed(&[(&config, 2)]);
     let reason = waits(&first);
     assert!(reason.contains(":lsg/live-plugins"), "{reason}");
 
     // A browser that reconnects while the view waits for a fix hears why.
-    assert_eq!(waits(&updates(&host, &route, serial)), reason);
+    let later = updates(&host, &route, serial);
+    assert_eq!(waits(&later), reason);
+
+    // Once the fix is saved, each browser hears again why the newest text waits, and the
+    // browser that reconnected hears the cursor line.
+    garden.write("logseq/config.edn", "{:file/name-format :triple-lowbar}\n");
+    client.files_changed(&[(&config, 3)]);
+    assert_eq!(waits(&first), unsaved);
+    assert_eq!(waits(&later), unsaved);
+    assert_eq!(cursor_line(&later), 3);
     client.shutdown();
 }
 

@@ -97,6 +97,9 @@ struct State {
     cursors: HashMap<PathBuf, u64>,
     /// Why the garden can't be prepared, until a preparation succeeds.
     failure: Option<String>,
+    /// The browsers that subscribed while the garden couldn't be prepared: the route, the
+    /// serial and the updates of each. They join once the garden is prepared again.
+    pending: Vec<(String, u64, Sender<String>)>,
 }
 
 /// Prepare the garden at `root` and answer `events` until every sender is gone.
@@ -109,6 +112,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         serial: 0,
         cursors: HashMap::new(),
         failure: None,
+        pending: Vec::new(),
     };
     let mut left_out: BTreeSet<String> = BTreeSet::new();
     loop {
@@ -150,7 +154,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                 );
                 state.failure = None;
                 // Each browser gets its page as the new preparation draws it. A page that no
-                // browser listens to isn't drawn, so the view forgets what it showed: a
+                // browser subscribes to isn't drawn, so the view forgets what it showed: a
                 // browser that subscribes to it later gets the page whole.
                 let routes: BTreeSet<String> = state
                     .subscribers
@@ -160,6 +164,9 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                 state.shown.retain(|route, _| routes.contains(route));
                 for route in routes {
                     state.redraw(site, &route);
+                }
+                for (route, serial, events) in std::mem::take(&mut state.pending) {
+                    state.subscribe(Some(site), route, serial, events);
                 }
                 changed = state.answer(site, events);
             },
@@ -252,9 +259,15 @@ impl State {
     /// browsers that subscribe before it can.
     fn fail(&mut self, reason: &str) {
         self.failure = Some(reason.to_owned());
+        // Each page now shows this reason, so the next redraw tells the browser the page's own.
+        for shown in self.shown.values_mut() {
+            shown.waiting = Some(reason.to_owned());
+        }
         let message = json!({ "wait": reason }).to_string();
         self.subscribers
             .retain(|(_, events)| events.send(message.clone()).is_ok());
+        self.pending
+            .retain(|(_, _, events)| events.send(message.clone()).is_ok());
     }
 
     /// Answer events until a file changes on disk and the garden has been quiet for
@@ -379,11 +392,11 @@ impl State {
     }
 
     /// Add a browser that shows the page at `route`, drawn as render `serial`, and tell it what
-    /// the view holds now that its page may not show. Each kind of message the view sends a
-    /// browser has its place here, so a browser that subscribes late misses none of them.
+    /// the view holds now that its page may not show: the page, why the garden or the newest
+    /// text waits, the stylesheet and the cursor line.
     ///
-    /// - While the garden can't be prepared, which `site` being `None` means, the browser
-    ///   hears why.
+    /// - When `site` is `None`, the garden can't be prepared. The browser hears why, and
+    ///   subscribes again here once the garden is prepared.
     /// - A browser that missed a render gets its page whole, with its stylesheet.
     /// - One that missed none hears why the newest text waits, when it does, and the
     ///   stylesheet: while the text waits the page keeps its serial, even when the buffer or
@@ -401,7 +414,7 @@ impl State {
             if let Some(reason) = &self.failure {
                 let _ = events.send(json!({ "wait": reason }).to_string());
             }
-            self.subscribers.push((route, events));
+            self.pending.push((route, serial, events));
             return;
         };
         match self.shown.get(&route) {
