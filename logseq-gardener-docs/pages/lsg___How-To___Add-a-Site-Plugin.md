@@ -88,7 +88,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    setup(host) {
 			      if (!host.edit) return;
 			      const add = (item, signal) => {
-			        if (!item.textContent.trim().startsWith('TODO')) return;
+			        if (!/^TODO\s/.test(item.textContent.trim())) return;
 			        const button = host.document.createElement('button');
 			        button.textContent = 'Done';
 			        button.addEventListener('click', async () => {
@@ -109,9 +109,9 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
-			- `host.text` returns the text exactly as `host.edit` takes it, with the block's property lines and without its children, and the name the text belongs to. Pass that name to `host.edit`: if you typed in the block in between, the edit settles as `stale` instead of overwriting what you typed.
+			- `host.text` returns `content`, the block's text with its property lines and without its children, and `block`, the name to pass to `host.edit`. If you type in the page after the read, the edit settles as `stale` instead of overwriting what you typed.
 			- The button belongs to the block's content: a block that changes comes back in a change event with a new element and a new `signal`, so it gets one new button. Listening with `onPageChanged` also lets the host update only the blocks that changed, as long as every other plugin on the page listens for changes too.
-			- When `found` or `landed` is `false` with `stale`, the page changed in between. Read the block's new name with `host.block` and try again.
+			- When `found` or `landed` is `false` with `stale`, the page changed after the plugin read the block's name. Read the block's new name with `host.block` and try again.
 			- [[lsg/Ref/Plugin-Host-API]] describes `text` and `edit` and the results they settle with.
 		- ### Publish with plugins from Rust
 		  collapsed:: true

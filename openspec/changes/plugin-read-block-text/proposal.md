@@ -1,10 +1,10 @@
 ## Why
 
-A site plugin in the live web view can replace a block's text but can't read it first. The page shows the block rendered, with link brackets gone and properties in a table, so a plugin that changes part of a block, such as `TODO` to `DONE`, would rebuild the source from HTML and lose markup. Logseq 0.10.15 pairs `updateBlock` with `getBlock`, whose `content` is the block's source. A read must return exactly what an edit replaces, from the unsaved buffer, so a read and an edit together lose nothing. The design's Context compares the names and result shapes that were weighed.
+A site plugin in the live web view can replace a block's text but can't read it first. The page shows the block rendered, with link brackets gone and properties in a table, so a plugin that changes part of a block, such as `TODO` to `DONE`, would rebuild the source from HTML and lose markup. Logseq 0.10.15 pairs `updateBlock` with `getBlock`, whose `content` is the block's source. A read must return exactly what an edit replaces, from the unsaved buffer, so a read and an edit together lose nothing.
 
 ## What Changes
 
-- The live web view's plugin host gains `host.text(block)`, which returns a promise of the block's own text, in the form `host.edit` takes, and a name for the block that `host.edit` accepts at once.
+- The live web view's plugin host gains `host.text(block)`, which returns a promise of the block's own text, in the form `host.edit` takes, and a name for the block at that version, so an edit after someone typed in the block settles as `stale`.
 - The text comes from the Neovim buffer, unsaved changes included, through the endpoint the view's own block editor already reads.
 - A published site's host has no `text`, as it has no `edit`.
 - The Plugin Host API reference and How To Add a Site Plugin show a plugin that reads a block, changes part of it and writes it back.

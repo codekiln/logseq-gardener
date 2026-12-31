@@ -63,9 +63,11 @@ export default (host) => {
     return { uuid, line, version };
   };
   // Read a block's own text from the Neovim buffer, unsaved changes included: the text `edit`
-  // replaces, with the name it belongs to, so the plugin can pass both to `edit` unchanged.
+  // replaces. The name that comes back has no `uuid`, so it holds only for the version read,
+  // and an edit with it after anyone changed the page settles as stale instead of
+  // overwriting their typing.
   const text = async (block) => {
-    const { uuid, line, version } = resolve(block);
+    const { line, version } = resolve(block);
     const missing = (reason) => freeze({ found: false, reason });
     if (!line || version < view.version) return missing('stale');
     const query = new URLSearchParams({ source: view.source, line: String(line), version: String(version) });
@@ -73,7 +75,7 @@ export default (host) => {
       .then((response) => (response.ok || response.status === 409 ? response.json() : { result: 'refused' }))
       .catch(() => ({ result: 'refused' }));
     if (typeof answer.text !== 'string') return missing(answer.result === 'refused' ? 'refused' : 'stale');
-    return freeze({ found: true, content: answer.text, block: freeze({ uuid, line, version }) });
+    return freeze({ found: true, content: answer.text, block: freeze({ uuid: null, line, version }) });
   };
 
   const settle = (result) => freeze({ landed: false, reason: result === 'refused' || result === 'timeout' ? result : 'stale' });

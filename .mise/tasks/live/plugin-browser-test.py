@@ -364,6 +364,19 @@ def main():
                 assert neovim.text == before.replace('- TODO Call', '- DONE Call'), neovim.text
                 results['read_then_edit'] = True
 
+                # Typing between the read and the edit makes the edit stale, also for a block
+                # with an id::, and the typing stays.
+                page.wait_for_function('(version) => window.__events.at(-1).version >= version', arg=written['block']['version'])
+                read = page.evaluate(f"() => window.__host.text(window.__host.block(document.getElementById('block-{UUID}')))")
+                assert read['found'] is True and read['block']['uuid'] is None, read
+                neovim.change(None, neovim.text.replace('- first, moved', '- first, moved, typed'))
+                page.wait_for_function('(version) => window.__events.at(-1).version > version', arg=read['block']['version'])
+                asked = neovim.edits
+                late = page.evaluate("(read) => window.__host.edit({ block: read.block, content: read.content + ' from a plugin' })", read)
+                assert late == {'landed': False, 'reason': 'stale'}, late
+                assert neovim.edits == asked and '- first, moved, typed\n' in neovim.text, neovim.text
+                results['text_then_typing_stale'] = True
+
                 # An older name without an id:: is stale, and the server is not asked.
                 count = len(reads)
                 stale_read = page.evaluate("() => window.__host.text({ uuid: null, line: 3, version: 1 })")
@@ -378,8 +391,8 @@ def main():
                 page.wait_for_function('(version) => window.__events.at(-1).version > version', arg=old_name['version'])
                 moved_read = page.evaluate('(name) => window.__host.text(name)', old_name)
                 current = page.evaluate('window.__events.at(-1).version')
-                assert moved_read == {'found': True, 'content': f'first, moved\nid:: {UUID}',
-                                      'block': {'uuid': UUID, 'line': old_name['line'] + 1, 'version': current}}, moved_read
+                assert moved_read == {'found': True, 'content': f'first, moved, typed\nid:: {UUID}',
+                                      'block': {'uuid': None, 'line': old_name['line'] + 1, 'version': current}}, moved_read
                 results['text_id_block_moved'] = True
 
                 assert not errors, errors

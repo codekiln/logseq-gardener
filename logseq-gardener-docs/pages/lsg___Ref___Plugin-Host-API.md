@@ -91,9 +91,11 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		- ### text
 			- `text(block)` returns a promise that settles with `{ found: true, content, block }` or `{ found: false, reason }`:
 				- `content` is the block's own text as the Neovim buffer holds it, unsaved changes included: the text `edit` replaces, without the bullet or indentation, with continuation lines and property lines, and without children.
-				- `block` is the name the text belongs to. A name with a `uuid` comes back with the block's current line and the page's version. Pass it to `edit`, so an edit after someone typed in the block settles as `stale` instead of overwriting the typing.
-				- `reason` is `stale` when the name has no `uuid` and is from an older version, so nothing was asked, when the page changed since, when the line holds no block, or when Neovim no longer has the page open. It is `refused` when the live view's server didn't answer.
-			- Logseq 0.10.15's [`logseq.Editor.getBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28) returns a whole block entity, whose `content` is the text [`updateBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L676-L684) replaces. `text` returns only that text, under the same name, `content`, and reads children one block at a time.
+				- `block` is `{ uuid: null, line, version }`: the block's line in the version the text came from, without its `uuid` even when the block has an `id::`. Pass it to `edit`. If anyone changed the page after the read, the edit settles as `stale` instead of overwriting their typing, and you read again.
+				- `reason` is one of these:
+					- `stale`: the name is out of date, the block isn't on the page, the page changed, the line holds no block, or Neovim no longer has the page open.
+					- `refused`: the live view's server refused the request or didn't answer.
+			- Logseq 0.10.15's [`logseq.Editor.getBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28) returns a whole block entity, whose `content` is the text [`updateBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L676-L684) replaces. `text` returns only that text, under the same name, `content`. To read a child, call `text` with the child's name.
 		- ### In the live web view
 			- The live web view loads the host and the plugins that `:lsg/plugins` turns on. It does not load `--plugin` manifests yet: [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140).
 			- The host imports its live module before it sets up plugins, and leaves links and history to the browser: a link loads the next page normally.

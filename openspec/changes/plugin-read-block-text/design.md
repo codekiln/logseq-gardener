@@ -1,6 +1,6 @@
 ## Decision
 
-Add `host.text(block)` to the live web view's plugin host. It returns a promise that settles with `{ found: true, content, block }` or `{ found: false, reason }`. `content` is the block's own text from the Neovim buffer, unsaved changes included, in exactly the form `host.edit` takes; `block` is the name that text belongs to, so `host.edit({ block, content })` can follow at once. The host reads the text from `GET /_lsg/live/block`, which the view's own block editor already uses, so the language server doesn't change. A published site's host has no `text`, as it has no `edit`.
+Add `host.text(block)` to the live web view's plugin host. It returns a promise that settles with `{ found: true, content, block }` or `{ found: false, reason }`. `content` is the block's own text from the Neovim buffer, unsaved changes included, in exactly the form `host.edit` takes; `block` names the block at the version read, without its `uuid`, so `host.edit({ block, content })` can follow at once and settles as `stale` when the page changed in between. The host reads the text from `GET /_lsg/live/block`, which the view's own block editor already uses, so the language server doesn't change. A published site's host has no `text`, as it has no `edit`.
 
 ## Context
 
@@ -16,7 +16,7 @@ The names and result shapes weighed:
 
 | Option | For | Against |
 | --- | --- | --- |
-| `host.text(block)` resolving `{ found, content, block }` | Short, like `block` and `edit`; returns the name the text belongs to, so a read and an edit pair without a race the plugin must handle | A different name from Logseq's |
+| `host.text(block)` resolving `{ found, content, block }` | Short, like `block` and `edit`; returns a name for the version read, so the edit settles `stale` if the page changed after the read | A different name from Logseq's |
 | `host.getBlock(block)` resolving an entity | Logseq's name | Promises an entity, with children, page and properties, that the host has no source for in the browser |
 | `host.text(block)` resolving a string or `null` | Smallest | The plugin can't tell a stale name from a missing block, and must find the current name itself before it edits |
 
@@ -41,15 +41,15 @@ The names and result shapes weighed:
 
 The server answers from the text Neovim sent with its latest change, not from the file, so an unsaved change is in the result. Reusing `GET /_lsg/live/block` keeps one path for the view's own editor and for plugins, as [My/Principle/Simplify/Minimize Surface Area](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Minimize%20Surface%20Area.md) asks.
 
-### Name the block the text belongs to
+### Return a name that holds only for the version read
 
-A name without a `uuid` holds only for its version. The result carries the name the server read, with the line resolved from a `uuid` and the version the text came from, so a plugin passes that name to `host.edit` and the edit's own version check catches a change made between the read and the edit. A stale read settles before any request, as `host.edit` does for the same name.
+A name without a `uuid` holds only for its version, while `host.edit` follows a name with a `uuid` to the block's current line at the page's current version. If `text` returned the `uuid`, an edit after the person typed in the block would replace their typing. So the result's name is `{ uuid: null, line, version }`, with the line resolved from any `uuid` and the version the text came from: `host.edit` with it settles as `stale` after any change to the page, and the plugin reads again. A change to another block also makes the edit stale, which costs one more read. A stale read settles before any request, as `host.edit` does for the same name.
 
-### Two reasons for a missing result
+### Reasons a read finds nothing
 
-`stale` covers every case where a fresh name might succeed: the version moved on, the line holds no block, or no editor has the page open. `refused` means the server could not be reached or did not answer. `host.edit` already folds the closed page into `stale`, so a plugin handles both members the same way.
+`stale` covers every case where a fresh name might succeed: the version moved on, the line holds no block, a `uuid` names no block on the page, or no editor has the page open. `refused` means the server refused the request or did not answer. `host.edit` already reports a closed page as `stale`, so a plugin handles both members the same way.
 
 ## Risks / Trade-offs
 
-- [The person types between the read and the edit] → `host.edit` sends the version the read named, the server refuses an edit against an older version, and the promise settles with `stale`, so the plugin reads again.
+- [The person types between the read and the edit] → The name `text` returns has no `uuid`, so `host.edit` sees its version is older than the page's, sends nothing and settles with `stale`, and the plugin reads again.
 - [A plugin reads every block of a long page] → Each read is one request to the local server. The view's own editor reads the same way, one block at a time, and no limit is added.
