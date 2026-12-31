@@ -29,6 +29,10 @@ jobs:
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
           version: 2026.12.4
+      # Each pull request logs its work in an entry file of its own, so the published journal shows
+      # the entries that the Journal fold workflow has not committed to the journal yet:
+      # https://github.com/codekiln/logseq-gardener/issues/2133
+      - run: mise run docs:journal-fold
       - run: mise run docs:site --output site
       - uses: actions/upload-pages-artifact@v5
         with:
