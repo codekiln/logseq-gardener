@@ -243,7 +243,7 @@ async function go(url, push) {
 async function start() {
   if (page.live) {
     try {
-      live = (await import(new URL(page.live, location.href).href)).default({ active, adopt, block, current, call, main, redraw: () => { controller.abort(); controller = new AbortController(); inits.forEach(run); } });
+      live = (await import(new URL(page.live, location.href).href)).default({ active, adopt, block, current, call, main, redraw: () => { controller.abort(); controller = new AbortController(); inits.forEach(run); }, page: (meta) => { page = meta; doc.querySelector('script[data-lsg-page]').textContent = JSON.stringify(meta); activateAll(); } });
     } catch (error) {
       console.error(error);
     }

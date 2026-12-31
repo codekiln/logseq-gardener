@@ -156,6 +156,8 @@
     if ('source' in update) state.source = update.source;
     if ('wait' in update) state.wait = update.wait;
     if ('wait' in update || whole) notice(state.wait);
+    // New page metadata reaches the host before plugins hear of the change.
+    if (update.page && host) host.page(update.page);
     if (structural && host) {
       const changes = pairs ? blockChanges(pairs)
         : [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].map(to => ({ change: 'changed', from: null, to }));

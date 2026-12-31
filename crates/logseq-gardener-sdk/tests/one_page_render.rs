@@ -15,9 +15,10 @@ static NEXT_GARDEN: AtomicUsize = AtomicUsize::new(0);
 
 const BLOCK_ID: &str = "6750a1b2-0000-4000-8000-000000000001";
 
-/// A small garden in its own folder, removed when the test ends, and whether its preview
-/// builds search, which anchors every block.
-struct Garden(PathBuf, bool);
+/// A small garden in its own folder, removed when the test ends, whether its preview builds
+/// search, which anchors every block, whether its pages load the live view's plugin host, and
+/// whether a program using the SDK adds a build plugin of its own.
+struct Garden(PathBuf, bool, bool, bool);
 
 impl Garden {
     fn new() -> Self {
@@ -26,7 +27,7 @@ impl Garden {
             std::process::id(),
             NEXT_GARDEN.fetch_add(1, Ordering::Relaxed)
         ));
-        let garden = Self(path, true);
+        let garden = Self(path, true, false, false);
         garden.write(
             "logseq/config.edn",
             "{:file/name-format :triple-lowbar :publishing/all-pages-public? true}\n",
@@ -58,8 +59,13 @@ impl Garden {
             page_urls: PageUrls::Readable,
             every_page: true,
             search: self.1.then(SearchOptions::default),
+            live_host: self.2.then(|| "/_lsg/live/host.mjs".to_owned()),
             ..SiteOptions::default()
         };
+        let mut options = options;
+        if self.3 {
+            options.build_plugins.push(Silent);
+        }
         let mut serve = Some(serve);
         let mut answer = None;
         preview_site(
@@ -92,6 +98,21 @@ impl Garden {
         let fast = self.render_text(source, text).unwrap();
         self.write(source, text);
         assert_eq!(fast, self.served(source));
+    }
+}
+
+/// A build plugin of a program using the SDK that contributes nothing.
+struct Silent;
+
+impl logseq_gardener_sdk::contributions::BuildPlugin for Silent {
+    fn id(&self) -> &str {
+        "silent"
+    }
+    fn contribute(
+        &self,
+        _view: &logseq_gardener_sdk::publication::PluginView<'_>,
+    ) -> Result<Vec<logseq_gardener_sdk::contributions::Contribution>, String> {
+        Ok(Vec::new())
     }
 }
 
@@ -258,21 +279,104 @@ fn reordering_how_the_page_names_itself_needs_a_new_preparation() {
     );
 }
 
-#[test]
-fn an_outline_a_first_party_plugin_starts_to_serve_needs_a_new_preparation() {
+/// A garden whose pages load the live view's plugin host, with `plugins` turned on.
+fn with_plugins(plugins: &str) -> Garden {
     let mut garden = Garden::new();
     garden.1 = false;
+    garden.2 = true;
     garden.write(
         "logseq/config.edn",
-        "{:file/name-format :triple-lowbar :publishing/all-pages-public? true :lsg/plugins [:podcast-episode]}\n",
+        &format!(
+            "{{:file/name-format :triple-lowbar :publishing/all-pages-public? true :lsg/plugins [{plugins}]}}\n"
+        ),
     );
+    garden
+}
+
+/// The page metadata in a page's head.
+fn page_metadata(html: &str) -> serde_json::Value {
+    let start = html.find(" data-lsg-page>").unwrap();
+    let start = start + html[start..].find('>').unwrap() + 1;
+    let end = start + html[start..].find("</script>").unwrap();
+    serde_json::from_str(&html[start..end]).unwrap()
+}
+
+#[test]
+fn typing_on_a_page_with_a_maturity_matches_a_fresh_preparation() {
+    let garden = with_plugins(":page-maturity");
+    garden.write("pages/Fruit.md", "maturity:: budding\n\n- Ripe\n- Sweet\n");
+    let text = "maturity:: budding\n\n- Ripe now\n- Sweet\n";
+    let fast = garden.render_text("pages/Fruit.md", text).unwrap();
+    assert!(fast.contains("Ripe now"));
+    assert_eq!(
+        page_metadata(&fast)["plugins"]["page-maturity"]["stage"],
+        "budding"
+    );
+    garden.assert_matches_fresh("pages/Fruit.md", text);
+}
+
+#[test]
+fn an_outline_a_first_party_plugin_starts_to_serve_matches_a_fresh_preparation() {
+    let garden = with_plugins(":podcast-episode");
     garden.write(
         "pages/Episode.md",
         "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Pilot\n\t- notes\n",
     );
     let text = "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Pilot\n\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01 Intro\n\t- ### 02:00 Main\n";
+    let fast = garden.render_text("pages/Episode.md", text).unwrap();
+    let chapters = &page_metadata(&fast)["plugins"]["podcast-episode"]["chapters"];
+    assert_eq!(chapters.as_array().map(Vec::len), Some(2), "{chapters}");
+    garden.assert_matches_fresh("pages/Episode.md", text);
+}
+
+#[test]
+fn a_new_chapter_moves_the_episodes_anchors() {
+    let garden = with_plugins(":podcast-episode");
+    let old = "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Pilot\n\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01 Intro\n";
+    garden.write("pages/Episode.md", old);
+    let text = old.replace("\t- ### 00:01", "\t- ### 00:00 Cold open\n\t- ### 00:01");
+    garden.assert_matches_fresh("pages/Episode.md", &text);
+}
+
+#[test]
+fn a_set_keeps_its_tracks_when_one_page_is_drawn() {
+    let garden = with_plugins(":ableton-set");
+    garden.write(
+        "pages/Set.md",
+        "logseq-entity:: [[Logseq/Entity/Ableton/Set]]\n\n- # Evening\n\t- {{embed [[Drums]]}}\n",
+    );
+    garden.write(
+        "pages/Drums.md",
+        "logseq-entity:: [[Logseq/Entity/Ableton/Track/Track]]\n\n- # Drums\n  type:: audio\n",
+    );
+    let text = "logseq-entity:: [[Logseq/Entity/Ableton/Set]]\n\n- # Evening\n\t- How it was wired.\n\t- {{embed [[Drums]]}}\n";
+    let fast = garden.render_text("pages/Set.md", text).unwrap();
+    let tracks = &page_metadata(&fast)["plugins"]["ableton-set"]["tracks"];
+    assert_eq!(tracks.as_array().map(Vec::len), Some(1), "{tracks}");
+    garden.assert_matches_fresh("pages/Set.md", text);
+}
+
+#[test]
+fn a_build_plugin_that_is_not_first_party_needs_a_new_preparation() {
+    let mut garden = with_plugins(":page-maturity");
+    garden.3 = true;
+    garden.write("pages/Fruit.md", "maturity:: budding\n\n- Ripe\n");
     assert_eq!(
-        garden.render_text("pages/Episode.md", text),
+        garden.render_text("pages/Fruit.md", "maturity:: budding\n\n- Ripe now\n"),
         Err(PrepareAgain::Plugins)
     );
+}
+
+#[test]
+fn typing_on_a_page_in_a_sequence_matches_a_fresh_preparation() {
+    let garden = with_plugins(":sequence-header");
+    garden.write("pages/Part One.md", "next:: [[Part Two]]\n\n- Start\n");
+    garden.write("pages/Part Two.md", "prev:: [[Part One]]\n\n- Middle\n");
+    let text = "prev:: [[Part One]]\n\n- Middle part\n";
+    let fast = garden.render_text("pages/Part Two.md", text).unwrap();
+    assert!(
+        page_metadata(&fast)["plugins"]["sequence-header"]["prev"].is_object(),
+        "{fast}"
+    );
+    garden.assert_matches_fresh("pages/Part Two.md", text);
 }

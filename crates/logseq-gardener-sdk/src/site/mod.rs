@@ -645,12 +645,21 @@ impl PreviewSite<'_> {
     }
 }
 
+/// An edited page's visible properties and the metadata each first-party plugin gives it, by
+/// plugin id.
+type EditedMetadata<'e> = (
+    &'e [(String, String)],
+    &'e BTreeMap<String, serde_json::Map<String, serde_json::Value>>,
+);
+
 /// What an edited page's render reads in place of the prepared page's parts.
 struct EditedParts<'e, 'a> {
     properties: &'e properties::PropertyView,
     targets: &'e crate::transclusion::ReferenceTargets<String>,
     documents: &'e BTreeMap<String, crate::transclusion::EmbedPage<'a>>,
     source_anchors: BTreeSet<usize>,
+    /// The anchors first-party build steps place on the page as the new text writes it.
+    plugin_anchors: BTreeSet<usize>,
 }
 
 /// The lines of the block whose bullet starts at byte `start` of `source`, up to the next
@@ -1056,10 +1065,15 @@ fn build_site(
         .collect();
     // First-party build steps choose their pages from the authored properties and outlines.
     let mut first_party_anchors: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+    let selected_by_route: BTreeMap<&str, &crate::garden::GardenDocument> = selected
+        .iter()
+        .map(|(_, route, document)| (route.as_str(), *document))
+        .collect();
     for manifest in &plugin_manifests {
         let Some(crate::plugins::BuildStep::InProcess(plugin)) = manifest.build else {
             continue;
         };
+        let selected_document = |route: &str| selected_by_route.get(route).copied();
         let resolve = |name: &str| match names.candidates(name) {
             [route] => format!("route:{route}"),
             _ => format!("name:{}", lookup_key(name)),
@@ -1067,6 +1081,7 @@ fn build_site(
         let asset_url = |source: &Path, url: &str| assets::published_route(&root, source, url);
         let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
             pages: &selected,
+            document: &selected_document,
             names: &names,
             routes: &routes,
             hidden_properties: &reference_config.hidden_properties,
@@ -1339,14 +1354,17 @@ fn build_site(
                 .get(route)
                 .map(|placed| derived::page_rows(placed))
                 .unwrap_or_default();
-            source_anchors.extend(
-                contributions
-                    .anchors
-                    .get(route)
-                    .into_iter()
-                    .flatten()
-                    .copied(),
-            );
+            match edited {
+                Some(parts) => source_anchors.extend(parts.plugin_anchors.iter().copied()),
+                None => source_anchors.extend(
+                    contributions
+                        .anchors
+                        .get(route)
+                        .into_iter()
+                        .flatten()
+                        .copied(),
+                ),
+            }
             let mut rendered = render::render_document_with_source_anchors(
                 document,
                 &names,
@@ -1603,62 +1621,68 @@ fn build_site(
                 .or_insert_with(|| diagnostic.message.clone());
         }
         // What publishing adds to a page's head once every page is rendered, in its order.
-        let finish = |route: &str, mut html: String| -> String {
-            if let (Some(live), Some(host_route), Some((title, _))) =
-                (live_host, &host_route, pages.get(route))
-            {
-                let none = Vec::new();
-                let visible = property_views
-                    .get(route)
-                    .map_or(&none, |view| &view.visible);
-                let entries = plugins::page_plugins(
-                    &plugin_manifests,
-                    visible,
-                    contributions.metadata.get(route),
-                );
-                let page = plugins::SitePage {
-                    id: Some(lookup_key(title)),
-                    title: (*title).to_owned(),
-                    url: route.to_owned(),
-                    kind: "page",
-                    properties: Some(route.to_owned()),
-                };
-                let head = plugins::page_head(&page, "live", entries, host_route, Some(live));
-                html = html.replacen("</head>", &(head + "</head>"), 1);
-            }
-            if searched && loads_search(route) {
-                html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
-            }
-            if html.contains(queries::MARKER) {
-                html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
-            }
-            if !contributions.rows.is_empty() && html.contains(derived::MARKER) {
-                html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
-            }
-            if let Some(script) = &readable_script
-                && (is_readable(route) || route.ends_with(".html") && !route.contains('/'))
-            {
-                let canonical = if homepage_route.as_deref() == Some(route)
-                    || route == "index.html" && has_homepage
+        // An edited page brings its visible properties and the metadata plugins give it.
+        let finish =
+            |route: &str, mut html: String, edited: Option<EditedMetadata<'_>>| -> String {
+                if let (Some(live), Some(host_route), Some((title, _))) =
+                    (live_host, &host_route, pages.get(route))
                 {
-                    Some("./")
-                } else {
-                    (pages.contains_key(route)
-                        || namespace_pages.contains_key(route)
-                        || reference_only.contains_key(route))
-                    .then_some(route)
-                };
-                html = html.replacen(
-                    "<meta charset=\"utf-8\">",
-                    &format!(
-                        "<meta charset=\"utf-8\">{}",
-                        readable::head(route, canonical, script)
-                    ),
-                    1,
-                );
-            }
-            html
-        };
+                    let none = Vec::new();
+                    let entries = match edited {
+                        Some((visible, metadata)) => {
+                            plugins::page_plugins(&plugin_manifests, visible, Some(metadata))
+                        }
+                        None => plugins::page_plugins(
+                            &plugin_manifests,
+                            property_views
+                                .get(route)
+                                .map_or(&none, |view| &view.visible),
+                            contributions.metadata.get(route),
+                        ),
+                    };
+                    let page = plugins::SitePage {
+                        id: Some(lookup_key(title)),
+                        title: (*title).to_owned(),
+                        url: route.to_owned(),
+                        kind: "page",
+                        properties: Some(route.to_owned()),
+                    };
+                    let head = plugins::page_head(&page, "live", entries, host_route, Some(live));
+                    html = html.replacen("</head>", &(head + "</head>"), 1);
+                }
+                if searched && loads_search(route) {
+                    html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
+                }
+                if html.contains(queries::MARKER) {
+                    html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
+                }
+                if !contributions.rows.is_empty() && html.contains(derived::MARKER) {
+                    html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
+                }
+                if let Some(script) = &readable_script
+                    && (is_readable(route) || route.ends_with(".html") && !route.contains('/'))
+                {
+                    let canonical = if homepage_route.as_deref() == Some(route)
+                        || route == "index.html" && has_homepage
+                    {
+                        Some("./")
+                    } else {
+                        (pages.contains_key(route)
+                            || namespace_pages.contains_key(route)
+                            || reference_only.contains_key(route))
+                        .then_some(route)
+                    };
+                    html = html.replacen(
+                        "<meta charset=\"utf-8\">",
+                        &format!(
+                            "<meta charset=\"utf-8\">{}",
+                            readable::head(route, canonical, script)
+                        ),
+                        1,
+                    );
+                }
+                html
+            };
         // Publishing writes a `.gz` route compressed, and the page's scripts decompress it.
         let stored = |(route, text): (String, String)| {
             let bytes = if route.ends_with(".gz") {
@@ -1693,11 +1717,8 @@ fn build_site(
             if text.trim().is_empty() {
                 return Err(PrepareAgain::NotPrepared);
             }
-            if external_build_plugins
-                || contributions.rows.contains_key(route)
-                || contributions.anchors.contains_key(route)
-                || contributions.metadata.contains_key(route)
-            {
+            // A build plugin that is not first-party reads every page.
+            if external_build_plugins {
                 return Err(PrepareAgain::Plugins);
             }
             let edited = crate::garden::GardenDocument {
@@ -1707,30 +1728,6 @@ fn build_site(
                 parsed: crate::garden::parse_document(text),
                 title_spellings: old.title_spellings.clone(),
             };
-            // A first-party build step chooses pages from their properties and outline: one
-            // that would place anchors on the edited page changes it.
-            let page_alone = [(title.to_owned(), route.to_owned(), &edited)];
-            let resolve_plugin = |name: &str| match names.candidates(name) {
-                [route] => format!("route:{route}"),
-                _ => format!("name:{}", lookup_key(name)),
-            };
-            let asset_url = |source: &Path, url: &str| assets::published_route(&root, source, url);
-            for manifest in &plugin_manifests {
-                let Some(crate::plugins::BuildStep::InProcess(plugin)) = manifest.build else {
-                    continue;
-                };
-                let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
-                    pages: &page_alone,
-                    names: &names,
-                    routes: &routes,
-                    hidden_properties: &reference_config.hidden_properties,
-                    resolve: &resolve_plugin,
-                    asset_url: &asset_url,
-                });
-                if step.anchors.values().any(|anchors| !anchors.is_empty()) {
-                    return Err(PrepareAgain::Plugins);
-                }
-            }
             if crate::query::leading_properties(old) != crate::query::leading_properties(&edited)
                 || crate::publication::has_private_properties(&old.parsed.blocks)
                     != crate::publication::has_private_properties(&edited.parsed.blocks)
@@ -1874,6 +1871,60 @@ fn build_site(
                 &routes,
                 &reference_config,
             );
+            // Each first-party build step runs on the edited page alone, reading other pages
+            // through a lookup, and gives the page its metadata and anchors.
+            let page_alone = [(title.to_owned(), route.to_owned(), &edited)];
+            let document = |wanted: &str| {
+                if wanted == route {
+                    Some(&edited)
+                } else {
+                    pages.get(wanted).map(|(_, document)| *document)
+                }
+            };
+            let resolve_plugin = |name: &str| match names.candidates(name) {
+                [route] => format!("route:{route}"),
+                _ => format!("name:{}", lookup_key(name)),
+            };
+            let asset_url = |source: &Path, url: &str| assets::published_route(&root, source, url);
+            let page_id = lookup_key(title);
+            let mut plugin_metadata = BTreeMap::new();
+            let mut plugin_anchors = BTreeSet::new();
+            for manifest in &plugin_manifests {
+                let Some(crate::plugins::BuildStep::InProcess(plugin)) = manifest.build else {
+                    continue;
+                };
+                let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
+                    pages: &page_alone,
+                    document: &document,
+                    names: &names,
+                    routes: &routes,
+                    hidden_properties: &reference_config.hidden_properties,
+                    resolve: &resolve_plugin,
+                    asset_url: &asset_url,
+                });
+                plugin_anchors.extend(step.anchors.get(route).into_iter().flatten().copied());
+                let Some((_, values)) = step.metadata.into_iter().find(|(id, _)| *id == page_id)
+                else {
+                    continue;
+                };
+                // Preparation checks each entry with the page's plugin properties against the
+                // limit, and a save reports an entry over it.
+                let mut whole: serde_json::Map<String, serde_json::Value> = manifest
+                    .page_values(
+                        view.visible
+                            .iter()
+                            .map(|(name, text)| (name.as_str(), text.as_str())),
+                    )
+                    .into_iter()
+                    .map(|(name, text)| (name, serde_json::Value::String(text)))
+                    .collect();
+                whole.extend(values.clone());
+                let size = serde_json::to_string(&whole).map_or(usize::MAX, |json| json.len());
+                if manifest.module.is_none() || size > crate::contributions::METADATA_LIMIT {
+                    return Err(PrepareAgain::Plugins);
+                }
+                plugin_metadata.insert(manifest.id.clone(), values);
+            }
             let source_anchors = references::References::document_source_anchors(
                 &names,
                 route,
@@ -1913,6 +1964,7 @@ fn build_site(
                 targets: page_targets,
                 documents,
                 source_anchors,
+                plugin_anchors,
             };
             let mut copied = BTreeMap::new();
             let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
@@ -1936,7 +1988,7 @@ fn build_site(
                 return Err(PrepareAgain::Flashcards);
             }
             Ok(EditedPage {
-                html: finish(route, html),
+                html: finish(route, html, Some((&view.visible, &plugin_metadata))),
                 files: page.files,
                 copied,
             })
@@ -2124,7 +2176,7 @@ fn build_site(
                             screen == index_route && !has_homepage,
                             &all_pages::head(),
                         );
-                        let html = finish(&screen, html);
+                        let html = finish(&screen, html, None);
                         files.insert(screen, html.into_bytes());
                     }
                     files.insert(
@@ -2135,7 +2187,7 @@ fn build_site(
                 } else {
                     return None;
                 };
-                let html = finish(route, html);
+                let html = finish(route, html, None);
                 files.extend(page_files.into_iter().map(stored));
                 files.extend(
                     copied

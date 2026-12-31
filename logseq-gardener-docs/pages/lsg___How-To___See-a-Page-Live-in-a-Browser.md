@@ -12,7 +12,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- Open a page of your garden in LazyVim and press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]), or run `:Lsg live`.
 			- The first time, `lsg lsp` reads the whole garden for the view, so on a large garden the browser waits a few seconds before the page appears. Later pages open at once. The view stops when Neovim exits, and the browser then says it lost the connection.
 		- ### 2. Type in Neovim
-			- Each change you make shows in the browser without a save. On a very long page it takes a moment longer, because `lsg` draws the whole page again.
+			- Each change you make shows in the browser without a save. The plugins that `:lsg/plugins` turns on, such as `page-maturity`, and the garden's own that `:lsg/live-plugins` lists run there and follow your typing too. [[lsg/How-To/Add-a-Site-Plugin]] says how to list your own. On a very long page it takes a moment longer, because `lsg` draws the whole page again.
 			- While you type quickly, Neovim sends `lsg lsp` your changes at most once every 150 ms, its `debounce_text_changes` setting, so the browser can show a change up to 150 ms late.
 			- Some changes show only after you save, because other pages depend on them: a link to a page that has no file yet, a change to the page's properties or block ids, and a block that another page references or embeds. On a page that shows a query, and on today's journal when the garden has default queries, every change waits for a save. The browser keeps the last page it drew and says at the top why your change waits. Save with `:w`, and the browser draws the change.
 		- ### 3. Edit a block in the browser
@@ -26,7 +26,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.
 	- ## What the live view leaves out
-		- The same as the preview: site plugins, flashcards, offline reading and redirects from a page's old address.
+		- The same as the preview: flashcards, offline reading and redirects from a page's old address.
 		- The browser does not follow Neovim's cursor or the buffer you switch to; press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) again on the page you want.
 		- In the browser you change a block's text. Adding, removing, moving and indenting blocks happens in Neovim.
 	- ## Safety
