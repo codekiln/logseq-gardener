@@ -1,0 +1,1 @@
+- Today the requirements for site plugins in the live web view moved into the main specs: plugins hear about each change to the open page, name blocks and ask Neovim to change one. The planned change behind them is archived. See [Issue #2143 · Finish OpenSpec change live-plugin-host-api after PR #2135 merges](https://github.com/codekiln/logseq-gardener/issues/2143).
