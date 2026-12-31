@@ -4,7 +4,7 @@
 
 In the live view's block editor, where `Mod` is Command on macOS and Control elsewhere, `Mod+B`, `Mod+I`, `Mod+Shift+H` and `Mod+Shift+S` SHALL format text as Logseq 0.10.15's `format-text!` does ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L220-L231), [`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L106-L163)), with the Markdown markers `**`, `*`, `==` and `~~`:
 
-- The selection SHALL first lose the spaces at its ends.
+- The selection SHALL first lose the whitespace at its ends, and a selection of only whitespace SHALL count as no selection.
 - When the marker sits just before and just after the selection, the key SHALL remove both markers and select the same text.
 - Otherwise, with text selected, the key SHALL wrap it in the marker and put the caret after the text, before the closing marker.
 - With no selection, the key SHALL write the marker twice and put the caret between the two.
@@ -47,6 +47,11 @@ The keys SHALL change only the editor's text, which reaches Neovim when the pers
 
 - **WHEN** the person selects `https://logseq.com` and presses `Mod+L`
 - **THEN** the editor holds `[](https://logseq.com)` with the caret inside the brackets
+
+#### Scenario: Two page references are a label
+
+- **WHEN** the person selects `[[a]] and [[b]]` and presses `Mod+L`
+- **THEN** the editor holds `[[[a]] and [[b]]]()` with the caret inside the parentheses
 
 #### Scenario: Empty link
 

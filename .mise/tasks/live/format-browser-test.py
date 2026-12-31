@@ -121,6 +121,8 @@ def main():
                 assert state == {'value': 'see [docs]()', 'start': 11, 'end': 11}, state
                 state = press(page, 'https://logseq.com', 0, 18, f'{mod}+l')
                 assert state == {'value': '[](https://logseq.com)', 'start': 1, 'end': 1}, state
+                state = press(page, '[[a]] and [[b]]', 0, 15, f'{mod}+l')
+                assert state == {'value': '[[[a]] and [[b]]]()', 'start': 18, 'end': 18}, state
                 state = press(page, 'x ', 2, 2, f'{mod}+l')
                 assert state == {'value': 'x []()', 'start': 3, 'end': 3}, state
                 results['links'] = True

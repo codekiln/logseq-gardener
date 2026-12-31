@@ -1,4 +1,4 @@
-**Decision:** The browser handles the five keys alone, with no change to `lsg lsp`. Each key rewrites the block editor's text and selection the way Logseq 0.10.15's `format-text!` and `html-link-format!` do, with the Markdown markers from Logseq's `config.cljs`. The new text reaches Neovim when the person leaves the block, like typed text.
+**Decision:** The browser handles the formatting keys alone, with no change to `lsg lsp`. Each key rewrites the block editor's text and selection the way Logseq 0.10.15's `format-text!` and `html-link-format!` do, with the Markdown markers from Logseq's `config.cljs`. The new text reaches Neovim when the person leaves the block, like typed text.
 
 ## Context
 
@@ -15,7 +15,7 @@ Logseq 0.10.15 binds `:editor/bold` to `mod+b`, `:editor/italics` to `mod+i`, `:
 
 **Goals:**
 
-- The five keys a Logseq user knows format text in the browser as they do in Logseq, including the caret and selection they leave.
+- The formatting keys a Logseq user knows format text in the browser as they do in Logseq, including the caret and selection they leave.
 
 **Non-Goals:**
 
@@ -39,7 +39,11 @@ The undo keys already decide `Mod` this way, so the formatting keys share that t
 
 ### The completion menu doesn't take the keys
 
-The menu reacts only to keys without modifiers, so a formatting key with the menu open formats the text. The menu stays as it is, and the next typed character asks it again.
+The menu reacts only to keys without modifiers, so a formatting key with the menu open formats the text. The menu then asks again about the changed text, as it does after typing, so Enter never picks an item for text that has changed.
+
+### Whitespace at the selection's ends stays outside the markers
+
+Logseq moves the selection past the spaces at its ends, then trims every kind of whitespace from the selected text. So a selection that ends in a newline loses the newline, and a selection of only spaces repeats its text. The browser moves the selection past all whitespace at its ends instead, so a newline stays outside the markers, and a selection of only whitespace counts as no selection. Copying the lost newline and the repeated text was considered and rejected: neither is something a person would want, and in the common case of a selected word with a space after it both write the same text.
 
 ### Logseq parity rule
 

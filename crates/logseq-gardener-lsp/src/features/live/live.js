@@ -413,10 +413,12 @@
     const keys = event.shiftKey ? { h: '==', s: '~~' } : { b: '**', i: '*', l: 'link' };
     return keys[event.key.toLowerCase()] ?? null;
   };
-  // A selection Logseq's `mldoc-link?` reads as one link: a URL, a page or a block reference.
-  const linkLike = text => /^([a-z][a-z0-9+.-]*:\/\/|mailto:)\S+$|^\[\[.*\]\]$|^\(\(.*\)\)$/i.test(text);
+  // A selection Logseq's `mldoc-link?` reads as one link: a URL, a page or a block reference,
+  // or a Markdown link.
+  const linkLike = text => /^([a-z][a-z0-9+.-]*:\/\/|mailto:)\S+$|^\[\[[^\]]*\]\]$|^\(\([^)]*\)\)$|^\[[^\]]*\]\([^)\s]+\)$/i
+    .test(text);
   // The editor's text and selection after a formatting key, as Logseq's `format-text!` and
-  // `html-link-format!` change them: the selection loses the spaces at its ends, a marker on
+  // `html-link-format!` change them: the selection loses the whitespace at its ends, a marker on
   // both sides comes off, and otherwise the marker or the link goes around it.
   const formatted = (value, from, to, marker) => {
     const picked = value.slice(from, to);
@@ -797,6 +799,7 @@
     editor.addEventListener('keydown', event => {
       if (event.isComposing || menu.key(event)) return;
       const which = undoKey(event);
+      const marker = formatKey(event);
       // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
       // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do. The
       // moving end of a text selection is the caret Logseq measures.
@@ -820,13 +823,15 @@
       else if (which) { event.preventDefault(); undo(which, send()); }
       // A formatting key changes only the editor's text, which reaches Neovim when the
       // person leaves the block.
-      else if (formatKey(event)) {
+      else if (marker) {
         event.preventDefault();
         if (editor.readOnly) return;
-        const next = formatted(editor.value, editor.selectionStart, editor.selectionEnd, formatKey(event));
+        const next = formatted(editor.value, editor.selectionStart, editor.selectionEnd, marker);
         editor.value = next.value;
         editor.setSelectionRange(next.from, next.to);
         editor.rows = Math.max(1, editor.value.split('\n').length);
+        // The completion menu asks again about the changed text, as after typing.
+        menu.update();
       }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {

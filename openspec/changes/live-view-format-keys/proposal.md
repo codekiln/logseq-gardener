@@ -1,6 +1,6 @@
 ## Why
 
-A person who learned Logseq bolds a word with `Mod+B`, and the live view's block editor ignores the key ([Issue #2269](https://github.com/codekiln/logseq-gardener/issues/2269), part of [Issue #1306](https://github.com/codekiln/logseq-gardener/issues/1306)). Logseq 0.10.15 has five formatting keys: bold, italics, highlight, strikethrough and link. Each one changes only the text being edited, so the browser can do the same in its text box, and the text reaches Neovim when the person leaves the block, as any typing does.
+A person who learned Logseq bolds a word with `Mod+B`, and the live view's block editor ignores the key ([Issue #2269](https://github.com/codekiln/logseq-gardener/issues/2269), part of [Issue #1306](https://github.com/codekiln/logseq-gardener/issues/1306)). Logseq 0.10.15 has formatting keys for bold, italics, highlight, strikethrough and links. Each one changes only the text being edited, so the browser can do the same in its text box, and the text reaches Neovim when the person leaves the block, as any typing does.
 
 ## What Changes
 
