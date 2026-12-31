@@ -8,6 +8,7 @@ mise run tests:fixed-waits
 mise run test
 mise run pr:title-test
 mise run pr:needs-benchmarks-test
+mise run docs:journal-fold-test
 mise run work:claim-test
 mise run release:rerun-starved-test
 mise run release:tag-missing-test
