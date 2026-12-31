@@ -13,5 +13,5 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Update the block selection rows of the Logseq Desktop in Neovim audit, the live view How-To and lesson 11
+- [x] 3.1 Update the block selection rows of the Logseq Desktop in Neovim audit, the live view How-To and lesson 11
 - [x] 3.2 Add the journal entry
