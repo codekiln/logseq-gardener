@@ -112,7 +112,6 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- When every plugin listens for changes, the host updates only the blocks that changed, which is faster on a long page.
 			- A plugin that has both listeners keeps its `onPageAdopted` work on the old `<main>` while another plugin forces a fresh one, until the reader leaves the page. Such a plugin sets up per-block work from `onPageChanged` instead.
 			- A first-party plugin's page metadata follows your typing: the view runs the plugin's build step on the page you changed, and when the page metadata changes, the host replaces it before it calls plugins, so the next `onPageAdopted` call of a plugin that listens only for adoption gets the new `metadata`, and a plugin whose entry appears as you type loads then. A plugin that also listens for changes keeps the metadata it had until the reader leaves the page.
-			- In a garden that also has a build plugin of its own, such as a `--plugin` build step, every change waits for a save, because such a plugin reads every page.
 	- ## Navigation
 		- On a site with plugins, the host owns navigation. A plain left click on a link to another page of the site, and Back and Forward between such pages, adopt the next page in the same document. The host takes these steps in order:
 			- Fetch and parse the page. A response overtaken by a newer navigation is dropped.
