@@ -381,8 +381,9 @@
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
-    // text after the cursor as `rest`, `indent`, `outdent`, `move-up` or `move-down`. After an outline change, the
-    // editor opens on the block the answer names, once the page shows it.
+    // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`, `backspace` or
+    // `delete`. After an outline change, the editor opens on the block the answer names, once the page shows it,
+    // at the answer's `caret` after a join.
     const send = (action = 'text', content = editor.value, rest = undefined) => {
       if (sent) return;
       sent = true;
@@ -391,6 +392,7 @@
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
       let next = null;
+      let caret = caretAt;
       busy = (async () => {
         const result = await ask('/_lsg/live/edit', { method: 'POST', body })
           .then(response => response.json())
@@ -400,10 +402,11 @@
         if (result.result !== 'landed') { report(item, result.result); return; }
         // The next editor names the page version that holds this edit.
         await drawn(result.version);
-        if (action === 'text') return;
+        if (action === 'text' || result.line == null) return;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
+        caret = result.caret ?? caretAt;
       })();
-      busy.then(() => { if (next) edit(next, caretAt); });
+      busy.then(() => { if (next) edit(next, caret); });
     };
     editor.addEventListener('keydown', event => {
       if (event.isComposing) return;
@@ -412,6 +415,16 @@
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
         send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
+      }
+      // Backspace at the start and Delete at the end join blocks, as in Logseq. The end is
+      // also before the `id::` and `collapsed::` lines Logseq's editor doesn't show.
+      else if ((event.key === 'Backspace' || event.key === 'Delete') && !event.ctrlKey && !event.altKey
+        && !event.metaKey && !event.shiftKey && editor.selectionStart === editor.selectionEnd
+        && (event.key === 'Backspace' ? editor.selectionStart === 0
+          : [editor.value.length, editor.value.replace(/(\n(id|collapsed)::[^\n]*)+\n*$/, '').length]
+            .includes(editor.selectionStart))) {
+        event.preventDefault();
+        send(event.key === 'Backspace' ? 'backspace' : 'delete');
       }
       else if (event.key === 'Enter' && !event.shiftKey) {
         const { selectionStart: from, selectionEnd: to, value } = editor;

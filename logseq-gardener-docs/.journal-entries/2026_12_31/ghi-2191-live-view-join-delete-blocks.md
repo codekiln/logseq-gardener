@@ -1,0 +1,1 @@
+- Today we added Backspace and Delete to the live view's block editor: Backspace at the start of a block joins it to the block above, or removes an empty block, and Delete at the end joins the next block, as in Logseq. See [Issue #2191 · Join and delete blocks with Backspace and Delete in the live view's block editor](https://github.com/codekiln/logseq-gardener/issues/2191).

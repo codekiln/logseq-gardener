@@ -79,8 +79,11 @@ pub(super) fn check(
             line: u32::try_from(change.line).unwrap_or(u32::MAX),
             written: change.text,
             // The browser hears back the block's own first line.
-            focus: i64::try_from(line - 1).unwrap_or(i64::MAX)
-                - i64::try_from(change.line).unwrap_or(i64::MAX),
+            focus: Some(
+                i64::try_from(line - 1).unwrap_or(i64::MAX)
+                    - i64::try_from(change.line).unwrap_or(i64::MAX),
+            ),
+            caret: None,
             request,
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,
