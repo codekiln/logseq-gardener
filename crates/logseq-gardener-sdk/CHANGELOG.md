@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.273](https://github.com/codekiln/logseq-gardener/compare/v0.0.272...v0.0.273) - 2026-12-31
+
+### Added
+
+- *(live)* load the garden's custom.css in local views (#2163) (#2169)
+- *(live)* redraw pages with queries and today's journal as you type (#2165) (#2171)
+
 ## [0.0.271](https://github.com/codekiln/logseq-gardener/compare/v0.0.270...v0.0.271) - 2026-12-31
 
 ### Added
