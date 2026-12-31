@@ -1,5 +1,5 @@
 -- After `:Lsg live`, a link clicked in the browser opens its page in Neovim and `<C-o>` comes
--- back, entering another page's buffer sends `lsg.liveFollow` with its URI, so the browser
+-- back, a block clicked there moves the cursor to it, entering another page's buffer sends `lsg.liveFollow` with its URI, so the browser
 -- follows; a terminal buffer sends nothing, and `<leader>uV` turns following off and on, sending
 -- the current page when it comes back on, and `:Lsg live` tells the server whether it is on. On a copy of the LSP fixture garden's
 -- pages/Recipes.md. Run by `mise run lsp:nvim-check`.
@@ -23,11 +23,16 @@ local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf })[1]
 -- Every page sent to follow. The plugin sends from the BufEnter and LspAttach autocommands, which
 -- run before `:edit` returns and while the client attaches, so a check right after needs no wait.
 local followed = {}
+-- The block line of each `lsg.liveCursor`, or `false` for one with no arguments.
+local cursors = {}
 local viewed = {}
 local request = client.request
 client.request = function(self, method, params, ...)
   if method == "workspace/executeCommand" and params.command == "lsg.liveFollow" then
     followed[#followed + 1] = params.arguments[1]
+  end
+  if method == "workspace/executeCommand" and params.command == "lsg.liveCursor" then
+    cursors[#cursors + 1] = params.arguments[2] or false
   end
   if method == "workspace/executeCommand" and params.command == "lsg.liveView" then
     viewed[#viewed + 1] = params.arguments
@@ -101,6 +106,44 @@ if vim.api.nvim_get_current_buf() ~= buf then
   fail("<C-o> after a click did not return to pages/Recipes.md")
 end
 say("a click in the browser opens its page, and <C-o> comes back")
+
+-- A click on a block posts its line too: Neovim's cursor goes to the start of the block's text,
+-- `\t- [[Fruit/Apple]]` on line 5, and the plugin reports that block once, which the browser
+-- that was clicked takes as the block it already shows.
+local before = #cursors
+-- The browser names the page version it shows, now drawn from this Neovim's buffer.
+local version = tonumber(curl({ base .. route }):match('"version":(%d+)'))
+curl({
+  "-X",
+  "POST",
+  "-H",
+  "X-Lsg-Live-Token: " .. token,
+  "-H",
+  "Content-Type: application/json",
+  "--data",
+  vim.json.encode({ route = route, line = 5, version = version }),
+  base .. "/_lsg/live/visit",
+})
+if not vim.wait(10000, function()
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  return vim.endswith(vim.api.nvim_buf_get_name(0), "/pages/Fruit.md") and row == 5 and col == 3
+end, 20) then
+  fail("a click on a block left the cursor at " .. vim.inspect(vim.api.nvim_win_get_cursor(0)))
+end
+-- Headless Neovim runs no CursorMoved after a move, as live_cursor.lua notes.
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = 0 })
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = 0 })
+local reported = vim.tbl_filter(function(line)
+  return line == 5
+end, vim.list_slice(cursors, before + 1))
+if #reported ~= 1 or cursors[#cursors] ~= 5 then
+  fail("after a click on a block the plugin reported " .. vim.inspect(vim.list_slice(cursors, before + 1)))
+end
+vim.cmd("execute \"normal! \\<C-o>\"")
+if vim.api.nvim_get_current_buf() ~= buf then
+  fail("<C-o> after a click on a block did not return to pages/Recipes.md")
+end
+say("a click on a block moves the cursor to its text, reported once, and <C-o> comes back")
 
 vim.cmd("edit " .. vim.fn.fnameescape(fruit))
 if not vim.wait(5000, function()

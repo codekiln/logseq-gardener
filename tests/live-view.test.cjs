@@ -341,3 +341,37 @@ test("a click away from an arrow, and the view's own unfolding, write no fold", 
   await settled();
   assert.deepEqual(fetched, []);
 });
+
+// A click on the text of `item`, one of the blocks `blocks` made. The block already has an
+// editor, so the click opens no other.
+function clickBlock(document, Element, item) {
+  document.querySelector('main').querySelector(':scope > ul.outline').contains = () => true;
+  Object.assign(item, { querySelector: () => ({}) });
+  const target = Object.assign(new Element(), { closest: selector => selector === 'li[data-lsg-line]' ? item : null });
+  return { target, preventDefault() {} };
+}
+
+test("a click on a block's text moves Neovim's cursor to it", () => {
+  const { listeners, document, window, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 2, 5], [0, 30, 60]);
+  listeners.get('click')(clickBlock(document, Element, items[2]));
+  assert.equal(fetched.length, 1);
+  assert.equal(fetched[0].url, '/_lsg/live/visit');
+  assert.equal(fetched[0].method, 'POST');
+  assert.equal(fetched[0].headers['X-Lsg-Live-Token'], 't');
+  assert.deepEqual(JSON.parse(fetched[0].body), { route: '/Fruit/', line: 5, version: 3 });
+});
+
+test("Neovim's cursor on the clicked block marks it without scrolling", () => {
+  const { streams, listeners, document, window, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  listeners.get('click')(clickBlock(document, Element, items[1]));
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.deepEqual(window.scrolled, []);
+  // Neovim's cursor moving on to another block off screen still scrolls to it.
+  items[0].getBoundingClientRect = () => ({ top: -500 });
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 1 }) });
+  assert.deepEqual(marked(items), [true, false]);
+  assert.deepEqual(window.scrolled, [-900]);
+});

@@ -1639,3 +1639,96 @@ fn a_click_on_a_running_task_closes_its_clock_as_lsg_done_does() {
     );
     client.shutdown();
 }
+
+/// Post a click on the block on `line` of the page at `route`, drawn at `version`.
+fn visit_block(host: &str, token: &str, route: &str, line: u64, version: u64) -> Reply {
+    post(
+        host,
+        "visit",
+        Some(token),
+        &json!({ "route": route, "line": line, "version": version }),
+    )
+}
+
+/// The selection of each document the server asked `client` to show, in order.
+fn selections(client: &Client) -> Vec<Value> {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "window/showDocument")
+        .map(|request| request["params"]["selection"].clone())
+        .collect()
+}
+
+/// An empty selection at `line` and `character`, counted from 0.
+fn at(line: u64, character: u64) -> Value {
+    let position = json!({ "line": line, "character": character });
+    json!({ "start": position, "end": position })
+}
+
+#[test]
+fn a_click_on_a_block_moves_neovims_cursor_to_its_text() {
+    let garden = garden_with_links();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].as_u64().unwrap();
+    let fruit = format!("/{}", settings["route"].as_str().unwrap());
+
+    // The cursor goes after the block's marker, in the text the browser shows: `\t- child`.
+    visit_block(&host, &token, &fruit, 2, version);
+    let request = client.wait_for_server_request("window/showDocument");
+    assert_eq!(request["uri"], uri);
+    assert_eq!(request["takeFocus"], true);
+    assert_eq!(request["selection"], at(1, 3));
+
+    // A line drawn from an older version, or past the end of the text, opens the page only.
+    visit_block(&host, &token, &fruit, 2, version - 1);
+    visit_block(&host, &token, &fruit, 99, version);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client), [uri.clone(), uri.clone(), uri.clone()]);
+    assert_eq!(selections(&client), [at(1, 3), Value::Null, Value::Null]);
+
+    // Following off moves nothing.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    visit_block(&host, &token, &fruit, 3, version);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client).len(), 3, "{:?}", shown(&client));
+    client.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_click_on_a_block_another_editor_drew_moves_no_cursor() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let fruit = format!("/{}", settings["route"].as_str().unwrap());
+    let updates = updates(
+        &host,
+        settings["route"].as_str().unwrap(),
+        settings["serial"].as_u64().unwrap(),
+    );
+    // The other editor adds a block, unsaved, so the browser's line 2 is a block the leader's
+    // buffer doesn't hold.
+    second.replace(&uri, 0, TEXT, "- first", "- first\n    - new");
+    let version = next(&updates)["version"].as_u64().unwrap();
+    visit_block(&host, &token, &fruit, 2, version);
+    let request = first.wait_for_server_request("window/showDocument");
+    assert_eq!(request["uri"], uri);
+    assert_eq!(request["selection"], Value::Null);
+
+    // Once the leader's buffer holds the same text, the line counts there too.
+    first.replace(&uri, 2, TEXT, "- first", "- first\n    - new");
+    let version = next(&updates)["version"].as_u64().unwrap();
+    visit_block(&host, &token, &fruit, 2, version);
+    settled(&host, &token, &mut first);
+    assert_eq!(selections(&first).last(), Some(&at(1, 6)));
+}
