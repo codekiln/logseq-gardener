@@ -12,7 +12,9 @@
 //! A block's item carries every line of the block as its documentation. Inside `{{query (`,
 //! a filter name's item carries an example as its detail and its meaning as documentation.
 
-use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
+use logseq_gardener_sdk::index::{
+    Candidate, CandidateKind, CompletionContext, LineIndex, completion_context_with,
+};
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionList,
     CompletionOptions, CompletionParams, CompletionTextEdit, Documentation, InsertTextFormat,
@@ -51,10 +53,30 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     };
     let lines = LineIndex::new(text);
     let offset = server.session.encoding.offset(text, &lines, at.position);
+    let items = items_at(server, uri, text, offset)
+        .map(|(_, items)| items)
+        .unwrap_or_default();
+    // Always incomplete, so the client asks again as the typed text grows: a client that
+    // filtered this list itself would compare the next typed text with filter texts that
+    // hold the text typed before it.
+    Ok(CompletionList {
+        is_incomplete: true,
+        items,
+    })
+}
+
+/// The completion items at byte `offset` of `text`, the text of the document at `uri` or an
+/// edited copy of it, such as the live view's block editor makes, with the context they
+/// answer. `None` where there is no context.
+pub(crate) fn items_at(
+    server: &Server,
+    uri: &str,
+    text: &str,
+    offset: usize,
+) -> Option<(CompletionContext, Vec<CompletionItem>)> {
+    let lines = LineIndex::new(text);
     let comma_separated = &server.shared.index.settings().comma_separated_properties;
-    let Some(context) = completion_context_with(text, offset, comma_separated) else {
-        return Ok(CompletionList::default());
-    };
+    let context = completion_context_with(text, offset, comma_separated)?;
     let here = server.session.paths.relative_uri(uri);
     let open = server.open_paths();
     let found = server.shared.index.completions_for(
@@ -148,13 +170,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     };
     let added = plugins::completion(server, &at, &items);
     items.extend(added);
-    // Always incomplete, so the client asks again as the typed text grows: a client that
-    // filtered this list itself would compare the next typed text with filter texts that
-    // hold the text typed before it.
-    Ok(CompletionList {
-        is_incomplete: true,
-        items,
-    })
+    Some((context, items))
 }
 
 /// `typed` is the text the range holds before the cursor; `snippets` holds the indent of the
