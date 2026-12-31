@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.290](https://github.com/codekiln/logseq-gardener/compare/v0.0.289...v0.0.290) - 2026-12-31
+
+- Added `Cmd+B`, `Cmd+I`, `Cmd+Shift+H`, `Cmd+Shift+S` and `Cmd+L` (`Ctrl` off macOS) to bold, italicize, highlight, strike through and link text in the live view's block editor, as in Logseq (#2291)
+
 ## [0.0.289](https://github.com/codekiln/logseq-gardener/compare/v0.0.288...v0.0.289) - 2026-12-31
 
 - Added block selection to the live view: `Escape` in the block editor selects the block, `Shift+Up`, `Shift+Down` and `Shift+click` select more, and `Backspace` or `Delete` removes the selected blocks in one undo step (#2275)
