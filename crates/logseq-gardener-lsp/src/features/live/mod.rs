@@ -56,6 +56,9 @@ const LIVE_HOST: &str = include_str!("host.mjs");
 /// Where the view serves [`LIVE_HOST`].
 const LIVE_HOST_ROUTE: &str = "/_lsg/live/host.mjs";
 
+/// The request that asks an editor to undo or redo the last change to a buffer.
+pub(crate) const UNDO_REQUEST: &str = "lsg/undo";
+
 /// How long an edit waits for Neovim's next change before it settles as `timeout`.
 const EDIT_DEADLINE: Duration = Duration::from_secs(2);
 
@@ -103,6 +106,9 @@ struct Pending {
     request: RequestId,
     deadline: Instant,
     reply: mpsc::Sender<Value>,
+    /// Whether this is an undo or a redo, which any next change settles, since it can change
+    /// any part of the page.
+    undo: bool,
 }
 
 impl Pending {
@@ -413,7 +419,9 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
     live.pending = waiting;
     for pending in settled {
         let line = pending.line;
-        if blocks::holds(&text, line as usize, &pending.written, pending.end) {
+        if pending.undo {
+            pending.settle("landed", Some((None, version)));
+        } else if blocks::holds(&text, line as usize, &pending.written, pending.end) {
             let focus = pending
                 .focus
                 .map(|focus| u32::try_from((i64::from(line) + focus).max(0)).unwrap_or(u32::MAX));
@@ -464,12 +472,23 @@ pub(crate) fn response(server: &mut Server, response: &Response) {
     else {
         return;
     };
+    let applied = match &response.response_result {
+        Ok(result) => result.get("applied").and_then(Value::as_bool),
+        Err(_) => None,
+    };
+    if live.pending[at].undo {
+        // `applied: true` waits for the change. An editor without lsg's plugin answers
+        // with an error, or with anything but `applied`.
+        match applied {
+            Some(true) => {}
+            Some(false) => live.pending.remove(at).settle("nothing", None),
+            None => live.pending.remove(at).settle("unsupported", None),
+        }
+        return;
+    }
     // An error or `applied: false` says the edit did not land; anything else waits for the
     // change, since Neovim answers `applied: true` to edits it drops.
-    let refused = match &response.response_result {
-        Ok(result) => result.get("applied").and_then(Value::as_bool) == Some(false),
-        Err(_) => true,
-    };
+    let refused = response.response_result.is_err() || applied == Some(false);
     if refused {
         live.pending.remove(at).settle("refused", None);
     }
@@ -525,8 +544,60 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             collapsed,
             reply,
         } => fold(hub, &path, line, version, collapsed, &reply),
+        ToMain::Undo {
+            path,
+            version,
+            redo,
+            reply,
+        } => {
+            if let Err(result) = undo(hub, &path, version, redo, reply.clone()) {
+                let _ = reply.send(json!({ "result": result }));
+            }
+        }
         ToMain::Visit(page, block) => visit(hub, page, block),
     }
+}
+
+/// Ask the editor that made the version the browser names to undo the last change to its
+/// buffer, or redo it, so the browser and the editor share one history. The editor's next
+/// change settles it.
+fn undo(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    version: i32,
+    redo: bool,
+    reply: mpsc::Sender<Value>,
+) -> Result<(), &'static str> {
+    let (session, uri, buffer_version) = behind(hub, path, version)?;
+    if !hub.sessions.contains_key(&session) {
+        return Err("stale");
+    }
+    hub.view(session, |server| {
+        if server.session.versions.get(&uri) != Some(&buffer_version) {
+            return Err("stale");
+        }
+        let request = server.request_raw(
+            UNDO_REQUEST,
+            json!({ "textDocument": { "uri": uri }, "redo": redo }),
+        );
+        let Some(live) = &mut server.shared.live else {
+            return Err("closed");
+        };
+        live.pending.push(Pending {
+            session,
+            uri,
+            line: 0,
+            written: String::new(),
+            end: false,
+            focus: None,
+            caret: None,
+            request,
+            deadline: Instant::now() + EDIT_DEADLINE,
+            reply,
+            undo: true,
+        });
+        Ok(())
+    })
 }
 
 /// The person clicked a link to `page` in the browser, or a block of it: ask the editor that
@@ -779,6 +850,7 @@ fn edit(
             request,
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,
+            undo: false,
         });
         Ok(())
     })

@@ -197,6 +197,10 @@ function M.setup(config)
       ["workspace/applyEdit"] = function(err, params, ctx)
         return require("lsg.completion").apply_edit(err, params, ctx)
       end,
+      -- `Mod+Z` in the live view asks this Neovim to undo, or redo, in the page's buffer.
+      ["lsg/undo"] = function(_, params)
+        return require("lsg.live").undo(params)
+      end,
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
         local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)
         require("lsg.embed").refresh(ctx.client_id)

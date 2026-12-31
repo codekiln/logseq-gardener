@@ -325,6 +325,14 @@ impl Server<'_> {
         id
     }
 
+    /// Send a request of `lsg`'s own, which `lsp_types` does not name, and answer with its id.
+    pub(crate) fn request_raw(&mut self, method: &str, params: serde_json::Value) -> RequestId {
+        let id = self.request_id();
+        let request = Request::new(id.clone(), method.to_owned(), params);
+        let _ = self.session.sender.send(request.into());
+        id
+    }
+
     /// Ask the client to apply `params.edit`, unless the edit would change a page whose
     /// text in the index is another editor's unsaved text: the edit's ranges come from that
     /// text, and applying them to this editor's copy could damage the page.
