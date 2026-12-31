@@ -2,10 +2,17 @@
 (() => {
   const settingsElement = document.querySelector('script[data-lsg-live]');
   if (!settingsElement || window.logseqGardenerLive) return;
-  window.logseqGardenerLive = true;
   const state = JSON.parse(settingsElement.textContent);
+  // The plugin host's live module reads the token, source and version here.
+  window.logseqGardenerLive = state;
   const main = () => document.querySelector('main');
-  const outline = () => main()?.querySelector(':scope > ul.outline');
+  const outlineOf = root => root?.querySelector(':scope > ul.outline');
+  const outline = () => outlineOf(main());
+  // With site plugins, a copy of <main> that no page script or plugin has touched, kept up to
+  // date with every update, so the host can give plugins written for API version 1 a new
+  // <main> after each change. This script runs right after </main>, before anything else
+  // changes it.
+  let pristine = document.querySelector('script[data-lsg-page]') ? main()?.cloneNode(true) : null;
   const names = ['Properties', 'Outline', 'References', 'Theme', 'Queries', 'Sidebar'];
   // lsg's page scripts set up new elements as they set up a new page.
   const init = element => {
@@ -19,9 +26,9 @@
     const top = parent.tagName === 'LI' ? parent : null;
     return [...parent.querySelectorAll('li')].filter(item => item.parentElement.closest('li') === top);
   };
-  // The block at a path of child positions from the outline.
-  const itemAt = path => {
-    let node = outline();
+  // The block at a path of child positions from the outline of `root`.
+  const itemAt = (root, path) => {
+    let node = outlineOf(root);
     for (const index of path) {
       node = node && childItems(node)[index];
     }
@@ -46,8 +53,8 @@
   };
 
   // The anchor spans in the outline, in order, get their ids and their blocks' lines back.
-  const placeAnchors = anchors => {
-    const spans = outline()?.querySelectorAll('span[data-lsg-source], span[id^="source-block-"]') ?? [];
+  const placeAnchors = (root, anchors) => {
+    const spans = outlineOf(root)?.querySelectorAll('span[data-lsg-source], span[id^="source-block-"]') ?? [];
     spans.forEach((span, index) => {
       const anchor = anchors[index];
       if (!anchor) return;
@@ -64,26 +71,33 @@
     });
   };
 
-  const apply = update => {
+  // The blocks of the page's own outline in an item: the item and the items under it that
+  // carry a line. Embedded blocks carry none.
+  const own = item => item ? [item, ...item.querySelectorAll('li[data-lsg-line]')] : [];
+
+  // Apply an update's change to the <main> element `root`. `init` sets up new elements. Returns
+  // the items removed and added, each pair for a replaced block, or `null` when the whole
+  // <main> was replaced.
+  const patch = (root, update, init) => {
+    const pairs = [];
     if (update.main != null) {
-      const element = main();
-      if (element) {
-        element.innerHTML = update.main;
-        init(element);
-      }
+      root.innerHTML = update.main;
+      init?.(root);
+      return null;
     }
     if (update.replace) {
-      const item = itemAt(update.replace.path);
+      const item = itemAt(root, update.replace.path);
       if (item) {
         const fragment = parse(update.replace.html);
         const added = fragment.firstElementChild;
         item.replaceWith(fragment);
-        if (added) init(added);
+        if (added) init?.(added);
+        pairs.push([item, added]);
       }
     }
     if (update.splice) {
       const { path, start, remove, insert } = update.splice;
-      const parent = path.length ? itemAt(path) : outline();
+      const parent = path.length ? itemAt(root, path) : outlineOf(root);
       if (parent) {
         const items = childItems(parent);
         const fragment = document.createDocumentFragment();
@@ -99,16 +113,53 @@
         else if (after) after.before(fragment);
         else items[start - 1]?.after(fragment);
         removed.forEach(item => item.remove());
-        added.forEach(init);
+        if (init) added.forEach(init);
+        removed.forEach(item => pairs.push([item, null]));
+        added.forEach(item => pairs.push([null, item]));
       }
     }
-    if (update.anchors) placeAnchors(update.anchors);
+    return pairs;
+  };
+
+  // Each block that changed, as the plugin host reports it: a replaced block and the blocks
+  // under it pair up in order as `changed`, and the rest are `removed` or `added`.
+  const blockChanges = pairs => pairs.flatMap(([from, to]) => {
+    const old = own(from), now = own(to), changes = [];
+    for (let index = 0; index < Math.max(old.length, now.length); index++) {
+      const before = old[index] ?? null, after = now[index] ?? null;
+      changes.push({ change: before && after ? 'changed' : after ? 'added' : 'removed', from: before, to: after });
+    }
+    return changes;
+  });
+
+  const apply = update => {
+    const host = window.logseqGardenerLiveHost;
+    const structural = update.main != null || update.replace || update.splice;
+    const old = state.version;
+    let pairs = [];
+    if (structural && pristine) {
+      patch(pristine, update);
+      if (update.anchors) placeAnchors(pristine, update.anchors);
+    }
+    // A plugin that only listens for adoption gets a new <main> after each change.
+    const whole = structural && pristine && host?.whole();
+    if (whole) {
+      main()?.replaceWith(pristine.cloneNode(true));
+      pairs = null;
+    } else if (structural) {
+      const element = main();
+      if (element) pairs = patch(element, update, init);
+    }
+    if (update.anchors && !whole) placeAnchors(main(), update.anchors);
     if ('serial' in update) state.serial = update.serial;
     if ('version' in update) state.version = update.version;
     if ('source' in update) state.source = update.source;
-    if ('wait' in update) {
-      state.wait = update.wait;
-      notice(update.wait);
+    if ('wait' in update) state.wait = update.wait;
+    if ('wait' in update || whole) notice(state.wait);
+    if (structural && host) {
+      const changes = pairs ? blockChanges(pairs)
+        : [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].map(to => ({ change: 'changed', from: null, to }));
+      host.changed({ old, version: state.version, all: !pairs, replaced: Boolean(whole), changes });
     }
   };
 

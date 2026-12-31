@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+#MISE description="Append each pull request's journal entry in logseq-gardener-docs/.journal-entries/ to the end of its day's journal, in the order the entries landed, and delete the entry files"
+#USAGE flag "-h --help" help="Show task help"
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import journal_entries  # noqa: E402
+
+try:
+    changed = journal_entries.fold()
+except ValueError as error:
+    raise SystemExit(f'docs:journal-fold: nothing folded\n{error}')
+for journal in changed:
+    print(f'docs:journal-fold: appended entries to {journal}')
+if not changed:
+    print('docs:journal-fold: no journal entries to fold')

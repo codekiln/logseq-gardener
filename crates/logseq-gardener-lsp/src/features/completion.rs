@@ -261,14 +261,29 @@ fn item(
 }
 
 /// The text an item inserts and its format: a snippet that puts the cursor at the
-/// candidate's cursor, when the candidate has one and the client takes snippets. A
-/// snippet's later lines leave out the line's indent, as a client adds it to each line, as
-/// Neovim's `vim.snippet` does.
+/// candidate's cursor, when the candidate has one and the client takes snippets. When the
+/// candidate has a second stop, such as a link's label after its URL, the snippet's `Tab`
+/// moves the cursor there and then past the inserted text. A snippet's later lines leave
+/// out the line's indent, as a client adds it to each line, as Neovim's `vim.snippet` does.
 fn inserted(candidate: &Candidate, snippets: Option<&str>) -> (String, InsertTextFormat) {
     match (candidate.cursor, snippets) {
         (Some(cursor), Some(indent)) => {
-            let (before, after) = candidate.insert.split_at(cursor);
-            let snippet = format!("{}$0{}", escape_snippet(before), escape_snippet(after));
+            let mut stops = vec![(cursor, "$0")];
+            if let Some(second) = candidate.second_stop {
+                stops = vec![(cursor, "$1"), (second, "$2")];
+            }
+            stops.sort_by_key(|&(at, _)| at);
+            let mut snippet = String::new();
+            let mut from = 0;
+            for (at, stop) in stops {
+                snippet.push_str(&escape_snippet(&candidate.insert[from..at]));
+                snippet.push_str(stop);
+                from = at;
+            }
+            snippet.push_str(&escape_snippet(&candidate.insert[from..]));
+            if candidate.second_stop.is_some() {
+                snippet.push_str("$0");
+            }
             let relative = snippet
                 .split('\n')
                 .enumerate()

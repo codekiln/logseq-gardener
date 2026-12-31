@@ -9,6 +9,10 @@ name: Journal conflicts
 # A push to a pull request cancels its running checks, so the task skips a pull request while
 # its checks run, and this workflow runs again when a pull request's checks finish:
 # https://github.com/codekiln/logseq-gardener/issues/1944
+#
+# Pull requests now log their work in entry files of their own, which never conflict, and the
+# Journal fold workflow appends the entries to the journals. This workflow stays until no open pull
+# request adds to a journal file the old way: https://github.com/codekiln/logseq-gardener/issues/2133
 on:
   push:
     branches: [main]
