@@ -540,13 +540,14 @@ impl ProcessPlugin {
         } else {
             PathBuf::from(program)
         };
-        let mut child = Command::new(&program)
+        let mut command = Command::new(&program);
+        command
             .args(&self.build.command[1..])
             .current_dir(&self.folder)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
+            .stderr(Stdio::inherit());
+        let mut child = spawn_when_not_busy(&mut command)
             .map_err(|error| format!("could not start {}: {error}", program.display()))?;
         let stdin = child.stdin.take().expect("stdin is piped");
         let mut stdout = child.stdout.take().expect("stdout is piped");
@@ -616,6 +617,29 @@ impl ProcessPlugin {
             }
             Ok(output)
         })
+    }
+}
+
+/// Start `command`, waiting a moment and trying again while its program is busy.
+///
+/// Linux refuses to start a program, `ETXTBSY`, while any process holds it open for writing.
+/// A program written just before it runs, such as a plugin script that a build tool or a test
+/// generates, can still be open in a process that another thread forked before the writer
+/// closed it: the forked process holds it until it starts its own program, which takes
+/// moments. See issue #2216.
+pub(crate) fn spawn_when_not_busy(command: &mut Command) -> std::io::Result<std::process::Child> {
+    const PAUSES: [u64; 8] = [1, 2, 5, 10, 20, 50, 100, 200];
+    let mut pauses = PAUSES.iter();
+    loop {
+        match command.spawn() {
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                let Some(pause) = pauses.next() else {
+                    return Err(error);
+                };
+                std::thread::sleep(Duration::from_millis(*pause));
+            }
+            result => return result,
+        }
     }
 }
 

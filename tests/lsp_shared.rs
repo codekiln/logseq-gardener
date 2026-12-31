@@ -142,7 +142,15 @@ fn another_build_of_lsg_has_its_own_server() {
     let garden = Garden::copy();
     let runtime = Runtime::new();
     let other = runtime.folder.join("other-lsg");
-    std::fs::copy(env!("CARGO_BIN_EXE_lsg"), &other).unwrap();
+    // Copy with `cp`, not `fs::copy`: a process that another test forks while this one holds
+    // the copy open for writing could keep it open, and Linux then refuses to start it with
+    // `Text file busy` (issue #2216). `cp` closes the copy when it exits.
+    let copied = Command::new("cp")
+        .arg(env!("CARGO_BIN_EXE_lsg"))
+        .arg(&other)
+        .status()
+        .unwrap();
+    assert!(copied.success());
     let mut first = Client::start_shared(&garden, Options::default(), &runtime);
     let mut command = Command::new(&other);
     command.arg("lsp");
