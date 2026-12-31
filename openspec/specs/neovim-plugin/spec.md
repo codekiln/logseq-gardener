@@ -1861,7 +1861,7 @@ This requirement opens pages and decides nothing about which pages `lsg` knows, 
 
 ### Requirement: Edit journals in the Journals view
 
-The Journals view that `<localleader>ja` and `:Lsg journals` open SHALL be a buffer the person edits, as Logseq 0.10.15 edits each journal's blocks in its Journals view ([`journal.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/journal.cljs#L26-L93)). Each journal's lines, between its `# ` title and its linked references, SHALL be that journal's text. `:w` SHALL save each journal whose lines changed to the journal's file, through the file's buffer, and SHALL create the file of a journal that had none. A journal whose lines did not change SHALL keep its file untouched, and a journal with no file whose only line is still `-` SHALL get no file.
+The Journals view that `<localleader>ja` and `:Lsg journals` open SHALL be a buffer the person edits, as Logseq 0.10.15 edits each journal's blocks in its Journals view ([`journal.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/journal.cljs#L26-L93)). Each journal's lines, between its `# ` title and its linked references, SHALL be that journal's text. `:w` SHALL save each journal whose lines changed to the journal's file, through the file's buffer, and SHALL create the file of a journal that had none. A journal whose lines did not change SHALL keep its file untouched, and a journal with no file whose only line is still `-` SHALL get no file. When `lsg lsp` sends a `template` for today's journal, the view SHALL show the template's text as today's lines in place of `-`, as Logseq 0.10.15's Journals view shows today's journal with the default journal template ([`create-today-journal!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L823-L850)), and `:w` SHALL save today's journal with those lines and any edits to them, even when they did not change. When the person deletes every line of the template from a journal with no file, `:w` SHALL write no file.
 
 The titles, the linked references and the empty lines between journals SHALL stay as the view drew them. When an edit changed one of them, `:w` SHALL write no file and SHALL name the first changed line. When a journal's file or open buffer changed after the view drew it, `:w` SHALL write no file and SHALL name the journal. After a save, the view SHALL draw again from the files. While the view holds changes that are not saved, coming back to it SHALL keep them, and more journals SHALL load only after a save.
 
@@ -1898,6 +1898,18 @@ This requirement keeps the journals the view shows, which the existing journal r
 
 - **WHEN** the person presses `K` and then `gd` on `[[Fruit/Pear]]` in a journal's lines in the view
 - **THEN** `K` shows the page's hover, as in a page, and `gd` opens `pages/Fruit___Pear.md`, and `<CR>` on the same line still opens the journal at that line
+
+#### Scenario: Today's journal shows its template
+
+- **GIVEN** `logseq/config.edn` sets `:default-templates {:journals "Daily"}`, the `Daily` template writes `- Notes`, and today's journal has no file
+- **WHEN** `\ja` opens the Journals view and the person runs `:w` without an edit
+- **THEN** the view shows `- Notes` under today's title, and today's journal file is created holding `- Notes`
+
+#### Scenario: Edit today's template before saving
+
+- **GIVEN** the view shows today's template `- Notes`
+- **WHEN** the person adds `  - Met Ana` under it and runs `:w`
+- **THEN** today's journal file holds `- Notes` and `  - Met Ana`
 
 ### Requirement: List the pages linked to and from the page
 
