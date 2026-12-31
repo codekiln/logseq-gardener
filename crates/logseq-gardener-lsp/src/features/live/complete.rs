@@ -5,11 +5,17 @@
 //! The browser counts in UTF-16 code units, as a `textarea` does; this module converts its
 //! caret to a byte offset and each item's range back.
 
-use logseq_gardener_sdk::index::{CompletionKind, LineIndex};
+use std::path::PathBuf;
+
+use logseq_gardener_sdk::index::{
+    BlockIdWrite, CompletionContext, CompletionKind, LineIndex, completion_context_with,
+};
 use lsp_types::CompletionTextEdit;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::blocks;
+use crate::clock;
 use crate::features::completion;
 use crate::server::Server;
 
@@ -101,9 +107,9 @@ fn units_of(text: &str, at: usize) -> usize {
 }
 
 /// The browser's items for the block editor whose text is `content`, with the caret at UTF-16
-/// unit `caret`, of the block on `line` of the buffer at `uri` whose text is `text`. Only page
-/// links, tags and properties answer: the items of `/` commands and block references move the
-/// caret or edit other blocks.
+/// unit `caret`, of the block on `line` of the buffer at `uri` whose text is `text`. Page links,
+/// tags, properties and block references answer: the items of `/` commands move the caret or
+/// edit other lines.
 pub(crate) fn items(
     server: &Server,
     uri: &str,
@@ -114,6 +120,13 @@ pub(crate) fn items(
 ) -> Option<Value> {
     let edited = edited(text, line, content)?;
     let offset = edited.to_text(byte_of(content, caret));
+    let comma_separated = &server.shared.index.settings().comma_separated_properties;
+    if let Some(context) = completion_context_with(&edited.text, offset, comma_separated)
+        && context.kind == CompletionKind::BlockReference
+    {
+        let items = block_items(server, uri, &edited, line, content, &context);
+        return Some(json!({ "items": items }));
+    }
     let Some((context, found)) = completion::items_at(server, uri, &edited.text, offset) else {
         return Some(json!({ "items": [] }));
     };
@@ -157,6 +170,90 @@ pub(crate) fn items(
         })
         .collect();
     Some(json!({ "items": items }))
+}
+
+/// The browser's items after `((`: each block the language server offers there, with the
+/// block's whole text as its documentation, and for a block without an id, the `write` that
+/// gives it one when the editor's text is saved, as `lsg.writeBlockId` carries it in Neovim.
+///
+/// The language server leaves out the block under the cursor and its parents by their
+/// offsets in the indexed text, the buffer's, so the cursor it is given is the start of the
+/// block's bullet, which the editor's longer or shorter text doesn't move.
+fn block_items(
+    server: &Server,
+    uri: &str,
+    edited: &Edited,
+    line: usize,
+    content: &str,
+    context: &CompletionContext,
+) -> Vec<Value> {
+    let Some(own) = blocks::own_lines(&edited.text, line) else {
+        return Vec::new();
+    };
+    let mut at_block = context.clone();
+    at_block.replace.start = own.start;
+    let here = server.session.paths.relative_uri(uri);
+    let found = server.shared.index.completions_for(
+        &server.open_paths(),
+        here.as_deref(),
+        Some(clock::now()),
+        Some(&edited.text),
+        &at_block,
+        completion::LIMIT,
+    );
+    let (Some(from), Some(to)) = (
+        edited.to_content(context.replace.start, content),
+        edited.to_content(context.replace.end, content),
+    ) else {
+        return Vec::new();
+    };
+    found
+        .candidates
+        .into_iter()
+        .take(completion::LIMIT)
+        .map(|candidate| {
+            let mut answer = json!({
+                "label": candidate.label,
+                "from": units_of(content, from),
+                "to": units_of(content, to),
+                "text": candidate.insert,
+            });
+            if let Some(page) = &candidate.page {
+                answer["detail"] = json!(page);
+            }
+            if let Some(whole) = &candidate.block_text {
+                answer["documentation"] = json!(whole);
+            }
+            if let Some(write) = &candidate.write_id {
+                answer["write"] = json!(IdWrite::from(write));
+            }
+            answer
+        })
+        .collect()
+}
+
+/// A new block id the browser carries from a chosen item to the save of the editor's text.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IdWrite {
+    /// The block's file, relative to the garden root.
+    pub(crate) path: PathBuf,
+    /// The start of the block's bullet line in the buffer's text.
+    pub(crate) block_start: usize,
+    /// The block's first line, which must not have changed.
+    pub(crate) first_line: String,
+    pub(crate) id: String,
+}
+
+impl From<&BlockIdWrite> for IdWrite {
+    fn from(write: &BlockIdWrite) -> Self {
+        Self {
+            path: write.path.clone(),
+            block_start: write.block_start,
+            first_line: write.first_line.clone(),
+            id: write.id.clone(),
+        }
+    }
 }
 
 #[cfg(test)]

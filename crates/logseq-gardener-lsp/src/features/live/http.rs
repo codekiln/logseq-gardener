@@ -13,6 +13,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::blocks;
+use super::complete::IdWrite;
 use super::site::ToSite;
 
 /// How often an idle update stream writes a comment, so a closed tab ends its thread.
@@ -49,6 +50,8 @@ pub(crate) enum ToMain {
         version: i32,
         content: String,
         action: EditAction,
+        /// The new block ids of the references the editor's text holds.
+        ids: Vec<IdWrite>,
         reply: Sender<Value>,
     },
     /// Check or uncheck the task of that block, as a click on its checkbox does; the reply is
@@ -263,6 +266,9 @@ struct EditBody {
     sibling: bool,
     #[serde(default)]
     before: bool,
+    /// The `write` of each block reference chosen in the editor.
+    #[serde(default)]
+    ids: Vec<IdWrite>,
 }
 
 impl EditBody {
@@ -306,6 +312,7 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         version: body.version,
         content: body.content,
         action,
+        ids: body.ids,
         reply,
     });
     // The main loop settles every edit within its deadline; wait a little longer.

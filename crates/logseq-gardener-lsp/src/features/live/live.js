@@ -389,15 +389,19 @@
     return point;
   };
 
-  // The block editor's completion menu: the page names, tags and properties `lsg lsp` offers
-  // at the caret, as Logseq's `[[`, `#` and `::` menus do. `where` names the block and the page
-  // version. The chosen item changes only the editor's text.
+  // The block editor's completion menu: the page names, tags, properties and blocks `lsg lsp`
+  // offers at the caret, as Logseq's `[[`, `#`, `::` and `((` menus do. `where` names the block
+  // and the page version. The chosen item changes only the editor's text; a chosen block
+  // without an id leaves a write, which goes with the editor's text when it is saved.
   const completionMenu = (editor, where) => {
-    let box = null, items = [], selected = 0, asked = 0;
+    let box = null, doc = null, items = [], selected = 0, asked = 0;
+    const writes = [];
     const close = () => {
       asked++;
       box?.remove();
+      doc?.remove();
       box = null;
+      doc = null;
       items = [];
       editor.removeAttribute('aria-expanded');
     };
@@ -405,6 +409,7 @@
       const item = items[index];
       close();
       if (!item) return;
+      if (item.write) writes.push(item.write);
       editor.setRangeText(item.text, item.from, item.to, 'end');
       editor.rows = Math.max(1, editor.value.split('\n').length);
     };
@@ -435,12 +440,26 @@
       Object.assign(box.style, { left: point.left + 'px', top: point.top + 'px' });
       editor.setAttribute('aria-expanded', 'true');
       box.children[selected]?.scrollIntoView?.({ block: 'nearest' });
+      // The selected item's documentation, such as a block's whole text, beside the menu as
+      // blink.cmp shows it, or under the menu when the page is too narrow.
+      const text = items[selected]?.documentation;
+      if (!text) { doc?.remove(); doc = null; return; }
+      if (!doc) {
+        doc = Object.assign(document.createElement('div'), { className: 'lsg-live-menu-doc' });
+        document.body.append(doc);
+      }
+      doc.textContent = text;
+      const right = box.offsetLeft + box.offsetWidth + 4;
+      const beside = right + doc.offsetWidth <= window.scrollX + document.documentElement.clientWidth;
+      Object.assign(doc.style, beside
+        ? { left: right + 'px', top: box.offsetTop + 'px' }
+        : { left: box.offsetLeft + 'px', top: box.offsetTop + box.offsetHeight + 4 + 'px' });
     };
-    // Ask after a change when the caret's line, before the caret, holds `[[`, `#` or `::`.
+    // Ask after a change when the caret's line, before the caret, holds `[[`, `#`, `::` or `((`.
     const update = async () => {
       const { selectionStart: at, selectionEnd: end, value } = editor;
       const before = value.slice(value.lastIndexOf('\n', at - 1) + 1, at);
-      if (at !== end || !/\[\[|#|::/.test(before)) { close(); return; }
+      if (at !== end || !/\[\[|#|::|\(\(/.test(before)) { close(); return; }
       const mine = ++asked;
       const body = JSON.stringify({ ...where(), content: value, caret: at });
       const answer = await ask('/_lsg/live/complete', { method: 'POST', body })
@@ -467,7 +486,7 @@
       return true;
     };
     editor.setAttribute('aria-autocomplete', 'list');
-    return { update, key, close };
+    return { update, key, close, writes: () => writes };
   };
 
   // Open the editor on a block. `caret` places the cursor in its text.
@@ -531,7 +550,7 @@
       if (action === 'text' && content === answer.text) { close(); return Promise.resolve(true); }
       editor.readOnly = true;
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
-      const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
+      const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ids: menu.writes() });
       let next = null;
       let caret = caretAt;
       busy = (async () => {
