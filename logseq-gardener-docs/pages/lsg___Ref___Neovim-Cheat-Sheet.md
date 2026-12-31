@@ -49,6 +49,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
 		  | Draw an empty line between blocks, or remove it | [`<Space>uW`]([[lsg/Keymap/Space-u-Shift-w]]), W for whitespace | The space Logseq draws between blocks |
 		  | Hide the bullets so the page reads as prose, or show them | [`<Space>uO`]([[lsg/Keymap/Space-u-Shift-o]]), O for outline | Document mode, `t d` |
+		  | Keep the live view on its page while you switch pages in Neovim, or let it follow again | [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]), V as in [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) | Logseq's main view, which always shows the page you edit |
 		  | Hide the brackets around page links, or show them | [`<Space>u[`]([[lsg/Keymap/Space-u-LeftBracket]]), `[` for the brackets | Show brackets, `mod+c mod+b` |
 		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Hide or show the results under each query | [`<Space>uQ`]([[lsg/Keymap/Space-u-Shift-q]]), Q for query | |

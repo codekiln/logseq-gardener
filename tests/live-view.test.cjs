@@ -43,8 +43,10 @@ function page(settings) {
   }
   EventSource.CLOSED = 2;
   const window = {};
+  const assigned = [];
+  const location = { assign(url) { assigned.push(url); } };
   const context = {
-    window, document, EventSource, URLSearchParams, Object, JSON, String, Number, Math, console,
+    window, document, location, EventSource, URLSearchParams, Object, JSON, String, Number, Math, console,
     Element: class {}, requestAnimationFrame: f => f(), setTimeout,
   };
   // An element made by the script is found by its id once it has one.
@@ -55,7 +57,7 @@ function page(settings) {
   };
   context.Object = { ...Object, assign(target, ...sources) { for (const s of sources) for (const k of Object.keys(s)) target[k] = s[k]; return target; } };
   vm.runInNewContext(source, context);
-  return { streams, prepended, listeners, window, links };
+  return { streams, prepended, listeners, window, links, assigned, document };
 }
 
 test('subscribes to updates for its page and the render it was drawn from', () => {
@@ -91,4 +93,18 @@ test('swaps the garden\'s custom.css when it changes, after the new file loads',
   assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=3'], 'a file that fails to load keeps the styles the page had');
   streams[0].onmessage({ data: JSON.stringify({ styles: null }) });
   assert.deepEqual(hrefs(), ['lsg-site.css'], 'a removed file takes its link away');
+});
+
+test('opens the page Neovim entered', () => {
+  const { streams, assigned } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
+  assert.deepEqual(assigned, ['/Pear/']);
+});
+
+test('keeps the page while a block is being edited', () => {
+  const { streams, assigned, document } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const querySelector = document.querySelector;
+  document.querySelector = selector => selector === '.lsg-live-editor' ? {} : querySelector(selector);
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
+  assert.deepEqual(assigned, []);
 });

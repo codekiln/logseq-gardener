@@ -165,6 +165,11 @@
   };
 
   const apply = update => {
+    // Neovim entered another page's buffer. A block being edited here keeps the page.
+    if (update.follow != null) {
+      if (!document.querySelector('.lsg-live-editor')) location.assign(update.follow);
+      return;
+    }
     const host = window.logseqGardenerLiveHost;
     const structural = update.main != null || update.replace || update.splice;
     const old = state.version;

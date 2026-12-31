@@ -35,6 +35,8 @@ pub(crate) enum ToSite {
     Closed(PathBuf),
     /// A file of the garden changed on disk.
     Changed,
+    /// Neovim entered the buffer of this file: each browser on another page opens its page.
+    Follow(PathBuf),
     /// A browser that shows the page at `route`, drawn as render `serial`, waits for updates.
     Subscribe {
         route: String,
@@ -198,7 +200,8 @@ impl State {
             ToSite::Open(_, reply) => {
                 let _ = reply.send(Err("the live view cannot prepare the garden".to_owned()));
             }
-            ToSite::Changed => {}
+            // A browser can't follow before the garden is prepared.
+            ToSite::Changed | ToSite::Follow(_) => {}
         }
     }
 
@@ -261,6 +264,11 @@ impl State {
                     }
                     ToSite::Get(route, reply) => {
                         let _ = reply.send(self.get(site, &route));
+                    }
+                    ToSite::Follow(path) => {
+                        if let Some(route) = site.route(&path).map(str::to_owned) {
+                            self.follow(&route);
+                        }
                     }
                     ToSite::Open(source, reply) => {
                         let answer = match site.route(&source) {
@@ -476,6 +484,13 @@ impl State {
             },
         );
         self.send(route, Value::Object(update));
+    }
+
+    /// Send each browser that shows a page other than `route` to `route`.
+    fn follow(&mut self, route: &str) {
+        let message = json!({ "follow": format!("/{route}") }).to_string();
+        self.subscribers
+            .retain(|(shown, events)| shown == route || events.send(message.clone()).is_ok());
     }
 
     /// Send `update` to each browser that shows `route`, and forget browsers that left.
