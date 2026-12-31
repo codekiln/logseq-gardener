@@ -9,7 +9,7 @@ In the live view's block editor, `Up` and `Down` with no modifier SHALL act as L
 - With no such block, `Up` SHALL put the caret at the start of the text and `Down` at its end.
 - On any other row, the keys SHALL move the caret a row, as a textarea does.
 
-A row is a line as the browser draws it, so a long line that wraps has several rows. These keys move between blocks of one page and decide no page `lsg` knows, so the page cases of Logseq parity don't apply.
+A row is a line as the browser draws it, so a long line that wraps has several rows. The last row is the last before the `id::` and `collapsed::` lines at the end of the block, which Logseq's editor hides, so `Down` on the block's own text leaves a block that has them. These keys move between blocks of one page and decide no page `lsg` knows, so the page cases of Logseq parity don't apply.
 
 #### Scenario: Down on the last row opens the next block
 
@@ -25,6 +25,11 @@ A row is a line as the browser draws it, so a long line that wraps has several r
 
 - **WHEN** the page holds `- a\n  collapsed:: true\n\t- a1\n- b\n` with `a` folded in the browser, and the person presses `Up` in the editor of `b`
 - **THEN** the editor of `a` opens
+
+#### Scenario: Down leaves a block with a collapsed:: line
+
+- **WHEN** the editor of `a` holds `a\ncollapsed:: true` and the person presses `Down` with the caret on `a`
+- **THEN** the editor of the next shown block opens
 
 #### Scenario: Down into a child block
 

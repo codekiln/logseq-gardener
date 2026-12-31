@@ -345,6 +345,50 @@
     return path;
   };
 
+  // The block above (`up`) or below the block `item` among the blocks of the page's own outline
+  // that the browser draws, so a block inside a closed fold is skipped, as Logseq 0.10.15's
+  // `get-prev-block-non-collapsed` skips it. Chrome lays out the inside of a closed <details>,
+  // so that fold is checked by name. Blocks of an embed carry no line.
+  const beside = (item, up) => {
+    const items = [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []]
+      .filter(node => node === item || (!node.parentElement.closest('details:not([open])')
+        && (node.checkVisibility?.() ?? node.getClientRects().length > 0)));
+    const at = items.indexOf(item);
+    return at < 0 ? null : items[at + (up ? -1 : 1)] ?? null;
+  };
+
+  // A block's text without the `id::` and `collapsed::` lines at its end, which Logseq's
+  // editor doesn't show.
+  const shownText = text => text.replace(/(\n(id|collapsed)::[^\n]*)+\n*$/, '');
+
+  // Whether the textarea draws the positions `at` and `edge` of its text on the same row. As
+  // Logseq measures it, a hidden copy of the text with the textarea's font, width and
+  // wrapping holds the character after a position in a span, and the span's top is the row's.
+  const copied = ['boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderStyle',
+    'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'letterSpacing',
+    'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'tabSize', 'overflowWrap', 'wordBreak'];
+  const sameRow = (editor, at, edge) => {
+    const style = getComputedStyle(editor);
+    const copy = document.createElement('div');
+    for (const name of copied) copy.style[name] = style[name];
+    Object.assign(copy.style, {
+      position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', height: 'auto',
+      whiteSpace: 'pre-wrap', width: editor.offsetWidth + 'px',
+    });
+    const marker = document.createElement('span');
+    const value = editor.value;
+    const top = at => {
+      const next = value[at];
+      const shown = next != null && next !== '\n';
+      marker.textContent = shown ? next : '\u200b';
+      copy.replaceChildren(value.slice(0, at), marker, value.slice(shown ? at + 1 : at));
+      return marker.offsetTop;
+    };
+    document.body.append(copy);
+    try { return top(at) === top(edge); } finally { copy.remove(); }
+  };
+
   const edit = async (item, caret) => {
     // A text edit on its way keeps every block in its place, so a block the redraw replaced
     // is found again at the same position.
@@ -371,8 +415,9 @@
     editor.setAttribute('aria-label', 'Block text');
     hidden.after(editor);
     editor.focus();
+    // `caret` is a position in the text, or a function of the text that gives one.
     if (caret != null) {
-      const at = Math.min(caret, editor.value.length);
+      const at = Math.min(typeof caret === 'function' ? caret(editor.value) : caret, editor.value.length);
       editor.setSelectionRange(at, at);
     }
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
@@ -385,11 +430,17 @@
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
     // `backspace` or `delete`. After an outline change, the editor opens on the block the
-    // answer names, once the page shows it, at the answer's `caret` after a join.
-    const send = (action = 'text', content = editor.value, rest = undefined) => {
+    // answer names, once the page shows it, at the answer's `caret` after a join. With `then`,
+    // a block and a caret, the editor opens on that block instead, found again at its position.
+    const send = (action = 'text', content = editor.value, rest = undefined, then = null) => {
       if (sent) return;
       sent = true;
-      if (action === 'text' && content === answer.text) { close(); return; }
+      if (action === 'text' && content === answer.text) {
+        close();
+        if (then) edit(then.item, then.caret);
+        return;
+      }
+      const thenPath = then && pathOf(then.item);
       editor.readOnly = true;
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
@@ -404,6 +455,11 @@
         if (result.result !== 'landed') { report(item, result.result); return; }
         // The next editor names the page version that holds this edit.
         await drawn(result.version);
+        if (then) {
+          next = itemAt(main(), thenPath);
+          caret = then.caret;
+          return;
+        }
         if (action === 'text' || result.line == null) return;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
         caret = result.caret ?? caretAt;
@@ -417,6 +473,38 @@
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
         send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
+      }
+      // Up on the first row and Down on the last open the block above or below, at the same
+      // column, as Logseq's `keydown-up-down-handler` does. A selection collapses first.
+      else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown')
+        && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        const up = event.key === 'ArrowUp';
+        const { selectionStart: from, selectionEnd: to, value } = editor;
+        if (from !== to) {
+          event.preventDefault();
+          editor.setSelectionRange(up ? from : to, up ? from : to);
+          return;
+        }
+        // The last row is the last that Logseq shows, before the `id::` and `collapsed::` lines.
+        const end = shownText(value).length;
+        if (!(up ? sameRow(editor, from, 0) : from > end || sameRow(editor, from, end))) return;
+        event.preventDefault();
+        const target = beside(item, up);
+        if (!target) {
+          editor.setSelectionRange(up ? 0 : value.length, up ? 0 : value.length);
+          return;
+        }
+        const column = from - (from && value.lastIndexOf('\n', from - 1) + 1);
+        // Logseq puts the caret on the last line of the block above, before the `id::` and
+        // `collapsed::` lines its editor hides, or the first line of the block below.
+        const caret = up
+          ? text => {
+            const body = shownText(text);
+            const start = body.lastIndexOf('\n') + 1;
+            return start + Math.min(column, body.length - start);
+          }
+          : text => Math.min(column, (text + '\n').indexOf('\n'));
+        send('text', value, undefined, { item: target, caret });
       }
       // Backspace at the start and Delete at the end join blocks, as in Logseq. The end is
       // also before the `id::` and `collapsed::` lines Logseq's editor doesn't show.
