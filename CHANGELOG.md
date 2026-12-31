@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.267](https://github.com/codekiln/logseq-gardener/compare/v0.0.266...v0.0.267) - 2026-12-31
+
+- Fixed `gx` opening nothing on a relative link to a file outside `assets/`, such as `[plan](../notes/plan.txt)`, unless Neovim started in the graph's folder (#2101)
+
 ## [0.0.266](https://github.com/codekiln/logseq-gardener/compare/v0.0.265...v0.0.266) - 2026-12-30
 
 - Added `\L` and `:Lsg linked` to open a page's linked references in a split below it, each block with its children, and save your edits to each page with `:w` (#2090)
