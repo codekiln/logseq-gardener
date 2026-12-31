@@ -3,7 +3,7 @@
 - [x] 1.1 Read `:editor/logical-outdenting?` into `GardenSettings`
 - [x] 1.2 In `blocks.rs`, add the page's outline and the split, indent and outdent edits, each as the lines it replaces, the text it writes and the line of the block the editor opens on next, with unit tests that mirror `lua/lsg/outline.lua`
 - [x] 1.3 Take an optional `action` and `rest` in `/_lsg/live/edit`; confirm a pending edit by the text it wrote from its first line; answer `landed` at once for an edit that changes nothing
-- [x] 1.4 Tests in `tests/lsp_live_view.rs`: Enter at the end, in the middle, and on a block with children; Tab and Shift+Tab with the children; Tab on the first block; logical outdenting; text and Tab in one edit
+- [x] 1.4 Tests in `tests/lsp_live_view.rs`: Enter at the end, in the middle, and on a block with children; Enter keeping `id::`; Tab and Shift+Tab with the children; Tab on the first block; logical outdenting; text and Tab in one edit
 
 ## 2. Browser
 

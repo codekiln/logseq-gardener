@@ -21,7 +21,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- Click the text of a block, away from its links and buttons. A box opens with the block's Markdown, without its bullet and without its children.
 			- Change the text, then press Escape or click elsewhere, and the text goes into the block, as Logseq saves a block when you leave it. Shift+Enter adds a line to the block.
 			- Write an outline as you would in Logseq. Enter splits the block at the cursor and opens the box on the new block: after the block's children, or as its first child when it has children showing. Tab indents the block, with its children, under the block above it, and Shift+Tab outdents it, as Tab and Shift+Tab do in Neovim. Wait for the new box to open before you type again.
-			- The change goes into the Neovim buffer and stays unsaved, so `u` in Neovim undoes it, one key in the browser at a time, and `:w` saves it. When it cannot land, for example because you typed in Neovim at the same moment or the page closed, the browser says so beside the block, and the buffer stays as it was.
+			- The change goes into the Neovim buffer and stays unsaved, so `u` in Neovim undoes it and `:w` saves it. Each key you press in the browser is one undo step. When it cannot land, for example because you typed in Neovim at the same moment or the page closed, the browser says so beside the block, and the buffer stays as it was.
 		- ### 4. Follow links
 			- Click a link, and the view shows the page it names. A page open in Neovim shows its buffer; any other page shows its file. You can edit only pages open in Neovim.
 		- ### 5. Switch pages in Neovim

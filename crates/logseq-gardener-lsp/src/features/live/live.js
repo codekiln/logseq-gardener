@@ -325,9 +325,23 @@
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
   // Open the editor on a block. `caret` places the cursor in its text.
+  // The positions of a block and the blocks above it among their parents' children.
+  const pathOf = item => {
+    const path = [];
+    for (let node = item; node?.tagName === 'LI'; node = node.parentElement?.closest('li')) {
+      const parent = node.parentElement?.closest('li') ?? outline();
+      path.unshift(parent ? childItems(parent).indexOf(node) : -1);
+    }
+    return path;
+  };
+
   const edit = async (item, caret) => {
+    // A text edit on its way keeps every block in its place, so a block the redraw replaced
+    // is found again at the same position.
+    const path = pathOf(item);
     await busy;
-    if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
+    if (!item.isConnected) item = itemAt(main(), path);
+    if (!item?.dataset.lsgLine || item.querySelector(':scope > .lsg-live-editor')) return;
     const line = Number(item.dataset.lsgLine);
     const version = state.version;
     const query = new URLSearchParams({ source: state.source, line: String(line), version: String(version) });
@@ -374,8 +388,9 @@
         // A landed edit redraws the block from Neovim's change.
         if (editor.isConnected) close();
         if (result.result !== 'landed') { report(item, result.result); return; }
-        if (action === 'text') return;
+        // The next editor names the page version that holds this edit.
         await drawn(result.version);
+        if (action === 'text') return;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
       })();
       busy.then(() => { if (next) edit(next, caretAt); });

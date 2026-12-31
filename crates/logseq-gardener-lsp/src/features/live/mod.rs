@@ -86,8 +86,10 @@ struct Pending {
     line: u32,
     /// The text the edit wrote from that line on.
     written: String,
-    /// How many lines after `line` the block the browser's editor opens on next starts.
-    focus: u32,
+    /// How many lines after `line` the block the browser's editor opens on next starts, or
+    /// before it when negative: after a text edit, the first line that changed can be below
+    /// the block's first line.
+    focus: i64,
     request: RequestId,
     deadline: Instant,
     reply: mpsc::Sender<Value>,
@@ -372,7 +374,7 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
     for pending in settled {
         let line = pending.line;
         if blocks::holds(&text, line as usize, &pending.written) {
-            let focus = line + pending.focus;
+            let focus = u32::try_from((i64::from(line) + pending.focus).max(0)).unwrap_or(u32::MAX);
             pending.settle("landed", Some((focus, version)));
         } else {
             pending.settle("stale", None);
@@ -551,7 +553,7 @@ fn edit(
             uri,
             line: first,
             written: change.text,
-            focus: focus.saturating_sub(first),
+            focus: i64::from(focus) - i64::from(first),
             request,
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,

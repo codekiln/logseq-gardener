@@ -9,6 +9,7 @@ Logseq 0.10.15's editor, in [`editor.cljs`](https://github.com/logseq/logseq/blo
 - Enter splits the block at the cursor. The text before the cursor stays; the text after it, with leading whitespace trimmed, becomes a new block, and the editor opens on the new block at its start ([`insert-new-block-aux!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L487-L511)).
 - The new block is the first child when the block has children and is expanded, and the next sibling otherwise ([`outliner-insert-block!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L429-L454)).
 - When the text before the cursor is blank and the text after it is not, an empty block goes in above, and the editor opens on the empty block ([`insert-new-block-before-block-aux!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L464-L485)). The block keeps its properties, such as `id::`.
+- Logseq's editor doesn't show a block's `id::` and `collapsed::`, so Enter never moves them to the new block. The live view's editor shows every line, so the server keeps those two properties on the block when it splits it.
 - Inside a code fence, Enter adds a line ([`keydown-new-block`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2449-L2514)).
 - Tab and Shift+Tab run `indent-outdent-blocks`, which Neovim's Tab and Shift+Tab already copy in `lua/lsg/outline.lua` ([Issue #1295](https://github.com/codekiln/logseq-gardener/issues/1295)): indent under the block above at the same level, expanding it; outdent in place, or after the parent's children with `:editor/logical-outdenting? true`.
 - Leaving a block, by Escape or a click elsewhere, saves its text.
@@ -46,7 +47,7 @@ The server turns the action into one `TextEdit` over the lines it changes and re
 
 ### `lsg lsp` computes the outline edits, as `outline.lua` does
 
-`blocks.rs` gains the outline of a page (each block's first line and indent, skipping code fences) and the split, indent and outdent edits, following `indent_outdent_block` in `lua/lsg/outline.lua` line for line: the same sibling and parent rules, the same removal of a sibling's `collapsed:: true` on indent, and the same direct or logical outdent. The indent unit is the one the page already uses: the first indented bullet's leading spaces, or a tab, which Logseq writes by default. Neovim's key reads `shiftwidth` instead, which the server can't see; for a page with indented blocks the two agree.
+`blocks.rs` gains the outline of a page (each block's first line and indent, skipping code fences) and the split, indent and outdent edits, following the rules of `indent_outdent_block` in `lua/lsg/outline.lua`: the same sibling and parent rules, the same removal of a sibling's `collapsed:: true` on indent, and the same direct or logical outdent. Each level is a tab, as Logseq writes and as the Neovim keys write, since the plugin turns off `expandtab` in a Logseq buffer.
 
 A server command would be the place for both keys, per the row "an action that writes to the file" in [`.claude/rules/logseq-to-lazyvim.md`](../../../.claude/rules/logseq-to-lazyvim.md). Moving the Neovim keys onto it is a separate change with its own risk to keys people use; this change keeps the Rust next to the edit it serves, written so a later `lsg.indentBlocks` command can call it.
 
@@ -65,7 +66,7 @@ These keys change blocks inside one page and decide no page that `lsg` knows, so
 ## Risks / Trade-offs
 
 - [Each Enter waits for Neovim to apply the edit and the view to redraw before the next editor opens, so fast typing after Enter can lose the first keys.] → In a local view the round trip is short. The How To says to wait for the new block; typing ahead is a non-goal for now.
-- [The server's indent unit can differ from Neovim's `shiftwidth` on a page with no indented blocks.] → Logseq writes tabs, which is the fallback; the next Tab in Neovim reads the page as it is.
+- [A page indented with spaces gets a tab for the level Tab adds, as it does from the Neovim key.] → Logseq writes tabs, so its pages use them already.
 - [Escape now keeps text a person meant to throw away.] → `u` in Neovim undoes it as one step; the How To says so.
 
 ## Migration Plan

@@ -47,11 +47,11 @@ In the live view, clicking the text of a block of the page's own outline, away f
 
 In the live view's block editor, Enter, Tab and Shift+Tab SHALL change the outline as Logseq 0.10.15's editor does ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L536-L568), [`indent-outdent-blocks`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L802-L853)), each as one edit request that carries the editor's current text, so text typed before the key lands with it in one `workspace/applyEdit` and one undo step in Neovim:
 
-- **Enter** SHALL split the block at the cursor: the block keeps the text before the cursor, and a new block holds the text after it with its leading whitespace removed. The new block SHALL be the block's first child when the block has children and no `collapsed:: true`, and SHALL otherwise follow the block and its children at the block's indentation. When the text before the cursor is blank and the text after it is not, an empty block SHALL go in above the block instead, and the block SHALL keep its text and properties. Enter inside a code fence SHALL add a line, as Shift+Enter does.
+- **Enter** SHALL split the block at the cursor: the block keeps the text before the cursor, and a new block holds the text after it with its leading whitespace removed. The new block SHALL be the block's first child when the block has children and no `collapsed:: true`, and SHALL otherwise follow the block and its children at the block's indentation. When the text before the cursor is blank and the text after it is not, an empty block SHALL go in above the block instead, and the block SHALL keep its text and properties. The block SHALL keep its `id::` and `collapsed::` lines, which Logseq's editor doesn't show, wherever the cursor was, and blank lines after the block SHALL stay after the new block. Enter inside a code fence SHALL add a line, as Shift+Enter does.
 - **Tab** SHALL indent the block with its children under the block above it at the same level, as that block's last child, removing that block's `collapsed:: true` line, as the Neovim key does. A block with no block above it at its level SHALL keep its place.
 - **Shift+Tab** SHALL outdent the block with its children when it has a parent: in place, so the blocks after it under the same parent become its children, or, with `:editor/logical-outdenting? true` in `logseq/config.edn`, after its parent's other children. A top-level block SHALL keep its place.
 
-Each indentation step SHALL use the unit the page already uses: the leading spaces of its first indented bullet, or a tab when that bullet starts with a tab or no bullet is indented.
+Each indentation step SHALL be a tab, as Logseq and the Neovim keys write it.
 
 `lsg lsp` SHALL report the result as it reports a text edit, and a `landed` answer SHALL name the line of the block the editor opens on next and the page version that holds it: the new block, or the empty block above, after Enter; the moved block after Tab or Shift+Tab. Once the browser has drawn that version, it SHALL open the editor on that block, at the start of a new block and at the same place in the text of a moved one.
 
@@ -76,6 +76,11 @@ These keys change blocks within one page and decide no page `lsg` knows. A page 
 
 - **WHEN** the person edits a block `second\nid:: 1234` with the cursor at the start and presses Enter
 - **THEN** an empty block goes in above it, the block keeps `id:: 1234`, and the editor opens on the empty block
+
+#### Scenario: Enter keeps the block's id
+
+- **WHEN** the person edits the block `a\nid:: 1234` with the cursor at the end of `a` and presses Enter
+- **THEN** the buffer holds `- a\n  id:: 1234\n-\n`, so references to the block still find it
 
 #### Scenario: Tab indents with the children
 

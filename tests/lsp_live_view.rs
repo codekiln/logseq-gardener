@@ -949,7 +949,8 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
     let (host, _, settings) = open_view(&mut client, &uri);
     let token = settings["token"].as_str().unwrap().to_owned();
 
-    // Enter in the middle of `second` splits it.
+    // An edit that leaves the block's first line names that line, not the first line it
+    // changed, so a plugin's next edit of the block finds it.
     let (result, text) = outline_edit(
         &mut client,
         &host,
@@ -957,7 +958,34 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
         &uri,
         2,
         TEXT,
-        json!({"source": FRUIT, "line": 3, "version": 1, "content": "sec", "action": "split", "rest": "ond\ncontinued"}),
+        json!({"source": FRUIT, "line": 3, "version": 1, "content": "second\ncontinued!"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- second\n  continued!\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 2}));
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &text,
+        json!({"source": FRUIT, "line": 3, "version": 2, "content": "second\ncontinued"}),
+    );
+    assert_eq!(text, TEXT);
+    assert_eq!(result["line"], 3);
+
+    // Enter in the middle of `second` splits it.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        TEXT,
+        json!({"source": FRUIT, "line": 3, "version": 3, "content": "sec", "action": "split", "rest": "ond\ncontinued"}),
     );
     assert_eq!(
         text,
@@ -965,7 +993,7 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
     );
     assert_eq!(
         result,
-        json!({"result": "landed", "line": 4, "version": 2}),
+        json!({"result": "landed", "line": 4, "version": 4}),
         "the editor opens on the new block"
     );
 
@@ -975,15 +1003,15 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
         &host,
         &token,
         &uri,
-        3,
+        5,
         &text,
-        json!({"source": FRUIT, "line": 4, "version": 2, "content": "ond!\ncontinued", "action": "indent"}),
+        json!({"source": FRUIT, "line": 4, "version": 4, "content": "ond!\ncontinued", "action": "indent"}),
     );
     assert_eq!(
         text,
         "- first\n\t- child\n- sec\n\t- ond!\n\t  continued\n- third\n"
     );
-    assert_eq!(result, json!({"result": "landed", "line": 4, "version": 3}));
+    assert_eq!(result, json!({"result": "landed", "line": 4, "version": 5}));
 
     // Shift+Tab moves it back out.
     let (result, text) = outline_edit(
@@ -991,9 +1019,9 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
         &host,
         &token,
         &uri,
-        4,
+        6,
         &text,
-        json!({"source": FRUIT, "line": 4, "version": 3, "content": "ond!\ncontinued", "action": "outdent"}),
+        json!({"source": FRUIT, "line": 4, "version": 5, "content": "ond!\ncontinued", "action": "outdent"}),
     );
     assert_eq!(
         text,
@@ -1007,15 +1035,15 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
         &host,
         &token,
         &uri,
-        5,
+        7,
         &text,
-        json!({"source": FRUIT, "line": 1, "version": 4, "content": "first", "action": "split", "rest": ""}),
+        json!({"source": FRUIT, "line": 1, "version": 6, "content": "first", "action": "split", "rest": ""}),
     );
     assert_eq!(
         text,
         "- first\n\t-\n\t- child\n- sec\n- ond!\n  continued\n- third\n"
     );
-    assert_eq!(result, json!({"result": "landed", "line": 2, "version": 5}));
+    assert_eq!(result, json!({"result": "landed", "line": 2, "version": 7}));
 
     // Tab on the first block changes nothing, so Neovim is not asked.
     let asked = |client: &Client| {
@@ -1029,10 +1057,10 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
     let reply = post_edit(
         &host,
         Some(&token),
-        &json!({"source": FRUIT, "line": 1, "version": 5, "content": "first", "action": "indent"}),
+        &json!({"source": FRUIT, "line": 1, "version": 7, "content": "first", "action": "indent"}),
     );
     let result: Value = serde_json::from_str(&reply.body).unwrap();
-    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 5}));
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 7}));
     client.request("workspace/symbol", json!({"query": ""}));
     assert_eq!(asked(&client), before);
     assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
@@ -1040,7 +1068,7 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
     let reply = post_edit(
         &host,
         Some(&token),
-        &json!({"source": FRUIT, "line": 1, "version": 5, "content": "first", "action": "jump"}),
+        &json!({"source": FRUIT, "line": 1, "version": 7, "content": "first", "action": "jump"}),
     );
     assert_eq!(reply.status, 400, "an unknown action");
     client.shutdown();

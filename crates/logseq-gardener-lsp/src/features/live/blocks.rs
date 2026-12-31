@@ -28,6 +28,12 @@ fn bullet(line: &str) -> Option<(&str, &str)> {
     }
 }
 
+/// Whether a line, without its bullet, opens or closes a code fence.
+fn fence(body: &str) -> bool {
+    let body = body.trim_start();
+    body.starts_with("```") || body.starts_with("~~~")
+}
+
 /// The own lines of the block whose bullet is on `line`, counted from 1, or `None` when that
 /// line starts no block.
 pub(crate) fn own_lines(text: &str, line: usize) -> Option<OwnLines> {
@@ -41,7 +47,7 @@ pub(crate) fn own_lines(text: &str, line: usize) -> Option<OwnLines> {
     let (indent, body) = bullet(first)?;
     let mut own = vec![body.to_owned()];
     let mut end = start + first.len();
-    let mut fenced = body.trim_start().starts_with("```");
+    let mut fenced = fence(body);
     // Continuation lines are written indented two spaces past the bullet.
     let continuation = format!("{indent}  ");
     for next in text[end..].split_inclusive('\n') {
@@ -53,7 +59,7 @@ pub(crate) fn own_lines(text: &str, line: usize) -> Option<OwnLines> {
             .strip_prefix(continuation.as_str())
             .or_else(|| content.strip_prefix(indent))
             .unwrap_or(content);
-        if content.trim_start().starts_with("```") {
+        if fence(content) {
             fenced = !fenced;
         }
         own.push(content.to_owned());
@@ -85,7 +91,8 @@ impl OwnLines {
 /// indented two spaces past the bullet, as Logseq writes it, without a final newline.
 fn write_block(indent: &str, content: &str) -> String {
     let mut out = String::new();
-    for (number, line) in content.lines().enumerate() {
+    // Split on newlines, not `lines`, so blank lines at the end of the block stay.
+    for (number, line) in content.split('\n').enumerate() {
         if number == 0 {
             out.push_str(indent);
             out.push_str(if line.is_empty() { "-" } else { "- " });
@@ -97,10 +104,6 @@ fn write_block(indent: &str, content: &str) -> String {
             }
         }
         out.push_str(line);
-    }
-    if content.is_empty() {
-        out.push_str(indent);
-        out.push('-');
     }
     out
 }
@@ -148,8 +151,7 @@ fn outline(lines: &[String]) -> Vec<(usize, usize)> {
             starts.push((index, indent.len()));
         }
         let body = line.trim_start();
-        let body = body.strip_prefix("- ").unwrap_or(body);
-        if body.starts_with("```") || body.starts_with("~~~") {
+        if fence(body.strip_prefix("- ").unwrap_or(body)) {
             fenced = !fenced;
         }
     }
@@ -161,15 +163,12 @@ fn leading(line: &str) -> &str {
     &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
 }
 
-/// The indentation one level adds on this page: the leading spaces of its first indented
-/// block, or a tab, which Logseq writes.
-fn indent_unit(lines: &[String], starts: &[(usize, usize)]) -> String {
-    starts
-        .iter()
-        .find(|(_, width)| *width > 0)
-        .map(|(index, _)| leading(&lines[*index]))
-        .filter(|indent| !indent.starts_with('\t'))
-        .map_or_else(|| "\t".to_owned(), str::to_owned)
+/// Whether a line is a property Logseq's editor keeps out of sight, so Enter leaves it on the
+/// block: `id::` and `collapsed::`.
+fn hidden_property(line: &str) -> bool {
+    line.trim()
+        .split_once("::")
+        .is_some_and(|(key, _)| key == "id" || key == "collapsed")
 }
 
 /// Whether a line is the property `collapsed:: true`.
@@ -210,11 +209,26 @@ pub(crate) fn plan(
             at
         }
         Action::Split { rest } => {
-            let rest = rest.trim_start();
-            if content.trim().is_empty() && !rest.trim().is_empty() {
+            // The block keeps its `id::` and `collapsed::`, which Logseq's editor doesn't show,
+            // and the blank lines after it stay after the new block.
+            let whole = rest.trim_start();
+            let at_start = content.trim().is_empty() && !whole.trim().is_empty();
+            let (kept, rest): (Vec<&str>, Vec<&str>) =
+                rest.split('\n').partition(|line| hidden_property(line));
+            let rest = rest.join("\n");
+            let blank = rest.len() - rest.trim_end_matches('\n').len();
+            let rest = rest.trim_start().trim_end_matches('\n');
+            let mut content = content.trim_end_matches('\n').to_owned();
+            for line in kept {
+                content.push('\n');
+                content.push_str(line);
+            }
+            let content = content.as_str();
+            let tail = vec![String::new(); blank];
+            if at_start {
                 // Logseq puts an empty block above, so the block keeps its properties.
                 let mut new = vec![format!("{}-", own.indent)];
-                new.extend(block_lines(&own.indent, rest));
+                new.extend(block_lines(&own.indent, whole));
                 lines.splice(at..at + own_count, new);
                 at
             } else {
@@ -228,18 +242,21 @@ pub(crate) fn plan(
                         let child_indent = leading(&lines[*child]).to_owned();
                         let mut new = before;
                         new.extend(block_lines(&child_indent, rest));
+                        new.extend(tail);
                         lines.splice(at..at + own_count, new);
                         at + before_count
                     }
                     _ => {
                         // The new block follows the block's children, before any blank lines.
-                        let mut end = subtree_end(&starts, k, lines.len());
+                        let mut end = subtree_end(&starts, k, lines.len()).max(at + own_count);
                         while end > at + own_count && lines[end - 1].trim().is_empty() {
                             end -= 1;
                         }
-                        let insert = end - own_count + before_count;
+                        let insert = end + before_count - own_count;
                         lines.splice(at..at + own_count, before);
-                        lines.splice(insert..insert, block_lines(&own.indent, rest));
+                        let mut new = block_lines(&own.indent, rest);
+                        new.extend(tail);
+                        lines.splice(insert..insert, new);
                         insert
                     }
                 }
@@ -250,7 +267,8 @@ pub(crate) fn plan(
             let starts = outline(&lines);
             let k = starts.iter().position(|(index, _)| *index == at)?;
             let last = subtree_end(&starts, k, lines.len());
-            let unit = indent_unit(&lines, &starts);
+            // Logseq indents with tabs, and so do the Neovim keys.
+            let unit = "\t";
             // The block above at the same level, and the parent block.
             let mut sibling = None;
             let mut parent = None;
@@ -302,7 +320,7 @@ pub(crate) fn plan(
                     Some(parent) => {
                         let moved: Vec<String> = lines[at..last]
                             .iter()
-                            .map(|line| match line.strip_prefix(unit.as_str()) {
+                            .map(|line| match line.strip_prefix(unit) {
                                 Some(rest) => rest.to_owned(),
                                 None => line.strip_prefix('\t').unwrap_or(line).to_owned(),
                             })
@@ -538,6 +556,44 @@ mod tests {
     }
 
     #[test]
+    fn enter_keeps_the_block_s_hidden_properties_and_blank_lines() {
+        let split = |rest: &str| Action::Split {
+            rest: rest.to_owned(),
+        };
+        assert_eq!(
+            planned("- a\n  id:: 1234\n", 1, "a", split("\nid:: 1234")),
+            ("- a\n  id:: 1234\n-\n".to_owned(), 3),
+            "the id stays with the block that other pages reference"
+        );
+        assert_eq!(
+            planned(
+                "- ab\n  collapsed:: true\n- c\n",
+                1,
+                "a",
+                split("b\ncollapsed:: true")
+            ),
+            ("- a\n  collapsed:: true\n- b\n- c\n".to_owned(), 3),
+        );
+        assert_eq!(
+            planned("- a\n\n- c\n", 1, "a", split("\n")),
+            ("- a\n-\n\n- c\n".to_owned(), 2),
+            "a blank line after the block stays"
+        );
+        assert_eq!(
+            planned("- a\n\n- c\n", 1, "a!\n", Action::Text).0,
+            "- a!\n\n- c\n",
+            "a text edit keeps the blank line the editor shows"
+        );
+        // The block's own lines and the outline agree on where `~~~` and ``` fences end.
+        let text = "- a\n  ~~~\n  ```\n- b\n";
+        let own = own_lines(text, 1).unwrap();
+        assert_eq!(
+            planned(text, 1, &own.text, split("")),
+            ("- a\n  ~~~\n  ```\n-\n- b\n".to_owned(), 4),
+        );
+    }
+
+    #[test]
     fn tab_indents_the_block_with_its_children() {
         assert_eq!(
             planned(TEXT, 3, "second\ncontinued", Action::Indent),
@@ -553,8 +609,8 @@ mod tests {
         );
         assert_eq!(
             planned("- a\n- b\n  - c\n", 2, "b!", Action::Indent).0,
-            "- a\n  - b!\n    - c\n",
-            "the page's own indentation, with the new text"
+            "- a\n\t- b!\n\t  - c\n",
+            "a tab, as the Neovim key writes, with the new text"
         );
         assert_eq!(
             planned(
