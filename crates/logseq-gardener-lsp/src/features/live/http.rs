@@ -328,14 +328,18 @@ fn visit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io:
         );
     };
     let (reply, answer) = channel();
-    let page = shared
-        .site
-        .send(ToSite::Page(site_route(&body.route), reply))
+    let route = site_route(&body.route);
+    let asked = shared.site.send(ToSite::Page(route.clone(), reply));
+    match asked
         .ok()
         .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
-        .flatten();
-    if let Some(page) = page {
-        let _ = shared.main.send(ToMain::Visit(page));
+    {
+        Some(Some(page)) => {
+            let _ = shared.main.send(ToMain::Visit(page));
+        }
+        Some(None) => {}
+        // The garden is being prepared again; the browser still loads the page.
+        None => eprintln!("lsg lsp: the live view was too busy to open {route} in the editor"),
     }
     send(stream, "204 No Content", "text/plain", b"", "POST")
 }

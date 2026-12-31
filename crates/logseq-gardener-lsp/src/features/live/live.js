@@ -461,6 +461,8 @@
     if (url.origin !== location.origin || url.pathname.startsWith('/_lsg/')) return;
     if (url.pathname === location.pathname) return;
     leaving = url.pathname;
+    // A load the person stops, such as with Escape, leaves the browser on this page.
+    setTimeout(() => { leaving = null; }, 5000);
     fetch('/_lsg/live/visit', {
       method: 'POST',
       keepalive: true,

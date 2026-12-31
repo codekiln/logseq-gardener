@@ -45,7 +45,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.
 			- To make the browser follow it, the editor sends the command `lsg.liveFollow` with a page's file URI each time the person enters that page, and `lsg.liveCursor` with the URI and the first line of the cursor's block, counted from 1, each time the cursor moves to another block. `lsg.liveCursor` with no arguments makes the view forget the cursor, as when following is turned off. The view follows only the editor that sent `lsg.liveView` last.
-			- A link clicked in the browser reaches that editor as `window/showDocument` with the page's file, while following is on. `lsg.liveView` with a second argument `{"follow": false}` starts with following off, `lsg.liveCursor` with no arguments turns it off, and `lsg.liveFollow` turns it on.
+			- A link clicked in the browser reaches the editor that sent `lsg.liveView` last as `window/showDocument` with the page's file, while following is on. `lsg.liveView` with a second argument `{"follow": false}` starts with following off, `lsg.liveCursor` with no arguments turns it off, and `lsg.liveFollow`, with or without a URI, turns it on.
 	- ## What the live view leaves out
 		- The same as the preview: flashcards, offline reading and redirects from a page's old address.
 		- In the browser you change a block's text. Adding, removing, moving and indenting blocks happens in Neovim.

@@ -9,6 +9,7 @@
 - [x] 2.2 Add `POST /_lsg/live/visit`, checked by the token, that asks the site thread for the page and sends `ToMain::Visit` to the main loop, answering `204`
 - [x] 2.3 In the main loop, pick the source file or `destinations` of the title, and send the leader `window/showDocument` while following is on
 - [x] 2.4 Tests in `tests/lsp_live_view.rs` for each scenario of the requirement
+- [x] 2.5 Open the page `:default-home` names from the home route, and turn following on with `lsg.liveFollow` with no arguments
 
 ## 3. Browser and plugin
 

@@ -543,3 +543,28 @@ fn a_route_names_its_page_s_file_or_title() {
         assert_eq!(site.page("no-such-page/"), None);
     });
 }
+
+#[test]
+fn the_home_route_names_the_page_default_home_names() {
+    let garden = Garden::new();
+    let selection = NamespaceSelection::new(&[], &[]).unwrap().including_all();
+    let options = SiteOptions {
+        homepage: Some("Recipes".to_owned()),
+        page_urls: PageUrls::Readable,
+        every_page: true,
+        ..SiteOptions::default()
+    };
+    preview_site(
+        &garden.0,
+        FilenameFormat::TripleLowbar,
+        &selection,
+        &options,
+        &mut |site| {
+            assert_eq!(
+                site.page("index.html"),
+                Some(RoutePage::File(Path::new("pages/Recipes.md")))
+            );
+        },
+    )
+    .unwrap();
+}

@@ -37,7 +37,7 @@ Alternative considered: send the title alone and let `destinations` find every f
 
 ### The leader's following state lives in the server
 
-Only the plugin knows whether `<leader>uV` is on, and a click starts in the browser, so the server keeps a `following` flag beside `leader`. `lsg.liveView` sets it from an optional `{ "follow": false }` argument, so a Neovim with `live_follow = false` in `setup()` never moves; `lsg.liveFollow` with a URI turns it on; and `lsg.liveCursor` with no arguments, which the plugin already sends when the switch goes off, turns it off. This adds no command, following [My/Principle/Simplify/Minimize Surface Area](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Minimize%20Surface%20Area.md). An older plugin sends no `follow` argument, so following counts as on, its default.
+Only the plugin knows whether `<leader>uV` is on, and a click starts in the browser, so the server keeps a `following` flag beside `leader`. `lsg.liveView` sets it from an optional `{ "follow": false }` argument, so a Neovim with `live_follow = false` in `setup()` never moves; `lsg.liveFollow` turns it on, and the plugin sends it with no URI when the switch comes on in a buffer that is no page, such as a terminal; and `lsg.liveCursor` with no arguments, which the plugin already sends when the switch goes off, turns it off. This adds no command, following [My/Principle/Simplify/Minimize Surface Area](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Minimize%20Surface%20Area.md). An older plugin sends no `follow` argument, so following counts as on, its default.
 
 ### The jump list
 
@@ -50,7 +50,8 @@ The visit opens a route the view already serves, and picks the file `gd` and `ls
 ## Risks / Trade-offs
 
 - [A click while Neovim shows a buffer with unsaved changes switches away from it.] → Neovim keeps the hidden buffer when `'hidden'` is set, as LazyVim sets it; otherwise Neovim's handler reports the error and the browser still shows the page.
-- [Two quick clicks send two visits, and Neovim opens both pages in turn.] → The second wins, as in the browser.
+- [Quick clicks send a visit each.] → Neovim opens each page in turn, and the last one wins, as in the browser.
+- [A click while the garden is prepared again can wait longer than the connection waits for the page.] → The browser still loads the page, and `lsg lsp` logs that the editor did not open it.
 
 ## Migration Plan
 

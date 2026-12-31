@@ -173,9 +173,20 @@ pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Op
     ))
 }
 
-/// `lsg.liveFollow`: when the view runs and this session leads it, send each browser to the
-/// page of the document whose URI is the argument. Anything else changes nothing.
+/// `lsg.liveFollow`: when the view runs and this session leads it, turn following on and send
+/// each browser to the page of the document whose URI is the argument, if any. Anything else
+/// changes nothing.
 pub(crate) fn live_follow(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    // With no arguments, the plugin's switch came on in a buffer that is no page: following is
+    // on, and the browser stays where it is.
+    if arguments.is_empty() {
+        if let Some(live) = &mut server.shared.live
+            && live.leader == server.session.id
+        {
+            live.following = true;
+        }
+        return Ok(None);
+    }
     let Some(Value::String(uri)) = arguments.first() else {
         return Err(invalid(format!(
             "{LIVE_FOLLOW} takes the URI of a document as its argument"

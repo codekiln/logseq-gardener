@@ -1312,6 +1312,19 @@ fn a_click_moves_only_the_browser_while_following_is_off() {
     settled(&host, &token, &mut client);
     assert_eq!(shown(&client), [garden.uri("pages/Pear.md")]);
 
+    // The switch coming on in a buffer that is no page sends no URI, and turns following on.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveFollow", "arguments": []}),
+    );
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client).len(), 2, "{:?}", shown(&client));
+
     // `\V` with following off.
     client.request(
         "workspace/executeCommand",
@@ -1319,7 +1332,7 @@ fn a_click_moves_only_the_browser_while_following_is_off() {
     );
     visit(&host, Some(&token), &pear);
     settled(&host, &token, &mut client);
-    assert_eq!(shown(&client).len(), 1, "{:?}", shown(&client));
+    assert_eq!(shown(&client).len(), 2, "{:?}", shown(&client));
     client.shutdown();
 }
 

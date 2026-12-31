@@ -93,13 +93,21 @@ end
 ---@param on boolean
 function M.set_follow(on)
   require("lsg").config.live_follow = on
+  local server = require("lsg.server")
   if on then
+    -- Following comes back on even from a buffer that is no page, so a link clicked in the
+    -- browser opens its page here again.
+    for id in pairs(M.opened) do
+      local client = vim.lsp.get_client_by_id(id)
+      if client and server.offers(client, "lsg.liveFollow") then
+        client:request("workspace/executeCommand", { command = "lsg.liveFollow", arguments = {} }, function() end)
+      end
+    end
     M.follow()
     return
   end
   -- The view forgets the cursor lines it remembered, so a page the browser opens while
   -- following is off is not marked or scrolled.
-  local server = require("lsg.server")
   for id in pairs(M.opened) do
     local client = vim.lsp.get_client_by_id(id)
     if client and server.offers(client, "lsg.liveCursor") then
