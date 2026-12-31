@@ -22,6 +22,14 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 		- ### 4. Follow links
 			- Click a link, and the view shows the page it names. A page open in Neovim shows its buffer; any other page shows its file. You can edit only pages open in Neovim.
 	- ## Optional Steps
+		- ### Change how the view looks with your garden's `custom.css`
+			- The view loads your garden's `logseq/custom.css` after `lsg`'s own styles, as Logseq does, so the rules you keep there for Logseq style the view too. Save the file, and the open page takes the new styles in place, without losing your place on the page.
+			- `lsg` gives tasks the class names Logseq gives them, such as `done`, so this rule shows finished tasks without a line through them in Logseq and in the view:
+				- ```css
+				  .done { text-decoration: none }
+				  ```
+			- A rule that names other parts of Logseq's own page, such as its header, matches nothing in the view, because `lsg` draws the page with its own names.
+			- The file must be a regular file, not a symbolic link, in a `logseq/` folder that isn't a link either. When it breaks that rule, `lsg` names the file and the problem until you fix it.
 		- ### Open the live view from another editor
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.
