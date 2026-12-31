@@ -1,14 +1,23 @@
 #!/usr/bin/env -S uv run --quiet --script
 #MISE description="Compare Logseq 0.10.15's own export of a garden with the lsg site, page by page"
-#USAGE flag "--garden <path>" help="Garden to compare (default: the docs graph)"
+#USAGE flag "--garden <path>" help="Garden to compare (default: tests/fixtures/parity-garden; with --full, logseq-encode-garden)"
+#USAGE flag "--full" help="Compare logseq-encode-garden, or a large --garden, in a systemd scope of its own with more memory than an agent's 1 GB budget and a Node heap to match"
+#USAGE flag "--memory <size>" help="The memory limit of the --full run's scope (default: 8G); Node's heap is three quarters of it"
 #USAGE flag "--static-dir <path>" help="A Logseq 0.10.15 app folder holding js/publishing/ (default: Logseq.app, else the official release, downloaded once)"
-#USAGE arg "[lsg_option]..." var=#true help="lsg publish options after --; required for a garden other than docs, which gets the docs:site options"
+#USAGE arg "[lsg_option]..." var=#true help="lsg publish options after --; required for a garden other than the fixture garden, the docs graph and logseq-encode-garden, which each get their own"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
 # requires-python = ">=3.12"
 # dependencies = ["playwright==1.60.0"]
 # ///
 """Build Logseq 0.10.15's own export of a garden and the lsg site of it, and compare every page.
+
+By default the task compares the fixture garden, tests/fixtures/parity-garden, which keeps the
+whole run, Chromium included, within an agent's 1 GB memory budget. `--full` compares
+logseq-encode-garden, or the --garden given, and runs the task again in a systemd scope of its
+own with MemoryMax set by --memory, outside the scope that started it, and Node's heap set to
+three quarters of that. Without --full, Node's heap is HEAP_MB, and when the export runs out of
+it the task stops and says to pass --full.
 
 Logseq's side runs `lsg.first-load` (logseq-export/src/lsg/first_load.cljs) with nbb-logseq.
 It loads the garden into a database as the Logseq app does on its first load, in batches of
@@ -59,6 +68,16 @@ PINS = HERE / 'logseq-export'
 SOURCE = json.loads((PINS / 'source.json').read_text(encoding='utf-8'))
 FRONTEND = SOURCE['frontend']
 DOCS = common.REPO / 'logseq-gardener-docs'
+FIXTURE_GARDEN = common.REPO / 'tests' / 'fixtures' / 'parity-garden'
+FIXTURE_OPTIONS = ['--filename-format', 'triple-lowbar', '--include', 'Tools', '--journals']
+# The options parity:build uses for logseq-encode-garden, without search.
+ENCODE_OPTIONS = ['--filename-format', 'triple-lowbar', '--include-all', '--journals']
+# Node's heap in a run without --full, so the whole run stays within 1 GB. Logseq's export of the
+# fixture garden needs far less; a garden that needs more fails with OUT_OF_MEMORY_ADVICE.
+HEAP_MB = 640
+OUT_OF_MEMORY = re.compile(r'FatalProcessOutOfMemory|JavaScript heap out of memory|Reached heap limit')
+OUT_OF_MEMORY_ADVICE = ('Pass --full to run on a large garden in a systemd scope of its own with more memory, '
+                        'and --memory to raise its limit, such as --memory 12G.')
 # The options .mise/tasks/docs/site passes for the docs graph.
 DOCS_OPTIONS = ['--filename-format', 'triple-lowbar', '--include', 'lsg', '--include', 'Diataxis',
                 '--homepage', 'lsg', '--search', '--readable-urls']
@@ -242,18 +261,45 @@ def failed_copies(log, garden):
     return sorted(files)
 
 
-def build_logseq(source, static_dir, garden, output, log_path):
-    """Run Logseq's export of the garden into `output`; return the files it failed to copy."""
+def node_environment(environ=None):
+    """The environment for Logseq's export. A heap set in NODE_OPTIONS stays; otherwise the
+    export gets a heap that fits the scope of a --full run, or HEAP_MB."""
+    environ = dict(os.environ if environ is None else environ)
+    options = environ.get('NODE_OPTIONS', '')
+    if '--max-old-space-size' not in options:
+        heap = (common.heap_option(environ[common.SCOPE_ENV]) if environ.get(common.SCOPE_ENV)
+                else f'--max-old-space-size={HEAP_MB}')
+        environ['NODE_OPTIONS'] = f'{options} {heap}'.strip()
+    return environ
+
+
+def export_failure(returncode, log, log_path, garden, environ, advice=OUT_OF_MEMORY_ADVICE):
+    """Why Logseq's export failed, naming running out of memory and what to do about it."""
+    heap = re.search(r'--max-old-space-size=(\d+)', environ.get('NODE_OPTIONS', ''))
+    heap = f'{heap.group(1)} MB' if heap else "Node's default"
+    if OUT_OF_MEMORY.search(log):
+        return (f"Logseq's export of {garden} ran out of memory: it needs a larger Node heap than {heap}. "
+                f'{advice} Its log is {log_path}')
+    if returncode in (-9, 137):
+        return (f"Logseq's export of {garden} was killed, most likely because it used all the memory its scope "
+                f'allows. {advice} Its log is {log_path}')
+    return f"Logseq's export exited with status {returncode}; its log is {log_path}"
+
+
+def build_logseq(source, static_dir, garden, output, log_path, advice=OUT_OF_MEMORY_ADVICE):
+    """Run Logseq's export of the garden into `output`; return the files it failed to copy.
+    When it runs out of memory, stop with a message that ends with `advice`."""
     node = common.node_folder(PINS, ('package.json', 'package-lock.json'))
     run(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], cwd=node)
     classpath = ':'.join([*(str(source / path) for path in SOURCE['classpath']), str(PINS / 'src')])
+    environ = node_environment()
     # The script resolves relative paths against `..`, so every path is absolute.
     result = subprocess.run([str(node / 'node_modules/.bin/nbb-logseq'), '-cp', classpath,
                              '-m', 'lsg.first-load', str(static_dir), str(garden), str(output)],
-                            cwd=node, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                            cwd=node, env=environ, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     log_path.write_text(result.stdout, encoding='utf-8')
     if result.returncode != 0 or not (output / 'index.html').is_file():
-        sys.exit(f"Logseq's export exited with status {result.returncode}; its log is {log_path}")
+        sys.exit(export_failure(result.returncode, result.stdout, log_path, garden, environ, advice))
     return failed_copies(result.stdout, garden)
 
 
@@ -277,13 +323,17 @@ def garden_status(garden):
     return result.stdout if result.returncode == 0 else None
 
 
-def lsg_options(garden, options):
-    """The lsg publish options: the docs:site options for the docs graph, else those given."""
+def lsg_options(garden, options, encode_garden=None):
+    """The lsg publish options: those given, else the fixture garden's, the docs:site options for
+    the docs graph, or parity:build's for logseq-encode-garden."""
     if options:
         return options
-    if garden.resolve() == DOCS.resolve():
-        return DOCS_OPTIONS
-    sys.exit(f'{garden} is not the docs graph; pass the lsg publish options that select its pages '
+    known = {FIXTURE_GARDEN.resolve(): FIXTURE_OPTIONS, DOCS.resolve(): DOCS_OPTIONS}
+    if encode_garden is not None:
+        known[encode_garden.resolve()] = ENCODE_OPTIONS
+    if garden.resolve() in known:
+        return known[garden.resolve()]
+    sys.exit(f'{garden} is not a garden this task knows; pass the lsg publish options that select its pages '
              'after --, such as `-- --include notes --journals`')
 
 
@@ -482,14 +532,22 @@ def compare_builds(run_dir, compared):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--garden', type=Path, default=DOCS, help='garden folder (default: the docs graph)')
+    parser.add_argument('--garden', type=Path,
+                        help='garden folder (default: the fixture garden; with --full, logseq-encode-garden)')
+    parser.add_argument('--full', action='store_true',
+                        help='compare a large garden in a systemd scope of its own with more memory')
+    parser.add_argument('--memory', default=common.FULL_MEMORY,
+                        help=f'the --full scope\'s memory limit (default: {common.FULL_MEMORY})')
     parser.add_argument('--static-dir', type=Path, help=f"a Logseq {FRONTEND['version']} app folder, "
                         'holding js/publishing/ (default: Logseq.app, else the official release)')
     parser.add_argument('lsg_options', nargs='*', help='lsg publish options; required for a garden other than docs')
-    own, rest = common.split_options(sys.argv[1:], ('--garden', '--static-dir'))
+    own, rest = common.split_options(sys.argv[1:], ('--garden', '--static-dir', '--memory'), flags=('--full',))
     args = parser.parse_args(own)
-    garden = args.garden.resolve()
-    options = lsg_options(garden, rest)
+    encode_garden = common.encode_garden() if args.full and args.garden is None else None
+    garden = (args.garden or encode_garden or FIXTURE_GARDEN).resolve()
+    options = lsg_options(garden, rest, encode_garden)
+    if args.full:
+        common.run_in_own_scope(args.memory)
     common.install_chromium()
     print('Checking how the comparison reads fixture pages', flush=True)
     subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', str(HERE), '-p', 'test_logseq_export.py'],
