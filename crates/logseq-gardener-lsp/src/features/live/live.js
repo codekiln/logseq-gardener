@@ -405,6 +405,40 @@
     if (key === 'y' && !event.shiftKey) return 'redo';
     return null;
   };
+  // The Markdown marker a formatting key writes, `'link'` for Mod+L, or `null`, as Logseq
+  // 0.10.15 binds `:editor/bold`, `:editor/italics`, `:editor/highlight`,
+  // `:editor/strike-through` and `:editor/insert-link`, with the markers of its `config.cljs`.
+  const formatKey = event => {
+    if (event.altKey || (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey)) return null;
+    const keys = event.shiftKey ? { h: '==', s: '~~' } : { b: '**', i: '*', l: 'link' };
+    return keys[event.key.toLowerCase()] ?? null;
+  };
+  // A selection Logseq's `mldoc-link?` reads as one link: a URL, a page or a block reference,
+  // or a Markdown link.
+  const linkLike = text => /^([a-z][a-z0-9+.-]*:\/\/|mailto:)\S+$|^\[\[[^\]]*\]\]$|^\(\([^)]*\)\)$|^\[[^\]]*\]\([^)\s]+\)$/i
+    .test(text);
+  // The editor's text and selection after a formatting key, as Logseq's `format-text!` and
+  // `html-link-format!` change them: the selection loses the whitespace at its ends, a marker on
+  // both sides comes off, and otherwise the marker or the link goes around it.
+  const formatted = (value, from, to, marker) => {
+    const picked = value.slice(from, to);
+    from += picked.length - picked.trimStart().length;
+    to -= picked.length - picked.trimEnd().length;
+    if (to < from) to = from;
+    const text = value.slice(from, to);
+    const before = value.slice(0, from);
+    const after = value.slice(to);
+    if (marker === 'link') {
+      const [link, caret] = from === to ? ['[]()', 1]
+        : linkLike(text) ? [`[](${text})`, 1] : [`[${text}]()`, text.length + 3];
+      return { value: before + link + after, from: from + caret, to: from + caret };
+    }
+    const n = marker.length;
+    if (before.endsWith(marker) && after.startsWith(marker)) {
+      return { value: before.slice(0, -n) + text + after.slice(n), from: from - n, to: to - n };
+    }
+    return { value: before + marker + text + marker + after, from: to + n, to: to + n };
+  };
   // Ask Neovim to undo the last change to the page, or redo it, once the edit on its way has
   // settled, and only when `saved`, the block editor's text, landed: an undo after a lost save
   // would take back an older change. Neovim's change redraws the page; with nothing to undo,
@@ -765,6 +799,7 @@
     editor.addEventListener('keydown', event => {
       if (event.isComposing || menu.key(event)) return;
       const which = undoKey(event);
+      const marker = formatKey(event);
       // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
       // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do. The
       // moving end of a text selection is the caret Logseq measures.
@@ -786,6 +821,18 @@
       // Undo first keeps the block's text, as Logseq saves the block before it undoes, and
       // closes the editor.
       else if (which) { event.preventDefault(); undo(which, send()); }
+      // A formatting key changes only the editor's text, which reaches Neovim when the
+      // person leaves the block.
+      else if (marker) {
+        event.preventDefault();
+        if (editor.readOnly) return;
+        const next = formatted(editor.value, editor.selectionStart, editor.selectionEnd, marker);
+        editor.value = next.value;
+        editor.setSelectionRange(next.from, next.to);
+        editor.rows = Math.max(1, editor.value.split('\n').length);
+        // The completion menu asks again about the changed text, as after typing.
+        menu.update();
+      }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
