@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.270](https://github.com/codekiln/logseq-gardener/compare/v0.0.269...v0.0.270) - 2026-12-31
+
+### Added
+
+- *(live)* load a garden's own site plugins in the live view (#2140) (#2148)
+- *(plugins)* let a live view plugin read a block's own text (#2139) (#2147)
+
 ## [0.0.269](https://github.com/codekiln/logseq-gardener/compare/v0.0.268...v0.0.269) - 2026-12-31
 
 ### Added
