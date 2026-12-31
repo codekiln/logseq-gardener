@@ -13,4 +13,4 @@
 ## 3. Docs and try
 
 - [x] 3.1 Try it with `mise run nvim:try --garden <copy>` on a copy of logseq-encode-garden
-- [ ] 3.2 Update `lsg/How-To/See-a-Page-Live-in-a-Browser`, the audit row, lesson 11, and write the journal entry file
+- [x] 3.2 Update `lsg/How-To/See-a-Page-Live-in-a-Browser`, the audit row, lesson 11, and write the journal entry file
