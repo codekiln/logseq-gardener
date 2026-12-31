@@ -87,6 +87,34 @@ impl OwnLines {
     }
 }
 
+/// Whether a line of a block's own text is a property line, `key:: value` or `key::`.
+fn property(line: &str) -> bool {
+    line.split_once("::").is_some_and(|(key, value)| {
+        !key.is_empty()
+            && !key.contains(char::is_whitespace)
+            && !key.contains(':')
+            && (value.is_empty() || value.starts_with(' '))
+    })
+}
+
+/// A block's own text, as [`own_lines`] gives it, with its fold set as Logseq writes it:
+/// `collapsed:: true` after the block's last property line when `collapsed`, and no
+/// `collapsed::` line otherwise.
+pub(crate) fn with_collapsed(text: &str, collapsed: bool) -> String {
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    let properties = 1 + lines[1..].iter().take_while(|line| property(line)).count();
+    let found = (1..properties).find(|&at| lines[at].starts_with("collapsed::"));
+    match (found, collapsed) {
+        (Some(at), true) => lines[at] = "collapsed:: true",
+        (None, true) => lines.insert(properties, "collapsed:: true"),
+        (Some(at), false) => {
+            lines.remove(at);
+        }
+        (None, false) => {}
+    }
+    lines.join("\n")
+}
+
 /// A block that holds `content`, with `indent` before its bullet and each continuation line
 /// indented two spaces past the bullet, as Logseq writes it, without a final newline.
 fn write_block(indent: &str, content: &str) -> String {
@@ -460,6 +488,37 @@ mod tests {
         );
         assert_eq!(edited, "- first\n\t- child\n- second, edited\n- third");
         assert_eq!(own_lines(&edited, 3).unwrap().text, "second, edited");
+    }
+
+    #[test]
+    fn sets_a_block_s_fold_after_its_properties() {
+        assert_eq!(with_collapsed("first", true), "first\ncollapsed:: true");
+        assert_eq!(
+            with_collapsed("first\nid:: 1234\nmore text", true),
+            "first\nid:: 1234\ncollapsed:: true\nmore text"
+        );
+        assert_eq!(
+            with_collapsed("first\ncollapsed:: false", true),
+            "first\ncollapsed:: true"
+        );
+        assert_eq!(
+            with_collapsed("first\ncollapsed:: true\nid:: 1234", false),
+            "first\nid:: 1234"
+        );
+        assert_eq!(with_collapsed("first", false), "first");
+        assert_eq!(
+            with_collapsed("first\nnote: collapsed:: true", false),
+            "first\nnote: collapsed:: true",
+            "only a property line is the block's fold"
+        );
+        let text = "- first\n\t- child\n";
+        let block = own_lines(text, 1).unwrap();
+        let mut edited = text.to_owned();
+        edited.replace_range(
+            block.start..block.end,
+            &block.replacement(text, &with_collapsed(&block.text, true)),
+        );
+        assert_eq!(edited, "- first\n  collapsed:: true\n\t- child\n");
     }
 
     fn change(start: (u32, u32), end: (u32, u32), text: &str) -> TextDocumentContentChangeEvent {
