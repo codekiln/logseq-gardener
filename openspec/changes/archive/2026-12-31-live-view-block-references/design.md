@@ -4,7 +4,7 @@
 
 `lsg lsp` already completes block references in Neovim. `completions_for` finds matching blocks, leaves out the block under the cursor and its parents, as Logseq's `get-matched-blocks` does, and gives a block with no id a new id and a `BlockIdWrite`. The LSP item for such a block leaves the typed text alone and carries the command `lsg.writeBlockId`, which writes the `id::` line and the reference once the item is accepted.
 
-The live view's block editor ([`live-view-completion`](../archive/2026-12-31-live-view-completion/design.md)) sends the editor's text and caret to `/_lsg/live/complete`, which runs the same completion over the page text with the editor's text in place of the block. It answers only for links, tags and properties. The editor keeps its text until the person leaves the block; `/_lsg/live/edit` then sends one edit to the Neovim buffer that made the page version the editor opened at, and refuses an edit for an older version as `stale`.
+The live view's block editor ([`live-view-completion`](../2026-12-31-live-view-completion/design.md)) sends the editor's text and caret to `/_lsg/live/complete`, which runs the same completion over the page text with the editor's text in place of the block. It answers only for links, tags and properties. The editor keeps its text until the person leaves the block; `/_lsg/live/edit` then sends one edit to the Neovim buffer that made the page version the editor opened at, and refuses an edit for an older version as `stale`.
 
 Logseq 0.10.15 starts the block search on `((` ([`commands.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L657-L658)), shows each matching block whole in the menu ([`block-search-auto-complete`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L178-L225)), and on a choice writes the reference and gives the block an `id::` when it has none (`block-on-chosen-handler` in [`handler/editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs)).
 
@@ -55,7 +55,7 @@ Each block item carries `documentation`, the block's whole text as the LSP item'
 
 ### Logseq parity rule
 
-Block references make no page, so the page cases of [`.claude/rules/logseq-parity.md`](../../../.claude/rules/logseq-parity.md) don't apply.
+Block references make no page, so the page cases of [`.claude/rules/logseq-parity.md`](../../../../.claude/rules/logseq-parity.md) don't apply.
 
 ## Risks / Trade-offs
 
