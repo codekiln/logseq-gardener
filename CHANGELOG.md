@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.289](https://github.com/codekiln/logseq-gardener/compare/v0.0.288...v0.0.289) - 2026-12-31
+
+### Added
+
+- *(live)* select blocks and delete them in the live view (#2272) (#2275)
+
 ## [0.0.288](https://github.com/codekiln/logseq-gardener/compare/v0.0.287...v0.0.288) - 2026-12-31
 
 - Added block references to the live view's block editor: type `((` and some words to pick a block, and a block without an `id::` gains one, as in Logseq (#2262)
