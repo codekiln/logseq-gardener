@@ -28,6 +28,14 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- To keep the browser on one page while you work elsewhere, press [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]) to turn following off, and again to turn it back on; turning it on brings the browser to the page you are on. `live_follow = false` in `require("lsg").setup()` starts with it off.
 			- When several Neovims share one `lsg lsp`, the browser follows the Neovim where you pressed [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) last. Press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) in another Neovim to make the browser follow that one.
 	- ## Optional Steps
+		- ### Change how the view looks with your garden's `custom.css`
+			- The view loads your garden's `logseq/custom.css` after `lsg`'s own styles, as Logseq does, so the rules you keep there for Logseq style the view too. Save the file, and the open page takes the new styles in place, without losing your place on the page.
+			- `lsg` gives tasks the class names Logseq gives them, such as `done`, so this rule shows finished tasks without a line through them in Logseq and in the view:
+				- ```css
+				  .done { text-decoration: none }
+				  ```
+			- A rule that names other parts of Logseq's own page, such as its header, matches nothing in the view, because `lsg` draws the page with its own names.
+			- The file must be a regular file, and neither it nor the `logseq/` folder may be a symbolic link. When the file breaks that rule, the view names the file and the problem at the top of the page until you fix it.
 		- ### Open the live view from another editor
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.
