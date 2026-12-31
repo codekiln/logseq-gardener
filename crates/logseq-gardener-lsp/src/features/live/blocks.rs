@@ -932,8 +932,9 @@ fn list_item(line: &str) -> Option<(usize, &str)> {
 /// Whether a line, after its indentation, is a Markdown heading: `#` signs followed by
 /// whitespace or the line's end.
 fn heading(line: &str) -> bool {
-    let after = line.trim_start().trim_start_matches('#');
-    after.len() < line.trim_start().len() && (after.is_empty() || after.starts_with([' ', '\t']))
+    let body = line.trim_start_matches([' ', '\t']);
+    let after = body.trim_start_matches('#');
+    after.len() < body.len() && (after.is_empty() || after.starts_with([' ', '\t']))
 }
 
 /// Whether pasted text holds Markdown blocks, as Logseq 0.10.15's `markdown-blocks?` tests
@@ -947,25 +948,26 @@ fn markdown_blocks(text: &str) -> bool {
 /// outline, and other text as one block for each paragraph between blank lines, as Logseq
 /// 0.10.15's `paste-text-parseable` and `paste-segmented-text` make them.
 pub(crate) fn pasted_blocks(pasted: &str) -> Vec<(usize, String)> {
-    let mut text = pasted.replace("\r\n", "\n");
+    let text = pasted.replace("\r\n", "\n");
     if !markdown_blocks(&text) {
+        // Each paragraph is a block as written, so a fence in it keeps its lines.
         let mut paragraphs = Vec::new();
         let mut current: Vec<&str> = Vec::new();
         for line in text.split('\n').chain([""]) {
             if line.is_empty() {
                 let paragraph = current.join("\n");
                 if !paragraph.trim().is_empty() {
-                    paragraphs.push(format!("- {}", paragraph.trim()));
+                    paragraphs.push((0, paragraph.trim().to_owned()));
                 }
                 current.clear();
             } else {
                 current.push(line);
             }
         }
-        text = paragraphs.join("\n");
+        return paragraphs;
     }
-    // Each block's indentation width, its indentation and its lines.
-    let mut blocks: Vec<(usize, String, Vec<String>)> = Vec::new();
+    // Each block's indentation width and its lines.
+    let mut blocks: Vec<(usize, Vec<String>)> = Vec::new();
     let mut fenced = false;
     for line in text.split('\n') {
         let start = if fenced {
@@ -978,37 +980,37 @@ pub(crate) fn pasted_blocks(pasted: &str) -> Vec<(usize, String)> {
             None
         };
         let body = if let Some((width, rest)) = start {
-            blocks.push((width, leading(line).to_owned(), Vec::new()));
+            blocks.push((width, Vec::new()));
             rest
         } else {
             if blocks.is_empty() {
                 if line.trim().is_empty() {
                     continue;
                 }
-                blocks.push((0, String::new(), Vec::new()));
+                blocks.push((0, Vec::new()));
             }
-            let indent = blocks.last().map_or("", |block| block.1.as_str());
-            let rest = match line.strip_prefix(indent) {
-                Some(rest) => rest
-                    .strip_prefix("  ")
-                    .or_else(|| rest.strip_prefix('\t'))
-                    .or_else(|| rest.strip_prefix(' '))
-                    .unwrap_or(rest),
-                None => line.trim_start(),
-            };
+            // Drop the block's indentation and up to two more columns, a tab counting four.
+            let mut room = blocks.last().map_or(0, |block| block.0) + 2;
+            let mut rest = line;
+            while room > 0
+                && let Some(c) = rest.chars().next().filter(|c| *c == ' ' || *c == '\t')
+            {
+                room = room.saturating_sub(if c == '\t' { 4 } else { 1 });
+                rest = &rest[1..];
+            }
             rest.to_owned()
         };
         if fence(&body) {
             fenced = !fenced;
         }
         if let Some(block) = blocks.last_mut() {
-            block.2.push(body);
+            block.1.push(body);
         }
     }
     let mut depths: Vec<usize> = Vec::new();
     blocks
         .into_iter()
-        .map(|(width, _, mut lines)| {
+        .map(|(width, mut lines)| {
             while lines.len() > 1 && lines.last().is_some_and(|line| line.trim().is_empty()) {
                 lines.pop();
             }
@@ -1025,7 +1027,7 @@ pub(crate) fn pasted_blocks(pasted: &str) -> Vec<(usize, String)> {
 /// The page `text` after the block whose bullet is on `line`, counted from 1, takes `content`
 /// as its own text and the blocks of `pasted` go in next to it, as Logseq 0.10.15's
 /// `paste-blocks` places them, and the line, counted from 1, of the last pasted block. `None`
-/// when that line starts no block or `pasted` holds no block.
+/// when that line starts no block. Text with no block only sets the block's text.
 pub(crate) fn paste(
     text: &str,
     line: usize,
@@ -1033,10 +1035,10 @@ pub(crate) fn paste(
     pasted: &str,
 ) -> Option<(String, usize)> {
     let blocks = pasted_blocks(pasted);
-    if blocks.is_empty() {
-        return None;
-    }
     let (with_text, _) = plan(text, line, content, &Action::Text)?;
+    if blocks.is_empty() {
+        return Some((with_text, line));
+    }
     let (mut lines, trailing) = split_lines(&with_text);
     let (at, own_end, end) = subtree(&lines, line)?;
     let indent = leading(&lines[at]).to_owned();
@@ -1902,6 +1904,21 @@ mod tests {
             "paragraphs"
         );
         assert_eq!(read("  - a\n- b"), vec![one(0, "a"), one(0, "b")]);
+        assert_eq!(
+            read("```\ncode\n\nmore\n```"),
+            vec![one(0, "```\ncode"), one(0, "more\n```")],
+            "paragraphs are blocks as written, fences and all"
+        );
+        assert_eq!(
+            read("\t- b\n\t      code"),
+            vec![one(0, "b\n    code")],
+            "a continuation keeps indentation past the block's, with tabs and spaces mixed"
+        );
+        assert_eq!(read("\n\n  \n"), vec![], "only blank lines");
+        assert!(
+            !markdown_blocks("\u{a0}- a"),
+            "only spaces and tabs indent, as in the browser"
+        );
         assert_eq!(read("- a\n\n- b"), vec![one(0, "a"), one(0, "b")]);
     }
 
@@ -1970,6 +1987,11 @@ mod tests {
             paste("- a\n\n- b\n", 1, "a\n", "- x"),
             Some(("- a\n- x\n\n- b\n".to_owned(), 2)),
             "before the blank lines after the block"
+        );
+        assert_eq!(
+            paste("- a\n", 1, "a!", "\n\n"),
+            Some(("- a!\n".to_owned(), 1)),
+            "text with no block only sets the block's text"
         );
     }
 }

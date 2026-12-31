@@ -7,7 +7,7 @@ A person who pastes a copied outline into the live view's block editor gets one 
 - In the live view's block editor, pasting text that holds a Markdown outline, or paragraphs separated by blank lines, adds one block for each pasted block or paragraph, with its nesting kept, as Logseq 0.10.15 does. Other text goes in at the caret, as before.
 - The browser sends the paste as one edit request with the editor's text and the pasted text, so the new blocks arrive in one `workspace/applyEdit` and one undo step in Neovim.
 - After the paste, the editor opens at the end of the last pasted block, as in Logseq.
-- The book's live-view lesson, the outline-editing audit page and the Changelog say so.
+- The live view's How-To, the book's live-view lesson, the outline-editing audit page and the Changelog say so.
 
 ## Capabilities
 
@@ -21,7 +21,7 @@ A person who pastes a copied outline into the live view's block editor gets one 
 
 - `crates/logseq-gardener-lsp/src/features/live/` (`blocks.rs`, `http.rs`, `mod.rs`, `live.js`).
 - `tests/lsp_live_view.rs`.
-- Docs: the book's live-view lesson and the Logseq-Desktop-in-Neovim outline-editing page.
+- Docs: the live view's How-To, the book's live-view lesson and the Logseq-Desktop-in-Neovim outline-editing page.
 
 ## Citations
 

@@ -697,12 +697,13 @@
       }
     });
     // Pasted Markdown blocks, or paragraphs split by blank lines, become blocks, as Logseq's
-    // `paste-copied-text` makes them; other text, and a paste in a code fence, goes in at the
-    // caret.
+    // `paste-copied-text` makes them, and the block keeps its text, a selection included. Other
+    // text, and a paste in a code fence, goes in at the caret. The tests match `list_item` and
+    // `heading` in `blocks.rs`.
     editor.addEventListener('paste', event => {
       const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
-      if (inFence(editor.value, editor.selectionStart)) return;
-      if (!/^\s*(?:[-+*]|#+)(?:\s|$)/m.test(text) && !/\n{2,}/.test(text)) return;
+      if (!text.trim() || inFence(editor.value, editor.selectionStart)) return;
+      if (!/^[ \t]*(?:[-+*]|#+)(?:[ \t]|$)/m.test(text) && !/\n{2,}/.test(text)) return;
       event.preventDefault();
       send('paste', editor.value, text);
     });
