@@ -81,6 +81,22 @@ expect({ "- Read the ~~guide~~ today" }, "\\fs on 'guide'")
 run("- Read the guide today", 11, "vel\\fb")
 expect({ "- Read the **guide** today" }, "\\fb on 'guide ' with its trailing space")
 
+-- A no-break space stays outside too, as JavaScript's `trim` leaves it in the live view.
+run("- Read the guide\194\160today", 11, "vel\\fb")
+expect({ "- Read the **guide**\194\160today" }, "\\fb on 'guide' and a no-break space")
+
+-- The markers go in beside the text, so an extmark later on the line, such as a diagnostic's,
+-- moves with the text it marks.
+run("- Read the guide today", 11, "")
+local ns = vim.api.nvim_create_namespace("format_selection_test")
+local id = vim.api.nvim_buf_set_extmark(buf, ns, 0, 18, {})
+vim.api.nvim_feedkeys(vim.keycode("ve\\fb"), "mtx", false)
+local at = vim.api.nvim_buf_get_extmark_by_id(buf, ns, id, {})[2]
+if at ~= 22 then
+  fail("\\fb moved the extmark on the o of today to byte " .. at .. ", expected 22")
+end
+say("\\fb kept the extmark on the o of today")
+
 run("- Read the guide today", 11, "ve\\figv\\fb")
 expect({ "- Read the ***guide*** today" }, "\\fi, then gv and \\fb,")
 

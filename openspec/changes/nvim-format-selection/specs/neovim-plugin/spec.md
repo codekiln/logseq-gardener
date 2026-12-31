@@ -11,9 +11,9 @@ In a buffer the `logseq_gardener` client is attached to, the plugin SHALL set th
 | `highlight` | `<localleader>fh` | `Highlight the selection` | `:Lsg highlight` | `==` |
 | `strike` | `<localleader>fs` | `Strike through the selection` | `:Lsg strike` | `~~` |
 
-Each subcommand with a range SHALL act on the last visual selection and change the line in one change:
+Each subcommand with a range SHALL act on the last visual selection and change the line in one change that `u` undoes:
 
-- the selection SHALL first lose the whitespace at its ends;
+- the selection SHALL first lose the whitespace at its ends, the characters JavaScript's `trim` removes, as the live view does;
 - when the marker sits just before and just after what remains, the subcommand SHALL remove both markers;
 - otherwise the subcommand SHALL write the marker before and after it.
 
@@ -50,6 +50,11 @@ Logseq 0.10.15 does the same with `mod+b`, `mod+i`, `mod+shift+h` and `mod+shift
 
 - **WHEN** the line reads `- Read the **guide** today`, and the person selects `guide` and presses `\fi`
 - **THEN** the line reads `- Read the *guide* today`, because the `*` on each side reads as the italics marker, as it does in Logseq
+
+#### Scenario: A selection of only spaces
+
+- **WHEN** a line reads `- a  b`, and the person selects the two spaces, presses `\fb` and types `z`
+- **THEN** the line reads `- a  **z**b`, and Neovim is in Insert mode
 
 #### Scenario: No selection
 

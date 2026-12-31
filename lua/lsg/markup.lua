@@ -15,21 +15,38 @@ local function insert_pair(lnum, at, marker)
   vim.cmd.startinsert()
 end
 
--- The line after `marker` goes around bytes `start` to `stop` of `line`, or comes off when it sits
--- just outside them, and where the text inside starts and stops in the new line. `start` and
--- `stop` must already leave out the whitespace at the selection's ends.
+-- The edits that put `marker` around bytes `start` to `stop` of `line`, or take it off when it sits
+-- just outside them, later bytes first, and where the text inside starts and stops afterwards.
+-- `start` and `stop` must already leave out the whitespace at the selection's ends.
 ---@param line string
 ---@param start integer 0-based byte where the text starts
 ---@param stop integer byte just past the text
 ---@param marker string
----@return string line, integer start, integer stop
+---@return {[1]: integer, [2]: integer, [3]: string}[] edits, integer start, integer stop
 function M.toggle(line, start, stop, marker)
   local n = #marker
-  local before, text, after = line:sub(1, start), line:sub(start + 1, stop), line:sub(stop + 1)
-  if before:sub(-n) == marker and after:sub(1, n) == marker then
-    return before:sub(1, -n - 1) .. text .. after:sub(n + 1), start - n, stop - n
+  if line:sub(start - n + 1, start) == marker and line:sub(stop + 1, stop + n) == marker then
+    return { { stop, stop + n, "" }, { start - n, start, "" } }, start - n, stop - n
   end
-  return before .. marker .. text .. marker .. after, start + n, stop + n
+  return { { stop, stop, marker }, { start, start, marker } }, start + n, stop + n
+end
+
+-- Whitespace JavaScript's `trim` removes, which the live view leaves outside the markers: ASCII
+-- whitespace, no-break spaces and the other Unicode spaces.
+local SPACE = "^[\\t\\n\\u000b\\u000c\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
+
+-- The number of whitespace bytes at the start of `text`, or at its end when `from_end` is set.
+local function space_bytes(text, from_end)
+  local count = 0
+  while count < #text do
+    local rest = from_end and text:sub(1, #text - count) or text:sub(count + 1)
+    local char = vim.fn.matchstr(rest, from_end and ".$" or "^.")
+    if char == "" or vim.fn.match(char, SPACE) ~= 0 then
+      break
+    end
+    count = count + #char
+  end
+  return count
 end
 
 -- Formats the last visual selection with `style`, a key of `M.markers`, when `range` is set, as
@@ -63,14 +80,18 @@ function M.format(style, range, line1, line2)
   stop = stop + math.max(#vim.fn.matchstr(line:sub(stop), ".") - 1, 0)
   -- Whitespace at the ends stays outside the markers, as in the live view.
   local picked = line:sub(start + 1, stop)
-  local lead, trail = #picked:match("^%s*"), #picked:match("%s*$")
+  local lead = space_bytes(picked, false)
   if lead == #picked then
     insert_pair(lnum, stop, marker)
     return
   end
-  start, stop = start + lead, stop - trail
-  local changed, from, to = M.toggle(line, start, stop, marker)
-  vim.api.nvim_buf_set_text(0, lnum - 1, 0, lnum - 1, #line, { changed })
+  start, stop = start + lead, stop - space_bytes(picked, true)
+  local edits, from, to = M.toggle(line, start, stop, marker)
+  -- Only the marker's bytes change, so marks elsewhere on the line stay put. One undo takes back both.
+  for _, edit in ipairs(edits) do
+    vim.api.nvim_buf_set_text(0, lnum - 1, edit[1], lnum - 1, edit[2], { edit[3] })
+  end
+  local changed = vim.fn.getline(lnum)
   -- The cursor goes on the text's last character, and `gv` selects the text again.
   local last_char = to - #vim.fn.matchstr(changed:sub(1, to), ".$")
   vim.api.nvim_buf_set_mark(0, "<", lnum, from, {})

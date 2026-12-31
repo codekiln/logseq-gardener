@@ -35,11 +35,11 @@ Places the keys could go, compared:
 
 ### The plugin's Lua edits the text, not a server command
 
-[Turn a Logseq feature into idiomatic LazyVim](../../../.claude/rules/logseq-to-lazyvim.md) puts an action that writes to the file, such as `collapsed::` or `id::`, in a server command so every editor gets it. Formatting the selection is different: it changes only the selected characters, decides nothing about the block's properties or the outline, and needs the selection, which only the editor holds. `\l` makes a link from a selection the same way, in `lua/lsg/link.lua`, and the live view formats its text in the browser. A server command was considered and rejected: it would add a round trip per key for an edit Lua makes in one `nvim_buf_set_text`, and the other editors `lsg` serves have their own bold keys.
+[Turn a Logseq feature into idiomatic LazyVim](../../../.claude/rules/logseq-to-lazyvim.md) puts an action that writes to the file, such as `collapsed::` or `id::`, in a server command so every editor gets it. Formatting the selection is different: it changes only the characters around the selection, decides nothing about the block's properties or the outline, and needs the selection, which only the editor holds. `\l` makes a link from a selection the same way, in `lua/lsg/link.lua`, and the live view formats its text in the browser. A server command was considered and rejected: it would add a round trip per key for an edit Lua makes in one `nvim_buf_set_text`, and the other editors `lsg` serves have their own bold keys. The rule's table gains a row for an edit of the selected text alone, so the next feature of this kind finds the answer there.
 
 ### Whitespace at the selection's ends stays outside the markers
 
-The live view moves the selection past all whitespace at its ends, and a selection of only whitespace counts as no selection. Neovim follows the live view, so both write the same text. With no text left to wrap, the markers go where the selection ended and Insert mode starts between them, as with no selection.
+The live view moves the selection past the whitespace JavaScript's `trim` removes, no-break spaces included, and a selection of only whitespace counts as no selection. Neovim trims the same characters, so both write the same text. With no text left to wrap, the markers go where the selection ended and Insert mode starts between them, as with no selection.
 
 ### Normal mode after the key, with `gv` on the text
 
@@ -47,7 +47,7 @@ Logseq leaves its caret inside the closing marker. Insert mode is the LazyVim fo
 
 ### The subcommands carry Logseq's names
 
-`:Lsg bold`, `:Lsg italic`, `:Lsg highlight` and `:Lsg strike` follow Logseq's command names `:editor/bold`, `:editor/italics`, `:editor/highlight` and `:editor/strike-through`, cut to one word each. Four subcommands were chosen over one `:Lsg format <style>`, because `format` already means aligning the tables on save, and completion lists the four beside `:Lsg link`.
+`:Lsg bold`, `:Lsg italic`, `:Lsg highlight` and `:Lsg strike` follow Logseq's command names `:editor/bold`, `:editor/italics`, `:editor/highlight` and `:editor/strike-through`, cut to one word each. Separate subcommands were chosen over one `:Lsg format <style>`, because `format` already means aligning the tables on save, and completion lists them beside `:Lsg link`.
 
 ### Logseq parity rule
 
