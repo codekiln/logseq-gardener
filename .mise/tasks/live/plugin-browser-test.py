@@ -16,7 +16,9 @@ live-plugin-host capability: the version 1 plugin gets a new <main> and a new si
 change while the other keeps its signal, change events name changed, added and removed blocks
 with signals that end with them, block names carry the id:: and the line, and host.edit lands,
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
-Neovim drops the edit or sends nothing. Prints one JSON line of results.
+Neovim drops the edit or sends nothing. host.text reads a block's unsaved text in the form
+host.edit takes, so a read, a change to part of it and an edit back keep every other character.
+Prints one JSON line of results.
 """
 import argparse
 import json
@@ -164,6 +166,12 @@ class Neovim:
         self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
                                                 'contentChanges': [change]})
 
+    def save(self, path):
+        """Write the buffer to `path` and tell the server, as `:w` in Neovim does."""
+        path.write_text(self.text)
+        self.notify('textDocument/didSave', {'textDocument': {'uri': self.uri}, 'text': self.text})
+        self.notify('workspace/didChangeWatchedFiles', {'changes': [{'uri': self.uri, 'type': 2}]})
+
     def stop(self):
         self.request('shutdown', None)
         self.notify('exit', None)
@@ -196,8 +204,9 @@ def main():
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
                 page = browser.new_page()
-                errors, live_requests = [], []
+                errors, live_requests, reads = [], [], []
                 page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('request', lambda request: '/_lsg/live/block' in request.url and reads.append(request.url))
                 page.on('request', lambda request: '/_lsg/live/host.mjs' in request.url and live_requests.append(request.url))
 
                 # Turn both plugins on for every page, and serve the probes as their modules.
@@ -212,6 +221,7 @@ def main():
                 page.goto(url, wait_until='load')
                 page.wait_for_function('window.__v1?.length === 1 && window.__host')
                 assert page.evaluate("typeof window.__host.edit") == 'function'
+                assert page.evaluate("typeof window.__host.text") == 'function'
                 assert len(live_requests) == 1, live_requests
                 results['live_module_once'] = True
 
@@ -329,6 +339,48 @@ def main():
                 timed_out = page.evaluate(edit, ['second', 'second, never sent back'])
                 assert timed_out == {'landed': False, 'reason': 'timeout'}, timed_out
                 results['dropped_and_timeout'] = True
+
+                # A plugin reads a block's unsaved text, changes part of it and writes it back,
+                # and the rest of the block's markup stays as it was. The new block names pages,
+                # such as TODO, which the view shows only after a save; the next change is unsaved.
+                neovim.mode = 'apply'
+                neovim.change(None, neovim.text + f'- TODO Call [[Fruit]] about (({UUID}))\n  priority:: high\n')
+                neovim.save(garden / 'pages' / 'Fruit.md')
+                page.wait_for_function('() => [...document.querySelectorAll("main li[data-lsg-line]")].some((li) => li.textContent.includes("Call"))')
+                neovim.change(None, neovim.text.replace('Call [[Fruit]] about', 'Call [[Fruit]] today about'))
+                page.wait_for_function('() => [...document.querySelectorAll("main li[data-lsg-line]")].some((li) => li.textContent.includes("today"))')
+                task = f'TODO Call [[Fruit]] today about (({UUID}))\npriority:: high'
+                read = page.evaluate('''async () => {
+                  const item = [...document.querySelectorAll('main li[data-lsg-line]')].find((li) => li.textContent.includes('Call'));
+                  return window.__host.text(window.__host.block(item));
+                }''')
+                assert read['found'] is True and read['content'] == task, read
+                assert 'today' not in (garden / 'pages' / 'Fruit.md').read_text(), 'the text came from the unsaved buffer'
+                results['text_unsaved'] = True
+                before = neovim.text
+                written = page.evaluate('''async (read) => window.__host.edit({ block: read.block,
+                  content: read.content.replace(/^TODO /, 'DONE ') })''', read)
+                assert written['landed'] is True, written
+                assert neovim.text == before.replace('- TODO Call', '- DONE Call'), neovim.text
+                results['read_then_edit'] = True
+
+                # An older name without an id:: is stale, and the server is not asked.
+                count = len(reads)
+                stale_read = page.evaluate("() => window.__host.text({ uuid: null, line: 3, version: 1 })")
+                assert stale_read == {'found': False, 'reason': 'stale'}, stale_read
+                assert len(reads) == count, reads
+                results['text_stale_name'] = True
+
+                # A block with an id:: that moved is read at its new line.
+                page.wait_for_function('(version) => window.__events.at(-1).version >= version', arg=written['block']['version'])
+                old_name = page.evaluate(f"() => window.__host.block(document.getElementById('block-{UUID}'))")
+                neovim.change(None, '- added first\n' + neovim.text)
+                page.wait_for_function('(version) => window.__events.at(-1).version > version', arg=old_name['version'])
+                moved_read = page.evaluate('(name) => window.__host.text(name)', old_name)
+                current = page.evaluate('window.__events.at(-1).version')
+                assert moved_read == {'found': True, 'content': f'first, moved\nid:: {UUID}',
+                                      'block': {'uuid': UUID, 'line': old_name['line'] + 1, 'version': current}}, moved_read
+                results['text_id_block_moved'] = True
 
                 assert not errors, errors
                 browser.close()

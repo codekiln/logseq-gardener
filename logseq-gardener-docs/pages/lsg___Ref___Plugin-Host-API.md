@@ -53,6 +53,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `onPageChanged(listener)` | Calls `listener` after the live web view changes blocks of the open page. On a published site it never calls `listener`. Returns a function that removes the listener. |
 		  | `block(element)` | The name of the block that holds `element`, or `null`. |
 		  | `edit({ block, content })` | Only in the live web view: asks Neovim to replace a block's text. A published site has no `edit`, so check `if (host.edit)` before you offer an edit. |
+		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
 		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
@@ -85,8 +86,14 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 					- Neovim no longer has the page open.
 				- `refused`: Neovim refused the edit.
 				- `timeout`: Neovim sent no change within 2 seconds.
-			- A plugin can't yet read a block's own text to change part of it, as Logseq's `getBlock` allows; [Issue #2139 · Let a live view plugin read a block's own text](https://github.com/codekiln/logseq-gardener/issues/2139) tracks it.
+			- To change part of a block, read its text with `text` first and pass the name `text` returns.
 			- Neovim can answer `applied: true` to an edit it then drops, so the host settles the promise from Neovim's next change instead. The edit leaves the buffer unsaved, as typing does.
+		- ### text
+			- `text(block)` returns a promise that settles with `{ found: true, content, block }` or `{ found: false, reason }`:
+				- `content` is the block's own text as the Neovim buffer holds it, unsaved changes included: the text `edit` replaces, without the bullet or indentation, with continuation lines and property lines, and without children.
+				- `block` is the name the text belongs to. A name with a `uuid` comes back with the block's current line and the page's version. Pass it to `edit`, so an edit after someone typed in the block settles as `stale` instead of overwriting the typing.
+				- `reason` is `stale` when the name has no `uuid` and is from an older version, so nothing was asked, when the page changed since, when the line holds no block, or when Neovim no longer has the page open. It is `refused` when the live view's server didn't answer.
+			- Logseq 0.10.15's [`logseq.Editor.getBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28) returns a whole block entity, whose `content` is the text [`updateBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L676-L684) replaces. `text` returns only that text, under the same name, `content`, and reads children one block at a time.
 		- ### In the live web view
 			- The live web view loads the host and the plugins that `:lsg/plugins` turns on. It does not load `--plugin` manifests yet: [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140).
 			- The host imports its live module before it sets up plugins, and leaves links and history to the browser: a link loads the next page normally.
