@@ -56,6 +56,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
 		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
+		  | `registerSlashCommand(label, callback)` | Only in the live web view: adds a command to the block editor's `/` menu, as Logseq's `registerSlashCommand` does. Returns a function that removes the command. A published site has no `registerSlashCommand`. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
 		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
@@ -111,6 +112,17 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- Logseq's `insertBlock` also takes `properties`, `customUUID` and `focus`, and a page name in place of a block. `insert` takes none of these: write property lines, `id::` included, into `content`, and name a block on the page.
 		- ### remove
 			- `remove` removes the block with all its children, as Logseq 0.10.15's [`removeBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673) does. It settles with `{ landed: true }` when Neovim's next change shows the removal, and with `{ landed: false, reason }` as `edit` does.
+		- ### registerSlashCommand
+			- `registerSlashCommand(label, callback)` adds a command named `label` to the `/` menu of the live web view's block editor, as Logseq 0.10.15's [`registerSlashCommand`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.user.ts#L286-L299) does with a callback. It returns a function that removes the command.
+			- The menu lists the plugins' commands after `lsg`'s own, and keeps only those that match the text you type after the `/`, the same way it matches `lsg`'s own commands.
+			- When you pick a plugin's command, the editor removes the `/` and the text you typed after it, as Logseq does, saves the block's text and closes. Once the page shows the saved text, the host calls `callback({ block })`, where `block` names the block in the page version that holds the saved text. Pass `block` to `text`, `edit` or `insert`:
+				- ```js
+				  host.registerSlashCommand?.('Add a checklist', async ({ block }) => {
+				    await host.insert({ block, content: 'TODO pack' });
+				  });
+				  ```
+			- When the save doesn't land, the editor shows why and the host doesn't call `callback`. An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
+			- Logseq's editor stays open while the callback runs; `lsg`'s closes first, so the block's text in the buffer is what the callback reads and changes. Logseq's `registerSlashCommand` also takes a list of editor steps in place of a callback. `lsg` doesn't run those steps: such a call adds no command.
 		- ### In the live web view
 			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
 			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:

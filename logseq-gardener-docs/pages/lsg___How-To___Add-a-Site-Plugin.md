@@ -153,7 +153,18 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			  };
 			  ```
 			- With no options, `host.insert` adds the new block as the last child, as Logseq's `insertBlock` does. Pass `sibling: true` to add it after the block instead, and `before: true` as well to add it right before the block; `before: true` alone makes it the first child. `host.remove` takes the block's children with it.
-			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert` and `remove` and the results they settle with.
+			- `host.registerSlashCommand` adds a command to the block editor's `/` menu. When you pick the command, the editor saves the block without the typed `/` text and closes, and your callback receives the block's name. This command adds a `TODO` child under the block:
+			- ```js
+			  export default {
+			    id: 'steps',
+			    apiVersion: 1,
+			    setup(host) {
+			      host.registerSlashCommand?.('Add a step', ({ block }) =>
+			        host.insert({ block, content: 'TODO next step' }));
+			    },
+			  };
+			  ```
+			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert`, `remove` and `registerSlashCommand` and the results they settle with.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.

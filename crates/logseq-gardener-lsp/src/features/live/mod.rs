@@ -512,9 +512,17 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             version,
             content,
             caret,
+            plugins,
             reply,
         } => {
-            let _ = reply.send(completion(hub, &path, line, version, &content, caret));
+            let at = Caret {
+                line,
+                version,
+                content: &content,
+                caret,
+                plugins: &plugins,
+            };
+            let _ = reply.send(completion(hub, &path, &at));
         }
         ToMain::Edit {
             path,
@@ -751,23 +759,34 @@ fn block_text(
         .ok_or_else(|| "stale".to_owned())
 }
 
-/// The block editor's completion items, from the editor that made the version the browser
-/// names, over that editor's text with the block holding `content`.
-fn completion(
-    hub: &mut Hub,
-    path: &std::path::Path,
+/// Where the browser's block editor asks for completion: the block on `line` of page version
+/// `version`, the editor's text, the caret in it, and the labels of the plugins' `/` commands.
+struct Caret<'a> {
     line: usize,
     version: i32,
-    content: &str,
+    content: &'a str,
     caret: usize,
-) -> Result<Value, String> {
+    plugins: &'a [String],
+}
+
+/// The block editor's completion items, from the editor that made the version the browser
+/// names, over that editor's text with the block holding `content`.
+fn completion(hub: &mut Hub, path: &std::path::Path, at: &Caret) -> Result<Value, String> {
+    let Caret {
+        line,
+        version,
+        content,
+        caret,
+        plugins,
+    } = *at;
     let (session, uri, _) = behind(hub, path, version).map_err(str::to_owned)?;
     if !hub.sessions.contains_key(&session) {
         return Err("stale".to_owned());
     }
     hub.view(session, |server| {
         let text = server.session.buffers.get(&uri).cloned().ok_or("closed")?;
-        complete::items(server, &uri, &text, line, content, caret).ok_or_else(|| "stale".to_owned())
+        complete::items(server, &uri, &text, line, content, caret, plugins)
+            .ok_or_else(|| "stale".to_owned())
     })
 }
 

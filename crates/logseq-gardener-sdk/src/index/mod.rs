@@ -112,6 +112,7 @@ use crate::page_names::{
 use crate::page_titles::page_title;
 
 pub use asset_files::asset_destination;
+pub use block_commands::rank_commands;
 pub use block_lens::BlockLens;
 pub use block_moves::{BlockMove, MoveRefusal};
 pub use block_pages::BlockPage;
