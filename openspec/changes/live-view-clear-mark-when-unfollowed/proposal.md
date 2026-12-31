@@ -1,6 +1,6 @@
 ## Why
 
-With following on, the live web view marks the block under Neovim's cursor in the browser. When the person turns following off, the browser keeps that mark, though Neovim's cursor has moved on, so the page points at a block the person left. The How To already promises that with following off "the browser also stops marking and scrolling" ([issue #2248](https://github.com/codekiln/logseq-gardener/issues/2248)). The view already forgets the remembered lines at that moment for browsers that open later; the browsers already showing a page never hear of it. Logseq 0.10.15 only marks a block it is showing the person, so a stale mark has no counterpart there.
+With following on, the live web view marks the block under Neovim's cursor in the browser. When the person turns following off, the browser keeps that mark, though Neovim's cursor has moved on, so the page points at a block the person left. The How To already promises that with following off "the browser also stops marking and scrolling" ([issue #2248](https://github.com/codekiln/logseq-gardener/issues/2248)). The view already forgets the remembered lines at that moment for browsers that open later; the browsers already showing a page never hear of it. Logseq 0.10.15 marks a block with `block-highlight` only when it scrolls the person to that block ([`ui.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/ui.cljs#L94-L108)), so the mark always means where the person is.
 
 ## What Changes
 

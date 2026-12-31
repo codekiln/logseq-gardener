@@ -22,3 +22,4 @@ The view's server keeps the latest cursor line per page and sends it to browsers
 ## Risks / Trade-offs
 
 - An older browser script that ignores `null` keeps its mark, as today. A reload of the page loads the new script.
+- A browser whose event stream drops and reconnects while following goes off keeps its page and its mark, because a browser that opens a page while following is off hears no `cursor` update. Reloading the page clears it. Sending `null` on every subscribe would cover this, at the cost of an update to every browser that opens a page; the case is rare enough to leave.

@@ -1001,13 +1001,17 @@ fn the_browser_hears_the_line_of_the_cursors_block() {
     let later = self::updates(&host, &route, serial);
     assert_eq!(cursor_line(&later), 3);
 
-    // Turning following off tells each browser that shows a page to drop its mark.
+    // Turning following off tells each browser that shows a page to drop its mark, on any page:
+    // one on Pear's page shows the mark of the line Neovim sent for Pear.
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+    let other = self::updates(&host, pear.trim_start_matches('/'), 0);
+    assert_eq!(cursor_line(&other), 1);
     let answer = client.request(
         "workspace/executeCommand",
         json!({"command": "lsg.liveCursor", "arguments": []}),
     );
     assert_eq!(answer, Value::Null);
-    for browser in [&updates, &later] {
+    for browser in [&updates, &later, &other] {
         loop {
             let update = next(browser);
             if update.get("cursor").is_some() {
@@ -1038,6 +1042,16 @@ fn the_browser_hears_the_cursor_of_the_neovim_that_opened_it_last() {
     cursor(&mut second, &uri, 2);
     cursor(&mut first, &uri, 5);
     assert_eq!(cursor_line(&updates), 5);
+
+    // When the second Neovim opens the view, the first one's mark goes.
+    open_view(&mut second, &uri);
+    loop {
+        let update = next(&updates);
+        if update.get("cursor").is_some() {
+            assert_eq!(update["cursor"], Value::Null, "{update}");
+            break;
+        }
+    }
 }
 
 /// Post a fold from the browser, let the client apply the edit it receives to `text` as

@@ -227,7 +227,10 @@ impl State {
             ToSite::Cursor(path, line) => {
                 self.cursors.insert(path, line);
             }
-            ToSite::ForgetCursors => self.cursors.clear(),
+            ToSite::ForgetCursors => {
+                self.cursors.clear();
+                self.broadcast(&json!({ "cursor": null }));
+            }
             ToSite::Get(_, reply) => {
                 let _ = reply.send(None);
             }
