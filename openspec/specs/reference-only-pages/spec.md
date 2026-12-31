@@ -73,7 +73,7 @@ A reference-only page SHALL be part of the publication whenever a published bloc
 
 ### Requirement: Title reference-only pages as Logseq does
 
-A reference-only page SHALL take the spelling of the published file that refers to it and spells it on the Logseq app's first load, as the `garden-index` requirement "Spell a page without a file as the Logseq app's first load does" defines: the earliest batch, and within it the file read last, after dropping one slash at each end of the name. The batches SHALL count every file of the garden that Logseq reads, published or not, though only published files give a spelling. A property key whose page the garden's settings allow SHALL count as a reference to its page in lower case; when that file writes the name in several spellings, the spelling SHALL follow the requirement "Spell a page without a file as the last block that names it does" in `garden-graph`, property keys included. A name that spells a date SHALL take the journal title format's title for that date and count as a journal. A name of a page Logseq creates in every graph SHALL take Logseq's spelling. A space before a slash SHALL stay in the parent's title.
+A reference-only page SHALL take the spelling of the file that refers to it and spells it on the Logseq app's first load, among every file of the garden that Logseq reads, published or not, as the Logseq 0.10.15 app spells a page from every file it loads ([`parse-files-and-create-default-files-inner!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/repo.cljs#L174-L246), [`page-name->map`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L297-L306)), as the `garden-index` requirement "Spell a page without a file as the Logseq app's first load does" defines: the earliest batch, and within it the file read last, after dropping one slash at each end of the name. The batches SHALL count every file of the garden that Logseq reads. A file outside the publication, such as a skipped journal, an unselected page or a page with `public:: false`, SHALL give only the spelling: it SHALL add no reference-only page and no reference. A file that `:hidden` hides SHALL give no spelling, as Logseq does not read it. A property key whose page the garden's settings allow SHALL count as a reference to its page in lower case; when that file writes the name in several spellings, the spelling SHALL follow the requirement "Spell a page without a file as the last block that names it does" in `garden-graph`, property keys included. A name that spells a date SHALL take the journal title format's title for that date and count as a journal. A name of a page Logseq creates in every graph SHALL take Logseq's spelling. A space before a slash SHALL stay in the parent's title.
 
 #### Scenario: Two spellings
 
@@ -109,6 +109,21 @@ A reference-only page SHALL take the spelling of the published file that refers 
 
 - **WHEN** the only published file has a block with the property `author:: 1` and a later block that tags `#Author`
 - **THEN** the reference-only page is titled `Author`
+
+#### Scenario: A skipped journal in an earlier batch spells the page
+
+- **WHEN** the garden is published without journals, `journals/2024_01_01.md` writes `[[DENO DEPLOY]]`, a whiteboard ends the first batch after it, and published pages in the next batch write `[[Deno Deploy]]`
+- **THEN** the reference-only page is titled `DENO DEPLOY`, and its linked references hold only the published blocks
+
+#### Scenario: An unselected page read last in the batch spells the page
+
+- **WHEN** the garden is published with `--include Deno`, the `Deno` pages write `[[Deno Deploy]]`, and `pages/Zebra.md`, outside the selection and read after them in the same batch, writes `[[DENO deploy]]`
+- **THEN** the reference-only page is titled `DENO deploy`, with the two linked references from the `Deno` pages
+
+#### Scenario: A name only an unpublished file writes
+
+- **WHEN** only a skipped journal writes `[[Quill]]`, and `Quill` has no file
+- **THEN** `Quill` is no reference-only page
 
 ### Requirement: Resolve links to every published page
 
