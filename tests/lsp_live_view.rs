@@ -1192,6 +1192,84 @@ fn shift_tab_follows_logical_outdenting() {
     client.shutdown();
 }
 
+#[test]
+fn backspace_and_delete_in_the_browser_join_blocks_in_the_buffer() {
+    let garden = garden();
+    let text = "- first\n- second\n\t- s1\n- third\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // Text typed before Backspace lands with the join, and the children move with it.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "2nd", "action": "backspace"}),
+    );
+    assert_eq!(text, "- first2nd\n\t- s1\n- third\n");
+    assert_eq!(
+        result,
+        json!({"result": "landed", "line": 1, "version": 2, "caret": 5}),
+        "the editor opens at the join"
+    );
+
+    // Delete at the end of an expanded block joins its first child.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &text,
+        json!({"source": FRUIT, "line": 1, "version": 2, "content": "first2nd", "action": "delete"}),
+    );
+    assert_eq!(text, "- first2nds1\n- third\n");
+    assert_eq!(
+        result,
+        json!({"result": "landed", "line": 1, "version": 3, "caret": 8})
+    );
+
+    // Delete on the last block changes nothing, so Neovim is not asked.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 3, "content": "third", "action": "delete"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result, json!({"result": "landed", "line": 2, "version": 3}));
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
+
+    // Backspace in the page's first block, emptied, removes it and names no block to open.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &text,
+        json!({"source": FRUIT, "line": 1, "version": 3, "content": "", "action": "backspace"}),
+    );
+    assert_eq!(text, "- third\n");
+    assert_eq!(result, json!({"result": "landed", "version": 4}));
+    client.shutdown();
+}
+
 /// The path the view serves the page of `relative` at, such as `/Pear/`.
 fn route_of(host: &str, garden: &Garden, relative: &str) -> String {
     let file = garden.path(relative);
