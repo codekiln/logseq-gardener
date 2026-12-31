@@ -501,18 +501,6 @@ impl State {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::custom_styles;
-
-    #[test]
-    fn finds_the_gardens_stylesheet_in_the_head() {
-        let page = "<head><link rel=\"stylesheet\" href=\"lsg-site.css\"><link rel=\"stylesheet\" href=\"custom.css?v=ab12\"></head><body><link rel=\"stylesheet\" href=\"custom.css?v=no\"></body>";
-        assert_eq!(custom_styles(page).as_deref(), Some("custom.css?v=ab12"));
-        assert_eq!(custom_styles("<head></head><body></body>"), None);
-    }
-}
-
 /// The page with its `<main>` as `main` draws it and the live view's script and settings in
 /// its `<head>`, in place of `lsg preview`'s reload script.
 #[allow(clippy::too_many_arguments)]
@@ -556,4 +544,16 @@ fn page_with_script(
         _ => html.replacen("</body>", &(script + "</body>"), 1),
     };
     page.replacen("</head>", &head, 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::custom_styles;
+
+    #[test]
+    fn finds_the_gardens_stylesheet_in_the_head() {
+        let page = "<head><link rel=\"stylesheet\" href=\"lsg-site.css\"><link rel=\"stylesheet\" href=\"custom.css?v=ab12\"></head><body><link rel=\"stylesheet\" href=\"custom.css?v=no\"></body>";
+        assert_eq!(custom_styles(page).as_deref(), Some("custom.css?v=ab12"));
+        assert_eq!(custom_styles("<head></head><body></body>"), None);
+    }
 }
