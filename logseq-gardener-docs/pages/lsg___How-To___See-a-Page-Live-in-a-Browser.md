@@ -21,6 +21,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- Click the text of a block, away from its links and buttons. A box opens with the block's Markdown, without its bullet and without its children.
 			- Change the text and press Enter to send it, or Escape to leave the block as it was. Clicking elsewhere also closes the box without sending. Shift+Enter adds a line to the block.
 			- The change goes into the Neovim buffer and stays unsaved, so `u` in Neovim undoes it and `:w` saves it. When it cannot land, for example because you typed in Neovim at the same moment or the page closed, the browser says so beside the block, and the buffer stays as it was.
+			- Click the arrow beside a block with children to fold or unfold it. The fold goes into the Neovim buffer as `collapsed:: true` on that block, or the line comes out, unsaved, as Neovim's fold keys write it, so the fold you set in the browser is the one Logseq and Neovim show next time. On a page that isn't open in Neovim, the arrow folds the block in the browser only. The blocks the browser opens to show your cursor's block stay as the file has them.
 		- ### 4. Follow links
 			- Click a link, and the view shows the page it names. A page open in Neovim shows its buffer; any other page shows its file. You can edit only pages open in Neovim.
 		- ### 5. Switch pages in Neovim
