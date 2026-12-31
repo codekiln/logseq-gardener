@@ -41,7 +41,7 @@ In the live web view, the host SHALL provide `host.insert({ block, content, sibl
 
 ### Requirement: Removing a block from a plugin
 
-In the live web view, the host SHALL provide `host.remove({ block })`, which asks the editor to remove the named block with all its children, as Logseq 0.10.15's `removeBlock` does ([`api.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673)), and returns a promise. The host SHALL name and send the edit, and settle `stale`, `refused` and `timeout`, as for `host.edit`. When the editor's next change to the page no longer holds the block's lines, the promise SHALL settle with `{ landed: true }`. The edit SHALL leave the buffer unsaved.
+In the live web view, the host SHALL provide `host.remove({ block })`, which asks the editor to remove the named block with all its children, as Logseq 0.10.15's `removeBlock` does ([`api.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673)), and returns a promise. The host SHALL name and send the edit, and settle `stale`, `refused` and `timeout`, as for `host.edit`. When the editor's next change to the page shows the removal, as the requirement "Confirming an edit that only removes lines" checks it, the promise SHALL settle with `{ landed: true }`. The edit SHALL leave the buffer unsaved.
 
 #### Scenario: Remove a block with children
 
@@ -60,12 +60,17 @@ In the live web view, the host SHALL provide `host.remove({ block })`, which ask
 
 ### Requirement: Confirming an edit that only removes lines
 
-In the live web view, when an edit to the page only removes lines and writes none, the host SHALL settle it as `landed` only when the editor's next change holds, where the removed lines began, the line that followed them, and, when the removal reached the end of the page, only when the line before them ends the page. This SHALL apply to every such edit, whether a plugin or the browser's block editor made it.
+In the live web view, when an edit to the page only removes lines and writes none, the host SHALL settle it as `landed` only when the editor's next change holds, where the removed lines began, the line that followed them, and, when the removal reached the end of the page, only when the line before them ends the page. An edit whose written text has no final newline SHALL likewise land only when that text ends the page. This SHALL apply to every such edit, whether a plugin or the browser's block editor made it.
 
 #### Scenario: Backspace removes the first block
 
 - **WHEN** the person presses Backspace in the page's emptied first block and Neovim applies the removal
 - **THEN** the edit settles with `landed`
+
+#### Scenario: A page without a final newline
+
+- **WHEN** a plugin removes the last block of a page whose text has no final newline, and Neovim's next change leaves the block in place
+- **THEN** the edit settles with `landed: false` and reason `stale`
 
 #### Scenario: A dropped removal
 

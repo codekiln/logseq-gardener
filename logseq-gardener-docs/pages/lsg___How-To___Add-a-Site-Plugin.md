@@ -118,7 +118,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- Run `:Lsg live` on a page with a block such as `TODO buy pears`, and click Done: the block in Neovim becomes `DONE buy pears`, unsaved. If the browser shows `cannot prepare the garden:`, fix the entry or manifest it names and save `config.edn`. After you change the module, save a page or `config.edn` so the live view loads it again.
 			- The button belongs to the block's content: a block that changes comes back in a change event with a new element and a new `signal`, so it gets one new button. Listening with `onPageChanged` also lets the host update only the blocks that changed, as long as every other plugin on the page listens for changes too.
 			- When `found` or `landed` is `false` with `stale`, the page changed after the plugin read the block's name. Read the block's new name with `host.block` and try again.
-			- A plugin can also add and remove blocks, with `host.insert` and `host.remove`. This module adds a Step button to each block that starts with `Steps:`, which adds a `TODO` child under it, and a Remove button to each block that starts with `DONE`. It reads each block's text with `host.text`, because the page shows a `DONE` task as a checked box without the word:
+			- A plugin can also add and remove blocks, with `host.insert` and `host.remove`. This module adds a Step button to each block that starts with `Steps:`, which adds a `TODO` child under it, and a Remove button to each block that starts with `DONE`. The module reads each block's text with `host.text`, because the page shows a `DONE` task as a checked box without the word:
 			- ```javascript
 			  export default {
 			    id: 'steps',

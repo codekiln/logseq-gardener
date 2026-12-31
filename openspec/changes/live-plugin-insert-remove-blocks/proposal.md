@@ -4,7 +4,7 @@ A site plugin in the live view can change a block's text with `host.edit`, but i
 
 ## What Changes
 
-- The live plugin host gains `host.insert({ block, content, sibling, before })`, which adds a block holding `content` next to or under the named block, in the same four places Logseq's `insertBlock` uses.
+- The live plugin host gains `host.insert({ block, content, sibling, before })`, which adds a block holding `content` next to or under the named block, in the places Logseq's `insertBlock` uses.
 - The live plugin host gains `host.remove({ block })`, which removes the named block with its children, as Logseq's `removeBlock` does.
 - Both reach the Neovim buffer as one unsaved edit and settle with `landed`, `stale`, `refused` or `timeout` from Neovim's next change, as `host.edit` does. `insert` names the new block when it lands.
 - An edit that only removes lines is confirmed by the line that follows the removed ones, so a removal Neovim drops settles as `stale` instead of `landed`. This also tightens Backspace on the page's first block in the live view's editor.

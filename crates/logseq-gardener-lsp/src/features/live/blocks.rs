@@ -818,7 +818,7 @@ pub(crate) fn insert(
     // A sibling or a last child goes after the children, before the blank lines that end
     // them, as Enter's new block does.
     let mut after = end;
-    while after > own_end && lines[after - 1].trim().is_empty() {
+    while after > at + 1 && lines[after - 1].trim().is_empty() {
         after -= 1;
     }
     let has_children = end > own_end;
@@ -852,10 +852,13 @@ pub(crate) fn remove(text: &str, line: usize) -> Option<String> {
 /// The text that confirms an edit which writes `written` at `line`, counted from 0, of
 /// `new`, and the line it starts on. An edit that only removes lines writes nothing, so the
 /// line after the removal confirms it; at the end of the page, the line before it, which
-/// must then end the page. The last value says whether the text must end the page.
+/// must then end the page. The last value says whether the text must end the page, as text
+/// without a final newline must.
 pub(crate) fn confirmation(new: &str, line: usize, written: &str) -> (usize, String, bool) {
+    // Text without a final newline reaches the end of the page, so it must end it there too;
+    // otherwise a shortened last line would match the old, longer one.
     if !written.is_empty() {
-        return (line, written.to_owned(), false);
+        return (line, written.to_owned(), !written.ends_with('\n'));
     }
     let lines: Vec<&str> = new.split_inclusive('\n').collect();
     match lines.get(line) {
@@ -1423,6 +1426,16 @@ mod tests {
             None,
             "a blank line is no block"
         );
+        let blank = "- a\n\n- b\n";
+        assert_eq!(
+            insert(blank, 1, "new", Place::After),
+            Some(("- a\n- new\n\n- b\n".to_owned(), 2)),
+            "a block without children keeps its blank lines after the new block"
+        );
+        assert_eq!(
+            insert(blank, 1, "new", Place::LastChild),
+            Some(("- a\n\t- new\n\n- b\n".to_owned(), 2))
+        );
     }
 
     #[test]
@@ -1490,6 +1503,18 @@ mod tests {
             confirmation(&new, 0, "- x\n"),
             (0, "- x\n".to_owned(), false),
             "an edit that writes text is confirmed by it"
+        );
+
+        // On a page without a final newline, the removal leaves a shorter last line, which
+        // the old page starts with too.
+        let text = "- a\n- b";
+        let new = remove(text, 2).unwrap();
+        let change = super::change(text, &new);
+        let (line, written, end) = confirmation(&new, change.line, &change.text);
+        assert!(holds(&new, line, &written, end));
+        assert!(
+            !holds(text, line, &written, end),
+            "a dropped removal is stale"
         );
     }
 }

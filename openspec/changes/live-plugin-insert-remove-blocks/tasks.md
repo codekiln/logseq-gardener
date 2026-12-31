@@ -1,6 +1,6 @@
 ## 1. Compute the edits
 
-- [x] 1.1 Add `blocks::insert(text, line, content, sibling, before)`, returning the new page text and the new block's line, with unit tests for the four places, a child of a block without children, and blank lines after a subtree
+- [x] 1.1 Add `blocks::insert(text, line, content, place)`, with `Place` from `sibling` and `before`, returning the new page text and the new block's line, with unit tests for the four places, a child of a block without children, and blank lines after a subtree
 - [x] 1.2 Add `blocks::remove(text, line)`, returning the page text without the block and its children, with unit tests for a block with children, the last block and the only block
 
 ## 2. Send and confirm them

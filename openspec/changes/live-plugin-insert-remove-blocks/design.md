@@ -1,4 +1,4 @@
-**Decision:** The live plugin host gains `host.insert({ block, content, sibling, before })` and `host.remove({ block })`. Each posts the existing `/_lsg/live/edit` request with a new `action`, `insert` or `remove`; `lsg lsp` computes the page's new text in two new functions beside `blocks::plan` and `blocks::join`, sends it to Neovim as one `workspace/applyEdit`, and settles the promise from Neovim's next change, as `host.edit` does. The new block goes where Logseq 0.10.15's `insertBlock` puts it, and `remove` takes the children with the block, as `removeBlock` does.
+**Decision:** The live plugin host gains `host.insert({ block, content, sibling, before })` and `host.remove({ block })`. Each posts the existing `/_lsg/live/edit` request with a new `action`, `insert` or `remove`; `lsg lsp` computes the page's new text in new functions beside `blocks::plan` and `blocks::join`, sends it to Neovim as one `workspace/applyEdit`, and settles the promise from Neovim's next change, as `host.edit` does. The new block goes where Logseq 0.10.15's `insertBlock` puts it, and `remove` takes the children with the block, as `removeBlock` does.
 
 ## Context
 
@@ -21,7 +21,7 @@ Logseq 0.10.15, read at the `0.10.15` tag:
 **Goals:**
 
 - A plugin adds a block in each place Logseq's `insertBlock` can, and removes a block with its children, in the Neovim buffer, unsaved.
-- Each member settles the way `host.edit` does, so a plugin author learns one pattern for all three.
+- Each member settles the way `host.edit` does, so a plugin author learns one pattern for every member.
 - A removal Neovim drops is never reported as landed.
 
 **Non-Goals:**
@@ -34,7 +34,7 @@ Logseq 0.10.15, read at the `0.10.15` tag:
 
 ## Decisions
 
-### Two members beside `edit`, named for what they do
+### New members beside `edit`, named for what they do
 
 `host.insert` and `host.remove` take one object, as `host.edit` does, with the block's name under `block`. They follow `edit`'s short names rather than Logseq's `insertBlock` and `removeBlock`, because the host has no `getBlock` or `updateBlock` to sit beside; the Plugin Host API reference maps each to Logseq's method. The host API stays at version `1`, since each member is new and a published page lacks it, so a plugin tests for it as it tests for `edit`.
 
@@ -54,7 +54,7 @@ Alternative considered: give `host.edit` an `action` option, as the request has.
 
 ### Confirm a removal by the line that follows it
 
-An edit lands when the buffer holds the text the edit wrote, starting at the edit's first line. A removal writes no text, so that check passed on any change, even one where Neovim dropped the removal. When an edit only removes lines, the pending edit instead checks for the first line after the removed ones, or, when the removal reaches the end of the page, checks that the line before them now ends the page. This changes no edit sent to Neovim, only what confirms it, and applies to every edit that only removes lines, including Backspace on the page's first block.
+An edit lands when the buffer holds the text the edit wrote, starting at the edit's first line. A removal writes no text, so that check passed on any change, even one where Neovim dropped the removal. When an edit only removes lines, the pending edit instead checks for the first line after the removed ones, or, when the removal reaches the end of the page, checks that the line before them now ends the page. Text without a final newline must likewise end the page, so a shortened last line isn't taken for the old, longer one. This changes no edit sent to Neovim, only what confirms it, and applies to every edit that only removes lines, including Backspace on the page's first block.
 
 ### Logseq parity rule
 
@@ -62,7 +62,6 @@ These members change blocks inside one page and decide no page that `lsg` knows,
 
 ## Risks / Trade-offs
 
-- [A removal of a block whose following line has the same text, such as two identical empty blocks, is confirmed even if Neovim dropped it.] → The buffer then looks the same either way, so the plugin's view of it holds.
 - [Another session changes `blocks.rs`, `mod.rs` and `http.rs` for Issue #2190 at the same time.] → The new functions and actions sit apart from `plan`, and the branch merges `main` before it merges.
 - [A plugin that ports `insertBlock` with `properties` loses them silently.] → The reference says to write property lines into `content`.
 
