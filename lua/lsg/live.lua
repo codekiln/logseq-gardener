@@ -2,8 +2,8 @@
 -- the page from the unsaved buffer, redraws it as you type, and sends a block you edit in the
 -- browser back to the buffer. The buffer's `lsg lsp` starts the view the first time it is asked
 -- and stops it when it exits. Once this Neovim has opened the view, the view follows each page
--- you enter and marks the block under the cursor, unless `live_follow` in `setup()` or the
--- `lsg_live_follow` switch is off.
+-- you enter and marks the block under the cursor, and a link you click in the browser opens its
+-- page here, unless `live_follow` in `setup()` or the `lsg_live_follow` switch is off.
 local M = {}
 
 -- The ids of the clients this Neovim opened the live view through. Only these tell the view which
@@ -93,13 +93,21 @@ end
 ---@param on boolean
 function M.set_follow(on)
   require("lsg").config.live_follow = on
+  local server = require("lsg.server")
   if on then
+    -- Following comes back on even from a buffer that is no page, so a link clicked in the
+    -- browser opens its page here again.
+    for id in pairs(M.opened) do
+      local client = vim.lsp.get_client_by_id(id)
+      if client and server.offers(client, "lsg.liveFollow") then
+        client:request("workspace/executeCommand", { command = "lsg.liveFollow", arguments = {} }, function() end)
+      end
+    end
     M.follow()
     return
   end
   -- The view forgets the cursor lines it remembered, so a page the browser opens while
   -- following is off is not marked or scrolled.
-  local server = require("lsg.server")
   for id in pairs(M.opened) do
     local client = vim.lsp.get_client_by_id(id)
     if client and server.offers(client, "lsg.liveCursor") then
@@ -125,9 +133,10 @@ function M.open(bufnr)
     vim.notify("The running lsg lacks lsg.liveView. Update lsg to use this command.", vim.log.levels.WARN)
     return
   end
+  -- With following off, a link clicked in the browser moves only the browser.
   client:request("workspace/executeCommand", {
     command = "lsg.liveView",
-    arguments = { vim.uri_from_bufnr(bufnr) },
+    arguments = { vim.uri_from_bufnr(bufnr), { follow = require("lsg").config.live_follow and true or false } },
   }, function(err, result)
     if err or type(result) ~= "table" or type(result.url) ~= "string" then
       vim.notify("Lsg live: " .. (err and err.message or "lsg lsp answered no address"), vim.log.levels.WARN)

@@ -10,7 +10,9 @@ use logseq_gardener_sdk::journals::JournalDate;
 use logseq_gardener_sdk::page_titles::FilenameFormat;
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::search::SearchOptions;
-use logseq_gardener_sdk::site::{PageUrls, PrepareAgain, PreviewSite, SiteOptions, preview_site};
+use logseq_gardener_sdk::site::{
+    PageUrls, PrepareAgain, PreviewSite, RoutePage, SiteOptions, preview_site,
+};
 
 static NEXT_GARDEN: AtomicUsize = AtomicUsize::new(0);
 
@@ -516,4 +518,53 @@ fn renders_on_one_site_follow_each_new_text() {
     let garden = Garden::new();
     garden.write("pages/Banana.md", banana);
     assert_eq!(other, garden.served("pages/Banana.md"));
+}
+
+#[test]
+fn a_route_names_its_page_s_file_or_title() {
+    let garden = Garden::new();
+    garden.prepare(|site| {
+        let apple = site.route(Path::new("pages/Apple.md")).unwrap().to_owned();
+        assert_eq!(
+            site.page(&apple),
+            Some(RoutePage::File(Path::new("pages/Apple.md")))
+        );
+        let citrus = site
+            .route(Path::new("pages/Fruit___Citrus.md"))
+            .unwrap()
+            .to_owned();
+        // The namespace parent has no file, so its page is named by its title.
+        let parent = citrus.trim_end_matches('/').rsplit_once('/').unwrap().0;
+        assert_eq!(
+            site.page(&format!("{parent}/")),
+            Some(RoutePage::Title("Fruit"))
+        );
+        assert_eq!(site.page("index.html"), None);
+        assert_eq!(site.page("no-such-page/"), None);
+    });
+}
+
+#[test]
+fn the_home_route_names_the_page_default_home_names() {
+    let garden = Garden::new();
+    let selection = NamespaceSelection::new(&[], &[]).unwrap().including_all();
+    let options = SiteOptions {
+        homepage: Some("Recipes".to_owned()),
+        page_urls: PageUrls::Readable,
+        every_page: true,
+        ..SiteOptions::default()
+    };
+    preview_site(
+        &garden.0,
+        FilenameFormat::TripleLowbar,
+        &selection,
+        &options,
+        &mut |site| {
+            assert_eq!(
+                site.page("index.html"),
+                Some(RoutePage::File(Path::new("pages/Recipes.md")))
+            );
+        },
+    )
+    .unwrap();
 }

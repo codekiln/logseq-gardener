@@ -553,6 +553,10 @@ enum Mode<'a> {
 /// [`preview_site`].
 pub struct PreviewSite<'a> {
     sources: BTreeMap<PathBuf, String>,
+    /// The title of each page with no file, such as a namespace parent, by route.
+    fileless: BTreeMap<String, String>,
+    /// The route of the page the home page shows, when the garden names one.
+    home: Option<String>,
     notices: BTreeMap<PathBuf, String>,
     report: &'a SiteReport,
     render: &'a mut dyn FnMut(Ask<'_>) -> Reply,
@@ -633,7 +637,33 @@ impl Answer {
     }
 }
 
+/// What a page of a [`PreviewSite`] is made from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoutePage<'s> {
+    /// The page's file, relative to the garden root.
+    File(&'s Path),
+    /// The title of a page with no file, such as a namespace parent or a page only
+    /// references name.
+    Title(&'s str),
+}
+
 impl PreviewSite<'_> {
+    /// The page at `route`, a relative URL such as `Recipes/`: its file, or its title when it
+    /// has none. `None` for a route that is no page, such as a list, the graph or an asset.
+    pub fn page(&self, route: &str) -> Option<RoutePage<'_>> {
+        // The home page shows the page `:default-home` names.
+        let route = match (&self.home, route) {
+            (Some(home), "index.html") => home.as_str(),
+            _ => route,
+        };
+        if let Some((source, _)) = self.sources.iter().find(|(_, at)| at.as_str() == route) {
+            return Some(RoutePage::File(source));
+        }
+        self.fileless
+            .get(route)
+            .map(|title| RoutePage::Title(title))
+    }
+
     /// The route of the page published from `source`, a path relative to the garden root,
     /// such as `pages/Recipes.md`. The route is a relative URL, such as `Recipes/`.
     pub fn route(&self, source: &Path) -> Option<&str> {
@@ -1685,6 +1715,15 @@ fn build_site(
             .iter()
             .map(|(_, route, document)| (document.relative_path.clone(), route.clone()))
             .collect();
+        let fileless: BTreeMap<String, String> = namespace_pages
+            .iter()
+            .map(|(route, node)| ((*route).to_owned(), node.title.clone()))
+            .chain(
+                reference_only
+                    .iter()
+                    .map(|(route, page)| (route.clone(), page.title.clone())),
+            )
+            .collect();
         let mut notices = BTreeMap::new();
         for diagnostic in &report.diagnostics {
             notices
@@ -2356,6 +2395,8 @@ fn build_site(
         report.timings = stopwatch.finish();
         serve(&mut PreviewSite {
             sources,
+            fileless,
+            home: homepage_route.clone(),
             notices,
             report: &report,
             render: &mut render_route,

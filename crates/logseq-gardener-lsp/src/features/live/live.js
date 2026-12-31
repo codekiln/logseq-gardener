@@ -220,8 +220,10 @@
   });
 
   const apply = update => {
-    // Neovim entered another page's buffer. A block being edited here keeps the page.
+    // Neovim entered another page's buffer. A block being edited here keeps the page, and so
+    // does a page the browser is already leaving for, such as the one a click opened in Neovim.
     if (update.follow != null) {
+      if (leaving && new URL(update.follow, location.href).pathname === leaving) return;
       if (!document.querySelector('.lsg-live-editor')) location.assign(update.follow);
       return;
     }
@@ -484,6 +486,32 @@
         if (result.result !== 'landed' && result.result !== 'closed') report(item, result.result);
       });
   }, true);
+
+  // The page a click on a link is loading, which Neovim then opens too.
+  let leaving = null;
+  // A page the browser's Back button restores from its cache is no longer leaving.
+  window.addEventListener('pageshow', () => { leaving = null; });
+
+  // A click on a link to another page of the view opens that page in Neovim, while Neovim's
+  // following switch is on, and the browser loads the page itself, so Back still works.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!link || link.target || link.hasAttribute('download')) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin || url.pathname.startsWith('/_lsg/')) return;
+    if (url.pathname === location.pathname) return;
+    leaving = url.pathname;
+    // A load the person stops, such as with Escape, leaves the browser on this page.
+    setTimeout(() => { leaving = null; }, 5000);
+    fetch('/_lsg/live/visit', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'X-Lsg-Live-Token': state.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ route: url.pathname }),
+    }).catch(() => {});
+  });
 
   notice(state.wait);
   enableChecks();

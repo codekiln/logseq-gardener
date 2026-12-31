@@ -1192,6 +1192,170 @@ fn shift_tab_follows_logical_outdenting() {
     client.shutdown();
 }
 
+/// The path the view serves the page of `relative` at, such as `/Pear/`.
+fn route_of(host: &str, garden: &Garden, relative: &str) -> String {
+    let file = garden.path(relative);
+    let opened = get(host, &format!("/_lsg/open?file={}", file.to_string_lossy()));
+    assert_eq!(opened.status, 302, "{}", opened.body);
+    opened.header("Location").unwrap().to_owned()
+}
+
+/// Post a click on a link to `route` from the browser.
+fn visit(host: &str, token: Option<&str>, route: &str) -> Reply {
+    post(host, "visit", token, &json!({ "route": route }))
+}
+
+/// Wait until the view's main loop has handled every request a browser sent before: a block's
+/// text goes through the same queue, so its answer comes after them. Then read what the
+/// server sent `client` meanwhile.
+fn settled(host: &str, token: &str, client: &mut Client) {
+    exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/block?source=pages/Fruit.md&line=1&version=0 HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    client.request("lsg/status", Value::Null);
+}
+
+/// The URIs of the documents the server asked `client` to show, in order.
+fn shown(client: &Client) -> Vec<String> {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "window/showDocument")
+        .map(|request| request["params"]["uri"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// A garden with `pages/Fruit.md`, `pages/Pear.md` and `pages/Plants___Fern.md`, whose
+/// namespace parent `Plants` has no file.
+fn garden_with_links() -> Garden {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    garden.write("pages/Plants___Fern.md", "- green\n");
+    garden
+}
+
+#[test]
+fn a_click_in_the_browser_opens_the_page_in_neovim() {
+    let garden = garden_with_links();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // Another site can't move Neovim.
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+    assert_eq!(visit(&host, None, &pear).status, 403);
+    assert_eq!(visit(&host, Some("wrong"), &pear).status, 403);
+
+    // A route that is no page moves nothing.
+    assert_eq!(visit(&host, Some(&token), "/no-such-page/").status, 204);
+    settled(&host, &token, &mut client);
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // A page with a file opens that file, and takes the focus.
+    let page = get(&host, &pear);
+    let serial = self::settings(&page.body)["serial"].as_u64().unwrap();
+    let pear_updates = updates(&host, pear.trim_start_matches('/'), serial);
+    assert_eq!(visit(&host, Some(&token), &pear).status, 204);
+    let request = client.wait_for_server_request("window/showDocument");
+    assert_eq!(request["uri"], garden.uri("pages/Pear.md"));
+    assert_eq!(request["takeFocus"], true);
+
+    // Once Neovim opens it, the browser draws it from the buffer and can edit it.
+    client.open(&garden.uri("pages/Pear.md"), "- ripe\n");
+    let update = next(&pear_updates);
+    assert_eq!(update["source"], "pages/Pear.md", "{update}");
+    assert!(update["version"].as_u64().is_some(), "{update}");
+
+    // A namespace parent with no file opens the file Logseq would create, unwritten.
+    let fern = route_of(&host, &garden, "pages/Plants___Fern.md");
+    let parent = format!(
+        "{}/",
+        fern.trim_end_matches('/').rsplit_once('/').unwrap().0
+    );
+    assert_eq!(visit(&host, Some(&token), &parent).status, 204);
+    settled(&host, &token, &mut client);
+    assert_eq!(
+        shown(&client),
+        [garden.uri("pages/Pear.md"), garden.uri("pages/Plants.md")]
+    );
+    assert!(!garden.path("pages/Plants.md").exists());
+    client.shutdown();
+}
+
+#[test]
+fn a_click_moves_only_the_browser_while_following_is_off() {
+    let garden = garden_with_links();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+
+    // The switch turning off sends `lsg.liveCursor` with no arguments.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // Turning the switch on sends a follow, which turns following on again.
+    follow(&mut client, &uri);
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client), [garden.uri("pages/Pear.md")]);
+
+    // The switch coming on in a buffer that is no page sends no URI, and turns following on.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveFollow", "arguments": []}),
+    );
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client).len(), 2, "{:?}", shown(&client));
+
+    // `\V` with following off.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri, {"follow": false}]}),
+    );
+    visit(&host, Some(&token), &pear);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client).len(), 2, "{:?}", shown(&client));
+    client.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_click_opens_the_page_in_the_neovim_that_opened_the_view_last() {
+    let garden = garden_with_links();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    second.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+    visit(&host, Some(&token), &pear);
+    let request = second.wait_for_server_request("window/showDocument");
+    assert_eq!(request["uri"], garden.uri("pages/Pear.md"));
+    settled(&host, &token, &mut first);
+    assert!(shown(&first).is_empty(), "{:?}", shown(&first));
+}
+
 const TASKS: &str = "pages/Tasks.md";
 const TASK_TEXT: &str = "- TODO buy milk\n\t- a note\n- DONE sell eggs\n";
 
