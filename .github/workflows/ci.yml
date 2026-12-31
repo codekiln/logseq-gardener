@@ -158,6 +158,11 @@ jobs:
       - run: mise run live:plugin-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that Up and Down move the live web view's block editor
+      # between blocks.
+      - run: mise run live:editor-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium a site published with --readable-urls.
       - run: mise run readable:browser-test
         env:
