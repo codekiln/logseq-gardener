@@ -409,8 +409,15 @@
       const item = items[index];
       close();
       if (!item) return;
-      if (item.write) writes.push(item.write);
-      editor.setRangeText(item.text, item.from, item.to, 'end');
+      let text = item.text;
+      if (item.write) {
+        // A block chosen again keeps the id of its first choice, so both references name the
+        // id its page gains.
+        const earlier = writes.find(write => write.path === item.write.path && write.blockStart === item.write.blockStart);
+        if (earlier) text = text.replace(item.write.id, earlier.id);
+        else writes.push(item.write);
+      }
+      editor.setRangeText(text, item.from, item.to, 'end');
       editor.rows = Math.max(1, editor.value.split('\n').length);
     };
     const draw = () => {

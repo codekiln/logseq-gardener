@@ -39,11 +39,15 @@ The block offsets come from the index, which holds the buffer's text, not the ed
 
 ### Other pages use `lsg.writeBlockId`'s id-only path
 
-`commands.rs` exposes the part of `write_block_id` that writes only the `id::` line: it reads the open buffer or the indexed file, checks the first line, and sends the edit with the buffer's version when it is open. The live view calls it in the session behind the page, as Neovim's accepted item does, so the issue's "open in a buffer or not" holds the same way.
+`commands.rs` exposes the part of `write_block_id` that writes only the `id::` line: it reads the open buffer or the indexed file, checks the first line, and sends the edit with the buffer's version when it is open. The live view calls it in the session behind the page, as Neovim's accepted item does: it writes to the open buffer when Neovim has the file, and otherwise to the file.
 
 ### The browser carries the write
 
-The item's `write` goes to the browser and comes back with the save, so `lsg lsp` keeps no state between the two requests. `lsg lsp` trusts it no more than a completion command's argument: the request needs the view's token, `id_line_edit` refuses a block whose first line changed or that already has an id, and a path outside the index and the open buffers is refused.
+The item's `write` goes to the browser and comes back with the save, so `lsg lsp` keeps no state between the two requests. `lsg lsp` trusts it no more than a completion command's argument: the request needs the view's token, `id_line_edit` refuses a block whose first line changed or that already has an id, and a path outside the index and the open buffers is refused. What a request can newly do is add an `id::` line to a block on any page of the garden, not only the page in view, as Neovim's completion already can.
+
+### A block chosen twice keeps one id
+
+Each completion request gives a block without an id a new id, so choosing the same block twice would make two. The browser gives the second choice the id of the first, and `lsg lsp` keeps the first write for each block. A same-page write that `id_line_edit` refuses leaves the block's edit alone and shows a warning in Neovim, as an other-page refusal does.
 
 ### The documentation panel
 
