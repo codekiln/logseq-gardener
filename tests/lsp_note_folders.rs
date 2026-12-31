@@ -62,7 +62,12 @@ fn the_server_reads_and_watches_the_folders_the_config_names() {
     client.wait_for_server_request("client/registerCapability");
     assert_eq!(
         watched_patterns(&client),
-        ["**/*.md", "logseq/config.edn", "assets/**"]
+        [
+            "**/*.md",
+            "logseq/config.edn",
+            "logseq/custom.css",
+            "assets/**"
+        ]
     );
 
     // A link to a journal leads to its file in `daily/`.

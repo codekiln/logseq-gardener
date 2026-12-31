@@ -1,0 +1,1 @@
+- Today the live view and the preview started loading the garden's own `logseq/custom.css`, as Logseq does, and restyle the open page when the file is saved. See [Issue #2163 · Style the live view and the preview with the garden's logseq/custom.css, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2163).

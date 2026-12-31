@@ -15,16 +15,26 @@ function page(settings) {
     querySelector() { return null; },
   };
   const byId = new Map();
+  // The page's stylesheet links, in order, starting with lsg's own.
+  const links = [{ getAttribute: () => 'lsg-site.css', after(node) { links.splice(1, 0, node); } }];
   const document = {
     readyState: 'complete',
     querySelector(selector) {
       if (selector === 'script[data-lsg-live]') return { textContent: JSON.stringify(settings) };
       if (selector === 'main') return main;
+      if (selector.includes('href^="custom.css"')) return links.find(link => link.getAttribute('href')?.startsWith('custom.css')) ?? null;
+      if (selector.includes('href="lsg-site.css"')) return links[0];
       return null;
     },
     getElementById(id) { return byId.get(id) ?? null; },
     createElement(tag) {
-      const node = { tagName: tag.toUpperCase(), setAttribute() {}, remove() { this.removed = true; byId.delete(this.id); } };
+      const node = {
+        tagName: tag.toUpperCase(), attributes: {},
+        setAttribute(name, value) { this.attributes[name] = value; },
+        getAttribute(name) { return this.attributes[name]; },
+        after(next) { links.splice(links.indexOf(this) + 1, 0, next); },
+        remove() { this.removed = true; byId.delete(this.id); const at = links.indexOf(this); if (at >= 0) links.splice(at, 1); },
+      };
       return node;
     },
     addEventListener(name, callback) { listeners.set(name, callback); },
@@ -48,7 +58,7 @@ function page(settings) {
   };
   context.Object = { ...Object, assign(target, ...sources) { for (const s of sources) for (const k of Object.keys(s)) target[k] = s[k]; return target; } };
   vm.runInNewContext(source, context);
-  return { streams, prepended, listeners, window, assigned, document };
+  return { streams, prepended, listeners, window, links, assigned, document };
 }
 
 test('subscribes to updates for its page and the render it was drawn from', () => {
@@ -66,6 +76,24 @@ test('shows why the newest text waits, and clears it when it no longer waits', (
   assert.equal(prepended[0].textContent, 'This change shows after you save the page.');
   streams[0].onmessage({ data: JSON.stringify({ version: 3, wait: null }) });
   assert.equal(prepended[0].removed, true);
+});
+
+test('swaps the garden\'s custom.css when it changes, after the new file loads', () => {
+  const { streams, links } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const hrefs = () => links.map(link => link.getAttribute('href'));
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=1' }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=1'], 'a new link goes after lsg\'s styles');
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=2' }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=1', 'custom.css?v=2'], 'the old link stays while the new file loads');
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=3' }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=1', 'custom.css?v=3'], 'a newer change replaces a file still loading');
+  links[2].onload();
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=3']);
+  streams[0].onmessage({ data: JSON.stringify({ styles: 'custom.css?v=4' }) });
+  links[2].onerror();
+  assert.deepEqual(hrefs(), ['lsg-site.css', 'custom.css?v=3'], 'a file that fails to load keeps the styles the page had');
+  streams[0].onmessage({ data: JSON.stringify({ styles: null }) });
+  assert.deepEqual(hrefs(), ['lsg-site.css'], 'a removed file takes its link away');
 });
 
 test('opens the page Neovim entered', () => {

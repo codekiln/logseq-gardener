@@ -14,7 +14,8 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 		- ### 2. Type in Neovim
 			- Each change you make shows in the browser without a save. The plugins that `:lsg/plugins` turns on, such as `page-maturity`, and the garden's own that `:lsg/live-plugins` lists run there and follow your typing too. [[lsg/How-To/Add-a-Site-Plugin]] says how to list your own. On a very long page it takes a moment longer, because `lsg` draws the whole page again.
 			- While you type quickly, Neovim sends `lsg lsp` your changes at most once every 150 ms, its `debounce_text_changes` setting, so the browser can show a change up to 150 ms late.
-			- Some changes show only after you save, because other pages depend on them: a link to a page that has no file yet, a change to the page's properties or block ids, and a block that another page references or embeds. On a page that shows a query, and on today's journal when the garden has default queries, every change waits for a save. The browser keeps the last page it drew and says at the top why your change waits. Save with `:w`, and the browser draws the change.
+			- A query on the page, and the default queries under today's journal, run again after each change, so their results follow what you type. On a large garden that takes a moment longer, and longest on the first change to a page with a query.
+			- Some changes show only after you save, because other pages depend on them: a link to a page that has no file yet, a change to the page's properties or block ids, a block that another page references or embeds, a query from another page that the page's references or an embed show, and a query of the page in a block that another page's references show. The browser keeps the last page it drew and says at the top why your change waits. Save with `:w`, and the browser draws the change.
 			- The browser marks the block your cursor is in, as Logseq marks a block it jumps to, and scrolls to it when it is off screen, opening any collapsed block around it in the browser. The file keeps its `collapsed:: true`. On a long page, the block you are writing stays in view without scrolling the browser by hand. A block already on screen doesn't move, so the page stays still while you move among the blocks you can see.
 		- ### 3. Edit a block in the browser
 			- Click the text of a block, away from its links and buttons. A box opens with the block's Markdown, without its bullet and without its children.
@@ -28,6 +29,14 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- To keep the browser on one page while you work elsewhere, press [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]) to turn following off, and again to turn it back on. Off, the browser also stops marking and scrolling to your cursor's block; turning it on brings the browser to the page and the block you are on. `live_follow = false` in `require("lsg").setup()` starts with it off.
 			- When several Neovims share one `lsg lsp`, the browser follows the Neovim where you pressed [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) last. Press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) in another Neovim to make the browser follow that one.
 	- ## Optional Steps
+		- ### Change how the view looks with your garden's `custom.css`
+			- The view loads your garden's `logseq/custom.css` after `lsg`'s own styles, as Logseq does, so the rules you keep there for Logseq style the view too. Save the file, and the open page takes the new styles in place, without losing your place on the page.
+			- `lsg` gives tasks the class names Logseq gives them, such as `done`, so this rule shows finished tasks without a line through them in Logseq and in the view:
+				- ```css
+				  .done { text-decoration: none }
+				  ```
+			- A rule that names other parts of Logseq's own page, such as its header, matches nothing in the view, because `lsg` draws the page with its own names.
+			- The file must be a regular file, and neither it nor the `logseq/` folder may be a symbolic link. When the file breaks that rule, the view names the file and the problem at the top of the page until you fix it.
 		- ### Open the live view from another editor
 		  collapsed:: true
 			- Any editor that runs `lsg lsp` can open the view: it sends the command `lsg.liveView` with the page's file URI as its argument, and opens the `url` in the answer.
