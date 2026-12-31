@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.269](https://github.com/codekiln/logseq-gardener/compare/v0.0.268...v0.0.269) - 2026-12-31
+
+- Added `host.onPageChanged` and `host.block` to the site plugin host, so a plugin can follow which blocks of a page change and name a block by its `id::` (#2135)
+- Added plugins to the live web view: the plugins a garden turns on with `:lsg/plugins` now run there, and a plugin can change a block in the unsaved Neovim buffer with `host.edit` (#2135)
+- Added `Link` and `Image link` to the `/` menu: they write `[]()` and `![]()` with the cursor at the URL, and `Tab` moves it to the label (#2092)
+
 ## [0.0.268](https://github.com/codekiln/logseq-gardener/compare/v0.0.267...v0.0.268) - 2026-12-31
 
 - No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
