@@ -3,3 +3,7 @@
 .lsg-live-editor{display:block;box-sizing:border-box;width:100%;font:inherit;color:var(--lsg-text);background:var(--lsg-surface);border:1px solid var(--lsg-focus);border-radius:.2em;padding:.2em .4em;resize:vertical}
 main ul.outline li[data-lsg-line]{cursor:text}
 main ul.outline li.block-highlight{background:var(--ls-block-highlight-color,var(--lsg-panel))}main ul.outline li.block-highlight>ul,main ul.outline li.block-highlight>details>ul{background:var(--lsg-background)}
+.lsg-live-menu{position:absolute;z-index:20;margin:0;padding:.25rem 0;list-style:none;min-width:12rem;max-width:28rem;max-height:16rem;overflow-y:auto;background:var(--lsg-surface);color:var(--lsg-text);border:1px solid var(--lsg-border);border-radius:.25rem;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.lsg-live-menu li{display:flex;gap:.75rem;justify-content:space-between;padding:.2rem .6rem;cursor:pointer}
+.lsg-live-menu li[aria-selected="true"]{background:var(--lsg-panel)}
+.lsg-live-menu-detail{color:var(--lsg-muted);font-size:.875em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
