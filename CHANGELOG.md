@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.287](https://github.com/codekiln/logseq-gardener/compare/v0.0.286...v0.0.287) - 2026-12-31
+
+- Added Logseq's `/` and `<` commands to the live view's block editor, such as `/TODO`, `/h2`, `/Link`, `<quote` and templates (#2259)
+
 ## [0.0.286](https://github.com/codekiln/logseq-gardener/compare/v0.0.285...v0.0.286) - 2026-12-31
 
 - Added `Up` and `Down` in the live view's block editor to move to the block above or below, as in Logseq (#2244)
