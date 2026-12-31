@@ -110,7 +110,7 @@ fn main() {
         whole.saturating_sub(counted - shell),
     ));
     rows.push(("index maps and caches", total.saturating_sub(whole + shell)));
-    rows.sort_by(|a, b| b.1.cmp(&a.1));
+    rows.sort_by_key(|row| std::cmp::Reverse(row.1));
     for (name, size) in rows {
         println!(
             "{:>8.1} MB {:>5.1}%  {name}",
