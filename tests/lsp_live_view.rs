@@ -568,7 +568,10 @@ fn a_page_with_a_site_plugin_loads_the_host_and_its_live_module() {
         .expect("the page imports the host");
     let served = get(&host, &format!("/{host_route}"));
     assert_eq!(served.status, 200, "{host_route}");
-    assert!(served.body.contains("page.live"), "the host imports the live module");
+    assert!(
+        served.body.contains("page.live"),
+        "the host imports the live module"
+    );
     let plugin = get(&host, "/plugins/page-maturity/page-maturity.mjs");
     assert_eq!(plugin.status, 200);
     let live = get(&host, "/_lsg/live/host.mjs");

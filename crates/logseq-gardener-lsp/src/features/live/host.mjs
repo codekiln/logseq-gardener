@@ -19,7 +19,8 @@ export default (host) => {
     signals.set(element, controller);
     return controller.signal;
   };
-  addEventListener('pagehide', () => {
+  addEventListener('pagehide', (event) => {
+    if (event.persisted) return;
     for (const controller of signals.values()) controller.abort();
     signals.clear();
   });
@@ -56,12 +57,14 @@ export default (host) => {
   const edit = async ({ block, content } = {}) => {
     let { uuid = null, line = null, version = null } = block ?? {};
     if (uuid) {
-      const item = document.getElementById(`block-${uuid}`)?.parentElement;
+      const item = document.querySelector(`li[data-lsg-line] > [id="block-${CSS.escape(uuid)}"]`)?.parentElement;
       line = item?.dataset.lsgLine ? Number(item.dataset.lsgLine) : null;
       version = view.version;
     }
-    // Neovim drops an edit made against an older version, so it is not sent.
-    if (!line || version !== view.version || typeof content !== 'string') return settle('stale');
+    // Neovim drops an edit made against an older version, so it is not sent. A name from a
+    // newer version, such as the one a landed edit returns before the page update arrives,
+    // goes to the server, which knows the latest version.
+    if (!line || version < view.version || typeof content !== 'string') return settle('stale');
     const answer = await fetch('/_lsg/live/edit', {
       method: 'POST',
       cache: 'no-store',
