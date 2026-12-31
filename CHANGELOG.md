@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.280](https://github.com/codekiln/logseq-gardener/compare/v0.0.279...v0.0.280) - 2026-12-31
+
+### Added
+
+- *(live)* join blocks with Backspace and Delete in the live view (#2191) (#2214)
+
 ## [0.0.279](https://github.com/codekiln/logseq-gardener/compare/v0.0.278...v0.0.279) - 2026-12-31
 
 - Added checking and unchecking a task with its checkbox in the live view (#2192)
