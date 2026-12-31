@@ -13,7 +13,7 @@
 //! a filter name's item carries an example as its detail and its meaning as documentation.
 
 use logseq_gardener_sdk::index::{
-    Candidate, CandidateKind, CompletionContext, LineIndex, completion_context_with,
+    Candidate, CandidateKind, CompletionContext, Completions, LineIndex, completion_context_with,
 };
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionList,
@@ -74,19 +74,22 @@ pub(crate) fn items_at(
     text: &str,
     offset: usize,
 ) -> Option<(CompletionContext, Vec<CompletionItem>)> {
+    let (context, found) = found_at(server, uri, text, offset)?;
+    let items = items_of(server, uri, text, offset, &context, found);
+    Some((context, items))
+}
+
+/// The completion items for `found`, the candidates [`found_at`] gave for `context` at byte
+/// `offset` of `text`, with each turned-on plugin's items after them.
+pub(crate) fn items_of(
+    server: &Server,
+    uri: &str,
+    text: &str,
+    offset: usize,
+    context: &CompletionContext,
+    found: Completions,
+) -> Vec<CompletionItem> {
     let lines = LineIndex::new(text);
-    let comma_separated = &server.shared.index.settings().comma_separated_properties;
-    let context = completion_context_with(text, offset, comma_separated)?;
-    let here = server.session.paths.relative_uri(uri);
-    let open = server.open_paths();
-    let found = server.shared.index.completions_for(
-        &open,
-        here.as_deref(),
-        Some(clock::now()),
-        Some(text),
-        &context,
-        LIMIT,
-    );
     let snippets = server
         .session
         .client
@@ -164,13 +167,37 @@ pub(crate) fn items_at(
     let at = plugins::CompletionAt {
         document: server.open_document(uri),
         offset,
-        context: &context,
+        context,
         range,
         typed,
     };
     let added = plugins::completion(server, &at, &items);
     items.extend(added);
-    Some((context, items))
+    items
+}
+
+/// The ranked candidates at byte `offset` of `text`, the text of the document at `uri` or an
+/// edited copy of it, with the context they answer, before they become items. `None` where
+/// there is no context.
+pub(crate) fn found_at(
+    server: &Server,
+    uri: &str,
+    text: &str,
+    offset: usize,
+) -> Option<(CompletionContext, Completions)> {
+    let comma_separated = &server.shared.index.settings().comma_separated_properties;
+    let context = completion_context_with(text, offset, comma_separated)?;
+    let here = server.session.paths.relative_uri(uri);
+    let open = server.open_paths();
+    let found = server.shared.index.completions_for(
+        &open,
+        here.as_deref(),
+        Some(clock::now()),
+        Some(text),
+        &context,
+        LIMIT,
+    );
+    Some((context, found))
 }
 
 /// `typed` is the text the range holds before the cursor; `snippets` holds the indent of the
@@ -183,27 +210,8 @@ fn item(
     snippets: Option<&str>,
 ) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
-        // The first line written, such as `#+BEGIN_QUERY`, or the text a `/` command writes,
-        // such as `<ins></ins>`, `TODO` or `SCHEDULED: <2026-12-04 Fri>`. When only white
-        // space comes before the cursor, as when `/DOING` writes a logbook after the line,
-        // the edit to the block says what the command does.
         (CandidateKind::BlockCommand | CandidateKind::SlashCommand, ..) => {
-            let cursor = candidate.cursor.unwrap_or(candidate.insert.len());
-            let written = if candidate.insert[..cursor].trim().is_empty() {
-                candidate
-                    .block_edits
-                    .iter()
-                    .map(|edit| edit.text.as_str())
-                    .find(|text| !text.trim().is_empty())
-                    .unwrap_or("")
-            } else {
-                candidate.insert.as_str()
-            };
-            written
-                .lines()
-                .map(str::trim)
-                .find(|line| !line.is_empty())
-                .map(str::to_owned)
+            command_detail(&candidate)
         }
         // A query filter's example, such as `(task TODO DOING)`, the first line of its
         // documentation.
@@ -274,6 +282,28 @@ fn item(
         text_edit: Some(CompletionTextEdit::Edit(TextEdit { range, new_text })),
         ..CompletionItem::default()
     }
+}
+
+/// The first line a `/` or `<` command writes, such as `#+BEGIN_QUERY`, `<ins></ins>`, `TODO`
+/// or `SCHEDULED: <2026-12-04 Fri>`. When only white space comes before the cursor, as when
+/// `/DOING` writes a logbook after the line, the edit to the block says what the command does.
+pub(crate) fn command_detail(candidate: &Candidate) -> Option<String> {
+    let cursor = candidate.cursor.unwrap_or(candidate.insert.len());
+    let written = if candidate.insert[..cursor].trim().is_empty() {
+        candidate
+            .block_edits
+            .iter()
+            .map(|edit| edit.text.as_str())
+            .find(|text| !text.trim().is_empty())
+            .unwrap_or("")
+    } else {
+        candidate.insert.as_str()
+    };
+    written
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(str::to_owned)
 }
 
 /// The text an item inserts and its format: a snippet that puts the cursor at the

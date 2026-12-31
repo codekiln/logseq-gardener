@@ -244,6 +244,12 @@ pub(crate) enum EditAction {
     Remove,
     /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
     Move(bool),
+    /// A `/` or `<` command that changes other blocks, picked in the menu: the command
+    /// labelled `label` at UTF-16 unit `caret` of the request's `content`.
+    Command {
+        caret: usize,
+        label: String,
+    },
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -263,6 +269,11 @@ struct EditBody {
     sibling: bool,
     #[serde(default)]
     before: bool,
+    /// For `command`, the caret in `content` and the command's label.
+    #[serde(default)]
+    caret: Option<usize>,
+    #[serde(default)]
+    label: Option<String>,
 }
 
 impl EditBody {
@@ -278,6 +289,10 @@ impl EditBody {
             Some("remove") => EditAction::Remove,
             Some("move-up") => EditAction::Move(true),
             Some("move-down") => EditAction::Move(false),
+            Some("command") => EditAction::Command {
+                caret: self.caret?,
+                label: self.label.clone()?,
+            },
             Some(_) => return None,
         })
     }
