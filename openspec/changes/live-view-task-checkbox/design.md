@@ -54,6 +54,8 @@ The browser leaves the box as the person clicked it and makes it read-only until
 
 The block editor already ignores clicks on an `input`, so a click on the checkbox does not open it.
 
+The integration tests in `tests/lsp_live_view.rs` cover the route: checking, unchecking, a running clock, an older version, a block that is not a task and a missing token. The browser's part, enabling the boxes and putting a box back, was checked by hand in headless LazyVim with a browser on a copy of logseq-encode-garden.
+
 ### Logseq parity rule
 
 This change decides no page that `lsg` knows, so the page cases of `.claude/rules/logseq-parity.md` don't apply. The behavior follows Logseq 0.10.15's `check` and `uncheck` through the existing planner.

@@ -250,7 +250,7 @@
     }
     // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
     if (structural) markCursor();
-    if (structural) enableChecks();
+    if (structural || 'version' in update || 'source' in update) enableChecks();
   };
 
   const listen = () => {
@@ -274,15 +274,15 @@
   });
 
   const reasons = {
-    stale: 'The page changed in Neovim before this edit arrived, so Neovim did not apply it.',
-    refused: 'Neovim refused the edit.',
-    timeout: 'Neovim did not confirm the edit in time.',
+    stale: 'The page changed in Neovim before this change arrived, so Neovim did not apply it.',
+    refused: 'Neovim refused the change.',
+    timeout: 'Neovim did not confirm the change in time.',
     closed: 'The page is no longer open in Neovim.',
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
   const report = (item, result) => {
-    const text = reasons[result] ?? 'The edit did not land: ' + result;
+    const text = reasons[result] ?? 'The change did not land: ' + result;
     if (item?.isConnected) {
       const line = Object.assign(document.createElement('p'), { className: 'lsg-live-result', textContent: text });
       line.setAttribute('role', 'status');
@@ -373,9 +373,11 @@
     return item != null && item === box.closest('li[data-lsg-line]') && outline()?.contains(item)
       && !box.closest('a,.block-ref,.embed-block,.embed-page,.custom-query,.query-fragment');
   };
+  // A page drawn from its file, not from a Neovim buffer, has nothing to send a click to.
   function enableChecks() {
-    for (const box of outline()?.querySelectorAll('input.task-checkbox[disabled]') ?? []) {
-      if (ownBox(box) && !box.dataset.lsgChecking) box.disabled = false;
+    const open = state.version != null && Boolean(state.source);
+    for (const box of outline()?.querySelectorAll('input.task-checkbox') ?? []) {
+      if (ownBox(box) && !box.dataset.lsgChecking) box.disabled = !open;
     }
   }
   const check = async box => {
@@ -392,12 +394,15 @@
     // A landed click redraws the block from Neovim's change.
     if (result.result === 'landed') return;
     box.checked = !box.checked;
-    report(item, result.result);
+    // A redraw may have replaced the block while the click waited.
+    const shown = item.isConnected ? item : outline()?.querySelector(`li[data-lsg-line="${item.dataset.lsgLine}"]`);
+    report(shown ?? item, result.result);
   };
   document.addEventListener('change', event => {
     const box = event.target;
     if (!(box instanceof HTMLInputElement) || !box.classList.contains('task-checkbox')) return;
-    if (state.version == null || !state.source || !ownBox(box)) return;
+    if (!ownBox(box)) return;
+    if (state.version == null || !state.source) { box.checked = !box.checked; box.disabled = true; return; }
     check(box);
   });
 

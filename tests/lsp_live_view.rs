@@ -1021,3 +1021,23 @@ fn a_click_from_an_older_drawing_or_another_site_does_not_reach_neovim() {
     );
     client.shutdown();
 }
+
+#[test]
+fn a_click_on_a_running_task_closes_its_clock_as_lsg_done_does() {
+    let garden = garden();
+    let text = "- DOING write it\n  :LOGBOOK:\n  CLOCK: [2020-01-01 Wed 09:00]\n  :END:\n";
+    garden.write(TASKS, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(TASKS);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let (edited, result) = click_and_apply(&mut client, &host, &token, &uri, text, 1, 1);
+    assert_eq!(result["result"], "landed");
+    assert!(edited.starts_with("- DONE write it\n"), "{edited}");
+    assert!(
+        edited.contains("CLOCK: [2020-01-01 Wed 09:00]--["),
+        "the open clock closes: {edited}"
+    );
+    client.shutdown();
+}
