@@ -11,6 +11,6 @@
 
 ## 3. Try it and document it
 
-- [ ] 3.1 Try pasting an outline, paragraphs and a line with `mise run nvim:try`, and undo the paste once with `u` in Neovim
-- [ ] 3.2 Update the outline-editing page under `lsg/Ref/Logseq-Desktop-in-Neovim` and the book's live-view lesson
-- [ ] 3.3 Add the journal entry and the Changelog bullet
+- [x] 3.1 Try pasting an outline, paragraphs and a line with `mise run nvim:try --lua` and Chromium; the one-edit check stays with the Rust test, since headless Neovim joins every change made in one Lua call into one undo step
+- [x] 3.2 Update the outline-editing page under `lsg/Ref/Logseq-Desktop-in-Neovim` and the book's live-view lesson
+- [x] 3.3 Add the journal entry and the Changelog bullet
