@@ -83,12 +83,14 @@ mod references;
 mod rename;
 mod repeating_tasks;
 mod slash_commands;
+mod spellings;
 mod task_markers;
 mod templates;
 mod tokens;
 mod unlinked;
 mod video_links;
 mod written_names;
+pub use spellings::Spellings;
 pub use written_names::LinkOnlyPage;
 
 use std::cmp::Ordering;
@@ -216,7 +218,7 @@ pub struct IndexedDocument {
     pub occurrences: Vec<Occurrence>,
     /// How the document first spells each page name it writes, by [`reference_key`], without
     /// the slashes Logseq drops from its ends. A name with a space at either end is left out.
-    pub page_spellings: BTreeMap<String, String>,
+    pub page_spellings: Spellings,
     /// The spelling Logseq's parser keeps for each page the document refers to, by
     /// [`reference_key`]: each name it writes, each namespace parent of one, and the page of
     /// each property key it writes, which Logseq names in lower case. Where the document
@@ -225,7 +227,7 @@ pub struct IndexedDocument {
     /// left out, and so are its namespace parents. Each namespace parent of a page's title,
     /// other than one with a space at either end, is in too, spelled as the title spells it
     /// unless a block names the parent.
-    pub kept_spellings: BTreeMap<String, String>,
+    pub kept_spellings: Spellings,
     /// Each property key the document writes, in the form Logseq stores it, such as `due-date`
     /// for `Due_Date::`.
     pub property_names: BTreeSet<String>,
@@ -1042,8 +1044,8 @@ impl GardenIndex {
         let mut document = document;
         drop_inline_content(&mut document.parsed.blocks);
         IndexedDocument {
-            page_spellings,
-            kept_spellings,
+            page_spellings: page_spellings.into(),
+            kept_spellings: kept_spellings.into(),
             property_names,
             lines: LineIndex::new(&document.source),
             planning_dates: planning_dates::dated_planning_dates(&document.source),

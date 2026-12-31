@@ -259,7 +259,7 @@ impl GardenIndex {
         if let Some(title) = built_in_page_title(key) {
             return Some(title.to_owned());
         }
-        document.kept_spellings.get(key).cloned()
+        document.kept_spellings.get(key).map(str::to_owned)
     }
 
     /// The spelling Logseq gives `parent`, a namespace parent of a page title that no file
