@@ -3,7 +3,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 
 - # How To See a Page Live in a Browser with the [[lsg/CLI]]
 	- ## Overview
-		- Press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]), for live **V**iew, on a page of a Logseq graph in LazyVim, and the page opens in your browser, drawn as `lsg publish` draws it. As you type in Neovim, the browser redraws the page, before you save, and marks the block your cursor is in. When you go to another page in Neovim, the browser goes there too. Click a block in the browser, change its text and press Enter, and the change goes into the Neovim buffer, unsaved, as if you had typed it there.
+		- Press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]), for live **V**iew, on a page of a Logseq graph in LazyVim, and the page opens in your browser, drawn as `lsg publish` draws it. As you type in Neovim, the browser redraws the page, before you save, and marks the block your cursor is in. When you go to another page in Neovim, the browser goes there too. Click a block in the browser, change its text and press Enter, and the change goes into the Neovim buffer, unsaved, as if you had typed it there. Click a task's checkbox, and the task becomes `DONE` in the buffer the same way.
 		- [`\v`]([[lsg/Keymap/Backslash-v]]), the preview, shows the file on disk and catches up after you save. Use [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) when you want the browser to follow your typing, and [`\v`]([[lsg/Keymap/Backslash-v]]) when you only want to see the saved page.
 	- ## Prerequisites
 		- `lsg` and its Neovim plugin, set up as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] describes, with `lsg lsp` attached to the page.
@@ -21,6 +21,7 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- Click the text of a block, away from its links and buttons. A box opens with the block's Markdown, without its bullet and without its children.
 			- Change the text and press Enter to send it, or Escape to leave the block as it was. Clicking elsewhere also closes the box without sending. Shift+Enter adds a line to the block.
 			- The change goes into the Neovim buffer and stays unsaved, so `u` in Neovim undoes it and `:w` saves it. When it cannot land, for example because you typed in Neovim at the same moment or the page closed, the browser says so beside the block, and the buffer stays as it was.
+			- Click the checkbox before a `TODO`, `LATER`, `DOING` or `NOW` task to mark it `DONE`, and click a checked box to open the task again. The buffer changes as [`\d`]([[lsg/Keymap/Backslash-d]]) would change it, so a running `CLOCK:` line closes and a repeating task moves to its next date. A task in an embedded block, a block reference or a query result stays as it is in the browser; check it on its own page.
 		- ### 4. Follow links
 			- Click a link, and the view shows the page it names. A page open in Neovim shows its buffer; any other page shows its file. You can edit only pages open in Neovim.
 		- ### 5. Switch pages in Neovim
@@ -43,6 +44,6 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- To make the browser follow it, the editor sends the command `lsg.liveFollow` with a page's file URI each time the person enters that page, and `lsg.liveCursor` with the URI and the first line of the cursor's block, counted from 1, each time the cursor moves to another block. `lsg.liveCursor` with no arguments makes the view forget the cursor, as when following is turned off. The view follows only the editor that sent `lsg.liveView` last.
 	- ## What the live view leaves out
 		- The same as the preview: flashcards, offline reading and redirects from a page's old address.
-		- In the browser you change a block's text. Adding, removing, moving and indenting blocks happens in Neovim.
+		- In the browser you change a block's text and check off tasks. Adding, removing, moving and indenting blocks happens in Neovim.
 	- ## Safety
 		- The view listens only on `127.0.0.1` and answers only requests whose `Host` names that address and its port. It accepts an edit only with a random token that it writes into its own pages and that changes each time `lsg lsp` starts, so another web site cannot change your buffers.
