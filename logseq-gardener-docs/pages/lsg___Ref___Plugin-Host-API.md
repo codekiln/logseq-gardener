@@ -88,7 +88,15 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- A plugin can't yet read a block's own text to change part of it, as Logseq's `getBlock` allows; [Issue #2139 · Let a live view plugin read a block's own text](https://github.com/codekiln/logseq-gardener/issues/2139) tracks it.
 			- Neovim can answer `applied: true` to an edit it then drops, so the host settles the promise from Neovim's next change instead. The edit leaves the buffer unsaved, as typing does.
 		- ### In the live web view
-			- The live web view loads the host and the plugins that `:lsg/plugins` turns on. It does not load `--plugin` manifests yet: [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140).
+			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
+			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:
+			- ```clojure
+			  :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]
+			  ```
+			- Each path uses `/`, has no empty, `.` or `..` segment, ends in `.json`, passes through no symlink and names a regular file, so the code that runs sits in the garden's folder. The manifest gets the same checks as under `--plugin`.
+			- The live view runs no build step: it refuses a listed manifest with a `build` section, because it would run the program each time you save.
+			- When the key or a manifest can't be used, the browser shows `cannot prepare the garden:` and the reason, which names `:lsg/live-plugins` or the manifest. The view tries again after you save `config.edn` or a page.
+			- `lsg publish` and `lsg preview` ignore `:lsg/live-plugins`.
 			- The host imports its live module before it sets up plugins, and leaves links and history to the browser: a link loads the next page normally.
 			- The view never offers to reload a page because the page changed.
 			- A plugin written for version 1, with an `onPageAdopted` listener and no `onPageChanged` listener, keeps working: after each change, the host replaces `<main>` with a new element as the server drew it, runs `lsg`'s page initializers on it, and calls that plugin's `onPageAdopted` listeners again with a new signal, after aborting the old one. Plugins that listen for changes then receive every block as `changed`, and their `onPageAdopted` signal stays. Persistent regions stay, so a playing recording keeps playing.
