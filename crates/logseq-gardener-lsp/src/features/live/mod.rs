@@ -31,7 +31,7 @@ use lsp_types::{Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
 pub(crate) use http::ToMain;
-use http::{EditAction, VisitPage};
+use http::{EditAction, VisitBlock, VisitPage};
 use site::ToSite;
 
 use crate::dispatch::{Answer, failed, invalid};
@@ -511,14 +511,15 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             collapsed,
             reply,
         } => fold(hub, &path, line, version, collapsed, &reply),
-        ToMain::Visit(page) => visit(hub, page),
+        ToMain::Visit(page, block) => visit(hub, page, block),
     }
 }
 
-/// The person clicked a link to `page` in the browser: ask the editor that leads the view to
-/// show the page's file, while following is on. A page with no file opens at the file Logseq
-/// would create for its title, which is not written, as `lsg.openPage` opens it.
-fn visit(hub: &mut Hub, page: VisitPage) {
+/// The person clicked a link to `page` in the browser, or a block of it: ask the editor that
+/// leads the view to show the page's file, while following is on, with the cursor at the start
+/// of the block's text when the visit names a block. A page with no file opens at the file
+/// Logseq would create for its title, which is not written, as `lsg.openPage` opens it.
+fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>) {
     let Some(live) = &hub.shared.live else {
         return;
     };
@@ -526,6 +527,27 @@ fn visit(hub: &mut Hub, page: VisitPage) {
     if !live.following || !hub.sessions.contains_key(&leader) {
         return;
     }
+    // The line counts in the text of the version the browser shows, so the cursor moves only
+    // when the leader's buffer holds that text: a newer version, or another editor's unsaved
+    // text, may start another block at that line.
+    let selection = match (&page, block) {
+        (VisitPage::File(path), Some(block)) => live
+            .pages
+            .get(path)
+            .filter(|page| page.number == block.version)
+            .and_then(|page| page.from.as_ref())
+            .and_then(|(session, uri, _)| hub.sessions.get(session)?.buffers.get(uri))
+            .filter(|text| {
+                hub.sessions.get(&leader).is_some_and(|session| {
+                    session
+                        .uris_of(path)
+                        .iter()
+                        .any(|uri| session.buffers.get(uri) == Some(*text))
+                })
+            })
+            .and_then(|text| block_start(text, block.line)),
+        _ => None,
+    };
     hub.view(leader, |server| {
         let path = match page {
             VisitPage::File(path) => path,
@@ -542,7 +564,7 @@ fn visit(hub: &mut Hub, page: VisitPage) {
                 destination.path
             }
         };
-        if let Err(error) = commands::show_document(server, &path) {
+        if let Err(error) = commands::show_document_at(server, &path, selection) {
             server.log(&format!(
                 "the live view cannot open {}: {}",
                 path.display(),
@@ -550,6 +572,18 @@ fn visit(hub: &mut Hub, page: VisitPage) {
             ));
         }
     });
+}
+
+/// An empty range at the start of the text of the block on `line`, counted from 1, of `text`:
+/// after its `- ` marker, or on a lone `-`. `None` when the line is past the end of the text.
+fn block_start(text: &str, line: usize) -> Option<Range> {
+    let text_line = text.lines().nth(line.checked_sub(1)?)?;
+    let rest = text_line.trim_start_matches([' ', '\t']);
+    let indent = text_line.len() - rest.len();
+    // The indent and the marker are ASCII, so the column is the same in every encoding.
+    let column = indent + if rest.starts_with("- ") { 2 } else { 0 };
+    let at = lsp_types::Position::new(u32::try_from(line - 1).ok()?, u32::try_from(column).ok()?);
+    Some(Range::new(at, at))
 }
 
 /// Set the fold of the block on `line` in the version the browser names, through the same

@@ -48,9 +48,10 @@ pub(crate) enum ToMain {
         version: i32,
         reply: Sender<Value>,
     },
-    /// The person clicked a link to this page in the browser: the editor that leads the view
-    /// opens it while following is on.
-    Visit(VisitPage),
+    /// The person clicked a link to this page in the browser, or a block of it: the editor that
+    /// leads the view opens it while following is on, with the cursor on the block when the
+    /// visit names one.
+    Visit(VisitPage, Option<VisitBlock>),
     /// Add `collapsed:: true` to that block, or remove its `collapsed::` line; the reply is
     /// the edit's result.
     Fold {
@@ -68,6 +69,14 @@ pub(crate) enum ToMain {
 pub(crate) enum VisitPage {
     File(PathBuf),
     Title(String),
+}
+
+/// The block a person clicked: its first line, counted from 1, and the page version the browser
+/// drew it from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub(crate) struct VisitBlock {
+    pub(crate) line: usize,
+    pub(crate) version: i32,
 }
 
 /// What every connection thread shares.
@@ -367,10 +376,13 @@ fn fold(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
     )
 }
 
-/// The body of a visit: the path of the page the person clicked a link to, such as `/Pear/`.
+/// The body of a visit: the path of the page the person clicked a link to, such as `/Pear/`,
+/// or of the page whose block they clicked, with the block's `line` and the page's `version`.
 #[derive(Deserialize)]
 struct VisitBody {
     route: String,
+    line: Option<usize>,
+    version: Option<i32>,
 }
 
 /// Tell the main loop which page the person clicked a link to, and answer at once: the browser
@@ -396,7 +408,11 @@ fn visit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io:
         .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
     {
         Some(Some(page)) => {
-            let _ = shared.main.send(ToMain::Visit(page));
+            let block = body
+                .line
+                .zip(body.version)
+                .map(|(line, version)| VisitBlock { line, version });
+            let _ = shared.main.send(ToMain::Visit(page, block));
         }
         Some(None) => {}
         // The garden is being prepared again; the browser still loads the page.

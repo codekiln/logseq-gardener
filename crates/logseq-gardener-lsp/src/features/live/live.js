@@ -375,9 +375,11 @@
       const at = Math.min(caret, editor.value.length);
       editor.setSelectionRange(at, at);
     }
+    // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       editor.remove();
       hidden.replaceWith(...hidden.childNodes);
+      markCursor();
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
@@ -439,7 +441,9 @@
     editor.addEventListener('blur', () => send());
   };
 
-  // A click on a block's text, away from its links and controls, edits the block.
+  // A click on a block's text, away from its links and controls, edits the block, and moves
+  // Neovim's cursor to it while Neovim's following switch is on. The block counts as the one
+  // the browser last scrolled to, so Neovim's report of its cursor there scrolls nothing.
   document.addEventListener('click', event => {
     const target = event.target;
     if (!(target instanceof Element) || state.version == null || !state.source) return;
@@ -448,6 +452,13 @@
     const item = target.closest('li[data-lsg-line]');
     if (!item || !outline()?.contains(item)) return;
     event.preventDefault();
+    const line = item.dataset.lsgLine;
+    revealed = line;
+    // When Neovim doesn't report its cursor on the block, such as with following off, a later
+    // move of Neovim's cursor to the block scrolls to it as usual.
+    setTimeout(() => { if (revealed === line && String(state.cursor) !== line) revealed = null; }, 2000);
+    const body = { route: location.pathname, line: Number(line), version: state.version };
+    ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
     edit(item);
   });
 

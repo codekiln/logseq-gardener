@@ -1066,6 +1066,16 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
 /// Ask the editor to show a file of the garden and give it the focus. An editor that does
 /// not announce `window.showDocument.support` gets no request.
 pub(crate) fn show_document(server: &mut Server, path: &Path) -> Answer<()> {
+    show_document_at(server, path, None)
+}
+
+/// Ask the editor to show the file at `path` with the cursor at `selection`, when the editor
+/// shows documents.
+pub(crate) fn show_document_at(
+    server: &mut Server,
+    path: &Path,
+    selection: Option<lsp_types::Range>,
+) -> Answer<()> {
     let shows = server
         .session
         .client
@@ -1082,7 +1092,7 @@ pub(crate) fn show_document(server: &mut Server, path: &Path) -> Answer<()> {
             uri,
             external: None,
             take_focus: Some(true),
-            selection: None,
+            selection,
         });
     }
     Ok(())
