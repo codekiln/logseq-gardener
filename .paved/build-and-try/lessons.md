@@ -112,7 +112,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 
 - **Symptom:** A `mise run nvim:try --lua` script that started the live view and ran a Playwright script with `vim.system` failed with Playwright's "Looks like Playwright was just installed" box. Once Chromium started, the view of the garden's `Logseq` page showed no editable block, with the notice "This change shows after you save the page".
 - **Cause:** The task points the `XDG_*` folders at `.try/lazyvim-check`, so Playwright looked for its browsers in a cache folder with none. And when the buffer changes the page's properties, as replacing a page's text does, the live view draws the page from its file until a save, and the browser can't edit its blocks.
-- **Paved way:** Pass `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` in the `env` of `vim.system`. Write a plain page of your own into `.try/gardens/<garden>/pages/` and open that page, rather than rewriting a page of the garden in the buffer.
+- **Paved way:** Pass `PLAYWRIGHT_BROWSERS_PATH` in the `env` of `vim.system`: `$HOME/Library/Caches/ms-playwright` on macOS, `$HOME/.cache/ms-playwright` on Linux. Write a plain page of your own into `.try/gardens/<garden>/pages/` and open that page, rather than rewriting a page of the garden in the buffer.
 - **Link:** [Issue #2191 · Join and delete blocks with Backspace and Delete in the live view's block editor](https://github.com/codekiln/logseq-gardener/issues/2191)
 
 ## 2026-12-31 A second try ran the shared server of the first, on the old build

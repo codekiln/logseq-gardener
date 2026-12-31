@@ -312,10 +312,11 @@ pub(super) fn title_at(source: &str, start: usize) -> Result<(usize, &str), Task
     Ok((start + line.len() - rest.len(), rest))
 }
 
-/// The step that writes the garden's first marker and a space after the bullet of the block
-/// whose line starts at `start`, when that line holds only the bullet. Any other first line
-/// without text to mark, such as a property or a code fence, is refused.
-fn empty_block_step(
+/// The step that writes the garden's first marker and a space right after the bullet of the
+/// block whose line starts at `start`, before whatever the line holds, as Logseq's
+/// `cycle-marker` writes it at the start of the text it edits: before a code fence, a
+/// property or a quote too. A line that holds only its bullet becomes `- <MARKER> `.
+fn first_marker_step(
     source: &str,
     start: usize,
     workflow: TaskWorkflow,
@@ -325,21 +326,21 @@ fn empty_block_step(
         .map_or(source.len(), |n| start + n);
     let line = source[start..line_end].trim_end_matches('\r');
     let trimmed = line.trim_start();
-    if trimmed
-        .strip_prefix('-')
-        .is_none_or(|rest| !rest.trim().is_empty())
-    {
-        return Err(TaskRefusal::NoText);
-    }
+    let rest = trimmed.strip_prefix('-').ok_or(TaskRefusal::NoBlock)?;
     let to = next(None, workflow);
-    // From just after the bullet to the end of the line, so `-`, `- ` and `-  ` all become
-    // `- <MARKER> `.
     let bullet = start + (line.len() - trimmed.len()) + 1;
+    // From just after the bullet to the start of the text, or to the end of an empty line.
+    let text_start = bullet + (rest.len() - rest.trim_start().len());
+    let end = if rest.trim().is_empty() {
+        start + line.len()
+    } else {
+        text_start
+    };
     Ok(TaskStep {
         from: None,
         to,
         edits: vec![Replacement {
-            range: SourceRange::new(bullet, start + line.len()),
+            range: SourceRange::new(bullet, end),
             text: format!(" {} ", to.unwrap_or_default()),
         }],
         repeat: None,
@@ -402,8 +403,8 @@ impl GardenIndex {
     /// [`Self::next_task_state`] on `source`, a page's text that the index may not hold yet,
     /// such as the text of a block an editor is changing, as Logseq's `cycle-todo!` cycles
     /// the block being edited. The garden's settings still come from the index. A block whose
-    /// first line holds only its bullet gets the garden's first marker and a space, as
-    /// Logseq's editor writes one into an empty block.
+    /// first line holds no text to mark, such as an empty line, a property or a code fence,
+    /// gets the garden's first marker and a space at its start, as Logseq's editor writes it.
     pub fn next_task_state_in(
         &self,
         source: &str,
@@ -414,7 +415,7 @@ impl GardenIndex {
         let block = block_at(&tree.blocks, offset).ok_or(TaskRefusal::NoBlock)?;
         match self.task_step(source, block, now) {
             Err(TaskRefusal::NoText) => {
-                empty_block_step(source, block.range.start, self.settings.task_workflow)
+                first_marker_step(source, block.range.start, self.settings.task_workflow)
             }
             step => step,
         }
@@ -674,18 +675,20 @@ mod tests {
     }
 
     #[test]
-    fn the_editor_cycle_marks_an_empty_block() {
+    fn the_editor_cycle_marks_a_block_with_no_text_to_mark() {
         assert_eq!(cycled_in("- a\n- \n", "- \n").unwrap(), "- a\n- LATER \n");
         assert_eq!(cycled_in("- a\n\t-\n", "\t-").unwrap(), "- a\n\t- LATER \n");
         assert_eq!(
             cycled_in("- a\n-   \r\n", "-   ").unwrap(),
             "- a\n- LATER \r\n"
         );
+        // Logseq writes the marker before whatever the first line holds.
         assert_eq!(
-            cycled_in("- ```\n  x\n  ```\n", "```"),
-            Err(TaskRefusal::NoText)
+            cycled_in("- ```\n  x\n  ```\n", "```").unwrap(),
+            "- LATER ```\n  x\n  ```\n"
         );
-        assert_eq!(cycled_in("- p:: 1\n", "p::"), Err(TaskRefusal::NoText));
+        assert_eq!(cycled_in("- p:: 1\n", "p::").unwrap(), "- LATER p:: 1\n");
+        assert_eq!(cycled_in("- > q\n", "> q").unwrap(), "- LATER > q\n");
     }
 
     #[test]

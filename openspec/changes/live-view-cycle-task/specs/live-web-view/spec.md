@@ -2,7 +2,7 @@
 
 ### Requirement: Cycle a task's marker from the block editor
 
-In the live view's block editor, `Mod+Enter`, Command+Enter on macOS and Control+Enter elsewhere, SHALL act as Logseq 0.10.15's `cycle-todo!` does while a block is edited ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L757-L772)): the browser SHALL send the editor's text with the action `cycle`, and `lsg lsp` SHALL ask the editor that made the page version for one edit that gives the block that text and then moves the block to its next task state as `lsg.cycleTask` does, following `:preferred-workflow` and writing the `CLOCK:` line while the garden tracks time. A block whose first line is empty SHALL get the garden's first marker followed by a space. A block whose first line holds no text to mark, such as a property or a code fence, SHALL be refused, and the browser SHALL show the result beside the block.
+In the live view's block editor, `Mod+Enter`, Command+Enter on macOS and Control+Enter elsewhere, SHALL act as Logseq 0.10.15's `cycle-todo!` does while a block is edited ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L757-L772)): the browser SHALL send the editor's text with the action `cycle`, and `lsg lsp` SHALL ask the editor that made the page version for one edit that gives the block that text and then moves the block to its next task state as `lsg.cycleTask` does, following `:preferred-workflow` and writing the `CLOCK:` line while the garden tracks time. A block whose first line holds no text that `lsg.cycleTask` marks, such as an empty line, a property or a code fence, SHALL get the garden's first marker and a space right after its bullet, as Logseq's `cycle-marker` writes the marker at the start of the editor's text.
 
 Once the page version that holds the edit is drawn, the editor SHALL open again on the block, with the caret moved as Logseq's `compute-pos-delta-when-change-marker` moves it: by the new marker's length minus the old marker's, plus one when the block had no marker and minus one when the marker is removed, and never before the start of the text. The key changes one block's marker and decides no page `lsg` knows, so the page cases of Logseq parity don't apply.
 
@@ -31,7 +31,7 @@ Once the page version that holds the edit is drawn, the editor SHALL open again 
 - **WHEN** the person presses `Mod+Enter` in the editor of `- ## plans`
 - **THEN** the block's line is `- ## LATER plans`
 
-#### Scenario: A block with no text to mark is refused
+#### Scenario: A block that opens a code fence
 
-- **WHEN** the person presses `Mod+Enter` in the editor of a block whose first line opens a code fence
-- **THEN** Neovim is asked for no edit, and the browser shows the refusal beside the block
+- **WHEN** the page holds `- ```\n  x\n  ```\n` and the person changes `x` to `x y` and presses `Mod+Enter`
+- **THEN** the buffer holds `- LATER ```\n  x y\n  ```\n`, as Logseq writes it

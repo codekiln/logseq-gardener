@@ -16,7 +16,7 @@ Logseq 0.10.15 binds `mod+enter` to `:editor/cycle-todo` ([`config.cljs`](https:
 **Non-Goals:**
 
 - Cycling several selected blocks, which Logseq's `cycle-todos!` does. The live view selects no blocks yet.
-- `Mod+Enter` while the completion menu is open. The menu keeps Enter with any modifier, as today.
+- A change to the completion menu. The menu takes only keys without Control or Command, so `Mod+Enter` with the menu open cycles the block with the text as typed so far.
 
 ## Decisions
 
@@ -28,9 +28,11 @@ The key goes on `/_lsg/live/edit` as `cycle`, beside `split` and `indent`, becau
 
 `live::edit` first puts the typed text in the block, then plans the task step on that new text with a new `GardenIndex::next_task_state_in`, which takes the page's text as an argument and otherwise runs the same `task_step` as `lsg.cycleTask`. The garden's settings, `:preferred-workflow`, time tracking and seconds in `CLOCK:` lines, come from the index as they do for `\t`, so the browser and Neovim write the same marker and logbook. Porting `cycle-marker` to the browser was considered and rejected: it would duplicate the workflow and the logbook rules, and the browser doesn't read `config.edn`.
 
-### An empty block gets a marker
+### Every block gets a marker, as in Logseq's editor
 
-`lsg.cycleTask` refuses a block with no text, as Logseq's `cycle-todos!` skips one. Logseq's editor writes the marker into an empty block, so the planner for the editor writes the garden's first marker and a space there. A block whose first line is a property, a code fence, a quote, a table or an Org block is refused as `lsg.cycleTask` refuses it, and the browser shows the refusal beside the block; the person is unlikely to want a marker in front of a fence.
+`lsg.cycleTask` refuses a block whose first line holds no text to mark, such as an empty line, a property or a code fence, as Logseq's `cycle-todos!` skips an empty block. Logseq's editor refuses none: `cycle-marker` writes the marker at the start of the text it edits, whatever that text starts with. So the planner for the editor writes the garden's first marker and a space right after the bullet of such a block. The key is never refused for its text, so the person's typed text always lands. A refusal was considered and rejected: the browser closes the editor before it shows a refusal, which would lose the typed text, and it would differ from Logseq without codekiln choosing the difference.
+
+A block whose first line is empty and whose text goes on below it, such as `-` followed by `  more`, becomes `- LATER ` followed by `  more`. Logseq trims the text before it writes the marker, so it gives `LATER more`. The case is rare, and the browser's caret still lands after the marker.
 
 ### The browser moves the caret as Logseq does
 

@@ -5,7 +5,7 @@ In Logseq, a person who is writing a block presses `Mod+Enter` (Command on macOS
 ## What Changes
 
 - In the live view's block editor, `Mod+Enter` sends the editor's text with a new `cycle` action. `lsg lsp` writes the text and the block's next task marker into the Neovim buffer as one edit, so one undo step, planned as `lsg.cycleTask` plans it: no marker, then `LATER`, `NOW`, `DONE` and back to none, or `TODO`, `DOING`, `DONE` in a garden that sets `:preferred-workflow :todo`, with the `CLOCK:` line while the garden tracks time.
-- An empty block gets the garden's first marker, as Logseq's editor writes one into an empty block.
+- A block with no text that `lsg.cycleTask` marks, such as an empty block or one that opens a code fence, gets the garden's first marker at its start, as Logseq's editor writes it.
 - The editor opens again on the block, with the caret moved by the change in the marker's length, as Logseq moves it.
 - The How To for the live view, the task-cycling row of the Logseq-Desktop-in-Neovim audit and the Changelog say so.
 

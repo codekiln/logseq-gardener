@@ -1508,25 +1508,25 @@ fn mod_enter_follows_the_todo_workflow_and_tracks_time() {
 }
 
 #[test]
-fn mod_enter_on_a_block_with_no_text_to_mark_is_refused() {
+fn mod_enter_marks_a_block_that_starts_with_a_code_fence_as_logseq_does() {
     let garden = garden();
     let text = "- ```\n  x\n  ```\n";
     let (mut client, host, token) =
         cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
-    let reply = post_edit(
+    let uri = garden.uri(FRUIT);
+    // Logseq writes the marker before whatever the first line holds, and the typed text lands
+    // with it.
+    let (result, edited) = outline_edit(
+        &mut client,
         &host,
-        Some(&token),
-        &json!({"source": FRUIT, "line": 1, "version": 1, "content": "```\nx\n```", "action": "cycle"}),
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "```\nx y\n```", "action": "cycle"}),
     );
-    let result: Value = serde_json::from_str(&reply.body).unwrap();
-    assert_eq!(result["result"], "refused");
-    client.request("workspace/symbol", json!({"query": ""}));
-    assert!(
-        !client
-            .server_requests
-            .iter()
-            .any(|request| request["method"] == "workspace/applyEdit")
-    );
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(edited, "- LATER ```\n  x y\n  ```\n");
     client.shutdown();
 }
 

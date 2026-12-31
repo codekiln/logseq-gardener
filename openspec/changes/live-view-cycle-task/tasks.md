@@ -1,8 +1,8 @@
 ## 1. Language server
 
-- [x] 1.1 In `task_markers.rs`, add `GardenIndex::next_task_state_in`, which plans the next task state on a given text and writes the garden's first marker into an empty block, with unit tests
+- [x] 1.1 In `task_markers.rs`, add `GardenIndex::next_task_state_in`, which plans the next task state on a given text and writes the garden's first marker at the start of a block with no text to mark, with unit tests
 - [x] 1.2 Take `cycle` in `/_lsg/live/edit`: put the text in the block, then apply the planned step, in one edit
-- [x] 1.3 Tests in `tests/lsp_live_view.rs`: typed text and the marker in one edit under each workflow, a running task that closes its clock, an empty block, and a refused block
+- [x] 1.3 Tests in `tests/lsp_live_view.rs`: typed text and the marker in one edit under each workflow, a running task that closes its clock, an empty block, and a block that opens a code fence
 
 ## 2. Browser
 
