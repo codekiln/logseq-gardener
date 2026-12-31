@@ -38,6 +38,8 @@ use crate::positions::uri_to_path;
 use crate::server::{Hub, Server};
 
 pub(crate) const LIVE_VIEW: &str = "lsg.liveView";
+/// Neovim entered the buffer whose URI is the argument: the browser follows it to that page.
+pub(crate) const LIVE_FOLLOW: &str = "lsg.liveFollow";
 
 /// The browser's script and styles, written into each page the view serves.
 const LIVE_JS: &str = include_str!("live.js");
@@ -59,6 +61,8 @@ pub(crate) struct Live {
     pending: Vec<Pending>,
     /// The latest version of each page an editor has changed, by path in the garden.
     pages: HashMap<std::path::PathBuf, PageVersion>,
+    /// The editor session that last sent `lsg.liveView`, the only one the browser follows.
+    leader: u32,
 }
 
 /// The latest version of a page, which the view numbers itself.
@@ -127,7 +131,9 @@ pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Op
             }
         });
     }
-    let live = server.shared.live.as_ref().expect("the view runs");
+    let live = server.shared.live.as_mut().expect("the view runs");
+    // The person looks at the browser from the Neovim that opened it last.
+    live.leader = server.session.id;
     let file = uri_to_path(uri).unwrap_or_default();
     let encoded: String = file
         .to_string_lossy()
@@ -142,6 +148,24 @@ pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Op
     Ok(Some(
         json!({ "url": format!("{}_lsg/open?file={encoded}", live.url) }),
     ))
+}
+
+/// `lsg.liveFollow`: when the view runs and this session leads it, send each browser to the
+/// page of the document whose URI is the argument. Anything else changes nothing.
+pub(crate) fn live_follow(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{LIVE_FOLLOW} takes the URI of a document as its argument"
+        )));
+    };
+    let id = server.session.id;
+    let path = server.session.paths.relative_uri(uri);
+    if let (Some(live), Some(path)) = (&server.shared.live, path)
+        && live.leader == id
+    {
+        let _ = live.site.send(ToSite::Follow(path));
+    }
+    Ok(None)
 }
 
 fn start(server: &Server) -> Result<Live, String> {
@@ -180,6 +204,7 @@ fn start(server: &Server) -> Result<Live, String> {
         requests,
         pending: Vec::new(),
         pages: HashMap::new(),
+        leader: server.session.id,
     })
 }
 

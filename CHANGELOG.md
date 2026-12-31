@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.272](https://github.com/codekiln/logseq-gardener/compare/v0.0.271...v0.0.272) - 2026-12-31
+
+- Added the live view following each page you switch to in Neovim, so `\V` is needed only once; `<leader>uV` keeps the browser where it is (#2170)
+
 ## [0.0.271](https://github.com/codekiln/logseq-gardener/compare/v0.0.270...v0.0.271) - 2026-12-31
 
 - Fixed the live web view waiting for a save before it redrew a page that `page-maturity`, `podcast-episode`, `sequence-header` or `ableton-set` serves, so these plugins now follow your typing (#2146)
