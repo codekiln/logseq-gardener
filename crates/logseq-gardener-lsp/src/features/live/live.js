@@ -316,9 +316,15 @@
     if (structural) markCursor();
     if (structural && selection.length) {
       if (pairs) {
-        for (const { from, to } of blockChanges(pairs)) {
-          const at = selection.indexOf(from);
-          if (at >= 0) selection[at] = to;
+        // A replaced block's blocks pair up in order only when the change kept their number;
+        // otherwise only the replaced block itself is sure to be the same block.
+        for (const [from, to] of pairs) {
+          const old = own(from), now = own(to);
+          const matched = old.length === now.length ? old.map((item, index) => [item, now[index]]) : [[from, to]];
+          for (const [before, after] of matched) {
+            const at = before ? selection.indexOf(before) : -1;
+            if (at >= 0) selection[at] = after;
+          }
         }
       } else selection = selectedPaths.map(path => itemAt(main(), path));
       selection = selection.filter(item => item?.isConnected && outline()?.contains(item));
@@ -662,6 +668,8 @@
     editor.setAttribute('aria-label', 'Block text');
     hidden.after(editor);
     editor.focus();
+    // An open editor ends any selection, as editing a block does in Logseq.
+    select([]);
     // `caret` is a position in the text, or a function of the text that gives one.
     if (caret != null) {
       const at = Math.min(typeof caret === 'function' ? caret(editor.value) : caret, editor.value.length);

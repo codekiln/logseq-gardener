@@ -33,7 +33,7 @@ The selection is a list of the outline's block elements and the direction it las
 
 ### Follow the blocks through a redraw by the pairs the patch returns
 
-A change from Neovim redraws only the blocks it touched. The patch already returns each replaced element paired with its new one, which the plugin host uses to report changes. The selection swaps each replaced element for its new one and drops a removed one. When the whole page is redrawn, there are no pairs, and the selection finds each block again by its path of child positions, as the block editor finds its block after an edit. A block an untouched element still shows keeps its element, so nothing needs to happen for it.
+A change from Neovim redraws only the blocks it touched. The patch already returns each replaced element paired with its new one, which the plugin host uses to report changes. The selection swaps each replaced element for its new one and drops a removed one. When the whole page is redrawn, there are no pairs, and the selection finds each block again by its path of child positions, as the block editor finds its block after an edit. A block the change didn't touch keeps its element, so it stays selected. When a replaced block has a different number of blocks inside it after the change, only the replaced block itself stays selected, since the blocks inside it no longer pair up.
 
 Alternative: remember each block's line. A line added above the selection in Neovim would move every selected line, and the selection would slide onto other blocks.
 
