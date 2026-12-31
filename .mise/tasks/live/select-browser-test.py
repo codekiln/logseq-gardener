@@ -70,9 +70,20 @@ def main():
                 lines = lambda: page.evaluate('''() => [...document.querySelectorAll('main li.selected')]
                   .map(li => Number(li.dataset.lsgLine))''')
 
-                # Escape saves the text and selects the block.
+                # Shift+Up below the first row of the text selects text, not the block.
                 click_block(page, 1)
                 editor = page.locator('textarea.lsg-live-editor')
+                editor.press('End')
+                editor.press('Shift+Enter')
+                editor.type('x')
+                editor.press('Shift+ArrowUp')
+                assert editor.count() == 1 and lines() == [], lines()
+                # Shift+Up selected the line break and `x`, which Backspace takes back out.
+                editor.press('Backspace')
+                assert editor.input_value() == 'a', editor.input_value()
+                results['shift_up_inside_text'] = True
+
+                # Escape saves the text and selects the block.
                 editor.press('End')
                 editor.type('!')
                 editor.press('Escape')

@@ -7,7 +7,7 @@
 ## 2. Browser
 
 - [x] 2.1 Keep the selection in `live.js`: select, extend and shrink with Shift+Up and Shift+Down, Shift+click a range, clear, and draw the `selected` class
-- [x] 2.2 Escape and Shift+Up or Shift+Down at the edge of the text select the edited block after its text settles
+- [x] 2.2 Escape and Shift+Up or Shift+Down on the text's first or last row select the edited block after its text settles
 - [x] 2.3 Enter opens the last selected block at its end; Backspace and Delete send one `remove` with `lines`, then open the block above at its end
 - [x] 2.4 Carry the selection across a redraw through the patch's pairs, and by path after a whole redraw
 - [x] 2.5 Style `.selected` in `live.css`

@@ -41,9 +41,9 @@ Alternative: remember each block's line. A line added above the selection in Neo
 
 Escape, and Shift+Up or Shift+Down at the edge of the text, send the text as Escape does today, wait for the edit to settle, and then select the block found by its path. The block keeps its path through a text edit, so the selection lands on the redrawn block. When the edit doesn't land, the block is still selected and the result shows beside it, as Logseq selects the block whatever the save does.
 
-### Shift+Up and Shift+Down use the text's first and last line
+### Shift+Up and Shift+Down use the rows the editor draws
 
-Logseq checks the caret's visual row; the live view checks whether a line break comes before the caret for Shift+Up, or after it for Shift+Down. The two differ only when the first or last line wraps, and finding the visual row of a textarea's caret needs the same hidden copy of its text that the completion menu uses to place itself. The simpler check is enough for block text, which is rarely long; a person who wants a text selection on a wrapped line can drag.
+Logseq checks whether the caret is on the textarea's first or last drawn row, so a wrapped line counts as several rows. The live view uses the same measure that Up and Down use to leave the block ([Issue #2238](https://github.com/codekiln/logseq-gardener/issues/2238)): a hidden copy of the text with the textarea's font and width. The last row is the last one Logseq shows, before the `id::` and `collapsed::` lines its editor hides.
 
 ### One request removes every selected block
 

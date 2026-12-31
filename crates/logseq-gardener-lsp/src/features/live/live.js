@@ -443,10 +443,14 @@
   };
 
   // The block editor's completion menu: the page names, tags and properties `lsg lsp` offers
-  // at the caret, as Logseq's `[[`, `#` and `::` menus do. `where` names the block and the page
-  // version. The chosen item changes only the editor's text.
-  const completionMenu = (editor, where) => {
+  // at the caret, as Logseq's `[[`, `#` and `::` menus do, and its `/` and `<` commands. `where`
+  // names the block and the page version. A chosen item changes only the editor's text, except
+  // a command that changes other blocks, which `run` sends to the buffer.
+  const completionMenu = (editor, where, run) => {
     let box = null, items = [], selected = 0, asked = 0;
+    // A chosen command's caret stops still ahead, which `Tab` visits in order, as Neovim's
+    // snippet session does, and the change the browser is about to make to the text.
+    let stops = [], typing = null;
     const close = () => {
       asked++;
       box?.remove();
@@ -458,7 +462,18 @@
       const item = items[index];
       close();
       if (!item) return;
-      editor.setRangeText(item.text, item.from, item.to, 'end');
+      if (item.buffer) { run(item); return; }
+      if (item.content != null) {
+        editor.value = item.content;
+        const [first = item.content.length, ...rest] = item.stops ?? [];
+        editor.setSelectionRange(first, first);
+        stops = rest;
+      } else {
+        // A link or tag written while stops remain moves the stops after it.
+        const change = item.text.length - (item.to - item.from);
+        stops = stops.map(stop => (stop >= item.to ? stop + change : stop));
+        editor.setRangeText(item.text, item.from, item.to, 'end');
+      }
       editor.rows = Math.max(1, editor.value.split('\n').length);
     };
     const draw = () => {
@@ -489,11 +504,25 @@
       editor.setAttribute('aria-expanded', 'true');
       box.children[selected]?.scrollIntoView?.({ block: 'nearest' });
     };
-    // Ask after a change when the caret's line, before the caret, holds `[[`, `#` or `::`.
+    // Text typed or removed before a stop moves the stop with it.
+    editor.addEventListener('beforeinput', () => {
+      typing = { at: editor.selectionStart, length: editor.value.length };
+    });
+    const shift = () => {
+      if (!typing) return;
+      // Backspace removes the text before the caret, so the change starts where the caret ends.
+      const at = Math.min(typing.at, editor.selectionStart);
+      const change = editor.value.length - typing.length;
+      stops = stops.map(stop => (stop > at ? Math.max(at, stop + change) : stop));
+      typing = null;
+    };
+    // Ask after a change when the caret's line, before the caret, holds `[[`, `#`, `::` or
+    // `/`, or starts with `<`.
     const update = async () => {
+      shift();
       const { selectionStart: at, selectionEnd: end, value } = editor;
       const before = value.slice(value.lastIndexOf('\n', at - 1) + 1, at);
-      if (at !== end || !/\[\[|#|::/.test(before)) { close(); return; }
+      if (at !== end || !/\[\[|#|::|\/|^</.test(before)) { close(); return; }
       const mine = ++asked;
       const body = JSON.stringify({ ...where(), content: value, caret: at });
       const answer = await ask('/_lsg/live/complete', { method: 'POST', body })
@@ -505,8 +534,19 @@
       selected = 0;
       if (items.length) draw(); else close();
     };
-    // The menu's keys, before the editor's own. Returns whether the menu took the key.
+    // The menu's keys, and `Tab` to the next stop, before the editor's own. Returns whether
+    // the menu took the key.
     const key = event => {
+      // Moving the caret away ends the stops, so a later `Tab` indents the block again.
+      if (!box && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) stops = [];
+      if (!box && stops.length && event.key === 'Tab' && !event.shiftKey
+        && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        const [next, ...rest] = stops;
+        stops = rest;
+        editor.setSelectionRange(next, next);
+        return true;
+      }
       if (!box || event.ctrlKey || event.altKey || event.metaKey) return false;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         if (event.shiftKey) return false;
@@ -519,6 +559,7 @@
       event.preventDefault();
       return true;
     };
+    editor.addEventListener('mousedown', () => { stops = []; });
     editor.setAttribute('aria-autocomplete', 'list');
     return { update, key, close };
   };
@@ -533,6 +574,63 @@
     }
     return path;
   };
+
+  // The block above (`up`) or below the block `item` among the blocks of the page's own outline
+  // that the browser draws, so a block inside a closed fold is skipped, as Logseq 0.10.15's
+  // `get-prev-block-non-collapsed` skips it. Chrome lays out the inside of a closed <details>,
+  // so that fold is checked by name. Blocks of an embed carry no line.
+  const beside = (item, up) => {
+    const items = [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []]
+      .filter(node => node === item || (!node.parentElement.closest('details:not([open])')
+        && (node.checkVisibility?.() ?? node.getClientRects().length > 0)));
+    const at = items.indexOf(item);
+    return at < 0 ? null : items[at + (up ? -1 : 1)] ?? null;
+  };
+
+  // A block's text without the `id::` and `collapsed::` lines at its end, which Logseq's
+  // editor doesn't show.
+  const shownText = text => text.replace(/(\n(id|collapsed)::[^\n]*)+\n*$/, '');
+
+  // Whether the textarea draws the positions `at` and `edge` of its text on the same row. As
+  // Logseq measures it, a hidden copy of the text with the textarea's font, width and
+  // wrapping holds the character after a position in a span, and the span's top is the row's.
+  const copied = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+    'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'letterSpacing',
+    'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'tabSize', 'overflowWrap', 'wordBreak'];
+  const sameRow = (editor, at, edge) => {
+    const style = getComputedStyle(editor);
+    const copy = document.createElement('div');
+    for (const name of copied) copy.style[name] = style[name];
+    Object.assign(copy.style, {
+      position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', height: 'auto',
+      // The width inside the borders and without a scrollbar, where the textarea wraps.
+      whiteSpace: 'pre-wrap', boxSizing: 'border-box', border: '0', width: editor.clientWidth + 'px',
+    });
+    const marker = document.createElement('span');
+    const value = editor.value;
+    const top = at => {
+      const next = value[at];
+      const shown = next != null && next !== '\n';
+      marker.textContent = shown ? next : '\u200b';
+      copy.replaceChildren(value.slice(0, at), marker, value.slice(shown ? at + 1 : at));
+      return marker.offsetTop;
+    };
+    document.body.append(copy);
+    try { return top(at) === top(edge); } finally { copy.remove(); }
+  };
+
+  // Move Neovim's cursor to a block the browser edits next, while Neovim's following switch is
+  // on. The block counts as the one the browser last scrolled to, so Neovim's report of its
+  // cursor there scrolls nothing.
+  function visit(item) {
+    const line = item.dataset.lsgLine;
+    revealed = line;
+    // When Neovim doesn't report its cursor on the block, such as with following off, a later
+    // move of Neovim's cursor to the block scrolls to it as usual.
+    setTimeout(() => { if (revealed === line && String(state.cursor) !== line) revealed = null; }, 2000);
+    const body = { route: location.pathname, line: Number(line), version: state.version };
+    ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+  }
 
   const edit = async (item, caret) => {
     // A text edit on its way keeps every block in its place, so a block the redraw replaced
@@ -549,6 +647,10 @@
     if (!response.ok) { report(item, answer.result); return; }
     if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
     const own = ownNodes(item);
+    // Where each node was, so closing puts it back there. A block with an arrow has its anchor
+    // between the arrow and the <details> of a fold, and the anchors' order gives the blocks
+    // their lines.
+    const places = own.map(node => [node, node.nextSibling]);
     const hidden = Object.assign(document.createElement('span'), { hidden: true });
     own[0]?.before(hidden);
     hidden.append(...own);
@@ -560,31 +662,46 @@
     editor.setAttribute('aria-label', 'Block text');
     hidden.after(editor);
     editor.focus();
+    // `caret` is a position in the text, or a function of the text that gives one.
     if (caret != null) {
-      const at = Math.min(caret, editor.value.length);
+      const at = Math.min(typeof caret === 'function' ? caret(editor.value) : caret, editor.value.length);
       editor.setSelectionRange(at, at);
     }
-    const menu = completionMenu(editor, () => ({ source: state.source, line, version }));
+    // A command that changes other blocks goes to the buffer with the caret and its label.
+    const menu = completionMenu(editor, () => ({ source: state.source, line, version }),
+      item => send('command', editor.value, undefined, null, { caret: editor.selectionStart, label: item.label }));
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       menu.close();
       editor.remove();
-      hidden.replaceWith(...hidden.childNodes);
+      for (const [node, next] of [...places].reverse()) {
+        if (next?.parentNode === item) next.before(node);
+        else if (next == null) item.append(node);
+        else hidden.before(node);
+      }
+      hidden.remove();
       markCursor();
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
-    // `backspace` or `delete`. After an outline change, the editor opens on the block the
-    // answer names, once the page shows it, at the answer's `caret` after a join.
+    // `backspace` or `delete`, or `command` with the menu's `caret` and `label` in `more`.
+    // After an outline change, the editor opens on the block the answer names, once the page
+    // shows it, at the answer's `caret` after a join or a command. With `then`, a block and a
+    // caret, the editor opens on that block instead, found again at its position.
     // Resolves to whether the text landed, or needed no edit.
-    const send = (action = 'text', content = editor.value, rest = undefined) => {
+    const send = (action = 'text', content = editor.value, rest = undefined, then = null, more = {}) => {
       if (sent) return Promise.resolve(false);
       sent = true;
-      if (action === 'text' && content === answer.text) { close(); return Promise.resolve(true); }
+      if (action === 'text' && content === answer.text) {
+        close();
+        if (then) { visit(then.item); edit(then.item, then.caret); }
+        return Promise.resolve(true);
+      }
+      const thenPath = then && pathOf(then.item);
       editor.readOnly = true;
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
-      const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
+      const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ...more });
       let next = null;
       let caret = caretAt;
       busy = (async () => {
@@ -596,6 +713,12 @@
         if (result.result !== 'landed') { report(item, result.result); return false; }
         // The next editor names the page version that holds this edit.
         await drawn(result.version);
+        if (then) {
+          next = itemAt(main(), thenPath);
+          caret = then.caret;
+          if (next) visit(next);
+          return true;
+        }
         if (action === 'text' || result.line == null) return true;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
         caret = result.caret ?? caretAt;
@@ -607,12 +730,16 @@
     editor.addEventListener('keydown', event => {
       if (event.isComposing || menu.key(event)) return;
       const which = undoKey(event);
-      // Escape, and Shift+Up on the text's first line or Shift+Down on its last, leave the
-      // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do.
-      const caretAt = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
-      const edge = event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
-        && ((event.key === 'ArrowUp' && !editor.value.slice(0, caretAt).includes('\n'))
-          || (event.key === 'ArrowDown' && !editor.value.slice(caretAt).includes('\n')));
+      // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
+      // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do. The
+      // moving end of a text selection is the caret Logseq measures.
+      const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+      const edge = arrow && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && (() => {
+        const caretAt = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
+        if (event.key === 'ArrowUp') return sameRow(editor, caretAt, 0);
+        const end = shownText(editor.value).length;
+        return caretAt > end || sameRow(editor, caretAt, end);
+      })();
       if (event.key === 'Escape' || edge) {
         event.preventDefault();
         const path = pathOf(item);
@@ -628,6 +755,40 @@
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
         send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
+      }
+      // Up on the first row and Down on the last open the block above or below, at the same
+      // column, as Logseq's `keydown-up-down-handler` does. A selection collapses first.
+      else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown')
+        && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        const up = event.key === 'ArrowUp';
+        const { selectionStart: from, selectionEnd: to, value } = editor;
+        if (from !== to) {
+          event.preventDefault();
+          editor.setSelectionRange(up ? from : to, up ? from : to);
+          return;
+        }
+        // The last row is the last that Logseq shows, before the `id::` and `collapsed::` lines.
+        const end = shownText(value).length;
+        if (!(up ? sameRow(editor, from, 0) : from > end || sameRow(editor, from, end))) return;
+        event.preventDefault();
+        const target = beside(item, up);
+        if (!target) {
+          // The end is the end of the text Logseq shows, unless the caret is already past it.
+          const at = up ? 0 : Math.max(from, end);
+          editor.setSelectionRange(at, at);
+          return;
+        }
+        const column = from - (from && value.lastIndexOf('\n', from - 1) + 1);
+        // Logseq puts the caret on the last line of the block above, before the `id::` and
+        // `collapsed::` lines its editor hides, or the first line of the block below.
+        const caret = up
+          ? text => {
+            const body = shownText(text);
+            const start = body.lastIndexOf('\n') + 1;
+            return start + Math.min(column, body.length - start);
+          }
+          : text => Math.min(column, (text + '\n').indexOf('\n'));
+        send('text', value, undefined, { item: target, caret });
       }
       // Backspace at the start and Delete at the end join blocks, as in Logseq. The end is
       // also before the `id::` and `collapsed::` lines Logseq's editor doesn't show.
@@ -746,13 +907,7 @@
     if (event.shiftKey) { event.preventDefault(); selectTo(item); return; }
     if (String(window.getSelection?.() ?? '')) return;
     event.preventDefault();
-    const line = item.dataset.lsgLine;
-    revealed = line;
-    // When Neovim doesn't report its cursor on the block, such as with following off, a later
-    // move of Neovim's cursor to the block scrolls to it as usual.
-    setTimeout(() => { if (revealed === line && String(state.cursor) !== line) revealed = null; }, 2000);
-    const body = { route: location.pathname, line: Number(line), version: state.version };
-    ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+    visit(item);
     edit(item);
   });
 
