@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove` and `text` for the host
-// object and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `command` for `host.registerSlashCommand`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -19,16 +19,30 @@ export default (host) => {
     signals.set(element, controller);
     return controller.signal;
   };
+  // The `/` commands plugins added to the block editor's menu, in the order they were added.
+  const commands = [];
   addEventListener('pagehide', (event) => {
     if (event.persisted) return;
     for (const controller of signals.values()) controller.abort();
     signals.clear();
+    commands.length = 0;
   });
   // A plugin that listens for adoption and not for changes needs a new <main> after a change.
   const adoptsOnly = (state) => state.listeners.size > 0 && state.changes.size === 0;
 
   window.logseqGardenerLiveHost = {
     whole: () => host.active.some(adoptsOnly),
+    // The labels of the plugins' `/` commands, which the block editor's menu asks about.
+    commands: () => commands.map((command) => command.label),
+    // Run the `/` command at `index`, if it still has `label`, with the name of the block that
+    // holds `element`, once the page shows the block's saved text.
+    runCommand(index, label, element) {
+      const command = commands[index];
+      if (command?.label !== label) return;
+      const block = host.block(element);
+      if (!block) return console.warn(`lsg plugin ${command.state.plugin.id}: no block to run "${label}" on`);
+      host.call(command.state, command.run, freeze({ block }));
+    },
     // The page metadata a change altered, which plugins read from their next adoption on.
     page: (meta) => host.page(meta),
     changed({ old, version, all, replaced, changes }) {
@@ -119,5 +133,19 @@ export default (host) => {
     return answer.result === 'landed' ? freeze({ landed: true }) : settle(answer.result);
   };
 
-  return { edit, insert, remove, text, version: () => view.version };
+  // Add a command to the block editor's `/` menu, as Logseq's registerSlashCommand does with a
+  // callback. Logseq's other form, a list of editor steps, registers nothing.
+  const command = (state, label, callback) => {
+    if (typeof label !== 'string' || !label || typeof callback !== 'function') return () => {};
+    // A rejected promise from an async callback is logged as a thrown error is.
+    const run = (value) => Promise.resolve(callback(value)).catch((error) => console.warn(`lsg plugin ${state.plugin.id}:`, error));
+    const entry = { label, run, state };
+    commands.push(entry);
+    return () => {
+      const at = commands.indexOf(entry);
+      if (at >= 0) commands.splice(at, 1);
+    };
+  };
+
+  return { edit, insert, remove, text, command, version: () => view.version };
 };

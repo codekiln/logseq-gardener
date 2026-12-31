@@ -25,11 +25,13 @@ const MAX_BODY: usize = 1 << 20;
 /// What a connection asks the language server's main loop.
 pub(crate) enum ToMain {
     /// The own text of the block on `line` of the buffer of `path`, when the buffer is at
-    /// `version`.
+    /// `version`. With `outline`, the bullet lines of the other selected blocks, the reply is
+    /// instead the Markdown outline that the block and those blocks copy as.
     BlockText {
         path: PathBuf,
         line: usize,
         version: i32,
+        outline: Option<Vec<usize>>,
         reply: Sender<Result<String, String>>,
     },
     /// The completion items at UTF-16 unit `caret` of `content`, the unsaved text of the block
@@ -40,6 +42,8 @@ pub(crate) enum ToMain {
         version: i32,
         content: String,
         caret: usize,
+        /// The labels of the `/` commands the page's plugins registered.
+        plugins: Vec<String>,
         reply: Sender<Result<Value, String>>,
     },
     /// Replace the own text of that block with `content` and then change the outline as
@@ -256,6 +260,13 @@ pub(crate) enum EditAction {
         caret: usize,
         label: String,
     },
+    /// Tab, Shift+Tab or a move key on the selected blocks, from the request's block to the
+    /// block on `last`: `action` is [`EditAction::Indent`], [`EditAction::Outdent`] or
+    /// [`EditAction::Move`], and no block's text changes.
+    Selected {
+        last: usize,
+        action: Box<EditAction>,
+    },
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -278,6 +289,10 @@ struct EditBody {
     /// For `remove`, the lines of the other selected blocks.
     #[serde(default)]
     lines: Vec<usize>,
+    /// For `indent`, `outdent`, `move-up` and `move-down`, the line of the last selected
+    /// block, when the edit moves the selected blocks instead of the edited one.
+    #[serde(default)]
+    last: Option<usize>,
     /// The `write` of each block reference chosen in the editor.
     #[serde(default)]
     ids: Vec<IdWrite>,
@@ -290,6 +305,20 @@ struct EditBody {
 
 impl EditBody {
     fn action(&self) -> Option<EditAction> {
+        let action = self.own_action()?;
+        Some(match (self.last, &action) {
+            (Some(last), EditAction::Indent | EditAction::Outdent | EditAction::Move(_)) => {
+                EditAction::Selected {
+                    last,
+                    action: Box::new(action),
+                }
+            }
+            (Some(_), _) => return None,
+            (None, _) => action,
+        })
+    }
+
+    fn own_action(&self) -> Option<EditAction> {
         Some(match self.action.as_deref() {
             None | Some("text") => EditAction::Text,
             Some("split") => EditAction::Split(self.rest.clone().unwrap_or_default()),
@@ -554,10 +583,32 @@ fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std
         );
     };
     let (reply, answer) = channel();
+    // `lines`, a comma-separated list, asks for the outline the selected blocks copy as. A
+    // value that is not a line refuses the request, so a copy never leaves a block out.
+    let outline = match query_value(&request.query, "lines").map(|lines| {
+        lines
+            .split(',')
+            .filter(|line| !line.is_empty())
+            .map(|line| line.trim().parse::<usize>())
+            .collect::<Result<Vec<usize>, _>>()
+    }) {
+        None => None,
+        Some(Ok(lines)) => Some(lines),
+        Some(Err(_)) => {
+            return send(
+                stream,
+                "400 Bad Request",
+                "text/plain",
+                b"bad lines\n",
+                "GET",
+            );
+        }
+    };
     let asked = shared.main.send(ToMain::BlockText {
         path,
         line,
         version,
+        outline,
         reply,
     });
     match asked
@@ -596,6 +647,9 @@ struct CompleteBody {
     version: i32,
     content: String,
     caret: usize,
+    /// The labels of the `/` commands the page's plugins registered, in registration order.
+    #[serde(default)]
+    plugins: Vec<String>,
 }
 
 fn complete(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
@@ -618,6 +672,7 @@ fn complete(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::
         version: body.version,
         content: body.content,
         caret: body.caret,
+        plugins: body.plugins,
         reply,
     });
     match asked

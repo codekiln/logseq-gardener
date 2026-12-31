@@ -294,7 +294,7 @@ pub(crate) fn plan(
         }
         Action::Move { up } => {
             lines.splice(at..at + own_count, block_lines(&own.indent, content));
-            move_block(&mut lines, at, *up)
+            move_blocks(&mut lines, at, at, *up)
         }
         Action::Indent | Action::Outdent { .. } => {
             lines.splice(at..at + own_count, block_lines(&own.indent, content));
@@ -310,6 +310,86 @@ pub(crate) fn plan(
         out.push('\n');
     }
     Some((out, focus + 1))
+}
+
+/// The page `text` after `action` moves the run of selected blocks from the bullet on `first`
+/// to the one on `last`, counted from 1, and the run's new first line, counted from 1.
+/// The blocks that move are the first and each following block at its level under the same
+/// parent, up to `last`, with their children, as Logseq 0.10.15's `on-tab` and `move-up-down`
+/// move the selected blocks. Only [`Action::Indent`], [`Action::Outdent`] and [`Action::Move`]
+/// apply; `None` for another action or when `first` starts no block.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1731-L1773
+pub(crate) fn shift_run(
+    text: &str,
+    first: usize,
+    last: usize,
+    action: &Action,
+) -> Option<(String, usize)> {
+    let (mut lines, trailing) = split_lines(text);
+    let at = first.checked_sub(1)?;
+    let bottom = last.checked_sub(1)?.max(at);
+    if !outline(&lines).iter().any(|(index, _)| *index == at) {
+        return None;
+    }
+    let line = match action {
+        Action::Move { up } => move_blocks(&mut lines, at, bottom, *up),
+        Action::Indent | Action::Outdent { .. } => {
+            let logical = *action == (Action::Outdent { logical: true });
+            indent_outdent(
+                &mut lines,
+                at,
+                bottom,
+                *action == Action::Indent,
+                "\t",
+                logical,
+            )?
+            .line
+        }
+        Action::Text | Action::Split { .. } => return None,
+    };
+    Some((rejoin(&lines, trailing), line + 1))
+}
+
+/// The blocks whose bullets are on `starts`, counted from 1, with their children, as a
+/// Markdown outline to copy, as Logseq 0.10.15's `copy-selection-blocks` copies the selected
+/// blocks: in page order, each line without the indentation of the shallowest named bullet,
+/// without `id::` lines as `copy-to-clipboard-without-id-property!` removes them, and without
+/// the blank lines at the end or a final newline. A line inside a code fence keeps its text.
+/// `None` when a line starts no block.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L979-L1014
+pub(crate) fn outline_text(text: &str, starts: &[usize]) -> Option<String> {
+    let (lines, _) = split_lines(text);
+    let mut taken = vec![false; lines.len()];
+    let mut indent: Option<&str> = None;
+    for &line in starts {
+        let (at, _, end) = subtree(&lines, line)?;
+        taken[at..end].fill(true);
+        let own = leading(&lines[at]);
+        if indent.is_none_or(|shallowest| own.len() < shallowest.len()) {
+            indent = Some(own);
+        }
+    }
+    let indent = indent?;
+    let fenced = fenced_lines(&lines);
+    let kept: Vec<&str> = lines
+        .iter()
+        .zip(taken)
+        .zip(fenced)
+        .filter(|((line, taken), fenced)| {
+            *taken
+                && (*fenced
+                    || !line
+                        .trim()
+                        .split_once("::")
+                        .is_some_and(|(key, _)| key == "id"))
+        })
+        .map(|((line, _), fenced)| {
+            line.strip_prefix(indent)
+                .unwrap_or(if fenced { line } else { line.trim_start() })
+        })
+        .collect();
+    let end = kept.iter().rposition(|line| !line.trim().is_empty())?;
+    Some(kept[..=end].join("\n"))
 }
 
 /// Where [`indent_outdent`] left the blocks.
@@ -463,17 +543,28 @@ pub(crate) fn indent_outdent(
 /// Move the block whose bullet is on line `at`, counted from 0, with its children above the
 /// block before it or below the block after it, as Logseq 0.10.15's `move-blocks-up-down`
 /// does and as `move_block` in `lua/lsg/outline.lua` does for Neovim's `Alt+k` and `Alt+j`.
-/// The block keeps its indentation: a first child moving up goes to the end of its parent's
+/// Each following block at the same level, under the same parent, whose bullet is at or above
+/// `bottom` moves with it, as Logseq moves the selected blocks, so the run moves as one block.
+/// The blocks keep their indentation: a first child moving up goes to the end of its parent's
 /// previous sibling's children, and a last child moving down goes to the start of its parent's
-/// next sibling's children. Returns the block's new first line; a block with nowhere to go
-/// stays.
+/// next sibling's children. Returns the run's new first line; a run with nowhere to go stays.
 /// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L760-L799
-fn move_block(lines: &mut Vec<String>, at: usize, up: bool) -> usize {
+fn move_blocks(lines: &mut Vec<String>, at: usize, bottom: usize, up: bool) -> usize {
     let starts = outline(lines);
     let Some(k) = starts.iter().position(|(index, _)| *index == at) else {
         return at;
     };
     let width = starts[k].1;
+    // The last block of the run.
+    let mut kk = k;
+    for (i, (index, w)) in starts.iter().enumerate().skip(k + 1) {
+        if *w < width || *index > bottom {
+            break;
+        }
+        if *w == width {
+            kk = i;
+        }
+    }
     // The first line of block `i` and the line after its last child, without the blank lines
     // after it.
     let range = |i: usize| {
@@ -486,9 +577,9 @@ fn move_block(lines: &mut Vec<String>, at: usize, up: bool) -> usize {
         }
         (starts[i].0, end)
     };
-    let (first, last) = range(k);
-    // The block before it at the same level, its parent, and the first block after it at the
-    // same or a smaller indent.
+    let (first, last) = (starts[k].0, range(kk).1);
+    // The block before the run at the same level, its parent, and the first block after the
+    // run at the same or a smaller indent.
     let mut prev = None;
     let mut parent = None;
     for i in (0..k).rev() {
@@ -500,7 +591,7 @@ fn move_block(lines: &mut Vec<String>, at: usize, up: bool) -> usize {
             prev = Some(i);
         }
     }
-    let after = (k + 1..starts.len()).find(|&i| starts[i].1 <= width);
+    let after = (kk + 1..starts.len()).find(|&i| starts[i].1 <= width);
     let block = lines[first..last].to_vec();
     if up {
         if let Some(prev) = prev {
@@ -1816,6 +1907,94 @@ mod tests {
             Some(("- a\n  collapsed:: true\n\t- a1\n\t- new\n".to_owned(), 4)),
             "the block keeps its fold"
         );
+    }
+
+    #[test]
+    fn a_selection_indents_and_outdents_as_one_run() {
+        let indent = |text: &str, first, last| shift_run(text, first, last, &Action::Indent);
+        let outdent = |text: &str, first, last| {
+            shift_run(text, first, last, &Action::Outdent { logical: false })
+        };
+        assert_eq!(
+            indent("- a\n- b\n- c\n", 2, 3),
+            Some(("- a\n\t- b\n\t- c\n".to_owned(), 2))
+        );
+        assert_eq!(
+            outdent("- a\n\t- b\n\t- c\n", 2, 3),
+            Some(("- a\n- b\n- c\n".to_owned(), 2))
+        );
+        // A selected child goes with its selected parent.
+        assert_eq!(
+            indent("- a\n- b\n\t- b1\n- c\n", 2, 4),
+            Some(("- a\n\t- b\n\t\t- b1\n\t- c\n".to_owned(), 2))
+        );
+        // The page's first block has nothing to go under.
+        assert_eq!(
+            indent("- a\n- b\n", 1, 2),
+            Some(("- a\n- b\n".to_owned(), 1))
+        );
+        assert_eq!(indent("- a\n  more\n", 2, 2), None);
+        assert_eq!(
+            shift_run("- a\n", 1, 1, &Action::Text),
+            None,
+            "only the outline keys move a selection"
+        );
+    }
+
+    #[test]
+    fn a_selection_moves_as_one_run() {
+        let up = |text: &str, first, last| shift_run(text, first, last, &Action::Move { up: true });
+        let down =
+            |text: &str, first, last| shift_run(text, first, last, &Action::Move { up: false });
+        assert_eq!(
+            up("- a\n- b\n\t- b1\n- c\n", 2, 4),
+            Some(("- b\n\t- b1\n- c\n- a\n".to_owned(), 1))
+        );
+        assert_eq!(
+            down("- a\n- b\n- c\n", 1, 2),
+            Some(("- c\n- a\n- b\n".to_owned(), 2))
+        );
+        // A run of last children moves down to the start of the parent's next sibling's
+        // children, and a run of first children up to the end of the parent's previous one's.
+        let text = "- p\n\t- x\n\t- y\n- q\n\t- z\n";
+        assert_eq!(
+            down(text, 2, 3),
+            Some(("- p\n- q\n\t- x\n\t- y\n\t- z\n".to_owned(), 3))
+        );
+        let text = "- p\n\t- z\n- q\n\t- x\n\t- y\n";
+        assert_eq!(
+            up(text, 4, 5),
+            Some(("- p\n\t- z\n\t- x\n\t- y\n- q\n".to_owned(), 3))
+        );
+        // A run with nowhere to go stays.
+        assert_eq!(up("- a\n- b\n", 1, 2), Some(("- a\n- b\n".to_owned(), 1)));
+    }
+
+    #[test]
+    fn a_selection_copies_as_an_outline() {
+        let text =
+            "- a\n\t- b\n\t  id:: 6576e5b0-0000-4000-8000-000000000001\n\t\t- b1\n\t- c\n\n- d\n";
+        assert_eq!(
+            outline_text(text, &[2, 5]),
+            Some("- b\n\t- b1\n- c".to_owned())
+        );
+        // A selected child is copied once, with its parent, and continuation lines keep
+        // their place under their bullet.
+        assert_eq!(
+            outline_text("- a\n  more\n\t- a1\n- b\n", &[1, 3]),
+            Some("- a\n  more\n\t- a1".to_owned())
+        );
+        // The shallowest selected bullet sets the left edge.
+        assert_eq!(
+            outline_text("- p\n\t- x\n- q\n", &[2, 3]),
+            Some("\t- x\n- q".to_owned())
+        );
+        // A code line keeps its text, even one that reads like an `id::` property.
+        assert_eq!(
+            outline_text("\t- x\n\t  ```\n  id:: kept\n\t  ```\n", &[1]),
+            Some("- x\n  ```\n  id:: kept\n  ```".to_owned())
+        );
+        assert_eq!(outline_text(text, &[9]), None);
     }
 
     #[test]
