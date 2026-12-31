@@ -39,7 +39,7 @@ Alternative: send every selected line, as `remove` does. The server would then h
 
 ### The answer's line places the selection again
 
-The server answers a landed edit with the new line of the first moved block, as it does for the block editor. The browser adds the change in that line to each selected line and selects the blocks on those lines once the page is drawn at the new version. The moved lines keep their order and their distances, so the offset is the same for all of them.
+The server answers a landed edit with the new line of the first moved block, as it does for the block editor. The moved lines keep their order and their distances, so the change in that line is the same for every moved block. The browser knows which selected blocks moved: the first and each one after it until a block shallower than the first. It adds the change to their lines and selects the blocks on those lines once the page is drawn at the new version. A selected block after the run didn't move and leaves the selection.
 
 Alternative: find the blocks again by their path, as a redraw from Neovim does. A move changes the paths of the moved blocks, so that would select the blocks that took their places.
 
@@ -49,14 +49,14 @@ The browser shows rendered HTML and doesn't hold the page's Markdown, so the blo
 
 ### Write the clipboard with `navigator.clipboard`
 
-The browser writes the outline with `navigator.clipboard.writeText`, which the live view may use because it is served from `localhost`. The text arrives after a request, so the browser's `copy` event, which must set its data at once, can't carry it. When `writeText` is refused, the browser shows the reason beside the first selected block and `Mod+X` removes nothing, so no block is lost.
+The browser writes the outline with `navigator.clipboard`, which the live view may use because it is served from `localhost`. The text arrives after a request, so the browser's `copy` event, which must set its data at once, can't carry it. Safari allows a clipboard write only during the key press, so the browser starts the write in the key's handler with a `ClipboardItem` that holds a promise of the text, and the request fills the promise; a browser without `ClipboardItem` calls `writeText` once the text arrives. The browser test runs in Chromium. When the write is refused, the browser shows the reason beside the first selected block and `Mod+X` removes nothing, so no block is lost.
 
 ### Cut is copy, then the existing delete
 
-`Mod+X` copies and then runs the same removal as Backspace, which already removes the selection in one edit and opens the editor on the block above.
+`Mod+X` copies and then runs the same removal as Backspace, in the same queued step, so a key pressed meanwhile can't change what it removes. The removal already takes the selection in one edit and opens the editor on the block above.
 
 ## Risks / Trade-offs
 
 - [The person changes the page in Neovim after selecting, then presses Tab] → The request names the shown version and the server refuses it as `stale`; the browser reports it beside the first selected block and keeps the selection, as a stale delete does.
-- [A selection that runs from a child out to its parent's next sibling] → Only the blocks at the first block's level move, as Neovim's visual Tab does. Logseq refuses this selection for Tab; the live view moves what it can, which one undo reverses.
+- [A selection that runs from a child out to its parent's next sibling] → Only the blocks at the first block's level move, as Neovim's visual Tab does, and the blocks that didn't move leave the selection. Logseq refuses this selection for Tab; the live view moves what it can, which one undo reverses.
 - [A browser that refuses clipboard access] → `Mod+C` reports the refusal, and `Mod+X` leaves the blocks in place.

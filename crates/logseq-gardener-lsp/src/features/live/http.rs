@@ -25,8 +25,8 @@ const MAX_BODY: usize = 1 << 20;
 /// What a connection asks the language server's main loop.
 pub(crate) enum ToMain {
     /// The own text of the block on `line` of the buffer of `path`, when the buffer is at
-    /// `version`; with `outline`, the lines of the selected blocks, the outline those blocks
-    /// copy as.
+    /// `version`. With `outline`, the bullet lines of the other selected blocks, the reply is
+    /// instead the Markdown outline that the block and those blocks copy as.
     BlockText {
         path: PathBuf,
         line: usize,
@@ -578,13 +578,27 @@ fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std
         );
     };
     let (reply, answer) = channel();
-    // `lines`, a comma-separated list, asks for the outline the selected blocks copy as.
-    let outline = query_value(&request.query, "lines").map(|lines| {
+    // `lines`, a comma-separated list, asks for the outline the selected blocks copy as. A
+    // value that is not a line refuses the request, so a copy never leaves a block out.
+    let outline = match query_value(&request.query, "lines").map(|lines| {
         lines
             .split(',')
-            .filter_map(|line| line.trim().parse().ok())
-            .collect::<Vec<usize>>()
-    });
+            .filter(|line| !line.is_empty())
+            .map(|line| line.trim().parse::<usize>())
+            .collect::<Result<Vec<usize>, _>>()
+    }) {
+        None => None,
+        Some(Ok(lines)) => Some(lines),
+        Some(Err(_)) => {
+            return send(
+                stream,
+                "400 Bad Request",
+                "text/plain",
+                b"bad lines\n",
+                "GET",
+            );
+        }
+    };
     let asked = shared.main.send(ToMain::BlockText {
         path,
         line,

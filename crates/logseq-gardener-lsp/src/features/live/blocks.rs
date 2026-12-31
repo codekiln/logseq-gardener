@@ -312,8 +312,8 @@ pub(crate) fn plan(
     Some((out, focus + 1))
 }
 
-/// The page `text` after the selected blocks from the block whose bullet is on `first` to the
-/// one on `last`, counted from 1, take `action`, and the run's new first line, counted from 1.
+/// The page `text` after `action` moves the run of selected blocks from the bullet on `first`
+/// to the one on `last`, counted from 1, and the run's new first line, counted from 1.
 /// The blocks that move are the first and each following block at its level under the same
 /// parent, up to `last`, with their children, as Logseq 0.10.15's `on-tab` and `move-up-down`
 /// move the selected blocks. Only [`Action::Indent`], [`Action::Outdent`] and [`Action::Move`]
@@ -354,7 +354,8 @@ pub(crate) fn shift_run(
 /// Markdown outline to copy, as Logseq 0.10.15's `copy-selection-blocks` copies the selected
 /// blocks: in page order, each line without the indentation of the shallowest named bullet,
 /// without `id::` lines as `copy-to-clipboard-without-id-property!` removes them, and without
-/// blank lines or a newline at the end. `None` when a line starts no block.
+/// the blank lines at the end or a final newline. A line inside a code fence keeps its text.
+/// `None` when a line starts no block.
 /// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L979-L1014
 pub(crate) fn outline_text(text: &str, starts: &[usize]) -> Option<String> {
     let (lines, _) = split_lines(text);
@@ -369,17 +370,23 @@ pub(crate) fn outline_text(text: &str, starts: &[usize]) -> Option<String> {
         }
     }
     let indent = indent?;
+    let fenced = fenced_lines(&lines);
     let kept: Vec<&str> = lines
         .iter()
         .zip(taken)
-        .filter(|(line, taken)| {
+        .zip(fenced)
+        .filter(|((line, taken), fenced)| {
             *taken
-                && !line
-                    .trim()
-                    .split_once("::")
-                    .is_some_and(|(key, _)| key == "id")
+                && (*fenced
+                    || !line
+                        .trim()
+                        .split_once("::")
+                        .is_some_and(|(key, _)| key == "id"))
         })
-        .map(|(line, _)| line.strip_prefix(indent).unwrap_or(line.trim_start()))
+        .map(|((line, _), fenced)| {
+            line.strip_prefix(indent)
+                .unwrap_or(if fenced { line } else { line.trim_start() })
+        })
         .collect();
     let end = kept.iter().rposition(|line| !line.trim().is_empty())?;
     Some(kept[..=end].join("\n"))
@@ -1820,6 +1827,11 @@ mod tests {
         assert_eq!(
             outline_text("- p\n\t- x\n- q\n", &[2, 3]),
             Some("\t- x\n- q".to_owned())
+        );
+        // A code line keeps its text, even one that reads like an `id::` property.
+        assert_eq!(
+            outline_text("\t- x\n\t  ```\n  id:: kept\n\t  ```\n", &[1]),
+            Some("- x\n  ```\n  id:: kept\n  ```".to_owned())
         );
         assert_eq!(outline_text(text, &[9]), None);
     }
