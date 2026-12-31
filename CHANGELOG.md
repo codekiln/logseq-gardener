@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.284](https://github.com/codekiln/logseq-gardener/compare/v0.0.283...v0.0.284) - 2026-12-31
+
+### Added
+
+- *(live)* complete page names in the block editor (#2239) (#2245)
+
+### Fixed
+
+- *(live)* clear the cursor mark when following is turned off (#2249)
+
 ## [0.0.283](https://github.com/codekiln/logseq-gardener/compare/v0.0.282...v0.0.283) - 2026-12-31
 
 - Added `host.insert` and `host.remove`, so a live view plugin can add a block next to or under another one, and remove a block with its children, in the Neovim buffer (#2223)
