@@ -157,6 +157,11 @@ impl<'r, 'a> Queries<'r, 'a> {
         let _ = self.result_boxes.set(boxes);
     }
 
+    /// The pages whose query boxes have numbered fragment files.
+    pub fn pages_shown(&self) -> Vec<String> {
+        self.numbers.borrow().keys().cloned().collect()
+    }
+
     /// Fragment files written since the last call.
     pub fn take_files(&self) -> Vec<(String, String)> {
         std::mem::take(&mut self.files.borrow_mut())

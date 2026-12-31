@@ -660,6 +660,9 @@ struct EditedParts<'e, 'a> {
     source_anchors: BTreeSet<usize>,
     /// The anchors first-party build steps place on the page as the new text writes it.
     plugin_anchors: BTreeSet<usize>,
+    /// The page's own query boxes, run against the garden with the new text, when the page
+    /// shows a query.
+    boxes: Option<&'e dyn PageQueries>,
 }
 
 /// The lines of the block whose bullet starts at byte `start` of `source`, up to the next
@@ -781,6 +784,8 @@ struct PageBody {
     /// The outline blocks that carry their source position.
     source_anchors: BTreeSet<usize>,
     diagnostics: Vec<String>,
+    /// Whether a block the Linked or Unlinked References copy shows a query.
+    sections_show_queries: bool,
 }
 
 /// Copy a local asset that rendered content requests, and answer with its route.
@@ -1325,6 +1330,9 @@ fn build_site(
          edited: Option<&EditedParts<'_, '_>>,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
             let properties = edited.map_or(&property_views[route], |parts| parts.properties);
+            // An edited page's own queries run against the garden with its new text.
+            let own_boxes: &dyn PageQueries =
+                edited.and_then(|parts| parts.boxes).unwrap_or(&boxes);
             let page_targets = edited.map_or(&targets, |parts| parts.targets);
             let documents = edited.map_or(&selected_documents, |parts| parts.documents);
             let mut omitted = properties.sequence_keys.clone();
@@ -1374,7 +1382,7 @@ fn build_site(
                 render::PageRender {
                     source_anchors,
                     show_brackets: settings.show_brackets,
-                    queries: Some(&boxes),
+                    queries: Some(own_boxes as &dyn render::QueryBoxes),
                     derived: page_rows.blocks,
                 },
                 asset,
@@ -1382,7 +1390,7 @@ fn build_site(
             if journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty() {
                 let mut boxes = String::new();
                 for text in &default_queries {
-                    let query = queries.default_query(route, text, asset);
+                    let query = own_boxes.default_query(route, text, asset);
                     boxes.push_str(&query.html);
                     rendered.diagnostics.extend(query.diagnostics);
                 }
@@ -1393,7 +1401,7 @@ fn build_site(
                 }
             }
             rendered.html.push_str(&page_rows.end);
-            let mut files = queries.take_files();
+            let mut files = own_boxes.take_files();
             let sections = reference_index.render(
                 route,
                 &references::Context {
@@ -1418,11 +1426,20 @@ fn build_site(
                 + &sections.linked
                 + &hierarchy_section.html
                 + &sections.unlinked;
-            files.extend(sections.files);
             // A query in a block the sections copy writes its fragment files as it renders.
-            files.extend(queries.take_files());
+            let section_files = queries.take_files();
+            let sections_show_queries = [&sections.tagged, &sections.linked, &sections.unlinked]
+                .iter()
+                .any(|html| html.contains(queries::MARKER))
+                || sections
+                    .files
+                    .iter()
+                    .any(|(_, file)| file.contains(queries::MARKER));
+            files.extend(sections.files);
+            files.extend(section_files);
             files.extend(hierarchy_section.files);
             PageBody {
+                sections_show_queries,
                 top,
                 body,
                 files,
@@ -1707,6 +1724,11 @@ fn build_site(
         // Which pages show blocks of which others, found the first time a page is rendered
         // from new text.
         let transclusions: std::cell::OnceCell<Transclusions> = std::cell::OnceCell::new();
+        // A copy of the reference index in which the page last rendered with its queries
+        // from new text holds that text.
+        let live_index: std::cell::Cell<
+            Option<(String, crate::references::ReferenceIndex<String>)>,
+        > = std::cell::Cell::new(None);
         // Render a prepared page from new text, or say why the garden must be prepared again.
         // Each check guards a part of the page that preparation computed from the old text;
         // a new input to `page_body` that depends on the page's text needs a check here.
@@ -1856,12 +1878,6 @@ fn build_site(
                 }
             }
             let lower = text.to_lowercase();
-            if lower.contains("{{query")
-                || lower.contains("#+begin_query")
-                || journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty()
-            {
-                return Err(PrepareAgain::Queries);
-            }
             let view = properties::view(
                 &edited,
                 route,
@@ -1959,12 +1975,86 @@ fn build_site(
             let search_anchors = options.search.as_ref().map(|search| {
                 search::Search::page_anchors((title, route, &edited), &names, page_targets, search)
             });
+            // A query's results depend on the whole garden, so the page's own queries run
+            // against the references with this page's new text in place of its file's.
+            let mut live_refs = None;
+            let live_queries;
+            let live_boxes;
+            let shows_queries = lower.contains("{{query")
+                || lower.contains("#+begin_query")
+                || journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty();
+            // Another page's references copy a listed block of this page with its children,
+            // and a query there loads the fragment files this page's own boxes write. A live
+            // render would write new results into those files, so it waits for a save.
+            if shows_queries {
+                let index = reference_index.index();
+                let page_blocks = index.blocks_of(&route.to_owned());
+                let copied_query =
+                    index
+                        .listed_elsewhere(&route.to_owned())
+                        .into_iter()
+                        .any(|id| {
+                            let block = index.block(id);
+                            let Some(start) = block.anchor else {
+                                return false;
+                            };
+                            let end = page_blocks[id.block + 1..]
+                                .iter()
+                                .map(|&next| index.block(next))
+                                .find(|next| next.level <= block.level)
+                                .and_then(|next| next.anchor)
+                                .unwrap_or(old.source.len());
+                            let lines = old
+                                .source
+                                .get(start..end)
+                                .unwrap_or_default()
+                                .to_lowercase();
+                            lines.contains("{{query") || lines.contains("#+begin_query")
+                        });
+                if copied_query {
+                    return Err(PrepareAgain::Queries);
+                }
+            }
+            let boxes = if shows_queries {
+                // Copying the garden's index takes longer than a keystroke's render, so the
+                // copy stays for the next render of the same page.
+                let index = match live_index.take() {
+                    Some((page, index)) if page == route => index,
+                    _ => reference_index.index().clone(),
+                };
+                let refs: &references::References<'_> = live_refs
+                    .insert(reference_index.with_page(index, route, &edited, &names, &settings));
+                live_queries = queries::Queries::new(
+                    refs,
+                    &resolve,
+                    &journal_formats,
+                    build_date,
+                    references::Context {
+                        config: &reference_config,
+                        names: &names,
+                        targets: page_targets,
+                        documents,
+                        boxes: None,
+                        results: None,
+                    },
+                    &git_dates,
+                );
+                live_boxes = PageBoxes {
+                    queries: &live_queries,
+                    flashcards: flashcards.as_ref(),
+                };
+                live_queries.render_decks_in_results(&live_boxes);
+                Some(&live_boxes as &dyn PageQueries)
+            } else {
+                None
+            };
             let parts = EditedParts {
                 properties: &view,
                 targets: page_targets,
                 documents,
                 source_anchors,
                 plugin_anchors,
+                boxes,
             };
             let mut copied = BTreeMap::new();
             let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
@@ -1981,7 +2071,17 @@ fn build_site(
             let holds = |marker: &str| {
                 html.contains(marker) || page.files.iter().any(|(_, file)| file.contains(marker))
             };
-            if holds(queries::MARKER) {
+            // The prepared results of a query that a reference section copies, or that an
+            // embed shows from another page, came from the old text; and a box of another
+            // page would number its fragment files apart from that page's own.
+            let other_queries = match boxes {
+                Some(boxes) => boxes.pages_shown().iter().any(|page| page != route),
+                None => holds(queries::MARKER),
+            };
+            if let Some(refs) = live_refs.take() {
+                live_index.set(Some((route.to_owned(), refs.into_index())));
+            }
+            if page.sections_show_queries || other_queries {
                 return Err(PrepareAgain::Queries);
             }
             if holds(flashcards::MARKER) {
@@ -3082,6 +3182,35 @@ const QUERY_FRAGMENT: &str = "<div class=\"query-fragment\">";
 struct PageBoxes<'x, 'r, 'a> {
     queries: &'x queries::Queries<'r, 'a>,
     flashcards: Option<&'x flashcards::Flashcards<'r, 'a>>,
+}
+
+/// A page's query boxes, with the default journal queries and the fragment files they write.
+trait PageQueries: render::QueryBoxes {
+    fn default_query(
+        &self,
+        page: &str,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> render::QueryBox;
+    fn take_files(&self) -> Vec<(String, String)>;
+    fn pages_shown(&self) -> Vec<String>;
+}
+
+impl PageQueries for PageBoxes<'_, '_, '_> {
+    fn default_query(
+        &self,
+        page: &str,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> render::QueryBox {
+        self.queries.default_query(page, text, asset)
+    }
+    fn take_files(&self) -> Vec<(String, String)> {
+        self.queries.take_files()
+    }
+    fn pages_shown(&self) -> Vec<String> {
+        self.queries.pages_shown()
+    }
 }
 
 impl render::QueryBoxes for PageBoxes<'_, '_, '_> {

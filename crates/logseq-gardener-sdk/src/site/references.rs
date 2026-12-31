@@ -85,14 +85,14 @@ type CopyKey = (BlockId, i64, bool, Option<render::OuterQuery>);
 pub(super) struct References<'a> {
     index: ReferenceIndex<String>,
     sources: BTreeMap<String, &'a GardenDocument>,
-    titles: BTreeMap<String, String>,
-    dates: BTreeMap<String, JournalDate>,
-    property_targets: Option<BTreeMap<String, BTreeSet<String>>>,
-    property_rows: BTreeMap<String, BTreeMap<String, String>>,
+    titles: Rc<BTreeMap<String, String>>,
+    dates: Rc<BTreeMap<String, JournalDate>>,
+    property_targets: Rc<Option<BTreeMap<String, BTreeSet<String>>>>,
+    property_rows: Rc<BTreeMap<String, BTreeMap<String, String>>>,
     show_brackets: bool,
     /// The other selected pages of each page's alias group, whose linked references the
     /// page's Linked References also list.
-    alias_pages: BTreeMap<String, Vec<String>>,
+    alias_pages: Rc<BTreeMap<String, Vec<String>>>,
     /// Each block's rendered copy, by block, open depth, whether it renders queries and
     /// decks, and the kind of query whose results it is in. A block appears in the
     /// sections of every page it refers to and in query results; it renders the first
@@ -102,7 +102,7 @@ pub(super) struct References<'a> {
     crumbs: RefCell<HashMap<BlockId, Rc<str>>>,
     /// Pages whose Unlinked References list only the groups of one fragment file: the
     /// reference-only pages, whose names, such as `To` or `)`, can be mentioned everywhere.
-    one_unlinked_file: BTreeSet<String>,
+    one_unlinked_file: Rc<BTreeSet<String>>,
 }
 
 /// The page a name names: a selected page, else a generated namespace page or a
@@ -211,26 +211,26 @@ impl<'a> References<'a> {
             aliases: aliases.get(route).cloned().unwrap_or_default(),
         });
         Self {
-            alias_pages,
+            alias_pages: Rc::new(alias_pages),
             index: ReferenceIndex::build(pages, contributions),
             sources: selected
                 .iter()
                 .map(|(_, route, document)| (route.clone(), *document))
                 .collect(),
-            titles: destinations,
-            dates,
-            property_targets,
-            property_rows,
+            titles: Rc::new(destinations),
+            dates: Rc::new(dates),
+            property_targets: Rc::new(property_targets),
+            property_rows: Rc::new(property_rows),
             show_brackets,
             contexts: RefCell::default(),
             crumbs: RefCell::default(),
-            one_unlinked_file: BTreeSet::new(),
+            one_unlinked_file: Rc::default(),
         }
     }
 
     /// List only the groups of one Unlinked References fragment file on these pages.
     pub fn with_one_unlinked_file(mut self, pages: BTreeSet<String>) -> Self {
-        self.one_unlinked_file = pages;
+        self.one_unlinked_file = Rc::new(pages);
         self
     }
 
@@ -262,6 +262,61 @@ impl<'a> References<'a> {
             &ReferenceIndex::build(std::iter::empty(), vec![contribution]),
             route,
         )
+    }
+
+    /// These references as they would be with `document` as the source of `route`, a
+    /// selected page with the same leading properties: the page's own blocks are read again,
+    /// and every other page's answers stay as they were. `index` is a copy of
+    /// [`Self::index`], in which other text of `route` may have replaced the page's, as
+    /// [`Self::into_index`] gives it back.
+    pub fn with_page<'b>(
+        &self,
+        mut index: ReferenceIndex<String>,
+        route: &str,
+        document: &'b GardenDocument,
+        names: &PageNameIndex<String>,
+        settings: &crate::garden_settings::GardenSettings,
+    ) -> References<'b>
+    where
+        'a: 'b,
+    {
+        let shown = self
+            .property_targets
+            .as_ref()
+            .as_ref()
+            .map(|targets| targets.get(route).cloned().unwrap_or_default());
+        index.replace(Contribution::from_document_with_property_keys(
+            route.to_owned(),
+            document,
+            &|name: &str| resolve(names, name),
+            shown.as_ref(),
+            &[],
+            &|key: &str| settings.property_key_page(key),
+        ));
+        let mut sources: BTreeMap<String, &'b GardenDocument> = self
+            .sources
+            .iter()
+            .map(|(route, document)| (route.clone(), *document))
+            .collect();
+        sources.insert(route.to_owned(), document);
+        References {
+            index,
+            sources,
+            titles: Rc::clone(&self.titles),
+            dates: Rc::clone(&self.dates),
+            property_targets: Rc::clone(&self.property_targets),
+            property_rows: Rc::clone(&self.property_rows),
+            show_brackets: self.show_brackets,
+            alias_pages: Rc::clone(&self.alias_pages),
+            contexts: RefCell::default(),
+            crumbs: RefCell::default(),
+            one_unlinked_file: Rc::clone(&self.one_unlinked_file),
+        }
+    }
+
+    /// The reference index, to use again in [`Self::with_page`].
+    pub fn into_index(self) -> ReferenceIndex<String> {
+        self.index
     }
 
     /// Each selected page's source, by route.
@@ -774,6 +829,7 @@ impl<'a> References<'a> {
             if block.properties {
                 let visible = target.is_some_and(|target| {
                     self.property_targets
+                        .as_ref()
                         .as_ref()
                         .and_then(|targets| targets.get(source))
                         .is_some_and(|targets| targets.contains(target))
