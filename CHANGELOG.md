@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.275](https://github.com/codekiln/logseq-gardener/compare/v0.0.274...v0.0.275) - 2026-12-31
+
+- Added Enter, Tab and Shift+Tab to the live view's block editor, so you can write an outline in the browser: Enter starts the next block, and Tab and Shift+Tab indent and outdent it (#2184)
+- Changed Escape in the live view's block editor to keep your text, as Logseq does; press `u` in Neovim to undo it (#2184)
+
 ## [0.0.274](https://github.com/codekiln/logseq-gardener/compare/v0.0.273...v0.0.274) - 2026-12-31
 
 - Added the live view marking the block under Neovim's cursor and scrolling to it, so on a long page the block you are writing stays in view; `<leader>uV` turns it off with page following (#2175)
