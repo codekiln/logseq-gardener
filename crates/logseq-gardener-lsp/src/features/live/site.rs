@@ -10,9 +10,10 @@ use std::time::{Duration, Instant};
 use logseq_gardener_sdk::garden_settings::{GardenSettings, read_live_plugins};
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::site::serving::{content_type, local_options};
-use logseq_gardener_sdk::site::{Answer, PreviewSite, preview_site};
+use logseq_gardener_sdk::site::{Answer, PreviewSite, RoutePage, preview_site};
 use serde_json::{Value, json};
 
+use super::http::VisitPage;
 use super::page::Main;
 
 /// How long the garden must be quiet after a change on disk before it is prepared again, as
@@ -23,6 +24,8 @@ const QUIET: Duration = Duration::from_millis(150);
 pub(crate) enum ToSite {
     /// A route a browser asks for, answered with the bytes to send.
     Get(String, Sender<Option<Answer>>),
+    /// The page at a route: its file or its title; `None` when the route is no page.
+    Page(String, Sender<Option<VisitPage>>),
     /// The route of a source file, or why it has none.
     Open(PathBuf, Sender<Result<String, String>>),
     /// The text and version of an open buffer, by its path in the garden.
@@ -209,6 +212,9 @@ impl State {
             ToSite::Get(_, reply) => {
                 let _ = reply.send(None);
             }
+            ToSite::Page(_, reply) => {
+                let _ = reply.send(None);
+            }
             ToSite::Open(_, reply) => {
                 let _ = reply.send(Err("the live view cannot prepare the garden".to_owned()));
             }
@@ -277,6 +283,13 @@ impl State {
                     }
                     ToSite::Get(route, reply) => {
                         let _ = reply.send(self.get(site, &route));
+                    }
+                    ToSite::Page(route, reply) => {
+                        let page = site.page(&route).map(|page| match page {
+                            RoutePage::File(path) => VisitPage::File(path.to_owned()),
+                            RoutePage::Title(title) => VisitPage::Title(title.to_owned()),
+                        });
+                        let _ = reply.send(page);
                     }
                     ToSite::Follow(path) => {
                         if let Some(route) = site.route(&path).map(str::to_owned) {

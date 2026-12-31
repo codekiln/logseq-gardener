@@ -40,6 +40,9 @@ pub(crate) enum ToMain {
         action: EditAction,
         reply: Sender<Value>,
     },
+    /// The person clicked a link to this page in the browser: the editor that leads the view
+    /// opens it while following is on.
+    Visit(VisitPage),
     /// Add `collapsed:: true` to that block, or remove its `collapsed::` line; the reply is
     /// the edit's result.
     Fold {
@@ -49,6 +52,14 @@ pub(crate) enum ToMain {
         collapsed: bool,
         reply: Sender<Value>,
     },
+}
+
+/// A page a browser visits: its file, relative to the garden root, or the title of a page
+/// with no file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum VisitPage {
+    File(PathBuf),
+    Title(String),
 }
 
 /// What every connection thread shares.
@@ -146,6 +157,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     match (method, route) {
         ("POST", "_lsg/live/edit") => edit(&mut stream, shared, &request),
         ("POST", "_lsg/live/fold") => fold(&mut stream, shared, &request),
+        ("POST", "_lsg/live/visit") => visit(&mut stream, shared, &request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
@@ -294,6 +306,55 @@ fn fold(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
     )
 }
 
+/// The body of a visit: the path of the page the person clicked a link to, such as `/Pear/`.
+#[derive(Deserialize)]
+struct VisitBody {
+    route: String,
+}
+
+/// Tell the main loop which page the person clicked a link to, and answer at once: the browser
+/// loads the page itself and does not wait for the editor.
+fn visit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<VisitBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad visit\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let route = site_route(&body.route);
+    let asked = shared.site.send(ToSite::Page(route.clone(), reply));
+    match asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+    {
+        Some(Some(page)) => {
+            let _ = shared.main.send(ToMain::Visit(page));
+        }
+        Some(None) => {}
+        // The garden is being prepared again; the browser still loads the page.
+        None => eprintln!("lsg lsp: the live view was too busy to open {route} in the editor"),
+    }
+    send(stream, "204 No Content", "text/plain", b"", "POST")
+}
+
+/// The site's route for a path the browser asks for, such as `Pear/` for `/Pear/index.html`.
+fn site_route(path: &str) -> String {
+    match path.trim_start_matches('/') {
+        "" => "index.html".to_owned(),
+        route => match route.strip_suffix("/index.html") {
+            Some(folder) => format!("{folder}/"),
+            None => route.to_owned(),
+        },
+    }
+}
+
 fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
     if !authorized(request, shared) {
         return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
@@ -426,13 +487,7 @@ fn relative_to(file: &Path, root: &Path) -> PathBuf {
 }
 
 fn file(stream: &mut TcpStream, shared: &Shared, route: &str, method: &str) -> std::io::Result<()> {
-    let route = match route {
-        "" => "index.html".to_owned(),
-        route => match route.strip_suffix("/index.html") {
-            Some(folder) => format!("{folder}/"),
-            None => route.to_owned(),
-        },
-    };
+    let route = site_route(route);
     let (reply, answer) = channel();
     let asked = shared.site.send(ToSite::Get(route.clone(), reply));
     let bytes = match asked.ok().and_then(|()| answer.recv().ok()).flatten() {
