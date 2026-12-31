@@ -1,0 +1,1 @@
+- Today [[lsg/How-To/Use-the-Rust-SDK]] kept the dependency, loading and titles as its main steps, folded the checkout build and the examples under optional steps, and links a new [[Rust]] page. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).
