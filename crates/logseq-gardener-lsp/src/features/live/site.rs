@@ -8,7 +8,6 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use logseq_gardener_sdk::garden_settings::{GardenSettings, read_live_plugins};
-use logseq_gardener_sdk::plugins::read_manifest;
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::site::serving::{content_type, local_options};
 use logseq_gardener_sdk::site::{Answer, PreviewSite, preview_site};
@@ -95,6 +94,8 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
             source_anchors: true,
             live_host: Some(super::LIVE_HOST_ROUTE.to_owned()),
             plugins,
+            // The view prepares the garden after each save, so it runs no plugin's command.
+            refuse_build_commands: true,
             ..local_options()
         };
         let mut changed = false;
@@ -138,21 +139,9 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
     }
 }
 
-/// The manifests `:lsg/live-plugins` lists, or why the live view can't load them. The view
-/// runs no build step, so a manifest with `build` is refused.
+/// The manifests `:lsg/live-plugins` lists, or why the live view can't load them.
 fn garden_plugins(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let paths = read_live_plugins(root).map_err(|error| error.to_string())?;
-    for path in &paths {
-        let manifest = read_manifest(path).map_err(|error| error.to_string())?;
-        if manifest.build.is_some() {
-            return Err(format!(
-                "{}: the live view runs no build step; remove `build` from the manifest, or publish \
-                 the plugin with `lsg publish --plugin`",
-                path.strip_prefix(root).unwrap_or(path).display()
-            ));
-        }
-    }
-    Ok(paths)
+    read_live_plugins(root).map_err(|error| error.to_string())
 }
 
 fn clashing_title(error: &logseq_gardener_sdk::site::SiteError) -> Option<String> {

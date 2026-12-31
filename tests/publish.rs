@@ -947,6 +947,27 @@ fn cli_first_party_plugins_come_from_config_edn_and_key_errors_fail_without_outp
 }
 
 #[test]
+fn publish_ignores_the_live_view_s_plugin_list() {
+    let f = Fixture::new();
+    f.write("pages/Notes.md", "- Scratch: buy pears\n");
+    f.write(
+        "plugins/scratch-clear/lsg-plugin.json",
+        r#"{"id":"scratch-clear","apiVersion":1,"version":"1","module":"clear.mjs","activation":"after-load"}"#,
+    );
+    f.write("plugins/scratch-clear/clear.mjs", "export default {};\n");
+    f.write(
+        "logseq/config.edn",
+        r#"{:publishing/all-pages-public? true :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]}"#,
+    );
+    let output = f.0.join("site");
+    let result = f.publish(&output, &["--include", "Notes"]);
+    assert!(result.status.success(), "{result:?}");
+    assert!(!output.join("plugins").exists());
+    let site = fs::read_to_string(output.join("lsg-site.json")).unwrap();
+    assert!(!site.contains("scratch-clear"), "{site}");
+}
+
+#[test]
 fn publish_help_limitations_describe_journal_skipping_accurately() {
     let help = Command::new(env!("CARGO_BIN_EXE_lsg"))
         .args(["publish", "help", "section", "limitations"])

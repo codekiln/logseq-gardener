@@ -55,7 +55,7 @@ Alternative: allow any path, as `--plugin` does. On the command line the person 
 
 ### Refuse a manifest with `build`
 
-The live view prepares the garden again after each save, so a build command would run on every save without the person asking for it. A manifest with `build` stops the preparation with a message that says the live view runs no build step and that `lsg publish --plugin` does.
+The live view prepares the garden again after each save, so a build command would run on every save without the person asking for it. A manifest with `build` stops the preparation with a message that says the live view runs no build step and that `lsg publish --plugin` does. The check is a `SiteOptions::refuse_build_commands` switch that the SDK applies to the manifests it has just read, the same read that would start the command, so a manifest rewritten after an earlier check, such as by `git pull`, still can't run one.
 
 Alternative: load the module and skip the build step. The module would then read metadata the build never made, and fail in a way that is hard to trace back.
 

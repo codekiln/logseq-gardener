@@ -2,7 +2,7 @@
 
 ### Requirement: Load the garden's own site plugins
 
-The live view SHALL load the site plugins that the top-level `:lsg/live-plugins` key in the garden's `logseq/config.edn` lists, in addition to the first-party plugins `:lsg/plugins` turns on, and SHALL give each the same host, files and page metadata that `lsg publish --plugin` gives it on a published site, plus the live view's host functions. The key's value SHALL be a vector of strings, each a manifest path relative to the garden's folder that uses `/`, contains no `..`, is not absolute, passes through no symlink and names a regular file. The live view SHALL refuse a listed manifest that has a `build` section. When the key or a listed manifest can't be used, the live view SHALL fail the preparation with a reason that names `logseq/config.edn` or the manifest, show it in each browser as it shows any preparation failure, and try again after a file of the garden changes on disk. A garden without the key SHALL get only the first-party plugins. `lsg publish` and `lsg preview` SHALL ignore the key.
+The live view SHALL load the site plugins that the top-level `:lsg/live-plugins` key in the garden's `logseq/config.edn` lists, in addition to the first-party plugins `:lsg/plugins` turns on, and SHALL give each the same host, files and page metadata that `lsg publish --plugin` gives it on a published site, plus the live view's host functions. The key's value SHALL be a vector of strings, each a manifest path relative to the garden's folder that uses `/`, contains no `..`, is not absolute, passes through no symlink and names a regular file. The live view SHALL refuse a listed manifest that has a `build` section. When the key or a listed manifest can't be used, the live view SHALL fail the preparation with a reason that names `logseq/config.edn` or the manifest, show it in each browser as it shows any preparation failure, and try again after `config.edn` or a page changes on disk. A garden without the key SHALL get only the first-party plugins. `lsg publish` and `lsg preview` SHALL ignore the key.
 
 #### Scenario: A Clear button empties a block
 
@@ -21,7 +21,7 @@ The live view SHALL load the site plugins that the top-level `:lsg/live-plugins`
 
 #### Scenario: The fix shows after a save
 
-- **WHEN** the person removes the bad entry from `config.edn` and saves it
+- **WHEN** the person fixes the entry or the manifest it names and saves `config.edn`
 - **THEN** the view prepares the garden again and each browser shows its page with the listed plugins loaded
 
 #### Scenario: Publishing ignores the key
