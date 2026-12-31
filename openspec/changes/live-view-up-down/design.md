@@ -26,15 +26,19 @@ Moving to another block is leaving one block and clicking the next, which the ed
 
 ### The next block is the nearest shown block of the page's own outline
 
-The browser lists the outline's items that carry `data-lsg-line`, in document order, keeps those the browser draws (an item inside a closed fold or a zoom has no layout box), and takes the one before or after the edited block. Blocks of an embed carry no line and are skipped, as the issue asks. Logseq's `get-blocks-noncollapse` also skips blocks inside collapsed blocks; it includes embedded blocks, which the live view can't edit.
+The browser lists the outline's items that carry `data-lsg-line`, in document order, keeps those the browser shows, and takes the one before or after the edited block. A block inside a closed `<details>` fold counts as hidden by that fold's state, because Chrome still lays out the inside of a closed `<details>`; any other hidden block, such as one under a fold drawn with `display: none`, fails the browser's own visibility check. Blocks of an embed carry no line and are skipped, as the issue asks. Logseq's `get-blocks-noncollapse` also skips blocks inside collapsed blocks; it includes embedded blocks, which the live view can't edit.
 
 ### Rows are visual, measured on a copy of the text
 
 The browser decides the first and last row as Logseq does, by drawing a hidden copy of the textarea's text with the same font, width and wrapping, and comparing the caret's top with the top of the text's start or end. A rule on logical lines alone was considered and rejected: on a long line that wraps, `Up` from the second row would leave the block instead of moving the caret up a row.
 
-### The next editor finds its block by position
+### The next editor finds its block by position, and Neovim's cursor follows
 
-A text edit can replace the edited block's element, and the block below may be its own first child, so the browser keeps the target's position among its parents' children, as `edit` already does, and opens the editor on the block at that position once the page version that holds the edit is drawn. An edit that doesn't land shows its result beside the block, as today, and no editor opens.
+A text edit can replace the edited block's element, and the block below may be its own first child, so the browser keeps the target's position among its parents' children, as `edit` already does, and opens the editor on the block at that position once the page version that holds the edit is drawn. An edit that doesn't land shows its result beside the block, as today, and no editor opens. While Neovim's following switch is on, the browser moves Neovim's cursor to the new block, as a click on it does.
+
+### Closing an editor puts each node back where it was
+
+A block with an arrow holds its anchor span between the arrow and the `<details>` of its fold, and the anchors' order gives the blocks their lines. Closing an editor used to put the block's own nodes back together, after the anchor, so a folded block's children took its line until the next redraw. Up and Down open and close folded blocks often, so closing now puts each node back before the node that followed it.
 
 ### Logseq parity rule
 
@@ -42,7 +46,7 @@ The keys move between blocks of one page and decide no page `lsg` knows, so the 
 
 ## Risks / Trade-offs
 
-- [The hidden copy measures differently from the textarea, such as with a font that hasn't loaded.] → The copy takes its styles from the textarea when the key is pressed; at worst a key moves the caret one row instead of leaving, and the next press leaves.
+- [The hidden copy measures differently from the textarea, such as with a font that hasn't loaded.] → The copy takes its styles and its width inside the borders, without a scrollbar, from the textarea when the key is pressed. A wrong measurement can still leave the block one row early or late; the person then presses the key again, or the other key, to come back.
 - [Keys pressed while the text is on its way to Neovim go nowhere.] → The same limit as Tab and Enter, recorded in [Issue #2167](https://github.com/codekiln/logseq-gardener/issues/2167)'s design.
 
 ## Migration Plan

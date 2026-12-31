@@ -364,8 +364,7 @@
   // Whether the textarea draws the positions `at` and `edge` of its text on the same row. As
   // Logseq measures it, a hidden copy of the text with the textarea's font, width and
   // wrapping holds the character after a position in a span, and the span's top is the row's.
-  const copied = ['boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderStyle',
+  const copied = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
     'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'letterSpacing',
     'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'tabSize', 'overflowWrap', 'wordBreak'];
   const sameRow = (editor, at, edge) => {
@@ -374,7 +373,8 @@
     for (const name of copied) copy.style[name] = style[name];
     Object.assign(copy.style, {
       position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', height: 'auto',
-      whiteSpace: 'pre-wrap', width: editor.offsetWidth + 'px',
+      // The width inside the borders and without a scrollbar, where the textarea wraps.
+      whiteSpace: 'pre-wrap', boxSizing: 'border-box', border: '0', width: editor.clientWidth + 'px',
     });
     const marker = document.createElement('span');
     const value = editor.value;
@@ -388,6 +388,19 @@
     document.body.append(copy);
     try { return top(at) === top(edge); } finally { copy.remove(); }
   };
+
+  // Move Neovim's cursor to a block the browser edits next, while Neovim's following switch is
+  // on. The block counts as the one the browser last scrolled to, so Neovim's report of its
+  // cursor there scrolls nothing.
+  function visit(item) {
+    const line = item.dataset.lsgLine;
+    revealed = line;
+    // When Neovim doesn't report its cursor on the block, such as with following off, a later
+    // move of Neovim's cursor to the block scrolls to it as usual.
+    setTimeout(() => { if (revealed === line && String(state.cursor) !== line) revealed = null; }, 2000);
+    const body = { route: location.pathname, line: Number(line), version: state.version };
+    ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+  }
 
   const edit = async (item, caret) => {
     // A text edit on its way keeps every block in its place, so a block the redraw replaced
@@ -404,6 +417,10 @@
     if (!response.ok) { report(item, answer.result); return; }
     if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
     const own = ownNodes(item);
+    // Where each node was, so closing puts it back there. A block with an arrow has its anchor
+    // between the arrow and the <details> of a fold, and the anchors' order gives the blocks
+    // their lines.
+    const places = own.map(node => [node, node.nextSibling]);
     const hidden = Object.assign(document.createElement('span'), { hidden: true });
     own[0]?.before(hidden);
     hidden.append(...own);
@@ -423,7 +440,12 @@
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       editor.remove();
-      hidden.replaceWith(...hidden.childNodes);
+      for (const [node, next] of places.reverse()) {
+        if (next?.parentNode === item) next.before(node);
+        else if (next == null) item.append(node);
+        else hidden.before(node);
+      }
+      hidden.remove();
       markCursor();
     };
     let sent = false;
@@ -437,7 +459,7 @@
       sent = true;
       if (action === 'text' && content === answer.text) {
         close();
-        if (then) edit(then.item, then.caret);
+        if (then) { visit(then.item); edit(then.item, then.caret); }
         return;
       }
       const thenPath = then && pathOf(then.item);
@@ -458,6 +480,7 @@
         if (then) {
           next = itemAt(main(), thenPath);
           caret = then.caret;
+          if (next) visit(next);
           return;
         }
         if (action === 'text' || result.line == null) return;
@@ -491,7 +514,9 @@
         event.preventDefault();
         const target = beside(item, up);
         if (!target) {
-          editor.setSelectionRange(up ? 0 : value.length, up ? 0 : value.length);
+          // The end is the end of the text Logseq shows, unless the caret is already past it.
+          const at = up ? 0 : Math.max(from, end);
+          editor.setSelectionRange(at, at);
           return;
         }
         const column = from - (from && value.lastIndexOf('\n', from - 1) + 1);
@@ -540,13 +565,7 @@
     const item = target.closest('li[data-lsg-line]');
     if (!item || !outline()?.contains(item)) return;
     event.preventDefault();
-    const line = item.dataset.lsgLine;
-    revealed = line;
-    // When Neovim doesn't report its cursor on the block, such as with following off, a later
-    // move of Neovim's cursor to the block scrolls to it as usual.
-    setTimeout(() => { if (revealed === line && String(state.cursor) !== line) revealed = null; }, 2000);
-    const body = { route: location.pathname, line: Number(line), version: state.version };
-    ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+    visit(item);
     edit(item);
   });
 

@@ -12,7 +12,7 @@ The script plays Neovim with the stand-in from `plugin-browser-test.py`: it star
 opens a page, starts the live view and applies each edit the browser sends. The checks follow
 the scenarios of the requirement `Move to the block above or below from the block editor`:
 Up keeps the caret's column on the last line of the block above, Down sends typed text and
-opens the block below, a folded block's children are skipped, Down leaves a block before its
+opens the block below, Neovim's cursor follows, a folded block's children are skipped, Down leaves a block before its
 collapsed:: line, a row inside a wrapped line
 moves the caret, the first and last blocks keep the editor, and a selection collapses. Prints
 one JSON line of results.
@@ -31,11 +31,12 @@ spec = importlib.util.spec_from_file_location('plugin_browser_test', HERE / 'plu
 shared = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shared)
 Neovim, parity = shared.Neovim, shared.parity
+from browser_waits import wait_until  # noqa: E402  (on the path that plugin-browser-test.py sets)
 
 LONG = ' '.join(['word'] * 80)
 # The blocks' lines, from 1: first line 1, second 3, a 4, a1 6, b 7, b1 8, the long block 9, last 10.
 TEXT = ('- first line\n  more\n- second\n- a\n  collapsed:: true\n\t- a1\n- b\n\t- b1\n'
-        f'- {LONG}\n- last\n')
+        f'- {LONG}\n- last\n  id:: 6512a0f4-0000-4000-8000-0000000000bb\n')
 
 # Where the editor is: the line of its block, its caret and its selection's end.
 WHERE = '''() => {
@@ -85,8 +86,10 @@ def main():
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
                 page = browser.new_page(viewport={'width': 800, 'height': 900})
-                errors = []
+                errors, visits = [], []
                 page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('request', lambda request: '/_lsg/live/visit' in request.url
+                        and visits.append(json.loads(request.post_data).get('line')))
                 page.goto(answer['result']['url'], wait_until='load')
 
                 # Up keeps the column, on the last line of the block above, and sends nothing
@@ -97,6 +100,7 @@ def main():
                 assert where['value'] == 'first line\nmore', where
                 assert where['start'] == where['end'] == len('first line\n') + 2, where
                 assert neovim.edits == 0, neovim.edits
+                wait_until(page, lambda: visits[-1:] == [1], f"Neovim's cursor follows: {visits}")
                 results['up_keeps_column'] = True
 
                 # The first block has nowhere to go: Up on its first row puts the caret at the
@@ -109,6 +113,18 @@ def main():
                 results['first_block_goes_to_start'] = True
                 page.keyboard.press('Escape')
 
+                # Down sends the typed text, then opens the block below, here a sibling, and
+                # Neovim's cursor follows.
+                open_editor(page, 3, None)
+                page.keyboard.type(', typed')
+                page.keyboard.press('ArrowDown')
+                wait_editor(page, 4)
+                assert '- second, typed\n- a\n' in neovim.text, neovim.text
+                assert neovim.edits == 1, neovim.edits
+                wait_until(page, lambda: visits[-1:] == [4], f"Neovim's cursor follows: {visits}")
+                results['down_sends_text_and_opens_sibling'] = True
+                page.keyboard.press('Escape')
+
                 # Down sends the typed text, then opens the block below, here a child.
                 open_editor(page, 7, None)
                 page.keyboard.type(', typed')
@@ -116,7 +132,7 @@ def main():
                 where = wait_editor(page, 8)
                 assert where['value'] == 'b1', where
                 assert '- b, typed\n\t- b1\n' in neovim.text, neovim.text
-                assert neovim.edits == 1, neovim.edits
+                assert neovim.edits == 2, neovim.edits
                 assert (garden / 'pages' / 'Keys.md').read_text() == TEXT, 'the file stays unsaved'
                 results['down_sends_text_and_opens_child'] = True
 
@@ -154,7 +170,8 @@ def main():
                 results['selection_collapses'] = True
                 page.keyboard.press('Escape')
 
-                # The last block has nowhere to go: Down puts the caret at the end.
+                # The last block has nowhere to go: Down puts the caret at the end of the text
+                # Logseq shows, before the id:: line.
                 open_editor(page, 10, 1)
                 page.keyboard.press('ArrowDown')
                 where = page.evaluate(WHERE)
