@@ -29,6 +29,7 @@ use lsp_server::{RequestId, Response};
 use lsp_types::{Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
+use http::EditAction;
 pub(crate) use http::ToMain;
 use site::ToSite;
 
@@ -81,9 +82,14 @@ struct PageVersion {
 struct Pending {
     session: u32,
     uri: String,
-    /// The block's first line, counted from 0, followed through the changes since.
+    /// The first line the edit replaced, counted from 0, followed through the changes since.
     line: u32,
-    content: String,
+    /// The text the edit wrote from that line on.
+    written: String,
+    /// How many lines after `line` the block the browser's editor opens on next starts, or
+    /// before it when negative: after a text edit, the first line that changed can be below
+    /// the block's first line.
+    focus: i64,
     request: RequestId,
     deadline: Instant,
     reply: mpsc::Sender<Value>,
@@ -367,10 +373,9 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
     live.pending = waiting;
     for pending in settled {
         let line = pending.line;
-        let landed = blocks::own_lines(&text, line as usize + 1)
-            .is_some_and(|own| own.text == pending.content.trim_end_matches('\n'));
-        if landed {
-            pending.settle("landed", Some((line, version)));
+        if blocks::holds(&text, line as usize, &pending.written) {
+            let focus = u32::try_from((i64::from(line) + pending.focus).max(0)).unwrap_or(u32::MAX);
+            pending.settle("landed", Some((focus, version)));
         } else {
             pending.settle("stale", None);
         }
@@ -444,9 +449,10 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             line,
             version,
             content,
+            action,
             reply,
         } => {
-            if let Err(result) = edit(hub, &path, line, version, content, reply.clone()) {
+            if let Err(result) = edit(hub, &path, line, version, &content, &action, reply.clone()) {
                 let _ = reply.send(json!({ "result": result }));
             }
         }
@@ -481,7 +487,15 @@ fn fold(
     let content = blocks::with_collapsed(&text, collapsed);
     if content == text {
         let _ = reply.send(json!({ "result": "landed", "line": line, "version": version }));
-    } else if let Err(result) = edit(hub, path, line, version, content, reply.clone()) {
+    } else if let Err(result) = edit(
+        hub,
+        path,
+        line,
+        version,
+        &content,
+        &EditAction::Text,
+        reply.clone(),
+    ) {
         let _ = reply.send(json!({ "result": result }));
     }
 }
@@ -521,12 +535,14 @@ fn block_text(
 }
 
 /// Send the edit to the editor that made the version the browser names, or answer why not.
+/// An edit that changes nothing lands at once, since no change would come to settle it.
 fn edit(
     hub: &mut Hub,
     path: &std::path::Path,
     line: usize,
     version: i32,
-    content: String,
+    content: &str,
+    action: &EditAction,
     reply: mpsc::Sender<Value>,
 ) -> Result<(), &'static str> {
     let (session, uri, buffer_version) = behind(hub, path, version)?;
@@ -539,15 +555,34 @@ fn edit(
         if server.session.versions.get(&uri) != Some(&buffer_version) {
             return Err("stale");
         }
-        let own = blocks::own_lines(&text, line).ok_or("stale")?;
+        let action = match action {
+            EditAction::Text => blocks::Action::Text,
+            EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
+            EditAction::Indent => blocks::Action::Indent,
+            EditAction::Outdent => blocks::Action::Outdent {
+                logical: server.shared.index.settings().logical_outdenting,
+            },
+        };
+        let (new, focus) = blocks::plan(&text, line, content, &action).ok_or("stale")?;
+        let change = blocks::change(&text, &new);
+        let first = u32::try_from(change.line).unwrap_or(u32::MAX);
+        let focus = u32::try_from(focus - 1).unwrap_or(u32::MAX);
+        if change.text == text[change.start..change.end] {
+            let _ =
+                reply.send(json!({ "result": "landed", "line": focus + 1, "version": version }));
+            return Ok(());
+        }
         let lines = LineIndex::new(&text);
         let range = Range::new(
-            server.session.encoding.position(&text, &lines, own.start),
-            server.session.encoding.position(&text, &lines, own.end),
+            server
+                .session
+                .encoding
+                .position(&text, &lines, change.start),
+            server.session.encoding.position(&text, &lines, change.end),
         );
         let edit = TextEdit {
             range,
-            new_text: own.replacement(&text, &content),
+            new_text: change.text.clone(),
         };
         let request = commands::edit_request(server, &uri, Some(buffer_version), vec![edit], "")
             .map_err(|_| "refused")?;
@@ -557,8 +592,9 @@ fn edit(
         live.pending.push(Pending {
             session,
             uri,
-            line: u32::try_from(line - 1).unwrap_or(u32::MAX),
-            content,
+            line: first,
+            written: change.text,
+            focus: i64::from(focus) - i64::from(first),
             request,
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,

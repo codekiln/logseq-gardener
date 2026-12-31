@@ -88,6 +88,9 @@ pub struct GardenSettings {
     /// `:feature/enable-timetracking?`: Logseq writes `CLOCK:` lines as a task starts and
     /// ends. On unless the key is `false`.
     pub timetracking: bool,
+    /// `:editor/logical-outdenting?`: outdenting a block moves it after its parent's other
+    /// children instead of keeping its place. Off unless the key is `true`.
+    pub logical_outdenting: bool,
     /// `:logbook/settings {:with-second-support? …}`: a `CLOCK:` line writes the seconds of
     /// each time. On unless the key is `false` or `nil`.
     pub clock_seconds: bool,
@@ -170,6 +173,7 @@ impl Default for GardenSettings {
             filename_format: FilenameFormat::Legacy,
             task_workflow: TaskWorkflow::Now,
             timetracking: true,
+            logical_outdenting: false,
             clock_seconds: true,
             scheduled_future_days: 7,
             property_pages: true,
@@ -364,6 +368,10 @@ impl GardenSettings {
                 }
                 ":feature/enable-timetracking?" => {
                     settings.timetracking = !matches!(value, Form::Atom(ref v) if v == "false");
+                    continue;
+                }
+                ":editor/logical-outdenting?" => {
+                    settings.logical_outdenting = matches!(value, Form::Atom(ref v) if v == "true");
                     continue;
                 }
                 ":default-templates" => {
@@ -1421,6 +1429,11 @@ mod tests {
         assert_eq!(tasks("{:preferred-workflow nil}").0, TaskWorkflow::Now);
         assert_eq!(tasks("{:preferred-workflow :kanban}").0, TaskWorkflow::Todo);
         assert!(tasks("{:feature/enable-timetracking? nil}").1);
+        let outdenting = |text| GardenSettings::parse(text).0.logical_outdenting;
+        assert!(outdenting("{:editor/logical-outdenting? true}"));
+        assert!(!outdenting("{:editor/logical-outdenting? false}"));
+        assert!(!outdenting("{;; :editor/logical-outdenting? true\n}"));
+        assert!(!outdenting("{}"));
         let days = |text: &str| GardenSettings::parse(text).0.scheduled_future_days;
         assert_eq!(days("{}"), 7);
         assert_eq!(days("{:scheduled/future-days 14}"), 14);

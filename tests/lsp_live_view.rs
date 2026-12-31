@@ -986,3 +986,208 @@ fn a_fold_from_the_browser_writes_collapsed_in_the_buffer() {
     assert_eq!(forbidden.status, 403);
     client.shutdown();
 }
+
+/// Post `edit` from the browser, apply the `workspace/applyEdit` it makes to `text` as Neovim
+/// would, send the change as buffer version `version`, and return the edit's result and the
+/// new text.
+fn outline_edit(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    uri: &str,
+    version: i64,
+    text: &str,
+    edit: Value,
+) -> (Value, String) {
+    // Forget the earlier edits, so the wait below finds this one.
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
+    let sent = {
+        let (host, token) = (host.to_owned(), token.to_owned());
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let edits = request["edit"]["documentChanges"][0]["edits"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(edits.len(), 1, "one edit, so one undo step in Neovim");
+    let range = &edits[0]["range"];
+    let new_text = edits[0]["newText"].as_str().unwrap();
+    let start = client::offset_of(text, &range["start"], client.utf8);
+    let end = client::offset_of(text, &range["end"], client.utf8);
+    let mut edited = text.to_owned();
+    edited.replace_range(start..end, new_text);
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": version},
+            "contentChanges": [{"range": range, "text": new_text}],
+        }),
+    );
+    let reply = sent.join().unwrap();
+    (serde_json::from_str(&reply.body).unwrap(), edited)
+}
+
+#[test]
+fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // An edit that leaves the block's first line names that line, not the first line it
+    // changed, so a plugin's next edit of the block finds it.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        TEXT,
+        json!({"source": FRUIT, "line": 3, "version": 1, "content": "second\ncontinued!"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- second\n  continued!\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 2}));
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &text,
+        json!({"source": FRUIT, "line": 3, "version": 2, "content": "second\ncontinued"}),
+    );
+    assert_eq!(text, TEXT);
+    assert_eq!(result["line"], 3);
+
+    // Enter in the middle of `second` splits it.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        TEXT,
+        json!({"source": FRUIT, "line": 3, "version": 3, "content": "sec", "action": "split", "rest": "ond\ncontinued"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- sec\n- ond\n  continued\n- third\n"
+    );
+    assert_eq!(
+        result,
+        json!({"result": "landed", "line": 4, "version": 4}),
+        "the editor opens on the new block"
+    );
+
+    // Typing and Tab on the new block land as one edit.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        5,
+        &text,
+        json!({"source": FRUIT, "line": 4, "version": 4, "content": "ond!\ncontinued", "action": "indent"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- sec\n\t- ond!\n\t  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 4, "version": 5}));
+
+    // Shift+Tab moves it back out.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        6,
+        &text,
+        json!({"source": FRUIT, "line": 4, "version": 5, "content": "ond!\ncontinued", "action": "outdent"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- child\n- sec\n- ond!\n  continued\n- third\n"
+    );
+    assert_eq!(result["result"], "landed");
+
+    // Enter at the end of a block with children adds its first child.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        7,
+        &text,
+        json!({"source": FRUIT, "line": 1, "version": 6, "content": "first", "action": "split", "rest": ""}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t-\n\t- child\n- sec\n- ond!\n  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 2, "version": 7}));
+
+    // Tab on the first block changes nothing, so Neovim is not asked.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 7, "content": "first", "action": "indent"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 7}));
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
+    assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
+
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 7, "content": "first", "action": "jump"}),
+    );
+    assert_eq!(reply.status, 400, "an unknown action");
+    client.shutdown();
+}
+
+#[test]
+fn shift_tab_follows_logical_outdenting() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :editor/logical-outdenting? true}\n",
+    );
+    let text = "- a\n\t- b\n\t- c\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "b", "action": "outdent"}),
+    );
+    assert_eq!(edited, "- a\n\t- c\n- b\n");
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 2}));
+    client.shutdown();
+}
