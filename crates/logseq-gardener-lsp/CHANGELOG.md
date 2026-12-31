@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.285](https://github.com/codekiln/logseq-gardener/compare/v0.0.284...v0.0.285) - 2026-12-31
+
+### Added
+
+- *(live)* undo and redo with Mod+Z in the live view (#2242) (#2251)
+
 ## [0.0.284](https://github.com/codekiln/logseq-gardener/compare/v0.0.283...v0.0.284) - 2026-12-31
 
 ### Added

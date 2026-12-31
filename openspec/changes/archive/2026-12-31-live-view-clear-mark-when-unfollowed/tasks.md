@@ -10,6 +10,6 @@
 
 ## 3. Check and document
 
-- [ ] 3.1 Try it with `mise run nvim:try`: mark a block, press `<Space>uV`, see the mark go; press it again, see it come back
+- [x] 3.1 Try it with `mise run nvim:try`: mark a block, press `<Space>uV`, see the mark go; press it again, see it come back
 - [x] 3.2 Update lesson 11's step on turning following off, and keep the How To's sentence true
 - [x] 3.3 Check the live view row on the Links and Pages page of Logseq Desktop in Neovim, whose text stays true

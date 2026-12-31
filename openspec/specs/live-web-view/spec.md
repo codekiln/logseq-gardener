@@ -261,9 +261,9 @@ On a page that shows a query of its own, and on today's journal in a garden with
 
 ### Requirement: Keep the block under Neovim's cursor in view
 
-`lsg lsp` SHALL answer the `workspace/executeCommand` command `lsg.liveCursor`, whose arguments are the URI of a document and a line of it counted from 1, with `null`. When the live view runs, the editor that sent the command is the one that last sent `lsg.liveView`, and the document is a page the view publishes, the view SHALL send each browser that shows the page an update whose `cursor` is the line, after any redraw of the page from the same batch of changes, and SHALL send the latest such line to a browser that opens the page later. The command SHALL change nothing when the view does not run, when another editor sent `lsg.liveView` since, or when the document is not a page the view publishes. With no arguments, from the leading editor, the view SHALL forget every line it remembered; it SHALL also forget them when another editor sends `lsg.liveView`.
+`lsg lsp` SHALL answer the `workspace/executeCommand` command `lsg.liveCursor`, whose arguments are the URI of a document and a line of it counted from 1, with `null`. When the live view runs, the editor that sent the command is the one that last sent `lsg.liveView`, and the document is a page the view publishes, the view SHALL send each browser that shows the page an update whose `cursor` is the line, after any redraw of the page from the same batch of changes, and SHALL send the latest such line to a browser that opens the page later. The command SHALL change nothing when the view does not run, when another editor sent `lsg.liveView` since, or when the document is not a page the view publishes. With no arguments, from the leading editor, the view SHALL forget every line it remembered and send each browser of the view an update whose `cursor` is `null`; it SHALL do the same when another editor sends `lsg.liveView`.
 
-On a `cursor` update, the browser SHALL put the class `block-highlight` on the last block of the page's own outline whose `data-lsg-line` is at most the line, take it off every other block, open each collapsed block around it in the browser without changing the page's file, and scroll that block's first line to the middle of the window when the line is off screen. After each update that changes blocks, the browser SHALL mark the line again, and scroll only when the marked block is another block than the one it last scrolled to. While the person edits a block in the browser, a `cursor` update SHALL change nothing on the page.
+On a `cursor` update with a line, the browser SHALL put the class `block-highlight` on the last block of the page's own outline whose `data-lsg-line` is at most the line, take it off every other block, open each collapsed block around it in the browser without changing the page's file, and scroll that block's first line to the middle of the window when the line is off screen. After each update that changes blocks, the browser SHALL mark the line again, and scroll only when the marked block is another block than the one it last scrolled to. On a `cursor` update of `null`, the browser SHALL take `block-highlight` off every block, mark no block after later updates until a `cursor` line arrives, and scroll to the block that line marks when it is off screen, even when it is the block it last scrolled to. While the person edits a block in the browser, a `cursor` update with a line SHALL change nothing on the page.
 
 The Neovim plugin SHALL send `lsg.liveCursor` with the buffer's URI and the first line of the block under the cursor each time the cursor moves to another block, in normal or insert mode, under the same conditions that send `lsg.liveFollow`: after this Neovim has opened the live view and while `live_follow` is on. Entering a buffer SHALL send its cursor's block again. The `lsg_live_follow` switch on `<leader>uV` SHALL turn cursor following on and off with page following, and turning it off SHALL send `lsg.liveCursor` with no arguments.
 
@@ -313,6 +313,18 @@ This decides no page that `lsg` knows: the view marks a block on a page it alrea
 
 - **WHEN** the person turns off `lsg_live_follow` with `<leader>uV` and moves the cursor to another block
 - **THEN** Neovim sends `lsg.liveCursor` with no arguments once, and nothing for the move
+
+#### Scenario: The mark goes when following is turned off
+
+- **WHEN** two browsers show pages of the view, one with the block at line 3 of `pages/Fruit.md` marked, and the editor sends `lsg.liveCursor` with no arguments
+- **THEN** each browser receives an update whose `cursor` is `null`
+- **AND** no block of either page carries `block-highlight`
+
+#### Scenario: The mark comes back when following is turned on
+
+- **WHEN** the browser dropped its mark on the block at line 40 after a `cursor` of `null`, a change redraws the page, and the browser then receives `cursor` 40
+- **THEN** the redraw marks no block
+- **AND** the browser marks the block at line 40 and scrolls it to the middle of the window when it is off screen
 
 #### Scenario: A page opened while following is off
 
@@ -729,3 +741,53 @@ The browser SHALL show the items in a menu under the caret, with the first item 
 - **WHEN** the browser posts a `version` older than the page's latest version
 - **THEN** `lsg lsp` answers `409` with `result` `stale`
 
+### Requirement: Undo and redo from the browser
+
+In the live view, `Mod+Z` SHALL undo the last change to the page and `Mod+Shift+Z` or `Mod+Y` SHALL redo it, where `Mod` is Command on macOS and Control elsewhere, as Logseq 0.10.15 binds `:editor/undo` and `:editor/redo` ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L334-L338)). The keys SHALL work in the block editor and outside it, and SHALL leave other text fields, such as a plugin's input, to the browser.
+
+The browser SHALL send the page version it shows, and `lsg lsp` SHALL send an `lsg/undo` request, with the buffer's URI and `redo` set for a redo, to the editor that made that version, so the browser and Neovim share one history. The result SHALL settle as an edit does:
+
+- `landed` with the page version that holds the change, when that editor's next change to the buffer arrives;
+- `stale` when the browser names an older version, or `closed` when no editor has the page open, without asking an editor;
+- `nothing` when the editor answers `applied: false`, because it has no change to undo or redo; the browser SHALL show nothing for it, as Logseq does;
+- `unsupported` when the editor answers with an error or with anything but `applied`, as Neovim without lsg's plugin does; the browser SHALL say that undo in the live view needs lsg's Neovim plugin;
+- `timeout` when no change arrives in time.
+
+In the block editor, the browser SHALL first send the editor's text when it changed, as Logseq's `undo!` saves the block before it undoes ([`history.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/history.cljs#L40-L63)), and close the editor, and then undo or redo once that edit has landed. When the edit doesn't land, the browser SHALL report why beside the block and SHALL NOT undo, since an undo then would take back an older change. A redo after changed text therefore finds nothing to redo, as in Neovim after typing.
+
+Undo and redo change one page's text and decide no page `lsg` knows, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Undo a block moved in the browser
+
+- **WHEN** the person moves a block up with the outline keys and then presses `Mod+Z` outside the block editor
+- **THEN** `lsg lsp` sends `lsg/undo` for the page's buffer to the editor that made the shown version, the editor's next change settles the request as `landed` with the new page version, and the browser draws the block back in its place
+
+#### Scenario: Redo
+
+- **WHEN** the person presses `Mod+Shift+Z` or `Mod+Y` after an undo
+- **THEN** `lsg lsp` sends `lsg/undo` with `redo: true`
+
+#### Scenario: Undo in the block editor saves the text first
+
+- **WHEN** the person changes a block's text in the editor and presses `Mod+Z`
+- **THEN** the browser sends the text as an edit, closes the editor, and once the edit lands sends the undo, which takes the text back
+
+#### Scenario: A save that doesn't land
+
+- **WHEN** the person changes a block's text in the editor and presses `Mod+Z`, and the text edit settles as `stale`
+- **THEN** the browser reports `stale` beside the block and sends no undo
+
+#### Scenario: Nothing to undo
+
+- **WHEN** the editor answers the request with `applied: false`
+- **THEN** the result is `nothing` and the browser shows no message
+
+#### Scenario: An editor without the plugin
+
+- **WHEN** the editor answers the request with an error
+- **THEN** the result is `unsupported` and the browser says undo needs lsg's Neovim plugin
+
+#### Scenario: An older version
+
+- **WHEN** the browser names a page version older than the latest
+- **THEN** the result is `stale` and no editor receives a request
