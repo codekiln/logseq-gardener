@@ -2,7 +2,7 @@
 
 ### Requirement: Page change events
 
-In the live web view, after the host updates the open page's `<main>` for a change from the editor and reruns `lsg`'s page initializers, each with a signal of its own that SHALL abort before the next rerun, the host SHALL call each listener registered with `host.onPageChanged(listener)` once, with `page` (`id`, `title`, `url`), `main`, the page's new `version` and `blocks`. Each entry in `blocks` SHALL hold the block's name, `change` (`added`, `changed` or `removed`), the block's new `element` (`null` when removed) and a `signal`. A block's signal SHALL abort when that block changes again, when it is removed, and before the reader leaves the page. `onPageChanged` SHALL return a function that removes the listener. The live view SHALL never offer a reload because the page changed.
+In the live web view, after the host updates the open page's `<main>` for a change from the editor and sets up `lsg`'s page initializers on what changed, the host SHALL call each listener registered with `host.onPageChanged(listener)` once, with `page` (`id`, `title`, `url`), `main`, the page's new `version` and `blocks`. Each entry in `blocks` SHALL hold the block's name, `change` (`added`, `changed` or `removed`), the block's new `element` (`null` when removed) and a `signal`. A block's signal SHALL abort when that block changes again, when it is removed, and before the reader leaves the page. `onPageChanged` SHALL return a function that removes the listener. The live view SHALL never offer a reload because the page changed.
 
 #### Scenario: One block changes
 
@@ -26,7 +26,7 @@ In the live web view, after the host updates the open page's `<main>` for a chan
 
 ### Requirement: Version 1 plugins in the live view
 
-In the live web view, while any active plugin has no `onPageChanged` listener, the host SHALL replace `<main>` with a new element on each change to the open page, SHALL call again the `onPageAdopted` listeners of each plugin without an `onPageChanged` listener, after aborting the signal it gave that plugin's previous call and with a new signal, and SHALL report every block as `changed` to `onPageChanged` listeners. When every active plugin has an `onPageChanged` listener, the host SHALL update only the changed blocks. Each plugin SHALL receive its own `onPageAdopted` signal, and the signal of a plugin with an `onPageChanged` listener SHALL stay unaborted until the reader leaves the page. The host SHALL keep every plugin's persistent regions across changes.
+In the live web view, while any active plugin has an `onPageAdopted` listener and no `onPageChanged` listener, the host SHALL replace `<main>` with a new element drawn as the server sent it on each change to the open page, SHALL rerun `lsg`'s page initializers on it with a new signal that SHALL abort before the next rerun, SHALL call again the `onPageAdopted` listeners of each such plugin, after aborting the signal it gave that plugin's previous call and with a new signal, and SHALL report every block as `changed` to `onPageChanged` listeners. When no such plugin is active, the host SHALL update only the changed blocks. Each plugin SHALL receive its own `onPageAdopted` signal, and the signal of a plugin with an `onPageChanged` listener SHALL stay unaborted until the reader leaves the page. The host SHALL keep every plugin's persistent regions across changes.
 
 #### Scenario: A version 1 plugin redraws
 
@@ -69,7 +69,7 @@ In the live web view, `host.block(element)` SHALL return `{ uuid, line, version 
 
 ### Requirement: Edits from a plugin
 
-In the live web view, the host SHALL provide `host.edit({ block, content })`, which asks the editor to replace the named block's own text with `content`, and returns a promise. `content` SHALL be the block's text without its bullet or indentation, with its continuation lines and property lines and without its children. When the name has no `uuid` and its `version` is older than the page's, the promise SHALL settle with `{ landed: false, reason: "stale" }` without sending an edit. Otherwise the host SHALL resolve a `uuid` to the block's current line, send a `workspace/applyEdit` request to the editor that made the page's latest version, naming that editor's buffer version, and settle the promise from that editor's next change to the page, following the edit's first line through that change's ranges: `{ landed: true, block }` with the block's new name when the block that starts there has the text `content`, and `{ landed: false, reason: "stale" }` when it does not. The promise SHALL settle with `{ landed: false, reason: "refused" }` when the editor refuses the request, and with `{ landed: false, reason: "timeout" }` when no change arrives within 2 seconds. The editor's `applied: true` answer alone SHALL NOT settle the promise. The edit SHALL leave the buffer unsaved.
+In the live web view, the host SHALL provide `host.edit({ block, content })`, which asks the editor to replace the named block's own text with `content`, and returns a promise. `content` SHALL be the block's text without its bullet or indentation, with its continuation lines and property lines and without its children. When the name has no `uuid` and its `version` is older than the page's, the promise SHALL settle with `{ landed: false, reason: "stale" }` without sending an edit. Otherwise the host SHALL resolve a `uuid` to the block's current line, send a `workspace/applyEdit` request to the editor that made the page's latest version, naming that editor's buffer version, and settle the promise from that editor's next change to the page, following the edit's first line through that change's ranges: `{ landed: true, block }` with the block's new name when the block that starts there has the text `content`, and `{ landed: false, reason: "stale" }` when it does not. The promise SHALL settle with `{ landed: false, reason: "refused" }` when the editor refuses the request, and with `{ landed: false, reason: "timeout" }` when no change arrives within 2 seconds. The editor's `applied: true` answer alone SHALL NOT settle the promise. When no editor has the page open any more, the promise SHALL settle with `{ landed: false, reason: "stale" }`. The edit SHALL leave the buffer unsaved.
 
 #### Scenario: An edit lands
 
@@ -98,7 +98,7 @@ In the live web view, the host SHALL provide `host.edit({ block, content })`, wh
 
 ### Requirement: Live parts load only in the live view
 
-The host SHALL load the code for page change delivery and edits from a separate module, which it imports only when the page metadata marks the page as live. A published page SHALL never request that module.
+The host SHALL load the code for page change delivery and edits from a separate module, which it imports only when the page metadata names that module under `live`, before it sets up plugins. A published page SHALL never request that module. In the live web view the host SHALL leave links and history to the browser, and the live view SHALL load the plugin host and the browser modules of the plugins that the garden's `:lsg/plugins` key turns on.
 
 #### Scenario: Published page
 

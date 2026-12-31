@@ -76,6 +76,39 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			  ```
 			- The program reads a JSON view of the published pages on standard input and writes a JSON document of contributions on standard output: rows of links and text to add under a block, and metadata values for the browser module. Set `"blocks": true` if it needs every block of every page. [[lsg/Ref/Build-Plugin-Protocol]] describes the view, the contributions and the rules they follow.
 			- If the build stops and names a plugin, its program failed to start, exited non-zero, ran past `timeoutSeconds`, wrote something other than one contributions document, or returned a contribution the build rejected. The program's standard error appears in `lsg`'s.
+		- ### Edit a block where an edit can land
+		  collapsed:: true
+			- In the live web view, a plugin can change a block's text in the Neovim buffer with `host.edit`. A published site has no `host.edit`, so offer an edit only when it exists.
+			- **The live web view doesn't load your own plugins yet.** It runs only the plugins that `lsg` ships and the garden turns on with `:lsg/plugins`, so this example can't run there until [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140) is done. Write the check for `host.edit` now, and the plugin works on the published site in the meantime.
+			- This module adds a Clear button to each block that starts with `Scratch:`, which empties the block back to `Scratch:`. The new text replaces the block's properties too, such as an `id::`:
+			- ```javascript
+			  export default {
+			    id: 'scratch-clear',
+			    apiVersion: 1,
+			    setup(host) {
+			      if (!host.edit) return;
+			      const add = (item, signal) => {
+			        if (!item.textContent.trim().startsWith('Scratch:')) return;
+			        const button = host.document.createElement('button');
+			        button.textContent = 'Clear';
+			        button.addEventListener('click', async () => {
+			          const result = await host.edit({ block: host.block(item), content: 'Scratch:' });
+			          if (!result.landed) console.warn('scratch-clear:', result.reason);
+			        }, { signal });
+			        item.append(button);
+			      };
+			      host.onPageChanged(({ blocks }) => {
+			        for (const { element, signal } of blocks) if (element) add(element, signal);
+			      });
+			      return host.onPageAdopted(({ main, signal }) => {
+			        for (const item of main.querySelectorAll('li[data-lsg-line]')) add(item, signal);
+			      });
+			    },
+			  };
+			  ```
+			- The button belongs to the block's content: a block that changes comes back in a change event with a new element and a new `signal`, so it gets one new button. Listening with `onPageChanged` also lets the host update only the blocks that changed, as long as every other plugin on the page listens for changes too.
+			- When `landed` is `false` with `stale`, the page changed before the edit arrived. Read the block's new name with `host.block` and try again.
+			- [[lsg/Ref/Plugin-Host-API]] describes `edit` and the results it settles with.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.
