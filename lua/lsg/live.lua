@@ -116,6 +116,27 @@ function M.set_follow(on)
   end
 end
 
+-- Answer the live view's `lsg/undo` request: undo the last change to the buffer of
+-- `params.textDocument.uri`, or redo it when `params.redo` is set, so `Mod+Z` in the browser and `u`
+-- here share one history. The change reaches `lsg lsp` as the buffer's next change. Answers
+-- whether the buffer changed: not when there is nothing to undo or the buffer is not loaded.
+---@param params { textDocument: { uri: string }, redo: boolean? }
+---@return { applied: boolean }
+function M.undo(params)
+  local uri = params and params.textDocument and params.textDocument.uri
+  local bufnr = uri and vim.uri_to_bufnr(uri)
+  if not bufnr or not vim.api.nvim_buf_is_loaded(bufnr) then
+    return { applied = false }
+  end
+  local tick = vim.api.nvim_buf_get_changedtick(bufnr)
+  vim.api.nvim_buf_call(bufnr, function()
+    -- `silent!` keeps "Already at oldest change" from the message area: the browser stays quiet,
+    -- as Logseq does.
+    vim.cmd(params.redo and "silent! redo" or "silent! undo")
+  end)
+  return { applied = vim.api.nvim_buf_get_changedtick(bufnr) ~= tick }
+end
+
 -- Open the buffer's page in the live view.
 ---@param bufnr? integer
 function M.open(bufnr)
