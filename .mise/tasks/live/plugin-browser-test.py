@@ -605,6 +605,7 @@ SLASH = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
     const read = await host.text(block);
     window.__edit = await host.edit({ block: read.block, content: read.content + 'sunny' });
   });
+  host.registerSlashCommand('Add a step', async ({ block }) => { window.__step = await host.insert({ block, content: 'TODO next step' }); });
   host.registerSlashCommand('Broken command', () => { window.__calls.push('broken'); throw new Error('broken on purpose'); });
   host.registerSlashCommand('Gone', () => {})();
   host.registerSlashCommand('Steps', [['editor/insert', 'x']]);
@@ -687,14 +688,24 @@ def slash_command(lsg, results):
                 assert calls == [{'uuid': None, 'line': 2, 'version': 2}], calls
                 results['slash_command_runs'] = True
 
+                # A command can add a block under the saved one.
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("second sunny")')
+                type_in(1, ' /step')
+                page.locator('.lsg-live-menu li', has_text='Add a step').dispatch_event('mousedown')
+                page.wait_for_function('() => window.__step')
+                step = page.evaluate('window.__step')
+                assert step['landed'], (step, neovim.text)
+                assert neovim.text == '- first \n\t- TODO next step\n- second sunny\n- third\n', neovim.text
+                results['slash_command_inserts'] = True
+
                 # A callback that throws is logged under the plugin's id, and editing goes on.
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("second sunny")')
-                type_in(3, ' /broken')
+                type_in(4, ' /broken')
                 page.locator('.lsg-live-menu li', has_text='Broken command').dispatch_event('mousedown')
                 page.wait_for_function('() => window.__calls.includes("broken")')
                 page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
                 assert any('sequence-header' in warning and 'broken on purpose' in warning for warning in warnings), warnings
-                type_in(3, '!')
+                type_in(4, '!')
                 page.keyboard.press('Escape')
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("!")')
                 assert neovim.text.endswith('!\n'), neovim.text
