@@ -110,18 +110,21 @@ impl<K: Clone + PartialEq> ReferenceTargets<K> {
         }
     }
 
-    /// Move the blocks that `page` alone owns to where `blocks`, the page's edited outline,
-    /// holds them, with their new content. The edit must keep the page's block ids, so no
-    /// block changes owner.
-    pub fn move_page(&mut self, page: &K, blocks: &[Block]) {
-        for (id, start, content) in page_targets(blocks) {
-            if let Some(Some(target)) = self.targets.get_mut(&id)
+    /// Give `page` the blocks of `new`, its edited outline, in place of those of `old`, the
+    /// outline it was added with: an id only `old` held names no block any more, and an id
+    /// `new` adds names its block unless another page holds it too. An id `old` shared with
+    /// another page stays ambiguous, so the other page's block doesn't take it back.
+    pub fn replace_page(&mut self, page: &K, old: &[Block], new: &[Block]) {
+        for (id, _, _) in page_targets(old) {
+            if let Some(Some(target)) = self.targets.get(&id)
                 && &target.page == page
             {
-                target.start = start;
-                target.content = content;
+                self.targets.remove(&id);
             }
         }
+        // As `add_page` does, a second holder of an id, on this page or another, makes it
+        // name no block.
+        self.add_page(page.clone(), new);
     }
 
     /// The block a UUID names, in any case; `None` when no single published block owns it.
@@ -379,6 +382,29 @@ mod tests {
                 _ => String::new(),
             })
             .collect()
+    }
+
+    #[test]
+    fn replacing_a_page_adds_and_removes_its_ids() {
+        const C: &str = "6512a1b2-0000-4000-8000-00000000000c";
+        let old = blocks(&format!("- one\n  id:: {A}\n- two\n"));
+        let other = blocks(&format!("- elsewhere\n  id:: {C}\n"));
+        let mut targets = ReferenceTargets::default();
+        targets.add_page("p".to_owned(), &old);
+        targets.add_page("q".to_owned(), &other);
+        // The edit drops `A`, gives the second block `B`, and gives the first `C`, which
+        // the other page holds.
+        let new = blocks(&format!("- one\n  id:: {C}\n- two\n  id:: {B}\n"));
+        targets.replace_page(&"p".to_owned(), &old, &new);
+        assert!(targets.get(A).is_none());
+        let two = targets.get(B).unwrap();
+        assert_eq!(two.page, "p");
+        assert_eq!(plain(&two.content.inline), "two");
+        assert_eq!(targets.reference(C, &[]), ReferenceOutcome::Invalid);
+        // An id the edit gives two blocks names neither.
+        let twice = blocks(&format!("- one\n  id:: {B}\n- two\n  id:: {B}\n"));
+        targets.replace_page(&"p".to_owned(), &new, &twice);
+        assert!(targets.get(B).is_none());
     }
 
     #[test]

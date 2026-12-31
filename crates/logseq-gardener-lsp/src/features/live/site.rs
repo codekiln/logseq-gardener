@@ -294,6 +294,9 @@ impl State {
             let mut batch = vec![event];
             batch.extend(events.try_iter());
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
+            // The block ids each changed buffer held before or after the change: a page that
+            // refers to one shows the buffer's block, so it redraws too.
+            let mut changed_ids: BTreeSet<String> = BTreeSet::new();
             let mut subscriptions = Vec::new();
             let mut cursors = BTreeSet::new();
             let mut forget = false;
@@ -306,11 +309,17 @@ impl State {
                         text,
                         version,
                     } => {
-                        self.snapshots.insert(path.clone(), (text, version));
+                        changed_ids.extend(held_ids(&text));
+                        if let Some((old, _)) = self.snapshots.insert(path.clone(), (text, version))
+                        {
+                            changed_ids.extend(held_ids(&old));
+                        }
                         redraw.insert(path);
                     }
                     ToSite::Closed(path) => {
-                        self.snapshots.remove(&path);
+                        if let Some((old, _)) = self.snapshots.remove(&path) {
+                            changed_ids.extend(held_ids(&old));
+                        }
                         redraw.insert(path);
                     }
                     ToSite::Get(route, reply) => {
@@ -366,10 +375,22 @@ impl State {
             }
             // Redraw each page a browser was given, even before the browser subscribes, so
             // a browser that subscribes after a change learns of it from the serial.
-            for path in redraw {
-                if let Some(route) = site.route(&path).map(str::to_owned)
-                    && self.shown.contains_key(&route)
-                {
+            let mut routes: BTreeSet<String> = redraw
+                .iter()
+                .filter_map(|path| site.route(path).map(str::to_owned))
+                .collect();
+            if !changed_ids.is_empty() {
+                for (path, (text, _)) in &self.snapshots {
+                    let text = text.to_lowercase();
+                    if changed_ids.iter().any(|id| text.contains(id.as_str()))
+                        && let Some(route) = site.route(path)
+                    {
+                        routes.insert(route.to_owned());
+                    }
+                }
+            }
+            for route in routes {
+                if self.shown.contains_key(&route) {
                     self.redraw(site, &route);
                 }
             }
@@ -469,7 +490,14 @@ impl State {
     ) -> Option<(String, Main, Option<i32>, Option<String>)> {
         if let Some(path) = self.source_of(site, route) {
             let (text, version) = self.snapshots[&path].clone();
-            match site.render_text(&path, &text) {
+            // References and embeds show other buffers' blocks as they stand unsaved.
+            let unsaved: Vec<(&Path, &str)> = self
+                .snapshots
+                .iter()
+                .filter(|(other, _)| **other != path)
+                .map(|(other, (text, _))| (other.as_path(), text.as_str()))
+                .collect();
+            match site.render_text_with(&path, &text, &unsaved) {
                 Ok(bytes) => {
                     let html = String::from_utf8_lossy(&bytes).into_owned();
                     let main = Main::of_page(&html, Some(&text))?;
@@ -553,6 +581,15 @@ impl State {
             }
             Some(shown) => {
                 let mut update = shown.main.update(&main);
+                // A page redrawn because another buffer changed may draw the same as before.
+                if update.is_empty()
+                    && styles == shown.styles
+                    && metadata == shown.metadata
+                    && version == shown.version
+                    && waiting == shown.waiting
+                {
+                    return;
+                }
                 // A saved `custom.css` restyles the page in place.
                 if styles != shown.styles {
                     update.insert("styles".to_owned(), json!(styles));
@@ -622,6 +659,17 @@ impl State {
         self.subscribers
             .retain(|(shown, events)| shown != route || events.send(message.clone()).is_ok());
     }
+}
+
+/// The block ids that `id::`, `custom-id::` or `custom_id::` lines of `text` give, in lower case.
+fn held_ids(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.lines().filter_map(|line| {
+        let (key, value) = line.trim_start().split_once("::")?;
+        let key = key.to_ascii_lowercase().replace('_', "-");
+        let value = value.trim();
+        (matches!(key.as_str(), "id" | "custom-id") && !value.is_empty())
+            .then(|| value.to_lowercase())
+    })
 }
 
 /// The page with its `<main>` as `main` draws it and the live view's script and settings in

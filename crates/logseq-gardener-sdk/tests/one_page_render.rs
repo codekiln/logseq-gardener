@@ -93,7 +93,20 @@ impl Garden {
     }
 
     fn render_text(&self, source: &str, text: &str) -> Result<String, PrepareAgain> {
-        self.prepare(|site| site.render_text(Path::new(source), text))
+        self.render_text_with(source, text, &[])
+    }
+
+    fn render_text_with(
+        &self,
+        source: &str,
+        text: &str,
+        unsaved: &[(&str, &str)],
+    ) -> Result<String, PrepareAgain> {
+        let unsaved: Vec<(&Path, &str)> = unsaved
+            .iter()
+            .map(|(path, text)| (Path::new(*path), *text))
+            .collect();
+        self.prepare(|site| site.render_text_with(Path::new(source), text, &unsaved))
             .map(|bytes| String::from_utf8(bytes).unwrap())
     }
 
@@ -200,10 +213,6 @@ fn edits_that_change_what_other_pages_depend_on_need_a_new_preparation() {
         (
             apple(|text| format!("alias:: Pomme\n\n{text}")),
             PrepareAgain::PageProperties,
-        ),
-        (
-            apple(|text| text.replace(&format!("  id:: {BLOCK_ID}\n"), "")),
-            PrepareAgain::BlockIds,
         ),
     ];
     for (text, reason) in cases {
@@ -567,4 +576,93 @@ fn the_home_route_names_the_page_default_home_names() {
         },
     )
     .unwrap();
+}
+
+const NEW_ID: &str = "6750a1b2-0000-4000-8000-0000000000ff";
+
+#[test]
+fn a_new_block_id_that_the_page_refers_to_renders() {
+    let garden = Garden::new();
+    let text = apple(|text| {
+        text.replace(
+            "- It grows on trees\n",
+            &format!("- It grows on trees\n  id:: {NEW_ID}\n"),
+        ) + &format!("- See (({NEW_ID}))\n")
+    });
+    let fast = garden.render_text("pages/Apple.md", &text).unwrap();
+    assert!(!fast.contains(&format!("(({NEW_ID}))")), "{fast}");
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn a_removed_block_id_renders() {
+    let garden = Garden::new();
+    let text = apple(|text| text.replace(&format!("  id:: {BLOCK_ID}\n"), ""));
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn a_new_block_id_another_file_holds_or_refers_to_needs_a_new_preparation() {
+    let text = apple(|text| {
+        text.replace(
+            "- It grows on trees\n",
+            &format!("- It grows on trees\n  id:: {NEW_ID}\n"),
+        )
+    });
+    let held = Garden::new();
+    held.write("pages/Banana.md", &format!("- Banana\n  id:: {NEW_ID}\n"));
+    assert_eq!(
+        held.render_text("pages/Apple.md", &text),
+        Err(PrepareAgain::BlockIds)
+    );
+    let referred = Garden::new();
+    referred.write("pages/Quotes.md", &format!("- Quote: (({NEW_ID}))\n"));
+    assert_eq!(
+        referred.render_text("pages/Apple.md", &text),
+        Err(PrepareAgain::BlockIds)
+    );
+}
+
+#[test]
+fn a_reference_shows_a_block_whose_id_only_another_unsaved_page_holds() {
+    let garden = Garden::new();
+    garden.write("pages/Pie.md", "- apple pie recipe\n  - bake it\n");
+    let pie = format!("- apple pie recipe\n  id:: {NEW_ID}\n  - bake it\n");
+    let reference = apple(|text| format!("{text}- Try (({NEW_ID}))\n"));
+    let alone = garden.render_text("pages/Apple.md", &reference).unwrap();
+    let with_pie = garden
+        .render_text_with("pages/Apple.md", &reference, &[("pages/Pie.md", &pie)])
+        .unwrap();
+    assert!(alone.contains(&format!("(({NEW_ID}))")), "{alone}");
+    assert!(!with_pie.contains(&format!("(({NEW_ID}))")), "{with_pie}");
+    assert!(with_pie.contains("apple pie recipe"), "{with_pie}");
+    let embed = apple(|text| format!("{text}- {{{{embed (({NEW_ID}))}}}}\n"));
+    let embedded = garden
+        .render_text_with("pages/Apple.md", &embed, &[("pages/Pie.md", &pie)])
+        .unwrap();
+    assert!(embedded.contains("bake it"), "{embedded}");
+    // Both match a fresh preparation with every text in its file.
+    garden.write("pages/Pie.md", &pie);
+    garden.write("pages/Apple.md", &reference);
+    assert_eq!(with_pie, garden.served("pages/Apple.md"));
+    garden.write("pages/Apple.md", &embed);
+    assert_eq!(embedded, garden.served("pages/Apple.md"));
+}
+
+#[test]
+fn unsaved_pages_that_are_not_prepared_or_the_page_itself_are_ignored() {
+    let garden = Garden::new();
+    let text = apple(|text| text.replace("is a fruit", "is a pome"));
+    let alone = garden.render_text("pages/Apple.md", &text).unwrap();
+    let with = garden
+        .render_text_with(
+            "pages/Apple.md",
+            &text,
+            &[
+                ("pages/Apple.md", "- other\n"),
+                ("pages/New.md", &format!("- new\n  id:: {NEW_ID}\n")),
+            ],
+        )
+        .unwrap();
+    assert_eq!(alone, with);
 }

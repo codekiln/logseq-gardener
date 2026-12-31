@@ -2588,3 +2588,76 @@ fn a_deleted_reference_writes_no_id() {
     assert_eq!(edited, "- first\n\t- child\n- see nothing\n- third\n");
     client.shutdown();
 }
+
+const NEW_ID: &str = "6750a1b2-0000-4000-8000-0000000000ee";
+
+#[test]
+fn a_new_block_reference_on_the_same_page_draws_without_a_save() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // As choosing the third block after `((` does: one edit writes the reference and the id.
+    let text = TEXT
+        .replace("- first\n", &format!("- first (({NEW_ID}))\n"))
+        .replace("- third\n", &format!("- third\n  id:: {NEW_ID}\n"));
+    let whole = client.replace(&uri, 2, TEXT, TEXT, &text);
+    assert_eq!(whole, text);
+    let update = next(&updates);
+    assert!(update["wait"].is_null(), "{update}");
+    assert!(
+        !update.to_string().contains(&format!("(({NEW_ID}))")),
+        "{update}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn a_reference_to_a_block_another_buffer_gave_an_id_draws_its_text() {
+    let garden = garden();
+    let pie_text = "- apple pie recipe\n- crust\n";
+    garden.write("pages/Pie.md", pie_text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let pie = garden.uri("pages/Pie.md");
+    client.open(&uri, TEXT);
+    client.open(&pie, pie_text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // Choosing the block on `Pie` writes its id there and the reference here, neither saved.
+    let pie_text = client.replace(
+        &pie,
+        2,
+        pie_text,
+        "- apple pie recipe\n",
+        &format!("- apple pie recipe\n  id:: {NEW_ID}\n"),
+    );
+    client.replace(&uri, 2, TEXT, "- first", &format!("- first (({NEW_ID}))"));
+    let update = loop {
+        let update = next(&updates);
+        if update.to_string().contains("first") {
+            break update;
+        }
+    };
+    assert!(update["wait"].is_null(), "{update}");
+    assert!(update.to_string().contains("apple pie recipe"), "{update}");
+
+    // Editing the referenced block on `Pie` redraws the reference on `Fruit`.
+    client.replace(&pie, 3, &pie_text, "apple pie recipe", "cherry pie recipe");
+    let update = next(&updates);
+    assert!(update.to_string().contains("cherry pie recipe"), "{update}");
+
+    // A change on `Pie` that the reference doesn't show sends `Fruit` nothing.
+    let pie_text = pie_text.replace("apple pie recipe", "cherry pie recipe");
+    client.replace(&pie, 4, &pie_text, "crust", "crumb");
+    if let Ok(update) = updates.recv_timeout(Duration::from_millis(500)) {
+        panic!("a change the page doesn't show sent {update}");
+    }
+    client.shutdown();
+}
