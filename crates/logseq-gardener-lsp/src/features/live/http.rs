@@ -207,6 +207,8 @@ pub(crate) enum EditAction {
     Backspace,
     /// Delete at the end of the block.
     Delete,
+    /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
+    Move(bool),
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -232,6 +234,8 @@ impl EditBody {
             Some("outdent") => EditAction::Outdent,
             Some("backspace") => EditAction::Backspace,
             Some("delete") => EditAction::Delete,
+            Some("move-up") => EditAction::Move(true),
+            Some("move-down") => EditAction::Move(false),
             Some(_) => return None,
         })
     }

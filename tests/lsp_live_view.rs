@@ -1193,6 +1193,64 @@ fn shift_tab_follows_logical_outdenting() {
 }
 
 #[test]
+fn mod_shift_up_and_down_in_the_browser_move_a_block() {
+    let garden = garden();
+    let text = "- a\n- b\n\t- b1\n- c\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // Typing and the move land as one edit, and the editor follows the block.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "b!", "action": "move-up"}),
+    );
+    assert_eq!(edited, "- b!\n\t- b1\n- a\n- c\n");
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 2}));
+
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &edited,
+        json!({"source": FRUIT, "line": 1, "version": 2, "content": "b!", "action": "move-down"}),
+    );
+    assert_eq!(edited, "- a\n- b!\n\t- b1\n- c\n");
+    assert_eq!(result, json!({"result": "landed", "line": 2, "version": 3}));
+
+    // The first block has nowhere to go up, so Neovim is not asked.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 3, "content": "a", "action": "move-up"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 3}));
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
 fn backspace_and_delete_in_the_browser_join_blocks_in_the_buffer() {
     let garden = garden();
     let text = "- first\n- second\n\t- s1\n- third\n";
