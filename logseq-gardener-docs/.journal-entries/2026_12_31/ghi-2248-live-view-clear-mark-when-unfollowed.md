@@ -1,0 +1,1 @@
+- Today we made the live view take its mark off the block under Neovim's cursor when following is turned off with [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]), so the browser no longer points at a block you have left. See [Issue #2248 · Clear the live view's cursor mark when following is turned off](https://github.com/codekiln/logseq-gardener/issues/2248).
