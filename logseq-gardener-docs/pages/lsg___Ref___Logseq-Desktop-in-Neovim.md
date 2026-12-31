@@ -13,7 +13,7 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Outline editing: blocks, indent, move, fold, zoom in, headings | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Outline-Editing]] |
 		  | Properties: write, complete, hide and rename, tags and aliases | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Properties]] |
 		  | Tasks: markers, time tracking, priorities, and scheduled and deadline dates | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tasks]] |
-		  | External links: open, write and paste links to web pages and files | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/External-Links]] |
+		  | External links: open, write and paste links to web pages and files | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/External-Links]] |
 		  | Block references and embeds: copy, search, follow, preview, count, replace, and embed blocks and pages | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Block-References-and-Embeds]] |
 		  | Tags: write, complete, follow and rename tags, and list the blocks and pages that have a tag | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tags]] |
 		  | Journals: open today's journal, read recent journals one after another, step between days, link dates, journal formats and templates | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
