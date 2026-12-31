@@ -2264,3 +2264,199 @@ fn a_command_that_changes_other_blocks_goes_to_the_buffer() {
     );
     client.shutdown();
 }
+
+const TART_ID: &str = "6578a1b2-0000-4000-8000-000000000001";
+
+/// A garden with `pages/Fruit.md`, a block on `Pie` without an id and a block on `Tart` with
+/// one.
+fn garden_with_blocks() -> Garden {
+    let garden = garden();
+    garden.write("pages/Pie.md", "- apple pie recipe\n  with crust\n");
+    garden.write(
+        "pages/Tart.md",
+        &format!("- apple tart\n  id:: {TART_ID}\n"),
+    );
+    garden
+}
+
+/// The block editor's items for `content` on `line` of `pages/Fruit.md`.
+fn block_items(host: &str, token: &str, line: u64, version: &Value, content: &str) -> Vec<Value> {
+    let reply = complete(host, token, line, version, content);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    answer["items"].as_array().unwrap().clone()
+}
+
+fn block<'a>(items: &'a [Value], label: &str) -> &'a Value {
+    items
+        .iter()
+        .find(|item| item["label"] == label)
+        .unwrap_or_else(|| panic!("no item {label} in {items:?}"))
+}
+
+/// The `workspace/applyEdit` requests the server has sent since the test forgot the others.
+fn apply_edits(client: &Client) -> Vec<Value> {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .map(|request| request["params"].clone())
+        .collect()
+}
+
+#[test]
+fn the_block_editor_offers_blocks_after_double_parentheses() {
+    let garden = garden_with_blocks();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap();
+    let version = &settings["version"];
+
+    let items = block_items(&host, token, 3, version, "see ((apple");
+    // A block without an id carries the write that gives it one, and its whole text.
+    let pie = block(&items, "apple pie recipe");
+    assert_eq!(pie["from"], 6, "{pie}");
+    assert_eq!(pie["to"], 11, "{pie}");
+    assert_eq!(pie["detail"], "Pie", "{pie}");
+    assert!(
+        pie["documentation"]
+            .as_str()
+            .unwrap()
+            .contains("with crust"),
+        "{pie}"
+    );
+    let write = &pie["write"];
+    assert_eq!(write["path"], "pages/Pie.md", "{pie}");
+    assert_eq!(write["blockStart"], 0, "{pie}");
+    assert_eq!(write["firstLine"], "apple pie recipe", "{pie}");
+    assert_eq!(
+        pie["text"],
+        format!("{}))", write["id"].as_str().unwrap()),
+        "{pie}"
+    );
+    // A block with an id is referenced by it, and writes nothing.
+    let tart = block(&items, "apple tart");
+    assert_eq!(tart["text"], format!("{TART_ID}))"), "{tart}");
+    assert!(tart.get("write").is_none(), "{tart}");
+    // Nothing went to Neovim.
+    assert_eq!(applied_edits(&client), 0);
+
+    // The block being edited and its parents are left out, however long the editor's text
+    // has grown past the block's indexed text.
+    let long = "a child that has grown much longer than it was ((child";
+    let labels: Vec<_> = block_items(&host, token, 2, version, long)
+        .iter()
+        .map(|item| item["label"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(!labels.contains(&"child".to_owned()), "{labels:?}");
+    let long = "a child that has grown much longer than it was ((first";
+    let labels: Vec<_> = block_items(&host, token, 2, version, long)
+        .iter()
+        .map(|item| item["label"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(!labels.contains(&"first".to_owned()), "{labels:?}");
+    // Another block of the same page is offered.
+    let items = block_items(&host, token, 3, version, "see ((third");
+    assert!(block(&items, "third").get("write").is_some());
+    client.shutdown();
+}
+
+#[test]
+fn a_chosen_block_on_another_page_gains_an_id_when_the_block_is_saved() {
+    let garden = garden_with_blocks();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].as_i64().unwrap();
+
+    let items = block_items(&host, &token, 3, &json!(version), "see ((apple pie");
+    let pie = block(&items, "apple pie recipe");
+    let id = pie["write"]["id"].as_str().unwrap().to_owned();
+    let content = format!("see (({id}))");
+    let edit = json!({"source": FRUIT, "line": 3, "version": version, "content": content, "ids": [pie["write"]]});
+    let (result, edited) = outline_edit(&mut client, &host, &token, &uri, version + 1, TEXT, edit);
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(
+        edited,
+        format!("- first\n\t- child\n- see (({id}))\n- third\n")
+    );
+    // The block on `Pie` gains its id in a second edit, as `lsg.writeBlockId` writes it.
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
+    let pie_edit = &client.wait_for_server_request("workspace/applyEdit")["edit"];
+    let written = pie_edit.to_string();
+    assert!(written.contains("Pie.md"), "{written}");
+    assert!(written.contains(&format!("id:: {id}")), "{written}");
+    client.shutdown();
+}
+
+#[test]
+fn a_chosen_block_on_the_same_page_gains_an_id_in_the_same_edit() {
+    let garden = garden_with_blocks();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].as_i64().unwrap();
+
+    // A block below the edited one.
+    let items = block_items(&host, &token, 3, &json!(version), "see ((third");
+    let write = block(&items, "third")["write"].clone();
+    let id = write["id"].as_str().unwrap().to_owned();
+    let edit = json!({"source": FRUIT, "line": 3, "version": version, "content": format!("see (({id}))"), "ids": [write]});
+    let (result, edited) = outline_edit(&mut client, &host, &token, &uri, version + 1, TEXT, edit);
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(
+        edited,
+        format!("- first\n\t- child\n- see (({id}))\n- third\n  id:: {id}\n")
+    );
+    assert_eq!(apply_edits(&client).len(), 1, "one edit, so one undo step");
+
+    // A block above the edited one: the edited block moves down a line.
+    let version = version + 1;
+    let items = block_items(&host, &token, 4, &json!(version), "see ((first");
+    let write = block(&items, "first")["write"].clone();
+    let first = write["id"].as_str().unwrap().to_owned();
+    // The editor shows the block's `id::` line, and keeps it.
+    let content = format!("third, see (({first}))\nid:: {id}");
+    let edit = json!({"source": FRUIT, "line": 4, "version": version, "content": content, "ids": [write], "action": "split", "rest": ""});
+    let (result, again) =
+        outline_edit(&mut client, &host, &token, &uri, version + 1, &edited, edit);
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(
+        again,
+        format!(
+            "- first\n  id:: {first}\n\t- child\n- see (({id}))\n- third, see (({first}))\n  id:: {id}\n-\n"
+        )
+    );
+    assert_eq!(
+        result["line"], 7,
+        "the new block after the moved one: {result}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn a_deleted_reference_writes_no_id() {
+    let garden = garden_with_blocks();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].as_i64().unwrap();
+
+    let items = block_items(&host, &token, 3, &json!(version), "see ((third");
+    let write = block(&items, "third")["write"].clone();
+    let edit = json!({"source": FRUIT, "line": 3, "version": version, "content": "see nothing", "ids": [write]});
+    let (result, edited) = outline_edit(&mut client, &host, &token, &uri, version + 1, TEXT, edit);
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(edited, "- first\n\t- child\n- see nothing\n- third\n");
+    client.shutdown();
+}

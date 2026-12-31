@@ -16,6 +16,7 @@
 pub(crate) mod blocks;
 mod check;
 mod complete;
+use complete::IdWrite;
 mod http;
 mod page;
 mod site;
@@ -26,9 +27,9 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use logseq_gardener_sdk::index::{LineIndex, Target};
+use logseq_gardener_sdk::index::{LineIndex, Target, id_line_edit};
 use lsp_server::{RequestId, Response};
-use lsp_types::{Range, TextDocumentContentChangeEvent, TextEdit};
+use lsp_types::{MessageType, Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
 pub(crate) use http::ToMain;
@@ -521,9 +522,17 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             version,
             content,
             action,
+            ids,
             reply,
         } => {
-            if let Err(result) = edit(hub, &path, line, version, &content, &action, reply.clone()) {
+            let edit = Edit {
+                line,
+                version,
+                content: &content,
+                action: &action,
+                ids,
+            };
+            if let Err(result) = send_edit(hub, &path, edit, reply.clone()) {
                 let _ = reply.send(json!({ "result": result }));
             }
         }
@@ -692,13 +701,16 @@ fn fold(
     let content = blocks::with_collapsed(&text, collapsed);
     if content == text {
         let _ = reply.send(json!({ "result": "landed", "line": line, "version": version }));
-    } else if let Err(result) = edit(
+    } else if let Err(result) = send_edit(
         hub,
         path,
-        line,
-        version,
-        &content,
-        &EditAction::Text,
+        Edit {
+            line,
+            version,
+            content: &content,
+            action: &EditAction::Text,
+            ids: Vec::new(),
+        },
         reply.clone(),
     ) {
         let _ = reply.send(json!({ "result": result }));
@@ -759,26 +771,68 @@ fn completion(
     })
 }
 
-/// Send the edit to the editor that made the version the browser names, or answer why not.
-/// An edit that changes nothing lands at once, since no change would come to settle it.
-fn edit(
-    hub: &mut Hub,
-    path: &std::path::Path,
+/// An edit from the browser's block editor: the block on `line` of page version `version`,
+/// its new text, the outline action, and the new block ids of the references it chose.
+struct Edit<'a> {
     line: usize,
     version: i32,
-    content: &str,
-    action: &EditAction,
+    content: &'a str,
+    action: &'a EditAction,
+    ids: Vec<IdWrite>,
+}
+
+/// Send the edit to the editor that made the version the browser names, or answer why not.
+/// An edit that changes nothing lands at once, since no change would come to settle it.
+///
+/// Each new block id whose `((id))` the edit's text holds is written too: on the same page in
+/// the same buffer edit, so the edit doesn't make itself stale, and on another page after the
+/// edit is sent, as `lsg.writeBlockId` writes it from Neovim.
+fn send_edit(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    edit: Edit<'_>,
     reply: mpsc::Sender<Value>,
 ) -> Result<(), &'static str> {
+    let Edit {
+        line,
+        version,
+        content,
+        action,
+        ids,
+    } = edit;
     let (session, uri, buffer_version) = behind(hub, path, version)?;
     if !hub.sessions.contains_key(&session) {
         return Err("stale");
     }
+    let rest = match action {
+        EditAction::Split(rest) => rest.as_str(),
+        _ => "",
+    };
+    let (here, elsewhere): (Vec<IdWrite>, Vec<IdWrite>) = ids
+        .into_iter()
+        .filter(|write| {
+            let reference = format!("(({}))", write.id);
+            content.contains(&reference) || rest.contains(&reference)
+        })
+        .partition(|write| write.path == path);
+    // One write per block: the browser gives a block chosen twice the id of its first choice.
+    let elsewhere = one_per_block(elsewhere);
     hub.view(session, |server| {
         let text = server.session.buffers.get(&uri).cloned().ok_or("closed")?;
         // Neovim drops an edit made against an older version, so it is not sent.
         if server.session.versions.get(&uri) != Some(&buffer_version) {
             return Err("stale");
+        }
+        let (base, line, refused) = with_ids(&text, line, &here);
+        if refused > 0 {
+            server.show(
+                MessageType::WARNING,
+                &format!(
+                    "lsg lsp wrote no id in {}: a referenced block changed or already has an id. \
+                     The reference names an id no block writes yet.",
+                    path.display()
+                ),
+            );
         }
         let join = match action {
             EditAction::Backspace => Some(blocks::Join::Backspace),
@@ -786,16 +840,16 @@ fn edit(
             _ => None,
         };
         let (new, focus, caret) = if let EditAction::Insert(place) = action {
-            let (new, line) = blocks::insert(&text, line, content, *place).ok_or("stale")?;
+            let (new, line) = blocks::insert(&base, line, content, *place).ok_or("stale")?;
             (new, Some(line), None)
         } else if let EditAction::Remove = action {
-            (blocks::remove(&text, line).ok_or("stale")?, None, None)
+            (blocks::remove(&base, line).ok_or("stale")?, None, None)
         } else if let EditAction::Command { caret, label } = action {
             let (new, focus, caret) =
-                complete::run(server, &uri, &text, line, content, *caret, label).ok_or("stale")?;
+                complete::run(server, &uri, &base, line, content, *caret, label).ok_or("stale")?;
             (new, Some(focus), Some(caret))
         } else if let Some(key) = join {
-            let joined = blocks::join(&text, line, content, key).ok_or("stale")?;
+            let joined = blocks::join(&base, line, content, key).ok_or("stale")?;
             (joined.text, joined.line, joined.caret)
         } else {
             let action = match action {
@@ -812,7 +866,7 @@ fn edit(
                     logical: server.shared.index.settings().logical_outdenting,
                 },
             };
-            let (new, focus) = blocks::plan(&text, line, content, &action).ok_or("stale")?;
+            let (new, focus) = blocks::plan(&base, line, content, &action).ok_or("stale")?;
             (new, Some(focus), None)
         };
         let change = blocks::change(&text, &new);
@@ -857,6 +911,90 @@ fn edit(
             reply,
             undo: false,
         });
+        write_elsewhere(server, elsewhere);
         Ok(())
     })
+}
+
+/// The writes with the first one for each block.
+fn one_per_block(writes: Vec<IdWrite>) -> Vec<IdWrite> {
+    let mut seen = std::collections::BTreeSet::new();
+    writes
+        .into_iter()
+        .filter(|write| seen.insert((write.path.clone(), write.block_start)))
+        .collect()
+}
+
+/// `text` with an `id::` line for each write that `id_line_edit` accepts on it, `line`, the
+/// edited block's bullet line, moved down by the lines written above it, and the number of
+/// writes left out: a write whose block changed, already has an id, or would land inside
+/// the edited block's own lines. A second write for the same block is not counted.
+fn with_ids(text: &str, line: usize, writes: &[IdWrite]) -> (String, usize, usize) {
+    let Some(own) = blocks::own_lines(text, line) else {
+        return (text.to_owned(), line, writes.len());
+    };
+    let writes = one_per_block(writes.to_vec());
+    let mut lines: Vec<(usize, String)> = writes
+        .iter()
+        .filter_map(|write| {
+            id_line_edit(text, write.block_start, &write.first_line, &write.id).ok()
+        })
+        .filter(|(at, _)| *at <= own.start || *at >= own.end)
+        .collect();
+    let refused = writes.len() - lines.len();
+    // From the end, so each offset still counts in the text before it.
+    lines.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let mut new = text.to_owned();
+    let mut moved = 0;
+    for (at, written) in lines {
+        if at <= own.start {
+            moved += written.matches('\n').count();
+        }
+        new.insert_str(at, &written);
+    }
+    (new, line + moved, refused)
+}
+
+/// Write the `id::` line of each block on another page that the edit's references chose.
+/// A refusal shows in the editor as it does for Neovim's own completion, and leaves the edit.
+fn write_elsewhere(server: &mut Server, writes: Vec<IdWrite>) {
+    for write in writes {
+        let _ = commands::write_id_line(
+            server,
+            write.path,
+            write.block_start,
+            write.first_line,
+            write.id,
+        );
+    }
+}
+
+#[cfg(test)]
+mod id_tests {
+    use super::*;
+
+    fn write(start: usize, first: &str, id: &str) -> IdWrite {
+        IdWrite {
+            path: "pages/Fruit.md".into(),
+            block_start: start,
+            first_line: first.to_owned(),
+            id: id.to_owned(),
+        }
+    }
+
+    #[test]
+    fn ids_above_and_below_move_the_block_and_a_block_chosen_twice_gains_one_id() {
+        let text = "- a\n- b\n- c\n";
+        let writes = [write(0, "a", "A"), write(8, "c", "C"), write(8, "c", "D")];
+        let (new, line, refused) = with_ids(text, 2, &writes);
+        assert_eq!(new, "- a\n  id:: A\n- b\n- c\n  id:: C\n");
+        assert_eq!(line, 3);
+        assert_eq!(refused, 0);
+    }
+
+    #[test]
+    fn a_changed_block_is_counted_as_refused() {
+        let (new, line, refused) = with_ids("- a\n- b\n", 2, &[write(0, "x", "X")]);
+        assert_eq!((new.as_str(), line, refused), ("- a\n- b\n", 2, 1));
+    }
 }
