@@ -39,7 +39,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Practice: rename, merge and split pages as the garden grows, and check a rename with `lsg rename --dry-run` from the command line.
 			- Covers: [`<Space>cr`]([[lsg/Keymap/Space-cr]]), [`\m`]([[lsg/Keymap/Backslash-m]]), `:Lsg move`, [`Ctrl-/`]([[lsg/Keymap/Ctrl-Slash]])
 		- 11 See and Edit a Page Live in a Browser: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/11-See-and-Edit-a-Page-Live-in-a-Browser]]
-			- Practice: see the page you're writing drawn as Logseq draws it, as you type, and check off, change and add blocks from the drawn page.
+			- Practice: see the page you're writing drawn much as Logseq draws it, as you type, and check off, change and add blocks from the drawn page.
 			- Covers: [`\V`]([[lsg/Keymap/Backslash-Shift-v]]), `:Lsg live`, [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]])
 	- ## Outside the Book
 		- The book leaves these out for now. Each one links the issue that tracks the work.

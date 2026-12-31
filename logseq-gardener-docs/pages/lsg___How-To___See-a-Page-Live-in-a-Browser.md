@@ -50,6 +50,6 @@ see-also:: [[lsg/How-To/Preview-a-Page-in-a-Browser]], [[lsg/Live-Web-View-Proto
 			- A link clicked in the browser reaches the editor that sent `lsg.liveView` last as `window/showDocument` with the page's file, while following is on. A block clicked there sends the same request with a `selection` at the start of the block's text. `lsg.liveView` with a second argument `{"follow": false}` starts with following off, `lsg.liveCursor` with no arguments turns it off, and `lsg.liveFollow`, with or without a URI, turns it on.
 	- ## What the live view leaves out
 		- The same as the preview: flashcards, offline reading and redirects from a page's old address.
-		- In the browser you change a block's text, add, indent and fold blocks, and check off tasks. Removing and moving blocks happens in Neovim.
+		- In the browser you change a block's text, add, indent, move, join and fold blocks, and check off tasks.
 	- ## Safety
 		- The view listens only on `127.0.0.1` and answers only requests whose `Host` names that address and its port. It accepts an edit only with a random token that it writes into its own pages and that changes each time `lsg lsp` starts, so another web site cannot change your buffers.

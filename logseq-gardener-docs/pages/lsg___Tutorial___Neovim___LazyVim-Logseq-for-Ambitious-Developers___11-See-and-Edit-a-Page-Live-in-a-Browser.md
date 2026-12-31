@@ -4,14 +4,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: See and Edit a Page Live in a Browser
 	- ## Introduction
 		- Some of a garden reads better drawn than as text: how deep a block sits under the one above it, which tasks are checked off, and which words are links.
-		- Logseq draws every block of a page except the one you are typing in ([Logseq's documentation on editing mode](https://docs.logseq.com/#/page/term%2Fediting%20mode)). You'll get the same view of today's [[lsg/Journal]] in a browser beside Neovim, drawn as you type, before you save. Then you'll work from the browser's side: check a task off, change a block's text, nest a new block and follow a link, and each change lands in Neovim.
+		- Logseq draws every block of a page except the one you are typing in ([Logseq's documentation on editing mode](https://docs.logseq.com/#/page/term%2Fediting%20mode)). You'll get much the same view of today's [[lsg/Journal]] in a browser beside Neovim, drawn as you type, before you save. Then you'll work from the browser's side: check a task off, change a block's text, nest a new block and follow a link, and each change goes into Neovim's buffer.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 		- A web browser. The browser opens on its own, in whichever browser your computer opens web pages in; put its window beside your terminal so you can see both.
 	- ## Learning Goals
-		- You'll see the page you're writing drawn as Logseq draws it, as you type, so you can check how your blocks nest without saving or switching apps.
+		- You'll see the page you're writing drawn much as Logseq draws it, as you type, so you can check how your blocks nest without saving or switching apps.
 		- You'll check off a task, fix a block's text and add a block from the page as it's drawn, and pick up in Neovim where you clicked.
-		- You'll keep the drawn page on one page while you work on another in Neovim.
+		- You'll keep the browser on one page while you work on another in Neovim.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, in your graph's folder, with today's journal in the left window and this lesson in the right one. Press `Ctrl-w h` (Vim) to move to the left window, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The journal ends with the link to the cards' page and the deck you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]]:
@@ -46,14 +46,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The change went into Neovim's buffer and isn't saved, like a change you'd typed in Neovim yourself.
 		- ### 4. Change a block's text in the browser
 			- In the browser, click the words `Watch this block appear in the browser`, away from any link. A box opens around the block, holding its text as it is in the file, with the cursor where you clicked. In Neovim, the cursor moves to the start of the same block's text, so when you find a block by reading the drawn page, you can go on writing there in Neovim. Clicking a block opens it for editing in Logseq too ([Logseq's documentation on editing mode](https://docs.logseq.com/#/page/term%2Fediting%20mode)).
-			- Press `End` to go to the end of the text in the box, type `, then edit it there`, and press `Escape`. The box closes, and in Neovim the line reads:
+			- Press `End` (`Cmd+Right` on a Mac) to go to the end of the text in the box, type `, then edit it there`, and press `Esc`. The box closes, and in Neovim the line reads:
 				- ```text
 				  - Watch this block appear in the browser, then edit it there
 				  ```
 			- In Neovim, press `u` (Vim). The text you typed in the browser goes away, as if you had typed it in Neovim. Press `Ctrl-r` (Vim) to bring it back.
 			- **Not yet:** Logseq undoes with `Cmd-z` (`Ctrl-z` on Linux and Windows) inside the block you're editing; the browser can't yet, so undo in Neovim with `u`. See [Issue #2242 · Undo and redo with Mod+Z in the live view, through Neovim's undo](https://github.com/codekiln/logseq-gardener/issues/2242).
 		- ### 5. Nest a new block from the browser
-			- Click `Watch this block appear in the browser, then edit it there` again, press `End`, and press `Enter`. The box moves to a new, empty block under it, as Enter starts a new block in Logseq. Type `Nest this block from the browser` and press `Tab`: the block moves in under the one above it, as [`Tab`]([[lsg/Keymap/Tab]]) nests a block in Neovim. Press `Escape`. In Neovim:
+			- Click `Watch this block appear in the browser, then edit it there` again, press `End` (`Cmd+Right` on a Mac), and press `Enter`. The box moves to a new, empty block under it, as Enter starts a new block in Logseq. Type `Nest this block from the browser` and press `Tab`: the block moves in under the one above it, as [`Tab`]([[lsg/Keymap/Tab]]) (logseq-gardener) nests a block in Neovim. Press `Esc`. In Neovim:
 				- ```text
 				  - Watch this block appear in the browser, then edit it there
 				  │ - Nest this block from the browser
@@ -62,7 +62,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- **Not yet:** in Logseq, typing `[[` in a block lists page names to pick from; the browser's box doesn't list them yet, so I type a link in Neovim, where the menu from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] lists them. See [Issue #2239 · Complete page names, tags and property values in the live view's block editor, as Logseq's [[ menu does](https://github.com/codekiln/logseq-gardener/issues/2239).
 		- ### 6. Follow a link from the browser
 			- In the browser, scroll up to the block `Keymaps to remember are on [[LazyVim/Keymaps]]` and click `LazyVim/Keymaps`. If your journal doesn't have that block, click any link in it. The browser shows the page the link names, and Neovim opens the same page in the left window, as [`gd`]([[lsg/Keymap/gd]]) would. The page in the browser comes from Neovim's buffer, so you can edit it from either side.
-			- In Neovim, press [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) to go back to the journal, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The browser comes back to the journal too, with the light background on the block the cursor is in. The browser goes to any page you open in Neovim, by a link, a picker or `Ctrl-o`, so you never press `\V` twice.
+			- In Neovim, press [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) (Vim) to go back to the journal, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The browser comes back to the journal too, with the light background on the block the cursor is in. The browser goes to any page you open in Neovim, by a link, a picker or `Ctrl-o`, so you press `\V` once each time you start Neovim.
 		- ### 7. Keep the browser on one page
 			- Sometimes I want the drawn page to stay put, such as a project page I'm reading while I write about it in my journal. Press [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]) (logseq-gardener). That's `Space`, then `u`, then `V` (that's `Shift+v`). A notification at the top right says `Disabled Live View Follows Neovim`.
 			- `<Space>u` is LazyVim's group of switches for what the screen shows ([LazyVim's keymaps](https://www.lazyvim.org/keymaps)), as with [`<Space>uX`]([[lsg/Keymap/Space-u-Shift-x]]) in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]. **V** is the same letter as in `\V`, the live **V**iew.
@@ -72,18 +72,18 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The live view changed only Neovim's buffer, so the blocks are saved only if you save them. To keep them, run `:w` (Vim). They were practice, so I drop mine: run `:edit!` (Vim), which reloads the journal from its file and throws away the changes since your last save.
 			- Leave the browser tab open if you like. It keeps showing the page you're on in Neovim for as long as Neovim runs.
 	- ## What You've Learned
-		- You can now see the page you're writing drawn as Logseq draws it, in a browser beside Neovim. [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) opens it, and it redraws as you type, before you save, marking the block the cursor is in. In the browser, a click on a checkbox marks a task `DONE`, a click on a block's text opens it for editing and moves Neovim's cursor there, and Enter and Tab add and nest blocks. Each change goes into Neovim's buffer, unsaved, where `u` undoes it. A link you click in the browser opens its page in Neovim, and the browser follows each page you open in Neovim, until [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]) turns following off.
+		- You can now see the page you're writing drawn much as Logseq draws it, in a browser beside Neovim. [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) opens it, and it redraws as you type, before you save, marking the block the cursor is in. In the browser, a click on a checkbox marks a task `DONE`, a click on a block's text opens it for editing and moves Neovim's cursor there, and Enter and Tab add and nest blocks. Each change goes into Neovim's buffer, unsaved, where `u` undoes it. A link you click in the browser opens its page in Neovim, and the browser follows each page you open in Neovim, until [`<Space>uV`]([[lsg/Keymap/Space-u-Shift-v]]) turns following off.
 		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
-			- How do you see the page you're writing in a browser, drawn as Logseq draws it, as you type? #card
+			- How do you see the page you're writing in a browser, drawn much as Logseq draws it, as you type? #card
 			  collapsed:: true
 				- Press `\V` (logseq-gardener), for live **V**iew, the capital of `\v`. `:Lsg live` does the same.
 			- What's the difference between `\v` and `\V`? #card
 			  collapsed:: true
 				- `\v` shows the page as it's saved in its file. `\V` shows Neovim's buffer, and redraws as you type, before you save.
-			- What happens in Neovim when you click a block's text in the live view, change it and press Escape? #card
+			- What happens in Neovim when you click a block's text in the live view, change it and press `Esc`? #card
 			  collapsed:: true
-				- Neovim's cursor moves to the start of the block's text when you click, and the new text goes into Neovim's buffer when you press Escape, unsaved. `u` in Neovim undoes it.
+				- Neovim's cursor moves to the start of the block's text when you click, and the new text goes into Neovim's buffer when you press `Esc`, unsaved. `u` in Neovim undoes it.
 			- How do you keep the live view on one page while you move around in Neovim? #card
 			  collapsed:: true
 				- Press `<Space>uV` (logseq-gardener) to turn following off, **V** as in `\V`, and press it again to turn following back on.
-		- This is the last lesson of the book. Keep [[lsg/Ref/Neovim-Cheat-Sheet]] open beside Neovim while you're still learning the keymaps, and review the book's deck with `\f` when its cards come due. [[lsg/How-To/See-a-Page-Live-in-a-Browser]] has the rest of what the live view does, such as moving a block with `Alt+Shift+Up` and styling the view with your graph's `custom.css`. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what else Logseq's app does and how to do each thing in Neovim.
+		- This is the last lesson of the book. Keep [[lsg/Ref/Neovim-Cheat-Sheet]] open beside Neovim while you're still learning the keymaps, and review the book's deck with `\f` when its cards come due. [[lsg/How-To/See-a-Page-Live-in-a-Browser]] has the rest of what the live view does, such as moving a block with `Cmd+Shift+Up` (`Alt+Shift+Up` off macOS) and styling the view with your graph's `custom.css`. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what else Logseq's app does and how to do each thing in Neovim.
