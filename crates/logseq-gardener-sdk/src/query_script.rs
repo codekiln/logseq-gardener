@@ -1592,8 +1592,8 @@ mod tests {
         let mut meter = Meter::default();
         let thrown = script.call(Vec::new(), &mut meter).unwrap_err();
         assert_eq!(thrown, Thrown::Limit(Limit::Steps));
-        // `concat` is charged before it builds, so the meter refuses the first doubling that
-        // would pass the limit, and no more than the limit's worth of work was done.
+        // The meter refuses the first doubling that would pass the limit, so the count stops
+        // within one doubling of it.
         let steps = meter.steps();
         assert!(steps > STEP_LIMIT, "{steps}");
         assert!(steps <= 2 * STEP_LIMIT, "{steps}");

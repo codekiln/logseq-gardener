@@ -731,8 +731,8 @@ printf '%s' '{"apiVersion":1,"contributions":[{"kind":"rows","pageId":"home","ro
             );
             assert!(message.contains(expected), "{message}");
             assert!(!fixture.0.join(folder).exists());
-            // clock-bound: the slow plugin would run for twenty seconds; stopping it well before
-            // then shows the build ends it at the timeout instead of waiting for it.
+            // clock-bound: the slow plugin would outlast the bound, so finishing within it shows
+            // the build stops the plugin at its timeout instead of waiting for it.
             assert!(started.elapsed() < Duration::from_secs(10), "{folder}");
         }
     }

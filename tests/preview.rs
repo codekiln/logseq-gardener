@@ -707,8 +707,8 @@ fn a_reload_request_answers_when_its_page_changes_and_not_for_another_page() {
     fixture.write("pages/Pear.md", "- A pear, changed.\n");
     let answer = waiting.join().unwrap();
     // The request answers when the page changes, not when its wait runs out.
-    // clock-bound: the wait runs out after RELOAD_WAIT, 25 seconds, and the answer differs
-    // from `before` either way, so only the time tells the two apart.
+    // clock-bound: the wait runs out after RELOAD_WAIT, well past this bound, and the answer
+    // differs from `before` either way, so only the time tells the two apart.
     assert!(
         saved.elapsed() < Duration::from_secs(10),
         "{:?}",

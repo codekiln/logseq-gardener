@@ -51,6 +51,13 @@ class LetsOtherCodePass(unittest.TestCase):
         text = 'if done {\n    assert!(started.elapsed() < D);\n}\n'
         self.assertEqual(found('t.rs', text), [2])
 
+    def test_a_for_loop_over_cases(self):
+        text = 'for case in CASES {\n    run(case);\n    assert!(started.elapsed() < D);\n}\n'
+        self.assertEqual(found('t.rs', text), [3])
+
+    def test_elapsed_only_in_the_message(self):
+        self.assertEqual(found('t.rs', 'assert!(ok, "{:?}", started.elapsed());\n'), [])
+
     def test_a_deadline_for_a_wait(self):
         self.assertEqual(found('t.rs', 'assert!(Instant::now() < deadline, "timed out");\n'), [])
 

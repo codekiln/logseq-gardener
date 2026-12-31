@@ -49,7 +49,8 @@ def marked(lines: list[str], at: int) -> bool:
     return False
 
 
-LOOP = re.compile(r'^(loop\b|while\b|for\b|let\s+\w+\s*=\s*loop\b)')
+# A `for` loop usually walks test cases, so only `loop` and `while` count as waits.
+LOOP = re.compile(r'^(loop\b|while\b|let\s+\w+\s*=\s*loop\b)')
 
 
 def in_a_loop(lines: list[str], at: int) -> bool:
@@ -62,17 +63,24 @@ def in_a_loop(lines: list[str], at: int) -> bool:
     return False
 
 
-def statement(lines: list[str], at: int) -> str:
-    """The assert that starts on line `at`, up to its closing parenthesis."""
+def condition(lines: list[str], at: int) -> str:
+    """What the assert that starts on line `at` checks, leaving out its message."""
     depth = 0
-    parts = []
+    out = []
     for line in lines[at:]:
         code = STRINGS.sub('""', line).split('//', 1)[0]
-        parts.append(code)
-        depth += code.count('(') - code.count(')')
-        if depth <= 0:
-            break
-    return ' '.join(parts)
+        for char in code:
+            if char in '([{':
+                depth += 1
+            elif char in ')]}':
+                depth -= 1
+                if depth == 0:
+                    return ''.join(out)
+            elif char == ',' and depth == 1 and not ''.join(out).lstrip().startswith(('assert_eq', 'assert_ne')):
+                return ''.join(out)
+            out.append(char)
+        out.append(' ')
+    return ''.join(out)
 
 
 def scan(path: str, text: str) -> list[Finding]:
@@ -83,7 +91,7 @@ def scan(path: str, text: str) -> list[Finding]:
     for at, line in enumerate(lines):
         if not ASSERT.match(line):
             continue
-        if CLOCK.search(statement(lines, at)) and not marked(lines, at) and not in_a_loop(lines, at):
+        if CLOCK.search(condition(lines, at)) and not marked(lines, at) and not in_a_loop(lines, at):
             findings.append(Finding(path, at + 1, line))
     return findings
 
