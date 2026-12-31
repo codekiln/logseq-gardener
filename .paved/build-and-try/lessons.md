@@ -114,3 +114,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The task points the `XDG_*` folders at `.try/lazyvim-check`, so Playwright looked for its browsers in a cache folder with none. And when the buffer changes the page's properties, as replacing a page's text does, the live view draws the page from its file until a save, and the browser can't edit its blocks.
 - **Paved way:** Pass `PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright` in the `env` of `vim.system`. Write a plain page of your own into `.try/gardens/<garden>/pages/` and open that page, rather than rewriting a page of the garden in the buffer.
 - **Link:** [Issue #2191 · Join and delete blocks with Backspace and Delete in the live view's block editor](https://github.com/codekiln/logseq-gardener/issues/2191)
+
+## 2026-12-31 A second try ran the shared server of the first, on the old build
+
+- **Symptom:** After a fix, `mise run build:release` and a new `mise run nvim:try --lua <file>` on the same garden, the live view answered at the same port as before, and the browser's script still lacked the fix.
+- **Cause:** Every Neovim on a garden shares one `lsg lsp --serve-garden <garden>`, and the server of the first try outlived its Neovim, so the second try's Neovim joined it instead of starting the new build.
+- **Paved way:** Before a new try on a garden copy, stop the server you started for it: `pgrep -af "serve-garden .*\.try/gardens"` lists it. Check the try's server runs the new build when the behavior you test looks unchanged.
+- **Link:** [Issue #2189 · Move Neovim's cursor to the block you click in the live view](https://github.com/codekiln/logseq-gardener/issues/2189)
