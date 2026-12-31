@@ -1,7 +1,7 @@
 tags:: [[Diataxis/How-To]]
 see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Ref/Publishing-Cleanup-Verification]]
 
-- # How To Finish an OpenSpec Change After Merge
+- # How To Finish an [[OpenSpec]] Change After Merge
 	- ## Overview
 		- Each OpenSpec implementation pull request gets a cleanup sub-issue under its implementation issue. After the implementation merges, the cleanup child tracks the rest of the change: syncing its requirements into the main specs, archiving the completed change, and a separate follow-up pull request. Follow these steps from the moment you submit an implementation pull request until its cleanup pull request merges.
 	- ## Prerequisites
