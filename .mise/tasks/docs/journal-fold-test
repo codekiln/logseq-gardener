@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Test the journal entry checks and the fold that appends entries to their journals"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+python3 -m unittest discover -s .mise/tasks/docs -p 'test_journal_entries.py'

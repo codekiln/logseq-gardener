@@ -209,6 +209,10 @@ pub struct Candidate {
     pub write_id: Option<BlockIdWrite>,
     /// Where the cursor goes in [`Candidate::insert`], as a byte offset, when not at its end.
     pub cursor: Option<usize>,
+    /// Where the cursor goes next in [`Candidate::insert`], as a byte offset, when a client
+    /// that takes snippets moves on from [`Candidate::cursor`], such as from a link's URL to
+    /// its label.
+    pub second_stop: Option<usize>,
     /// For a `/` command that changes the block, such as `/TODO`: the edits to the block or
     /// to its children that go with the candidate. Each range ends at or before the start of
     /// [`CompletionContext::replace`] or starts at or after its end, and no two overlap.
@@ -1206,6 +1210,7 @@ impl GardenIndex {
                 cursor: None,
                 block_edits: Vec::new(),
                 block_text: None,
+                second_stop: None,
             }
         };
         dated
@@ -1368,6 +1373,7 @@ impl GardenIndex {
                     cursor: None,
                     block_edits: Vec::new(),
                     block_text: Some(whole),
+                    second_stop: None,
                 })
             })
             .collect()
@@ -1491,6 +1497,7 @@ pub(super) fn counted<'a>(
             cursor: None,
             block_edits: Vec::new(),
             block_text: None,
+            second_stop: None,
         })
         .collect()
 }
