@@ -259,7 +259,11 @@ fn an_edit_from_the_browser_lands_in_the_buffer() {
     );
     let reply = sent.join().unwrap();
     let result: Value = serde_json::from_str(&reply.body).unwrap();
-    assert_eq!(result, json!({"result": "landed", "line": 3}));
+    assert_eq!(
+        result,
+        json!({"result": "landed", "line": 3, "version": 2}),
+        "a landed edit names the block's line in the page version that holds it"
+    );
     assert_eq!(edited, "- first\n\t- child\n- second, edited\n- third\n");
     assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
 
@@ -531,4 +535,59 @@ fn an_edit_whose_editor_closed_the_page_is_stale() {
     second.request("lsg/status", Value::Null);
     assert_eq!(applied_edits(&first) + applied_edits(&second), 0);
     assert!(kept.contains("first, kept"));
+}
+
+#[test]
+fn a_page_with_a_site_plugin_loads_the_host_and_its_live_module() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :lsg/plugins [:page-maturity]}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, page, settings) = open_view(&mut client, &uri);
+
+    // The page metadata names the live module and keeps one revision.
+    let start = page
+        .find("<script type=\"application/json\" data-lsg-page>")
+        .expect("the page carries plugin metadata");
+    let rest = &page[start..];
+    let json = &rest[rest.find('>').unwrap() + 1..rest.find("</script>").unwrap()];
+    let metadata: Value = serde_json::from_str(json).unwrap();
+    assert_eq!(metadata["live"], "/_lsg/live/host.mjs");
+    assert_eq!(metadata["revision"], "live");
+    assert_eq!(metadata["url"], settings["route"]);
+
+    // The host, the plugin's module and the live module are served.
+    let host_route = page
+        .split("import('./")
+        .nth(1)
+        .and_then(|rest| rest.split('\'').next())
+        .expect("the page imports the host");
+    let served = get(&host, &format!("/{host_route}"));
+    assert_eq!(served.status, 200, "{host_route}");
+    assert!(served.body.contains("page.live"), "the host imports the live module");
+    let plugin = get(&host, "/plugins/page-maturity/page-maturity.mjs");
+    assert_eq!(plugin.status, 200);
+    let live = get(&host, "/_lsg/live/host.mjs");
+    assert_eq!(live.status, 200);
+    assert!(live.body.contains("logseqGardenerLiveHost"));
+
+    // The view's script runs right after </main>, so it can copy <main> as the server drew it.
+    assert!(page.contains("</main><script data-lsg-live-script>"));
+    client.shutdown();
+}
+
+#[test]
+fn a_page_without_site_plugins_carries_no_host() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (_, page, _) = open_view(&mut client, &uri);
+    assert!(!page.contains("<script type=\"application/json\" data-lsg-page>"));
+    assert!(!page.contains("<script type=\"module\" data-lsg-host>"));
+    client.shutdown();
 }

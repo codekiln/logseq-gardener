@@ -137,6 +137,13 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
+        ("GET" | "HEAD", "_lsg/live/host.mjs") => send(
+            &mut stream,
+            "200 OK",
+            "text/javascript; charset=utf-8",
+            super::LIVE_HOST.as_bytes(),
+            method,
+        ),
         ("GET" | "HEAD", _) => file(&mut stream, shared, route, method),
         _ => send(
             &mut stream,
