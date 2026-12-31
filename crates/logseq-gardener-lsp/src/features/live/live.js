@@ -228,10 +228,14 @@
       return;
     }
     // Neovim's cursor moved to another block of this page. A block being edited here keeps the
-    // page still.
-    if (update.cursor != null) {
+    // page still. A null cursor says Neovim stopped following: the mark goes, and the block
+    // Neovim marks next scrolls into view, even when it is the block marked before.
+    if ('cursor' in update) {
       state.cursor = update.cursor;
-      markCursor();
+      if (update.cursor == null) {
+        for (const item of outline()?.querySelectorAll('li.block-highlight') ?? []) item.classList.remove('block-highlight');
+        revealed = null;
+      } else markCursor();
       return;
     }
     const host = window.logseqGardenerLiveHost;
@@ -359,6 +363,113 @@
   };
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
+  // Where the caret of a textarea is drawn, relative to the page: a copy of the textarea's
+  // text up to the caret, laid out with the same styles, puts a marker there.
+  const caretPoint = editor => {
+    const style = getComputedStyle(editor);
+    const copy = document.createElement('div');
+    for (const name of ['font', 'letterSpacing', 'lineHeight', 'padding', 'border', 'boxSizing', 'tabSize', 'textTransform']) {
+      copy.style[name] = style[name];
+    }
+    Object.assign(copy.style, {
+      position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
+      width: editor.offsetWidth + 'px', top: '0', left: '0',
+    });
+    copy.textContent = editor.value.slice(0, editor.selectionStart);
+    const marker = document.createElement('span');
+    marker.textContent = '\u200b';
+    copy.append(marker);
+    document.body.append(copy);
+    const box = editor.getBoundingClientRect();
+    const point = {
+      left: box.left + window.scrollX + marker.offsetLeft - editor.scrollLeft,
+      top: box.top + window.scrollY + marker.offsetTop + marker.offsetHeight - editor.scrollTop,
+    };
+    copy.remove();
+    return point;
+  };
+
+  // The block editor's completion menu: the page names, tags and properties `lsg lsp` offers
+  // at the caret, as Logseq's `[[`, `#` and `::` menus do. `where` names the block and the page
+  // version. The chosen item changes only the editor's text.
+  const completionMenu = (editor, where) => {
+    let box = null, items = [], selected = 0, asked = 0;
+    const close = () => {
+      asked++;
+      box?.remove();
+      box = null;
+      items = [];
+      editor.removeAttribute('aria-expanded');
+    };
+    const choose = index => {
+      const item = items[index];
+      close();
+      if (!item) return;
+      editor.setRangeText(item.text, item.from, item.to, 'end');
+      editor.rows = Math.max(1, editor.value.split('\n').length);
+    };
+    const draw = () => {
+      if (!box) {
+        box = Object.assign(document.createElement('ul'), { className: 'lsg-live-menu' });
+        box.setAttribute('role', 'listbox');
+        // A press on an item keeps the focus in the editor, so the editor stays open.
+        box.addEventListener('mousedown', event => {
+          event.preventDefault();
+          const option = event.target instanceof Element ? event.target.closest('li[data-index]') : null;
+          if (option) choose(Number(option.dataset.index));
+        });
+        document.body.append(box);
+      }
+      box.replaceChildren(...items.map((item, index) => {
+        const option = document.createElement('li');
+        option.dataset.index = String(index);
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(index === selected));
+        option.append(Object.assign(document.createElement('span'), { className: 'lsg-live-menu-label', textContent: item.label }));
+        if (item.detail) {
+          option.append(Object.assign(document.createElement('span'), { className: 'lsg-live-menu-detail', textContent: item.detail }));
+        }
+        return option;
+      }));
+      const point = caretPoint(editor);
+      Object.assign(box.style, { left: point.left + 'px', top: point.top + 'px' });
+      editor.setAttribute('aria-expanded', 'true');
+      box.children[selected]?.scrollIntoView?.({ block: 'nearest' });
+    };
+    // Ask after a change when the caret's line, before the caret, holds `[[`, `#` or `::`.
+    const update = async () => {
+      const { selectionStart: at, selectionEnd: end, value } = editor;
+      const before = value.slice(value.lastIndexOf('\n', at - 1) + 1, at);
+      if (at !== end || !/\[\[|#|::/.test(before)) { close(); return; }
+      const mine = ++asked;
+      const body = JSON.stringify({ ...where(), content: value, caret: at });
+      const answer = await ask('/_lsg/live/complete', { method: 'POST', body })
+        .then(response => (response.ok ? response.json() : { items: [] }))
+        .catch(() => ({ items: [] }));
+      // A newer change asked again, or the editor closed.
+      if (mine !== asked || !editor.isConnected) return;
+      items = answer.items ?? [];
+      selected = 0;
+      if (items.length) draw(); else close();
+    };
+    // The menu's keys, before the editor's own. Returns whether the menu took the key.
+    const key = event => {
+      if (!box || event.ctrlKey || event.altKey || event.metaKey) return false;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (event.shiftKey) return false;
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        selected = (selected + step + items.length) % items.length;
+        draw();
+      } else if (event.key === 'Enter' && !event.shiftKey) choose(selected);
+      else if (event.key === 'Escape') close();
+      else return false;
+      event.preventDefault();
+      return true;
+    };
+    editor.setAttribute('aria-autocomplete', 'list');
+    return { update, key, close };
+  };
+
   // Open the editor on a block. `caret` places the cursor in its text.
   // The positions of a block and the blocks above it among their parents' children.
   const pathOf = item => {
@@ -400,8 +511,10 @@
       const at = Math.min(caret, editor.value.length);
       editor.setSelectionRange(at, at);
     }
+    const menu = completionMenu(editor, () => ({ source: state.source, line, version }));
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
+      menu.close();
       editor.remove();
       hidden.replaceWith(...hidden.childNodes);
       markCursor();
@@ -439,7 +552,7 @@
       return busy;
     };
     editor.addEventListener('keydown', event => {
-      if (event.isComposing) return;
+      if (event.isComposing || menu.key(event)) return;
       const which = undoKey(event);
       if (event.key === 'Escape') { event.preventDefault(); send(); }
       // Undo first keeps the block's text, as Logseq saves the block before it undoes, and
@@ -468,9 +581,12 @@
         send('split', value.slice(0, from), value.slice(to));
       }
     });
-    editor.addEventListener('input', () => { editor.rows = Math.max(1, editor.value.split('\n').length); });
+    editor.addEventListener('input', () => {
+      editor.rows = Math.max(1, editor.value.split('\n').length);
+      menu.update();
+    });
     // Leaving the block keeps its text, as Logseq saves a block when you leave it.
-    editor.addEventListener('blur', () => send());
+    editor.addEventListener('blur', () => { menu.close(); send(); });
   };
 
   // A click on a block's text, away from its links and controls, edits the block, and moves

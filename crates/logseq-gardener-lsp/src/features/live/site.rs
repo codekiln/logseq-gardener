@@ -42,7 +42,8 @@ pub(crate) enum ToSite {
     Follow(PathBuf),
     /// Neovim's cursor is in the block of this file that starts at this line, counted from 1.
     Cursor(PathBuf, u64),
-    /// Following was turned off, or another editor leads: forget every cursor line.
+    /// Following was turned off, or another editor leads: forget every cursor line, and tell
+    /// each browser to drop its mark.
     ForgetCursors,
     /// A browser that shows the page at `route`, drawn as render `serial`, waits for updates.
     Subscribe {
@@ -226,7 +227,10 @@ impl State {
             ToSite::Cursor(path, line) => {
                 self.cursors.insert(path, line);
             }
-            ToSite::ForgetCursors => self.cursors.clear(),
+            ToSite::ForgetCursors => {
+                self.cursors.clear();
+                self.broadcast(&json!({ "cursor": null }));
+            }
             ToSite::Get(_, reply) => {
                 let _ = reply.send(None);
             }
@@ -292,6 +296,7 @@ impl State {
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
             let mut subscriptions = Vec::new();
             let mut cursors = BTreeSet::new();
+            let mut forget = false;
             let mut follow = None;
             for event in batch {
                 match event {
@@ -333,6 +338,7 @@ impl State {
                     ToSite::ForgetCursors => {
                         self.cursors.clear();
                         cursors.clear();
+                        forget = true;
                     }
                     ToSite::Open(source, reply) => {
                         let answer = match site.route(&source) {
@@ -366,6 +372,11 @@ impl State {
                 {
                     self.redraw(site, &route);
                 }
+            }
+            // Each browser drops its mark when Neovim stops following, before a line the new
+            // leader sent in the same batch marks a block again.
+            if forget {
+                self.broadcast(&json!({ "cursor": null }));
             }
             // A cursor line goes out after the redraw, so a new block is there to mark.
             for path in cursors {
@@ -596,6 +607,13 @@ impl State {
         let message = json!({ "follow": format!("/{route}") }).to_string();
         self.subscribers
             .retain(|(shown, events)| shown == route || events.send(message.clone()).is_ok());
+    }
+
+    /// Send `update` to every browser, and forget browsers that left.
+    fn broadcast(&mut self, update: &Value) {
+        let message = update.to_string();
+        self.subscribers
+            .retain(|(_, events)| events.send(message.clone()).is_ok());
     }
 
     /// Send `update` to each browser that shows `route`, and forget browsers that left.

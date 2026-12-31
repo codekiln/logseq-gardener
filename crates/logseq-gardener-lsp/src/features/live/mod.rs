@@ -15,6 +15,7 @@
 
 pub(crate) mod blocks;
 mod check;
+mod complete;
 mod http;
 mod page;
 mod site;
@@ -504,6 +505,16 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         } => {
             let _ = reply.send(block_text(hub, &path, line, version));
         }
+        ToMain::Complete {
+            path,
+            line,
+            version,
+            content,
+            caret,
+            reply,
+        } => {
+            let _ = reply.send(completion(hub, &path, line, version, &content, caret));
+        }
         ToMain::Edit {
             path,
             line,
@@ -726,6 +737,26 @@ fn block_text(
     blocks::own_lines(text, line)
         .map(|own| own.text)
         .ok_or_else(|| "stale".to_owned())
+}
+
+/// The block editor's completion items, from the editor that made the version the browser
+/// names, over that editor's text with the block holding `content`.
+fn completion(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    line: usize,
+    version: i32,
+    content: &str,
+    caret: usize,
+) -> Result<Value, String> {
+    let (session, uri, _) = behind(hub, path, version).map_err(str::to_owned)?;
+    if !hub.sessions.contains_key(&session) {
+        return Err("stale".to_owned());
+    }
+    hub.view(session, |server| {
+        let text = server.session.buffers.get(&uri).cloned().ok_or("closed")?;
+        complete::items(server, &uri, &text, line, content, caret).ok_or_else(|| "stale".to_owned())
+    })
 }
 
 /// Send the edit to the editor that made the version the browser names, or answer why not.

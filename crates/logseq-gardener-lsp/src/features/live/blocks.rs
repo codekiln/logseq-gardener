@@ -11,7 +11,7 @@ pub(crate) struct OwnLines {
     pub(crate) start: usize,
     pub(crate) end: usize,
     /// The whitespace before the bullet.
-    indent: String,
+    pub(crate) indent: String,
     /// The block's text without its bullet and indentation, one line per line.
     pub(crate) text: String,
 }
@@ -117,7 +117,7 @@ pub(crate) fn with_collapsed(text: &str, collapsed: bool) -> String {
 
 /// A block that holds `content`, with `indent` before its bullet and each continuation line
 /// indented two spaces past the bullet, as Logseq writes it, without a final newline.
-fn write_block(indent: &str, content: &str) -> String {
+pub(crate) fn write_block(indent: &str, content: &str) -> String {
     let mut out = String::new();
     // Split on newlines, not `lines`, so blank lines at the end of the block stay.
     for (number, line) in content.split('\n').enumerate() {
