@@ -698,3 +698,82 @@ fn a_live_plugin_the_view_cannot_trust_waits_for_a_fix() {
     );
     client.shutdown();
 }
+
+fn follow(client: &mut Client, uri: &str) {
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveFollow", "arguments": [uri]}),
+    );
+    assert_eq!(answer, Value::Null);
+}
+
+/// The route of the next update that names a page to follow.
+#[track_caller]
+fn followed(updates: &mpsc::Receiver<Value>) -> String {
+    loop {
+        let update = next(updates);
+        if let Some(route) = update["follow"].as_str() {
+            return route.to_owned();
+        }
+    }
+}
+
+// The server answers commands in order and the view handles them in order, so a follow that
+// should send nothing is checked by the next follow arriving first.
+
+#[test]
+fn the_browser_follows_the_page_neovim_enters() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // A file outside the garden leaves the browser where it is, and so does the page the
+    // browser already shows.
+    let outside = std::env::temp_dir().join("lsg-outside-the-garden.md");
+    follow(
+        &mut client,
+        &format!("file://{}", outside.to_string_lossy()),
+    );
+    follow(&mut client, &uri);
+    follow(&mut client, &garden.uri("pages/Pear.md"));
+    let pear = followed(&updates);
+    assert!(pear.contains("Pear") || pear.contains("pear"), "{pear}");
+    let page = get(&host, &pear);
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert!(page.body.contains("ripe"), "{}", page.body);
+    client.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn the_browser_follows_the_neovim_that_opened_it_last() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    garden.write("pages/Plum.md", "- sour\n");
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // Only the Neovim that opened the view moves the browser.
+    follow(&mut second, &garden.uri("pages/Pear.md"));
+    follow(&mut first, &garden.uri("pages/Plum.md"));
+    let plum = followed(&updates);
+    assert!(plum.to_lowercase().contains("plum"), "{plum}");
+
+    // The last \V leads.
+    second.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    follow(&mut first, &garden.uri("pages/Plum.md"));
+    follow(&mut second, &garden.uri("pages/Pear.md"));
+    let pear = followed(&updates);
+    assert!(pear.to_lowercase().contains("pear"), "{pear}");
+}

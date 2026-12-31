@@ -1,0 +1,95 @@
+-- After `:Lsg live`, entering another page's buffer sends `lsg.liveFollow` with its URI, so the
+-- browser follows; a terminal buffer sends nothing, and `<leader>uV` turns following off and on,
+-- sending the current page when it comes back on. On a copy of the LSP fixture garden's
+-- pages/Recipes.md. Run by `mise run lsp:nvim-check`.
+local function fail(message)
+  io.stderr:write("error: " .. message .. "\n")
+  vim.cmd("cquit 1")
+end
+
+local function say(message)
+  io.stdout:write(message .. "\n")
+end
+
+local buf = vim.api.nvim_get_current_buf()
+if not vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf }) > 0
+end, 50) then
+  fail("no logseq_gardener client attached to pages/Recipes.md")
+end
+local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf })[1]
+
+-- Every page sent to follow. The plugin sends from the BufEnter and LspAttach autocommands, which
+-- run before `:edit` returns and while the client attaches, so a check right after needs no wait.
+local followed = {}
+local request = client.request
+client.request = function(self, method, params, ...)
+  if method == "workspace/executeCommand" and params.command == "lsg.liveFollow" then
+    followed[#followed + 1] = params.arguments[1]
+  end
+  return request(self, method, params, ...)
+end
+local function last()
+  return followed[#followed] or ""
+end
+
+-- Before `:Lsg live`, a switch sends nothing.
+local fruit = vim.fn.fnamemodify("pages/Fruit.md", ":p")
+vim.cmd("edit " .. vim.fn.fnameescape(fruit))
+vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0
+end, 50)
+if #followed > 0 then
+  fail("a Neovim that never opened the live view sent " .. last())
+end
+
+local opened
+vim.ui.open = function(url)
+  opened = url
+  return nil, nil
+end
+vim.cmd("buffer " .. buf)
+require("lsg.live").open(buf)
+if not vim.wait(20000, function()
+  return opened ~= nil
+end, 50) then
+  fail(":Lsg live opened no address")
+end
+
+vim.cmd("edit " .. vim.fn.fnameescape(fruit))
+if not vim.wait(5000, function()
+  return vim.endswith(last(), "/pages/Fruit.md")
+end, 20) then
+  fail("entering pages/Fruit.md sent no lsg.liveFollow, last: " .. last())
+end
+say("entering a page sends lsg.liveFollow with its URI")
+
+local count = #followed
+vim.cmd("terminal")
+if #followed ~= count then
+  fail("a terminal buffer sent " .. last())
+end
+say("a terminal buffer sends nothing")
+
+vim.cmd("buffer " .. buf)
+vim.wait(5000, function()
+  return vim.endswith(last(), "/pages/Recipes.md")
+end, 20)
+local toggle = require("lsg.toggle").toggles.lsg_live_follow
+toggle.set(false)
+count = #followed
+vim.cmd("edit " .. vim.fn.fnameescape(fruit))
+if #followed ~= count then
+  fail("with following off, a switch sent " .. last())
+end
+toggle.set(true)
+if not vim.wait(5000, function()
+  return #followed > count and vim.endswith(last(), "/pages/Fruit.md")
+end, 20) then
+  fail("turning following on sent no lsg.liveFollow for the current page")
+end
+if vim.fn.maparg("<leader>uV", "n", false, true).buffer ~= 1 then
+  fail("<leader>uV is not a buffer-local key in a page")
+end
+say("<leader>uV turns following off, and back on with the current page")
+vim.cmd("qall!")
