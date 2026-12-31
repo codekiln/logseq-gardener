@@ -120,16 +120,17 @@ pub(crate) fn items(
 ) -> Option<Value> {
     let edited = edited(text, line, content)?;
     let offset = edited.to_text(byte_of(content, caret));
-    if let Some((context, found)) = commands_at(server, uri, &edited, offset) {
+    let Some((context, found)) = completion::found_at(server, uri, &edited.text, offset) else {
+        return Some(json!({ "items": [] }));
+    };
+    if is_command(&context) {
         let items = found
+            .candidates
             .iter()
             .map(|candidate| command_item(&edited, line, &context, candidate))
             .collect::<Vec<_>>();
         return Some(json!({ "items": items }));
     }
-    let Some((context, found)) = completion::items_at(server, uri, &edited.text, offset) else {
-        return Some(json!({ "items": [] }));
-    };
     let answers = matches!(
         context.kind,
         CompletionKind::PageLink
@@ -141,6 +142,7 @@ pub(crate) fn items(
     if !answers {
         return Some(json!({ "items": [] }));
     }
+    let found = completion::items_of(server, uri, &edited.text, offset, &context, found);
     let lines = LineIndex::new(&edited.text);
     let offset_of = |position| {
         server
@@ -172,20 +174,12 @@ pub(crate) fn items(
     Some(json!({ "items": items }))
 }
 
-/// The `/` or `<` commands at byte `offset` of the edited text, or `None` when no command
-/// context starts there.
-fn commands_at(
-    server: &Server,
-    uri: &str,
-    edited: &Edited,
-    offset: usize,
-) -> Option<(CompletionContext, Vec<Candidate>)> {
-    let (context, found) = completion::found_at(server, uri, &edited.text, offset)?;
+/// Whether `context` is a `/` or `<` command's.
+fn is_command(context: &CompletionContext) -> bool {
     matches!(
         context.kind,
         CompletionKind::SlashCommand | CompletionKind::BlockCommand { .. }
     )
-    .then_some((context, found.candidates))
 }
 
 /// A command applied to the edited text: the new page text and the caret stops in it, as
@@ -335,8 +329,14 @@ pub(crate) fn run(
 ) -> Option<(String, usize, usize)> {
     let edited = edited(text, line, content)?;
     let offset = edited.to_text(byte_of(content, caret));
-    let (context, found) = commands_at(server, uri, &edited, offset)?;
-    let candidate = found.iter().find(|candidate| candidate.label == label)?;
+    let (context, found) = completion::found_at(server, uri, &edited.text, offset)?;
+    if !is_command(&context) {
+        return None;
+    }
+    let candidate = found
+        .candidates
+        .iter()
+        .find(|candidate| candidate.label == label)?;
     let applied = apply(&edited.text, context.replace, candidate);
     let cursor = applied.stops[0];
     let (focus, caret) = block_at(&applied.text, cursor)?;

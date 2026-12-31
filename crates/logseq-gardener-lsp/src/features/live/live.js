@@ -415,7 +415,12 @@
         const [first = item.content.length, ...rest] = item.stops ?? [];
         editor.setSelectionRange(first, first);
         stops = rest;
-      } else editor.setRangeText(item.text, item.from, item.to, 'end');
+      } else {
+        // A link or tag written while stops remain moves the stops after it.
+        const change = item.text.length - (item.to - item.from);
+        stops = stops.map(stop => (stop >= item.to ? stop + change : stop));
+        editor.setRangeText(item.text, item.from, item.to, 'end');
+      }
       editor.rows = Math.max(1, editor.value.split('\n').length);
     };
     const draw = () => {
@@ -452,8 +457,9 @@
     });
     const shift = () => {
       if (!typing) return;
-      const { at, length } = typing;
-      const change = editor.value.length - length;
+      // Backspace removes the text before the caret, so the change starts where the caret ends.
+      const at = Math.min(typing.at, editor.selectionStart);
+      const change = editor.value.length - typing.length;
       stops = stops.map(stop => (stop > at ? Math.max(at, stop + change) : stop));
       typing = null;
     };
@@ -473,11 +479,13 @@
       if (mine !== asked || !editor.isConnected) return;
       items = answer.items ?? [];
       selected = 0;
-      if (items.length) { stops = []; draw(); } else close();
+      if (items.length) draw(); else close();
     };
     // The menu's keys, and `Tab` to the next stop, before the editor's own. Returns whether
     // the menu took the key.
     const key = event => {
+      // Moving the caret away ends the stops, so a later `Tab` indents the block again.
+      if (!box && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) stops = [];
       if (!box && stops.length && event.key === 'Tab' && !event.shiftKey
         && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault();
@@ -498,6 +506,7 @@
       event.preventDefault();
       return true;
     };
+    editor.addEventListener('mousedown', () => { stops = []; });
     editor.setAttribute('aria-autocomplete', 'list');
     return { update, key, close };
   };

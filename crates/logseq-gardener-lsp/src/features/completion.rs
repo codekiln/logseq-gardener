@@ -74,8 +74,22 @@ pub(crate) fn items_at(
     text: &str,
     offset: usize,
 ) -> Option<(CompletionContext, Vec<CompletionItem>)> {
-    let lines = LineIndex::new(text);
     let (context, found) = found_at(server, uri, text, offset)?;
+    let items = items_of(server, uri, text, offset, &context, found);
+    Some((context, items))
+}
+
+/// The completion items for `found`, the candidates [`found_at`] gave for `context` at byte
+/// `offset` of `text`, with each turned-on plugin's items after them.
+pub(crate) fn items_of(
+    server: &Server,
+    uri: &str,
+    text: &str,
+    offset: usize,
+    context: &CompletionContext,
+    found: Completions,
+) -> Vec<CompletionItem> {
+    let lines = LineIndex::new(text);
     let snippets = server
         .session
         .client
@@ -153,13 +167,13 @@ pub(crate) fn items_at(
     let at = plugins::CompletionAt {
         document: server.open_document(uri),
         offset,
-        context: &context,
+        context,
         range,
         typed,
     };
     let added = plugins::completion(server, &at, &items);
     items.extend(added);
-    Some((context, items))
+    items
 }
 
 /// The ranked candidates at byte `offset` of `text`, the text of the document at `uri` or an

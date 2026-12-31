@@ -29,13 +29,13 @@ Logseq 0.10.15 opens the command menu on `/` and the block command menu on `<` (
 
 `lsg lsp` applies the candidate's `insert` and `block_edits` to the edited page text, so the browser never reasons about ranges outside the editor. Alternative considered: send the LSP item and its `additionalTextEdits` to the browser and apply them in `live.js`. Rejected: the edits are in page coordinates, a second copy of edit logic would drift from Neovim, and the browser could not tell which edits leave the block.
 
-`completion.rs` gains `found_at`, which returns the context and the ranked candidates; `items_at` calls it and turns the candidates into items as before. The live view reads candidates from `found_at` for `/` and `<` contexts. First-party plugin items carry no command steps, so they stay out of the command menu.
+`completion.rs` splits `items_at` into `found_at`, which returns the context and the ranked candidates, and `items_of`, which turns them into items as before. The live view ranks once with `found_at` and branches on the context. The live view reads candidates from `found_at` for `/` and `<` contexts. First-party plugin items carry no command steps, so they stay out of the command menu.
 
 ### A command stays in the editor when only the block's lines change
 
 After applying a command, `lsg lsp` reads the block's own lines on the same line of the new text and writes them back with `blocks::write_block`. When that gives the same page text, the command changed only the block: the item carries `content`, the block's new text, and `stops`, the caret stops in it, in UTF-16 code units. Writing the block back is also the check that the lines have the indent the editor's text maps to, so a command whose lines are indented some other way goes to the buffer instead of losing its indent.
 
-The stops follow the snippet `items_at` gives Neovim: the cursor, then the second stop and the end of the inserted text when the command has a second stop, such as `/Link`. The browser puts the caret at the first stop. While stops remain, `Tab` moves to the next one instead of indenting the block, and the browser shifts the later stops by what the person types before them, as Neovim's snippet session does. The session ends at the last stop, when the menu opens again, or when the editor closes.
+The stops follow the snippet `items_at` gives Neovim: the cursor, then the second stop and the end of the inserted text when the command has a second stop, such as `/Link`. The browser puts the caret at the first stop. While stops remain, `Tab` moves to the next one instead of indenting the block, and the browser shifts the later stops by what the person types before them, as Neovim's snippet session does. A page link or tag picked at a stop, such as a `[[` link typed in a link's label, moves the later stops too, so the session outlives the menu, as Neovim's does. The session ends at the last stop, when the person moves the caret away with an arrow key, `Home`, `End` or a click, or when the editor closes.
 
 ### A command that changes other blocks goes to the buffer when picked
 
