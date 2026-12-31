@@ -117,6 +117,12 @@ pub struct SiteOptions {
     /// site does, and each page's metadata names this URL, so the host imports it and leaves
     /// navigation to the browser. Publishing ignores it.
     pub live_host: Option<String>,
+    /// Link the garden's `logseq/custom.css` after the built-in styles, as Logseq does, when
+    /// [`Self::stylesheet`] is `None` and the file holds text. The link is
+    /// `custom.css?v=<digest>`, so a changed file changes each page's head. Neither
+    /// `logseq/` nor the file may be a symbolic link. The local views turn it on; publishing
+    /// leaves it off.
+    pub garden_stylesheet: bool,
 }
 
 /// A selected-source construct that could not be published faithfully.
@@ -311,6 +317,40 @@ fn stylesheet_contents(path: &Path) -> Result<Vec<u8>, SiteError> {
         return Err(invalid("stylesheet must be a regular file"));
     }
     fs::read(path).map_err(|error| io_error(path, error))
+}
+
+/// The garden's `logseq/custom.css`, or `None` when it is missing or empty. Logseq loads it
+/// after its own styles:
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/ui.cljs#L110-L116
+/// The symbolic link check covers the garden's `logseq/` folder and the file, not the folders
+/// above the garden, which may be linked.
+fn garden_stylesheet_contents(root: &Path) -> Result<Option<Vec<u8>>, SiteError> {
+    let folder = root.join("logseq");
+    let path = folder.join("custom.css");
+    let invalid = |reason| SiteError::InvalidStylesheet {
+        path: path.clone(),
+        reason,
+    };
+    // A garden without the file loads as before, even when its `logseq/` folder is a link.
+    match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(io_error(&path, error)),
+        Ok(_) => {}
+    }
+    for part in [&folder, &path] {
+        let metadata = fs::symlink_metadata(part).map_err(|error| io_error(part, error))?;
+        if metadata.file_type().is_symlink() {
+            return Err(invalid("stylesheet path must have no symlink components"));
+        }
+    }
+    if !fs::symlink_metadata(&path)
+        .map_err(|error| io_error(&path, error))?
+        .is_file()
+    {
+        return Err(invalid("stylesheet must be a regular file"));
+    }
+    let contents = fs::read(&path).map_err(|error| io_error(&path, error))?;
+    Ok((!contents.is_empty()).then_some(contents))
 }
 
 fn html_document(
@@ -859,12 +899,26 @@ fn build_site(
     mode: Mode<'_>,
 ) -> Result<SiteReport, SiteError> {
     let mut stopwatch = Stopwatch::start();
-    let stylesheet = options
-        .stylesheet
-        .as_deref()
-        .map(stylesheet_contents)
-        .transpose()?;
-    let stylesheet_route = stylesheet.as_ref().map(|_| "custom.css");
+    let stylesheet = match options.stylesheet.as_deref() {
+        Some(path) => Some(stylesheet_contents(path)?),
+        None if options.garden_stylesheet => garden_stylesheet_contents(root)?,
+        None => None,
+    };
+    // The garden's file is linked by its contents, so a browser fetches a changed file again
+    // and a local view sees that each page changed.
+    let garden_route = stylesheet
+        .as_ref()
+        .filter(|_| options.stylesheet.is_none())
+        .map(|contents| {
+            format!(
+                "custom.css?v={}",
+                digest(&String::from_utf8_lossy(contents))
+            )
+        });
+    let stylesheet_route = match &garden_route {
+        Some(route) => Some(route.as_str()),
+        None => stylesheet.as_ref().map(|_| "custom.css"),
+    };
     let first_party =
         crate::garden_settings::read_first_party(root).map_err(SiteError::PluginKey)?;
     let install = crate::garden_settings::read_install(root).map_err(SiteError::Install)?;

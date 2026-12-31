@@ -70,7 +70,15 @@ fn a_session_initializes_reports_progress_and_exits_cleanly() {
         .iter()
         .map(|watcher| watcher["globPattern"]["pattern"].as_str().unwrap())
         .collect();
-    assert_eq!(patterns, ["**/*.md", "logseq/config.edn", "assets/**"]);
+    assert_eq!(
+        patterns,
+        [
+            "**/*.md",
+            "logseq/config.edn",
+            "logseq/custom.css",
+            "assets/**"
+        ]
+    );
 
     assert_eq!(
         client

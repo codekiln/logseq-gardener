@@ -61,6 +61,9 @@ impl Watching {
 }
 
 /// The id of the server's registration of `workspace/didChangeWatchedFiles`.
+/// The garden's stylesheet, which the live view loads after `lsg`'s own styles.
+const CUSTOM_CSS_PATH: &str = "logseq/custom.css";
+
 const REGISTRATION: &str = "lsg-watch-garden";
 
 /// Ask the client to watch the garden's Markdown files when it can register that; otherwise
@@ -83,25 +86,30 @@ pub(crate) fn start(
         let relative = client.is_some_and(|files| files.relative_pattern_support == Some(true));
         let root_uri = path_to_uri(paths.root());
         // Logseq reads Markdown files from every folder, so `**/*.md` covers the note
-        // folders too; [`changed`] passes over the files the index does not hold.
-        let watchers = ["**/*.md".to_owned(), CONFIG_PATH.to_owned()]
-            .into_iter()
-            .chain([format!("{ASSETS_DIRECTORY}/**")])
-            .map(|pattern| FileSystemWatcher {
-                glob_pattern: match root_uri.parse::<Uri>() {
-                    Ok(base) if relative => GlobPattern::Relative(RelativePattern {
-                        base_uri: OneOf::Right(base),
-                        pattern,
-                    }),
-                    _ => GlobPattern::String(format!(
-                        "{}/{pattern}",
-                        paths.root().to_string_lossy().replace('\\', "/")
-                    )),
-                },
-                // Create, change and delete.
-                kind: None,
-            })
-            .collect();
+        // folders too; [`changed`] passes over the files the index does not hold. The live
+        // view restyles its pages when `logseq/custom.css` changes.
+        let watchers = [
+            "**/*.md".to_owned(),
+            CONFIG_PATH.to_owned(),
+            CUSTOM_CSS_PATH.to_owned(),
+        ]
+        .into_iter()
+        .chain([format!("{ASSETS_DIRECTORY}/**")])
+        .map(|pattern| FileSystemWatcher {
+            glob_pattern: match root_uri.parse::<Uri>() {
+                Ok(base) if relative => GlobPattern::Relative(RelativePattern {
+                    base_uri: OneOf::Right(base),
+                    pattern,
+                }),
+                _ => GlobPattern::String(format!(
+                    "{}/{pattern}",
+                    paths.root().to_string_lossy().replace('\\', "/")
+                )),
+            },
+            // Create, change and delete.
+            kind: None,
+        })
+        .collect();
         let options = DidChangeWatchedFilesRegistrationOptions { watchers };
         let params = RegistrationParams {
             registrations: vec![Registration {
