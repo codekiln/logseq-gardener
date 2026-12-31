@@ -9,10 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.273](https://github.com/codekiln/logseq-gardener/compare/v0.0.272...v0.0.273) - 2026-12-31
 
-### Added
-
-- *(live)* load the garden's custom.css in local views (#2163) (#2169)
-- *(live)* redraw pages with queries and today's journal as you type (#2165) (#2171)
+- Added the garden's `logseq/custom.css` to the live view and `lsg preview`, as Logseq loads it, and the open page takes the new styles when you save the file (#2169)
+- Made the live view (`\V`) redraw today's journal and pages with a query as you type, with the query results following your changes, instead of waiting for a save (#2171)
 
 ## [0.0.272](https://github.com/codekiln/logseq-gardener/compare/v0.0.271...v0.0.272) - 2026-12-31
 
