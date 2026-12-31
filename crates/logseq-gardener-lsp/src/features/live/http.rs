@@ -25,11 +25,13 @@ const MAX_BODY: usize = 1 << 20;
 /// What a connection asks the language server's main loop.
 pub(crate) enum ToMain {
     /// The own text of the block on `line` of the buffer of `path`, when the buffer is at
-    /// `version`.
+    /// `version`; with `outline`, the lines of the selected blocks, the outline those blocks
+    /// copy as.
     BlockText {
         path: PathBuf,
         line: usize,
         version: i32,
+        outline: Option<Vec<usize>>,
         reply: Sender<Result<String, String>>,
     },
     /// The completion items at UTF-16 unit `caret` of `content`, the unsaved text of the block
@@ -254,6 +256,13 @@ pub(crate) enum EditAction {
         caret: usize,
         label: String,
     },
+    /// Tab, Shift+Tab or a move key on the selected blocks, from the request's block to the
+    /// block on `last`: `action` is [`EditAction::Indent`], [`EditAction::Outdent`] or
+    /// [`EditAction::Move`], and no block's text changes.
+    Selected {
+        last: usize,
+        action: Box<EditAction>,
+    },
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -276,6 +285,10 @@ struct EditBody {
     /// For `remove`, the lines of the other selected blocks.
     #[serde(default)]
     lines: Vec<usize>,
+    /// For `indent`, `outdent`, `move-up` and `move-down`, the line of the last selected
+    /// block, when the edit moves the selected blocks instead of the edited one.
+    #[serde(default)]
+    last: Option<usize>,
     /// The `write` of each block reference chosen in the editor.
     #[serde(default)]
     ids: Vec<IdWrite>,
@@ -288,6 +301,20 @@ struct EditBody {
 
 impl EditBody {
     fn action(&self) -> Option<EditAction> {
+        let action = self.own_action()?;
+        Some(match (self.last, &action) {
+            (Some(last), EditAction::Indent | EditAction::Outdent | EditAction::Move(_)) => {
+                EditAction::Selected {
+                    last,
+                    action: Box::new(action),
+                }
+            }
+            (Some(_), _) => return None,
+            (None, _) => action,
+        })
+    }
+
+    fn own_action(&self) -> Option<EditAction> {
         Some(match self.action.as_deref() {
             None | Some("text") => EditAction::Text,
             Some("split") => EditAction::Split(self.rest.clone().unwrap_or_default()),
@@ -551,10 +578,18 @@ fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std
         );
     };
     let (reply, answer) = channel();
+    // `lines`, a comma-separated list, asks for the outline the selected blocks copy as.
+    let outline = query_value(&request.query, "lines").map(|lines| {
+        lines
+            .split(',')
+            .filter_map(|line| line.trim().parse().ok())
+            .collect::<Vec<usize>>()
+    });
     let asked = shared.main.send(ToMain::BlockText {
         path,
         line,
         version,
+        outline,
         reply,
     });
     match asked

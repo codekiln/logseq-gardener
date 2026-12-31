@@ -502,9 +502,10 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             path,
             line,
             version,
+            outline,
             reply,
         } => {
-            let _ = reply.send(block_text(hub, &path, line, version));
+            let _ = reply.send(block_text(hub, &path, line, version, outline.as_deref()));
         }
         ToMain::Complete {
             path,
@@ -691,7 +692,7 @@ fn fold(
     collapsed: bool,
     reply: &mpsc::Sender<Value>,
 ) {
-    let text = match block_text(hub, path, line, version) {
+    let text = match block_text(hub, path, line, version, None) {
         Ok(text) => text,
         Err(result) => {
             let _ = reply.send(json!({ "result": result }));
@@ -739,6 +740,7 @@ fn block_text(
     path: &std::path::Path,
     line: usize,
     version: i32,
+    outline: Option<&[usize]>,
 ) -> Result<String, String> {
     let (session, uri, _) = behind(hub, path, version).map_err(str::to_owned)?;
     let text = hub
@@ -746,6 +748,10 @@ fn block_text(
         .get(&session)
         .and_then(|session| session.buffers.get(&uri))
         .ok_or("closed")?;
+    if let Some(lines) = outline {
+        let starts: Vec<usize> = std::iter::once(line).chain(lines.iter().copied()).collect();
+        return blocks::outline_text(text, &starts).ok_or_else(|| "stale".to_owned());
+    }
     blocks::own_lines(text, line)
         .map(|own| own.text)
         .ok_or_else(|| "stale".to_owned())
@@ -839,7 +845,20 @@ fn send_edit(
             EditAction::Delete => Some(blocks::Join::Delete),
             _ => None,
         };
-        let (new, focus, caret) = if let EditAction::Insert(place) = action {
+        let outline_action = |action: &EditAction| match action {
+            EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
+            EditAction::Indent => blocks::Action::Indent,
+            EditAction::Move(up) => blocks::Action::Move { up: *up },
+            EditAction::Outdent => blocks::Action::Outdent {
+                logical: server.shared.index.settings().logical_outdenting,
+            },
+            _ => blocks::Action::Text,
+        };
+        let (new, focus, caret) = if let EditAction::Selected { last, action } = action {
+            let (new, focus) =
+                blocks::shift_run(&base, line, *last, &outline_action(action)).ok_or("stale")?;
+            (new, Some(focus), None)
+        } else if let EditAction::Insert(place) = action {
             let (new, line) = blocks::insert(&base, line, content, *place).ok_or("stale")?;
             (new, Some(line), None)
         } else if let EditAction::Remove(others) = action {
@@ -859,21 +878,8 @@ fn send_edit(
             let joined = blocks::join(&base, line, content, key).ok_or("stale")?;
             (joined.text, joined.line, joined.caret)
         } else {
-            let action = match action {
-                EditAction::Text
-                | EditAction::Backspace
-                | EditAction::Delete
-                | EditAction::Insert(_)
-                | EditAction::Remove(_)
-                | EditAction::Command { .. } => blocks::Action::Text,
-                EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
-                EditAction::Indent => blocks::Action::Indent,
-                EditAction::Move(up) => blocks::Action::Move { up: *up },
-                EditAction::Outdent => blocks::Action::Outdent {
-                    logical: server.shared.index.settings().logical_outdenting,
-                },
-            };
-            let (new, focus) = blocks::plan(&base, line, content, &action).ok_or("stale")?;
+            let (new, focus) =
+                blocks::plan(&base, line, content, &outline_action(action)).ok_or("stale")?;
             (new, Some(focus), None)
         };
         let change = blocks::change(&text, &new);

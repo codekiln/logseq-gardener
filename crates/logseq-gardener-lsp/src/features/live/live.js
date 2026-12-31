@@ -358,6 +358,7 @@
     stale: 'The page changed in Neovim before this change arrived, so Neovim did not apply it.',
     refused: 'Neovim refused the change.',
     timeout: 'Neovim did not confirm the change in time.',
+    clipboard: 'The browser refused to write the clipboard, so nothing was copied or cut.',
     closed: 'The page is no longer open in Neovim.',
     unsupported: "Undo in the live view needs lsg's Neovim plugin in the editor that has the page open.",
   };
@@ -876,6 +877,59 @@
     busy.then(() => { if (next) edit(next, Infinity); });
   };
 
+  // The selected blocks still on the page and their lines, or null when nothing can be sent.
+  const selectedLines = () => {
+    const items = selection.filter(item => item.isConnected && item.dataset.lsgLine);
+    if (!items.length || state.version == null || !state.source) return null;
+    return { items, lines: items.map(item => Number(item.dataset.lsgLine)) };
+  };
+
+  // Tab, Shift+Tab and the move keys move the selected blocks in one edit, so Neovim records
+  // one undo step, as Logseq's `on-tab` and `move-up-down` move the selection. The request
+  // names the first and the last selected block; the server moves the first and each block
+  // after it at its level. The moved lines keep their order and distances, so the answer's
+  // new first line places the whole selection again.
+  const shiftSelection = action => {
+    busy = busy.then(async () => {
+      const found = selectedLines();
+      if (!found) return;
+      const { items, lines } = found;
+      const body = JSON.stringify({
+        source: state.source, line: lines[0], last: lines[lines.length - 1], version: state.version, content: '', action,
+      });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result !== 'landed') { report(items[0], result.result); return; }
+      await drawn(result.version);
+      const shift = (result.line ?? lines[0]) - lines[0];
+      const moved = lines.map(line => outline()?.querySelector(`li[data-lsg-line="${line + shift}"]`));
+      select(moved, grew);
+      selection[0]?.scrollIntoView?.({ block: 'nearest' });
+    }).catch(error => console.error(error));
+  };
+
+  // Mod+C copies the selected blocks with their children as a Markdown outline, as Logseq's
+  // `copy-selection-blocks` does, and Mod+X then removes them as Backspace does. The server
+  // writes the outline from the shown version; a refused clipboard removes nothing.
+  const copySelection = cut => {
+    let copied = false;
+    busy = busy.then(async () => {
+      const found = selectedLines();
+      if (!found) return;
+      const { items, lines } = found;
+      const query = new URLSearchParams({
+        source: state.source, line: String(lines[0]), version: String(state.version), lines: lines.slice(1).join(','),
+      });
+      const response = await ask('/_lsg/live/block?' + query);
+      const answer = await response.json().catch(() => ({ result: 'refused' }));
+      if (!response.ok) { report(items[0], answer.result); return; }
+      try { await navigator.clipboard.writeText(answer.text); } catch { report(items[0], 'clipboard'); return; }
+      copied = true;
+    }).catch(error => console.error(error));
+    busy.then(() => { if (cut && copied) removeSelection(); });
+  };
+
   // Shift+click selects the shown blocks from where the selection started to the clicked block,
   // as Logseq's `highlight-selection-area!` does. With the editor open, the range starts at the
   // edited block once its text is sent.
@@ -910,13 +964,23 @@
     if (!event.shiftKey && selection.length) select([]);
   }, true);
 
+  // Whether the key is Mod with `letter`, where Mod is Command on macOS and Ctrl elsewhere.
+  const modLetter = (event, letter) => !event.altKey && !event.shiftKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
+    && event.key.toLowerCase() === letter;
+
   // The selection's keys, while the focus is outside every text field.
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || !selection.length) return;
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const target = event.target;
     if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
-    if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) extend(event.key === 'ArrowUp');
+    const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    if (arrow && moveKey(event)) shiftSelection(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
+    else if (modLetter(event, 'c')) copySelection(false);
+    else if (modLetter(event, 'x')) copySelection(true);
+    else if (event.ctrlKey || event.altKey || event.metaKey) return;
+    else if (event.key === 'Tab') shiftSelection(event.shiftKey ? 'outdent' : 'indent');
+    else if (event.shiftKey && arrow) extend(event.key === 'ArrowUp');
     else if (event.shiftKey) return;
     else if (event.key === 'Escape') select([]);
     // Enter edits the last selected block at its end, as Logseq's `open-selected-block!` does.
