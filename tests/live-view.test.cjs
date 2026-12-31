@@ -37,14 +37,19 @@ function page(settings) {
       };
       return node;
     },
-    // A listener for the capture phase is kept under `name:capture`.
-    addEventListener(name, callback, capture) { listeners.set(capture ? name + ':capture' : name, callback); },
+    // A listener for the capture phase is kept under `name:capture`. Each event calls every
+    // listener for it, in the order they were added.
+    addEventListener(name, callback, capture) {
+      const key = capture ? name + ':capture' : name;
+      const before = listeners.get(key);
+      listeners.set(key, before ? event => { before(event); callback(event); } : callback);
+    },
   };
   class EventSource {
     constructor(url) { this.url = url; this.readyState = 0; streams.push(this); }
   }
   EventSource.CLOSED = 2;
-  const window = {};
+  const window = { addEventListener() {} };
   const assigned = [];
   // Each request the script makes, and the answer it gets.
   const fetched = [];
@@ -55,10 +60,13 @@ function page(settings) {
     return Promise.resolve({ ok: true, json: () => Promise.resolve(answer) });
   };
   const Element = class {};
-  const location = { assign(url) { assigned.push(url); } };
+  const location = {
+    href: 'http://127.0.0.1:4000/' + settings.route, origin: 'http://127.0.0.1:4000', pathname: '/' + settings.route,
+    assign(url) { assigned.push(url); },
+  };
   const context = {
     window, document, location, EventSource, URLSearchParams, Object, JSON, String, Number, Math, console,
-    Element, fetch, requestAnimationFrame: f => f(), setTimeout,
+    Element, fetch, URL, requestAnimationFrame: f => f(), setTimeout,
   };
   // An element made by the script is found by its id once it has one.
   const createElement = document.createElement;
@@ -118,6 +126,49 @@ test('keeps the page while a block is being edited', () => {
   document.querySelector = selector => selector === '.lsg-live-editor' ? {} : querySelector(selector);
   streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
   assert.deepEqual(assigned, []);
+});
+
+// A link the person clicks, with the main button and no modifier key unless `event` says so.
+function click(Element, href, event = {}, attributes = {}) {
+  const link = Object.assign(new Element(), {
+    href: new URL(href, 'http://127.0.0.1:4000/Fruit/').href,
+    target: attributes.target ?? '',
+    hasAttribute: name => name in attributes,
+    closest: selector => selector.startsWith('a') ? link : null,
+  });
+  return { target: link, button: 0, defaultPrevented: false, ...event };
+}
+
+test('a click on a link to another page opens it in Neovim, and the browser loads it', async () => {
+  const { streams, listeners, fetched, assigned, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const event = click(Element, '../Pear/');
+  listeners.get('click')(event);
+  assert.equal(fetched.length, 1);
+  assert.equal(fetched[0].url, '/_lsg/live/visit');
+  assert.equal(fetched[0].method, 'POST');
+  assert.equal(fetched[0].keepalive, true, 'the request outlives the page');
+  assert.equal(fetched[0].headers['X-Lsg-Live-Token'], 't');
+  assert.deepEqual(JSON.parse(fetched[0].body), { route: '/Pear/' });
+  assert.equal(event.defaultPrevented, false, 'the browser follows the link itself');
+  // Neovim enters the page and the view follows it; the browser is already on its way.
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Pear/' }) });
+  assert.deepEqual(assigned, []);
+  streams[0].onmessage({ data: JSON.stringify({ follow: '/Plum/' }) });
+  assert.deepEqual(assigned, ['/Plum/']);
+});
+
+test('other clicks on links open nothing in Neovim', () => {
+  const { listeners, fetched, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  for (const event of [
+    click(Element, '../Pear/', { metaKey: true }),
+    click(Element, '../Pear/', { button: 1 }),
+    click(Element, '../Pear/', { defaultPrevented: true }),
+    click(Element, '../Pear/', {}, { target: '_blank' }),
+    click(Element, 'https://example.com/'),
+    click(Element, '/_lsg/open?file=x'),
+    click(Element, '#block-1'),
+  ]) listeners.get('click')(event);
+  assert.deepEqual(fetched, []);
 });
 
 // Blocks that start at these lines, each at a place on screen, in an outline under <main>.

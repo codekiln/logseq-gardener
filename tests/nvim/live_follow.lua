@@ -1,6 +1,7 @@
--- After `:Lsg live`, entering another page's buffer sends `lsg.liveFollow` with its URI, so the
--- browser follows; a terminal buffer sends nothing, and `<leader>uV` turns following off and on,
--- sending the current page when it comes back on. On a copy of the LSP fixture garden's
+-- After `:Lsg live`, a link clicked in the browser opens its page in Neovim and `<C-o>` comes
+-- back, entering another page's buffer sends `lsg.liveFollow` with its URI, so the browser
+-- follows; a terminal buffer sends nothing, and `<leader>uV` turns following off and on, sending
+-- the current page when it comes back on, and `:Lsg live` tells the server whether it is on. On a copy of the LSP fixture garden's
 -- pages/Recipes.md. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -22,10 +23,14 @@ local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf })[1]
 -- Every page sent to follow. The plugin sends from the BufEnter and LspAttach autocommands, which
 -- run before `:edit` returns and while the client attaches, so a check right after needs no wait.
 local followed = {}
+local viewed = {}
 local request = client.request
 client.request = function(self, method, params, ...)
   if method == "workspace/executeCommand" and params.command == "lsg.liveFollow" then
     followed[#followed + 1] = params.arguments[1]
+  end
+  if method == "workspace/executeCommand" and params.command == "lsg.liveView" then
+    viewed[#viewed + 1] = params.arguments
   end
   return request(self, method, params, ...)
 end
@@ -56,6 +61,47 @@ end, 50) then
   fail(":Lsg live opened no address")
 end
 
+-- A click in the browser posts the link's route to the view, which opens the page here.
+local function curl(args)
+  return vim.system(vim.list_extend({ "curl", "-s" }, args)):wait().stdout or ""
+end
+local base = opened:match("^(http://[^/]+)/")
+local token = curl({ "-L", opened }):match('"token":"(%x+)"')
+if not token then
+  fail("the live view's page carries no token")
+end
+local route = curl({
+  "-o",
+  "/dev/null",
+  "-w",
+  "%{redirect_url}",
+  "--get",
+  "--data-urlencode",
+  "file=" .. fruit,
+  base .. "/_lsg/open",
+}):match("^http://[^/]+(/.*)$")
+curl({
+  "-X",
+  "POST",
+  "-H",
+  "X-Lsg-Live-Token: " .. token,
+  "-H",
+  "Content-Type: application/json",
+  "--data",
+  vim.json.encode({ route = route }),
+  base .. "/_lsg/live/visit",
+})
+if not vim.wait(10000, function()
+  return vim.endswith(vim.api.nvim_buf_get_name(0), "/pages/Fruit.md")
+end, 20) then
+  fail("a click on " .. tostring(route) .. " in the browser opened " .. vim.api.nvim_buf_get_name(0))
+end
+vim.cmd("execute \"normal! \\<C-o>\"")
+if vim.api.nvim_get_current_buf() ~= buf then
+  fail("<C-o> after a click did not return to pages/Recipes.md")
+end
+say("a click in the browser opens its page, and <C-o> comes back")
+
 vim.cmd("edit " .. vim.fn.fnameescape(fruit))
 if not vim.wait(5000, function()
   return vim.endswith(last(), "/pages/Fruit.md")
@@ -81,6 +127,13 @@ count = #followed
 vim.cmd("edit " .. vim.fn.fnameescape(fruit))
 if #followed ~= count then
   fail("with following off, a switch sent " .. last())
+end
+-- `:Lsg live` with following off tells the server, so a click moves only the browser.
+require("lsg.live").open(vim.api.nvim_get_current_buf())
+if not vim.wait(5000, function()
+  return #viewed == 2
+end, 20) or viewed[2][2].follow ~= false then
+  fail(":Lsg live with following off sent " .. vim.inspect(viewed[2]))
 end
 toggle.set(true)
 if not vim.wait(5000, function()

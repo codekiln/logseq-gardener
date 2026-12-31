@@ -24,13 +24,13 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use logseq_gardener_sdk::index::LineIndex;
+use logseq_gardener_sdk::index::{LineIndex, Target};
 use lsp_server::{RequestId, Response};
 use lsp_types::{Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
-use http::EditAction;
 pub(crate) use http::ToMain;
+use http::{EditAction, VisitPage};
 use site::ToSite;
 
 use crate::dispatch::{Answer, failed, invalid};
@@ -68,6 +68,9 @@ pub(crate) struct Live {
     pages: HashMap<std::path::PathBuf, PageVersion>,
     /// The editor session that last sent `lsg.liveView`, the only one the browser follows.
     leader: u32,
+    /// Whether the leader follows the browser too: a link clicked in the browser opens its
+    /// page in the leader. The leader's `live_follow` switch turns it on and off.
+    following: bool,
 }
 
 /// The latest version of a page, which the view numbers itself.
@@ -148,6 +151,12 @@ pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Op
         let _ = live.site.send(ToSite::ForgetCursors);
     }
     live.leader = server.session.id;
+    // The plugin sends `{"follow": false}` when its `live_follow` switch is off.
+    live.following = arguments
+        .get(1)
+        .and_then(|options| options.get("follow"))
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     let file = uri_to_path(uri).unwrap_or_default();
     let encoded: String = file
         .to_string_lossy()
@@ -174,10 +183,14 @@ pub(crate) fn live_follow(server: &mut Server, arguments: Vec<Value>) -> Answer<
     };
     let id = server.session.id;
     let path = server.session.paths.relative_uri(uri);
-    if let (Some(live), Some(path)) = (&server.shared.live, path)
+    if let Some(live) = &mut server.shared.live
         && live.leader == id
     {
-        let _ = live.site.send(ToSite::Follow(path));
+        // The plugin sends a follow only while its switch is on.
+        live.following = true;
+        if let Some(path) = path {
+            let _ = live.site.send(ToSite::Follow(path));
+        }
     }
     Ok(None)
 }
@@ -186,9 +199,11 @@ pub(crate) fn live_follow(server: &mut Server, arguments: Vec<Value>) -> Answer<
 /// document's page which line the cursor's block starts at. Anything else changes nothing.
 pub(crate) fn live_cursor(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     if arguments.is_empty() {
-        if let Some(live) = &server.shared.live
+        // The plugin sends no arguments when its `live_follow` switch goes off.
+        if let Some(live) = &mut server.shared.live
             && live.leader == server.session.id
         {
+            live.following = false;
             let _ = live.site.send(ToSite::ForgetCursors);
         }
         return Ok(None);
@@ -247,6 +262,7 @@ fn start(server: &Server) -> Result<Live, String> {
         pending: Vec::new(),
         pages: HashMap::new(),
         leader: server.session.id,
+        following: true,
     })
 }
 
@@ -463,7 +479,45 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             collapsed,
             reply,
         } => fold(hub, &path, line, version, collapsed, &reply),
+        ToMain::Visit(page) => visit(hub, page),
     }
+}
+
+/// The person clicked a link to `page` in the browser: ask the editor that leads the view to
+/// show the page's file, while following is on. A page with no file opens at the file Logseq
+/// would create for its title, which is not written, as `lsg.openPage` opens it.
+fn visit(hub: &mut Hub, page: VisitPage) {
+    let Some(live) = &hub.shared.live else {
+        return;
+    };
+    let leader = live.leader;
+    if !live.following || !hub.sessions.contains_key(&leader) {
+        return;
+    }
+    hub.view(leader, |server| {
+        let path = match page {
+            VisitPage::File(path) => path,
+            VisitPage::Title(title) => {
+                let Some(destination) = server
+                    .shared
+                    .index
+                    .destinations(&Target::Page(title))
+                    .into_iter()
+                    .next()
+                else {
+                    return;
+                };
+                destination.path
+            }
+        };
+        if let Err(error) = commands::show_document(server, &path) {
+            server.log(&format!(
+                "the live view cannot open {}: {}",
+                path.display(),
+                error.message
+            ));
+        }
+    });
 }
 
 /// Set the fold of the block on `line` in the version the browser names, through the same
