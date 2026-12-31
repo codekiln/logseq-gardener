@@ -1,0 +1,1 @@
+- Today the live view's checkboxes started working: a click on a task's checkbox in the browser marks it `DONE` in the Neovim buffer, unsaved, with the same edit [`\d`]([[lsg/Keymap/Backslash-d]]) makes. See [Issue #2186 · Check and uncheck a task with its checkbox in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2186).
