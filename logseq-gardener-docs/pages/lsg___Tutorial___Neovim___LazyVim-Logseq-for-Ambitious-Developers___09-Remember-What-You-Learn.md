@@ -4,7 +4,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Remember What You Learn
 	- ## Introduction
 		- Writing something down in a knowledge garden keeps it on the page; reviewing it as a flashcard keeps it in your memory.
-		- In today's [[lsg/Journal]], you'll write a block `Keymaps to remember in [[LazyVim]]` with two flashcards under it, make a deck that holds them, and review each card for the first time, which schedules when it comes back.
+		- In today's [[lsg/Journal]], you'll write a block `Keymaps to remember in [[LazyVim]]` with two flashcards under it ([Logseq's documentation on flashcards](https://docs.logseq.com/#/page/flashcards)), make a deck that holds them, and review each card for the first time, which schedules when it comes back.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals

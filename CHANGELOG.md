@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.276](https://github.com/codekiln/logseq-gardener/compare/v0.0.275...v0.0.276) - 2026-12-31
+
+- Made a click on a block's arrow in the live view write `collapsed:: true` to the page in Neovim, or remove it, as Logseq does (#2193)
+
+## [0.0.275](https://github.com/codekiln/logseq-gardener/compare/v0.0.274...v0.0.275) - 2026-12-31
+
+- Added Enter, Tab and Shift+Tab to the live view's block editor, so you can write an outline in the browser: Enter starts the next block, and Tab and Shift+Tab indent and outdent it (#2184)
+- Changed Escape in the live view's block editor to keep your text, as Logseq does; press `u` in Neovim to undo it (#2184)
+
+## [0.0.274](https://github.com/codekiln/logseq-gardener/compare/v0.0.273...v0.0.274) - 2026-12-31
+
+- Added the live view marking the block under Neovim's cursor and scrolling to it, so on a long page the block you are writing stays in view; `<leader>uV` turns it off with page following (#2175)
+
+## [0.0.273](https://github.com/codekiln/logseq-gardener/compare/v0.0.272...v0.0.273) - 2026-12-31
+
+- Added the garden's `logseq/custom.css` to the live view and `lsg preview`, as Logseq loads it, and the open page takes the new styles when you save the file (#2169)
+- Made the live view (`\V`) redraw today's journal and pages with a query as you type, with the query results following your changes, instead of waiting for a save (#2171)
+
+## [0.0.272](https://github.com/codekiln/logseq-gardener/compare/v0.0.271...v0.0.272) - 2026-12-31
+
+- Added the live view following each page you switch to in Neovim, so `\V` is needed only once; `<leader>uV` keeps the browser where it is (#2170)
+
+## [0.0.271](https://github.com/codekiln/logseq-gardener/compare/v0.0.270...v0.0.271) - 2026-12-31
+
+- Fixed the live web view waiting for a save before it redrew a page that `page-maturity`, `podcast-episode`, `sequence-header` or `ableton-set` serves, so these plugins now follow your typing (#2146)
+
+## [0.0.270](https://github.com/codekiln/logseq-gardener/compare/v0.0.269...v0.0.270) - 2026-12-31
+
+- Added `:lsg/live-plugins` in `logseq/config.edn`, which loads a garden's own site plugins in the live web view, so a plugin can change a block in the Neovim buffer with `host.edit` (#2148)
+- Added `host.text` to the live web view's plugin host, so a plugin can read a block's text from the Neovim buffer and change part of it with `host.edit` without losing the block's links or properties (#2147)
+
+## [0.0.269](https://github.com/codekiln/logseq-gardener/compare/v0.0.268...v0.0.269) - 2026-12-31
+
+- Added `host.onPageChanged` and `host.block` to the site plugin host, so a plugin can follow which blocks of a page change and name a block by its `id::` (#2135)
+- Added plugins to the live web view: the plugins a garden turns on with `:lsg/plugins` now run there, and a plugin can change a block in the unsaved Neovim buffer with `host.edit` (#2135)
+- Added `Link` and `Image link` to the `/` menu: they write `[]()` and `![]()` with the cursor at the URL, and `Tab` moves it to the label (#2092)
+
 ## [0.0.268](https://github.com/codekiln/logseq-gardener/compare/v0.0.267...v0.0.268) - 2026-12-31
 
 - No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested

@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.276](https://github.com/codekiln/logseq-gardener/compare/v0.0.275...v0.0.276) - 2026-12-31
+
+### Added
+
+- *(live)* save the fold you set in the live view to the page (#2187) (#2193)
+
+## [0.0.275](https://github.com/codekiln/logseq-gardener/compare/v0.0.274...v0.0.275) - 2026-12-31
+
+### Added
+
+- *(live)* add blocks with Enter and Tab in the live view (#2167) (#2184)
+
+## [0.0.274](https://github.com/codekiln/logseq-gardener/compare/v0.0.273...v0.0.274) - 2026-12-31
+
+### Added
+
+- *(live)* keep the block under Neovim's cursor in view (#2166) (#2175)
+
+## [0.0.273](https://github.com/codekiln/logseq-gardener/compare/v0.0.272...v0.0.273) - 2026-12-31
+
+### Added
+
+- *(live)* load the garden's custom.css in local views (#2163) (#2169)
+
+## [0.0.272](https://github.com/codekiln/logseq-gardener/compare/v0.0.271...v0.0.272) - 2026-12-31
+
+### Added
+
+- *(live)* make the live view follow the page you switch to in Neovim (#2164) (#2170)
+
+## [0.0.271](https://github.com/codekiln/logseq-gardener/compare/v0.0.270...v0.0.271) - 2026-12-31
+
+### Added
+
+- *(live)* redraw pages first-party plugins serve in the live view (#2138) (#2146)
+
+## [0.0.270](https://github.com/codekiln/logseq-gardener/compare/v0.0.269...v0.0.270) - 2026-12-31
+
+### Added
+
+- *(live)* load a garden's own site plugins in the live view (#2140) (#2148)
+- *(plugins)* let a live view plugin read a block's own text (#2139) (#2147)
+
+## [0.0.269](https://github.com/codekiln/logseq-gardener/compare/v0.0.268...v0.0.269) - 2026-12-31
+
+### Added
+
+- *(plugins)* site plugins follow live page changes (#1906) (#2135)
+- *(lsp)* add Link and Image link to the / menu (#2082) (#2092)
+
 ## [0.0.267](https://github.com/codekiln/logseq-gardener/compare/v0.0.266...v0.0.267) - 2026-12-31
 
 ### Added

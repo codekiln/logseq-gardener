@@ -255,6 +255,40 @@ def check_introduction():
     return errors
 
 
+# A claim about how Logseq behaves links Logseq's documentation, or Logseq's code at the release lsg matches.
+LOGSEQ_DOCS = 'https://docs.logseq.com/'
+LOGSEQ_CODE = re.compile(r'https://github\.com/logseq/logseq/(?:blob|tree)/([^/\s)]+)/')
+LOGSEQ_RELEASE = '0.10.15'
+
+
+def check_logseq_sources():
+    """Each Neovim tutorial with a Steps section links Logseq's documentation for its practice in its Introduction,
+    or Logseq's code at the 0.10.15 tag when the documentation doesn't cover the practice. Every link to Logseq's code
+    names that tag, so a line number keeps pointing at the code the sentence describes."""
+    errors = []
+    for page, blocks in neovim_tutorials():
+        if not any(re.match(r'^\t*- #+ Steps\s*$', block['lines'][0][1]) for block in blocks):
+            continue
+        for number, line in lines_outside_code_blocks(page):
+            errors.extend(f'{page}:{number}: link Logseq\'s code at the {LOGSEQ_RELEASE} tag, not {ref}'
+                          for ref in LOGSEQ_CODE.findall(line) if ref != LOGSEQ_RELEASE)
+        intro = next((index for index, block in enumerate(blocks)
+                      if re.match(r'^\t*- ## Introduction\s*$', block['lines'][0][1])), None)
+        if intro is None:
+            continue
+        pending, text = [intro], []
+        while pending:
+            block = blocks[pending.pop()]
+            text.extend(line for _, line in block['lines'])
+            pending.extend(block['children'])
+        text = '\n'.join(text)
+        if LOGSEQ_DOCS not in text and f'github.com/logseq/logseq/blob/{LOGSEQ_RELEASE}/' not in text:
+            errors.append(f'{page}:{blocks[intro]["lines"][0][0]}: link Logseq\'s documentation for the lesson\'s '
+                          f'practice in its Introduction, or Logseq\'s code at {LOGSEQ_RELEASE} when the '
+                          f'documentation doesn\'t cover it')
+    return errors
+
+
 # The book plan page says which lesson covers each keymap and command, and lists what is outside the book.
 BOOK_PLAN = DOCS / 'pages' / 'lsg___LazyVim-Logseq-Book-Plan.md'
 BOOK_STYLE = Path('experiments/neovim-tutorial/book-style.md')
@@ -1079,7 +1113,7 @@ other_documents = sorted(OTHER_DOCS.rglob('*.md'))
 errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PARTY_NOTICES.md'), *documents,
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
-          *check_recall_answers_collapsed(), *check_where_you_are(), *check_introduction(), *check_page_names_linked(),
+          *check_recall_answers_collapsed(), *check_where_you_are(), *check_introduction(), *check_logseq_sources(), *check_page_names_linked(),
           *check_rejected_phrases(), *check_rewritten_sentences(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_key_links(),
           *check_audit_rows(), *journal_entries.check_entries(), *check_journal_repeats(),
           *check_help_file()]

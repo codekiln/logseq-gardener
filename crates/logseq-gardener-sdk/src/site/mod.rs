@@ -88,6 +88,10 @@ pub struct SiteOptions {
     /// In-process build plugins. Their ids share one namespace with the manifests' ids. With
     /// none here and no manifest `build` section, the build does no plugin work.
     pub build_plugins: crate::contributions::BuildPlugins,
+    /// Refuse a manifest in [`Self::plugins`] with a `build` section instead of running its
+    /// command, as the live web view does. The check runs on the manifests the build reads, so
+    /// a manifest changed after an earlier check can't run a command.
+    pub refuse_build_commands: bool,
     /// How page files and links are named. [`PageUrls::Readable`] writes each page, journal and
     /// namespace page to `<title path>/index.html` and links to it as its
     /// [`readable_url`](crate::page_urls::readable_url); home, All pages, the journals feed and
@@ -113,6 +117,12 @@ pub struct SiteOptions {
     /// site does, and each page's metadata names this URL, so the host imports it and leaves
     /// navigation to the browser. Publishing ignores it.
     pub live_host: Option<String>,
+    /// Link the garden's `logseq/custom.css` after the built-in styles, as Logseq does, when
+    /// [`Self::stylesheet`] is `None` and the file holds text. The link is
+    /// `custom.css?v=<digest>`, so a changed file changes each page's head. Neither
+    /// `logseq/` nor the file may be a symbolic link. The local views turn it on; publishing
+    /// leaves it off.
+    pub garden_stylesheet: bool,
 }
 
 /// A selected-source construct that could not be published faithfully.
@@ -307,6 +317,40 @@ fn stylesheet_contents(path: &Path) -> Result<Vec<u8>, SiteError> {
         return Err(invalid("stylesheet must be a regular file"));
     }
     fs::read(path).map_err(|error| io_error(path, error))
+}
+
+/// The garden's `logseq/custom.css`, or `None` when it is missing or empty. Logseq loads it
+/// after its own styles:
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/ui.cljs#L110-L116
+/// The symbolic link check covers the garden's `logseq/` folder and the file, not the folders
+/// above the garden, which may be linked.
+fn garden_stylesheet_contents(root: &Path) -> Result<Option<Vec<u8>>, SiteError> {
+    let folder = root.join("logseq");
+    let path = folder.join("custom.css");
+    let invalid = |reason| SiteError::InvalidStylesheet {
+        path: path.clone(),
+        reason,
+    };
+    // A garden without the file loads as before, even when its `logseq/` folder is a link.
+    match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(io_error(&path, error)),
+        Ok(_) => {}
+    }
+    for part in [&folder, &path] {
+        let metadata = fs::symlink_metadata(part).map_err(|error| io_error(part, error))?;
+        if metadata.file_type().is_symlink() {
+            return Err(invalid("stylesheet path must have no symlink components"));
+        }
+    }
+    if !fs::symlink_metadata(&path)
+        .map_err(|error| io_error(&path, error))?
+        .is_file()
+    {
+        return Err(invalid("stylesheet must be a regular file"));
+    }
+    let contents = fs::read(&path).map_err(|error| io_error(&path, error))?;
+    Ok((!contents.is_empty()).then_some(contents))
 }
 
 fn html_document(
@@ -509,6 +553,10 @@ enum Mode<'a> {
 /// [`preview_site`].
 pub struct PreviewSite<'a> {
     sources: BTreeMap<PathBuf, String>,
+    /// The title of each page with no file, such as a namespace parent, by route.
+    fileless: BTreeMap<String, String>,
+    /// The route of the page the home page shows, when the garden names one.
+    home: Option<String>,
     notices: BTreeMap<PathBuf, String>,
     report: &'a SiteReport,
     render: &'a mut dyn FnMut(Ask<'_>) -> Reply,
@@ -589,7 +637,33 @@ impl Answer {
     }
 }
 
+/// What a page of a [`PreviewSite`] is made from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoutePage<'s> {
+    /// The page's file, relative to the garden root.
+    File(&'s Path),
+    /// The title of a page with no file, such as a namespace parent or a page only
+    /// references name.
+    Title(&'s str),
+}
+
 impl PreviewSite<'_> {
+    /// The page at `route`, a relative URL such as `Recipes/`: its file, or its title when it
+    /// has none. `None` for a route that is no page, such as a list, the graph or an asset.
+    pub fn page(&self, route: &str) -> Option<RoutePage<'_>> {
+        // The home page shows the page `:default-home` names.
+        let route = match (&self.home, route) {
+            (Some(home), "index.html") => home.as_str(),
+            _ => route,
+        };
+        if let Some((source, _)) = self.sources.iter().find(|(_, at)| at.as_str() == route) {
+            return Some(RoutePage::File(source));
+        }
+        self.fileless
+            .get(route)
+            .map(|title| RoutePage::Title(title))
+    }
+
     /// The route of the page published from `source`, a path relative to the garden root,
     /// such as `pages/Recipes.md`. The route is a relative URL, such as `Recipes/`.
     pub fn route(&self, source: &Path) -> Option<&str> {
@@ -641,12 +715,24 @@ impl PreviewSite<'_> {
     }
 }
 
+/// An edited page's visible properties and the metadata each first-party plugin gives it, by
+/// plugin id.
+type EditedMetadata<'e> = (
+    &'e [(String, String)],
+    &'e BTreeMap<String, serde_json::Map<String, serde_json::Value>>,
+);
+
 /// What an edited page's render reads in place of the prepared page's parts.
 struct EditedParts<'e, 'a> {
     properties: &'e properties::PropertyView,
     targets: &'e crate::transclusion::ReferenceTargets<String>,
     documents: &'e BTreeMap<String, crate::transclusion::EmbedPage<'a>>,
     source_anchors: BTreeSet<usize>,
+    /// The anchors first-party build steps place on the page as the new text writes it.
+    plugin_anchors: BTreeSet<usize>,
+    /// The page's own query boxes, run against the garden with the new text, when the page
+    /// shows a query.
+    boxes: Option<&'e dyn PageQueries>,
 }
 
 /// The lines of the block whose bullet starts at byte `start` of `source`, up to the next
@@ -768,6 +854,8 @@ struct PageBody {
     /// The outline blocks that carry their source position.
     source_anchors: BTreeSet<usize>,
     diagnostics: Vec<String>,
+    /// Whether a block the Linked or Unlinked References copy shows a query.
+    sections_show_queries: bool,
 }
 
 /// Copy a local asset that rendered content requests, and answer with its route.
@@ -841,12 +929,26 @@ fn build_site(
     mode: Mode<'_>,
 ) -> Result<SiteReport, SiteError> {
     let mut stopwatch = Stopwatch::start();
-    let stylesheet = options
-        .stylesheet
-        .as_deref()
-        .map(stylesheet_contents)
-        .transpose()?;
-    let stylesheet_route = stylesheet.as_ref().map(|_| "custom.css");
+    let stylesheet = match options.stylesheet.as_deref() {
+        Some(path) => Some(stylesheet_contents(path)?),
+        None if options.garden_stylesheet => garden_stylesheet_contents(root)?,
+        None => None,
+    };
+    // The garden's file is linked by its contents, so a browser fetches a changed file again
+    // and a local view sees that each page changed.
+    let garden_route = stylesheet
+        .as_ref()
+        .filter(|_| options.stylesheet.is_none())
+        .map(|contents| {
+            format!(
+                "custom.css?v={}",
+                digest(&String::from_utf8_lossy(contents))
+            )
+        });
+    let stylesheet_route = match &garden_route {
+        Some(route) => Some(route.as_str()),
+        None => stylesheet.as_ref().map(|_| "custom.css"),
+    };
     let first_party =
         crate::garden_settings::read_first_party(root).map_err(SiteError::PluginKey)?;
     let install = crate::garden_settings::read_install(root).map_err(SiteError::Install)?;
@@ -856,6 +958,9 @@ fn build_site(
         crate::garden_settings::read_redirects(root).map_err(SiteError::Redirects)?;
     let plugin_manifests = crate::plugins::read_plugins(&options.plugins, &first_party)
         .map_err(SiteError::InvalidPlugin)?;
+    if options.refuse_build_commands {
+        refuse_build_commands(&plugin_manifests)?;
+    }
     let mut build_plugins = build_plugins(&plugin_manifests, &options.build_plugins)?;
     // Build plugins that run a command read every page, so no page can be rendered alone.
     let external_build_plugins = !build_plugins.is_empty();
@@ -1049,10 +1154,15 @@ fn build_site(
         .collect();
     // First-party build steps choose their pages from the authored properties and outlines.
     let mut first_party_anchors: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+    let selected_by_route: BTreeMap<&str, &crate::garden::GardenDocument> = selected
+        .iter()
+        .map(|(_, route, document)| (route.as_str(), *document))
+        .collect();
     for manifest in &plugin_manifests {
         let Some(crate::plugins::BuildStep::InProcess(plugin)) = manifest.build else {
             continue;
         };
+        let selected_document = |route: &str| selected_by_route.get(route).copied();
         let resolve = |name: &str| match names.candidates(name) {
             [route] => format!("route:{route}"),
             _ => format!("name:{}", lookup_key(name)),
@@ -1060,6 +1170,7 @@ fn build_site(
         let asset_url = |source: &Path, url: &str| assets::published_route(&root, source, url);
         let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
             pages: &selected,
+            document: &selected_document,
             names: &names,
             routes: &routes,
             hidden_properties: &reference_config.hidden_properties,
@@ -1303,6 +1414,9 @@ fn build_site(
          edited: Option<&EditedParts<'_, '_>>,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
             let properties = edited.map_or(&property_views[route], |parts| parts.properties);
+            // An edited page's own queries run against the garden with its new text.
+            let own_boxes: &dyn PageQueries =
+                edited.and_then(|parts| parts.boxes).unwrap_or(&boxes);
             let page_targets = edited.map_or(&targets, |parts| parts.targets);
             let documents = edited.map_or(&selected_documents, |parts| parts.documents);
             let mut omitted = properties.sequence_keys.clone();
@@ -1332,14 +1446,17 @@ fn build_site(
                 .get(route)
                 .map(|placed| derived::page_rows(placed))
                 .unwrap_or_default();
-            source_anchors.extend(
-                contributions
-                    .anchors
-                    .get(route)
-                    .into_iter()
-                    .flatten()
-                    .copied(),
-            );
+            match edited {
+                Some(parts) => source_anchors.extend(parts.plugin_anchors.iter().copied()),
+                None => source_anchors.extend(
+                    contributions
+                        .anchors
+                        .get(route)
+                        .into_iter()
+                        .flatten()
+                        .copied(),
+                ),
+            }
             let mut rendered = render::render_document_with_source_anchors(
                 document,
                 &names,
@@ -1349,7 +1466,7 @@ fn build_site(
                 render::PageRender {
                     source_anchors,
                     show_brackets: settings.show_brackets,
-                    queries: Some(&boxes),
+                    queries: Some(own_boxes as &dyn render::QueryBoxes),
                     derived: page_rows.blocks,
                 },
                 asset,
@@ -1357,7 +1474,7 @@ fn build_site(
             if journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty() {
                 let mut boxes = String::new();
                 for text in &default_queries {
-                    let query = queries.default_query(route, text, asset);
+                    let query = own_boxes.default_query(route, text, asset);
                     boxes.push_str(&query.html);
                     rendered.diagnostics.extend(query.diagnostics);
                 }
@@ -1368,7 +1485,7 @@ fn build_site(
                 }
             }
             rendered.html.push_str(&page_rows.end);
-            let mut files = queries.take_files();
+            let mut files = own_boxes.take_files();
             let sections = reference_index.render(
                 route,
                 &references::Context {
@@ -1393,11 +1510,20 @@ fn build_site(
                 + &sections.linked
                 + &hierarchy_section.html
                 + &sections.unlinked;
-            files.extend(sections.files);
             // A query in a block the sections copy writes its fragment files as it renders.
-            files.extend(queries.take_files());
+            let section_files = queries.take_files();
+            let sections_show_queries = [&sections.tagged, &sections.linked, &sections.unlinked]
+                .iter()
+                .any(|html| html.contains(queries::MARKER))
+                || sections
+                    .files
+                    .iter()
+                    .any(|(_, file)| file.contains(queries::MARKER));
+            files.extend(sections.files);
+            files.extend(section_files);
             files.extend(hierarchy_section.files);
             PageBody {
+                sections_show_queries,
                 top,
                 body,
                 files,
@@ -1589,6 +1715,15 @@ fn build_site(
             .iter()
             .map(|(_, route, document)| (document.relative_path.clone(), route.clone()))
             .collect();
+        let fileless: BTreeMap<String, String> = namespace_pages
+            .iter()
+            .map(|(route, node)| ((*route).to_owned(), node.title.clone()))
+            .chain(
+                reference_only
+                    .iter()
+                    .map(|(route, page)| (route.clone(), page.title.clone())),
+            )
+            .collect();
         let mut notices = BTreeMap::new();
         for diagnostic in &report.diagnostics {
             notices
@@ -1596,62 +1731,68 @@ fn build_site(
                 .or_insert_with(|| diagnostic.message.clone());
         }
         // What publishing adds to a page's head once every page is rendered, in its order.
-        let finish = |route: &str, mut html: String| -> String {
-            if let (Some(live), Some(host_route), Some((title, _))) =
-                (live_host, &host_route, pages.get(route))
-            {
-                let none = Vec::new();
-                let visible = property_views
-                    .get(route)
-                    .map_or(&none, |view| &view.visible);
-                let entries = plugins::page_plugins(
-                    &plugin_manifests,
-                    visible,
-                    contributions.metadata.get(route),
-                );
-                let page = plugins::SitePage {
-                    id: Some(lookup_key(title)),
-                    title: (*title).to_owned(),
-                    url: route.to_owned(),
-                    kind: "page",
-                    properties: Some(route.to_owned()),
-                };
-                let head = plugins::page_head(&page, "live", entries, host_route, Some(live));
-                html = html.replacen("</head>", &(head + "</head>"), 1);
-            }
-            if searched && loads_search(route) {
-                html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
-            }
-            if html.contains(queries::MARKER) {
-                html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
-            }
-            if !contributions.rows.is_empty() && html.contains(derived::MARKER) {
-                html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
-            }
-            if let Some(script) = &readable_script
-                && (is_readable(route) || route.ends_with(".html") && !route.contains('/'))
-            {
-                let canonical = if homepage_route.as_deref() == Some(route)
-                    || route == "index.html" && has_homepage
+        // An edited page brings its visible properties and the metadata plugins give it.
+        let finish =
+            |route: &str, mut html: String, edited: Option<EditedMetadata<'_>>| -> String {
+                if let (Some(live), Some(host_route), Some((title, _))) =
+                    (live_host, &host_route, pages.get(route))
                 {
-                    Some("./")
-                } else {
-                    (pages.contains_key(route)
-                        || namespace_pages.contains_key(route)
-                        || reference_only.contains_key(route))
-                    .then_some(route)
-                };
-                html = html.replacen(
-                    "<meta charset=\"utf-8\">",
-                    &format!(
-                        "<meta charset=\"utf-8\">{}",
-                        readable::head(route, canonical, script)
-                    ),
-                    1,
-                );
-            }
-            html
-        };
+                    let none = Vec::new();
+                    let entries = match edited {
+                        Some((visible, metadata)) => {
+                            plugins::page_plugins(&plugin_manifests, visible, Some(metadata))
+                        }
+                        None => plugins::page_plugins(
+                            &plugin_manifests,
+                            property_views
+                                .get(route)
+                                .map_or(&none, |view| &view.visible),
+                            contributions.metadata.get(route),
+                        ),
+                    };
+                    let page = plugins::SitePage {
+                        id: Some(lookup_key(title)),
+                        title: (*title).to_owned(),
+                        url: route.to_owned(),
+                        kind: "page",
+                        properties: Some(route.to_owned()),
+                    };
+                    let head = plugins::page_head(&page, "live", entries, host_route, Some(live));
+                    html = html.replacen("</head>", &(head + "</head>"), 1);
+                }
+                if searched && loads_search(route) {
+                    html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
+                }
+                if html.contains(queries::MARKER) {
+                    html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
+                }
+                if !contributions.rows.is_empty() && html.contains(derived::MARKER) {
+                    html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
+                }
+                if let Some(script) = &readable_script
+                    && (is_readable(route) || route.ends_with(".html") && !route.contains('/'))
+                {
+                    let canonical = if homepage_route.as_deref() == Some(route)
+                        || route == "index.html" && has_homepage
+                    {
+                        Some("./")
+                    } else {
+                        (pages.contains_key(route)
+                            || namespace_pages.contains_key(route)
+                            || reference_only.contains_key(route))
+                        .then_some(route)
+                    };
+                    html = html.replacen(
+                        "<meta charset=\"utf-8\">",
+                        &format!(
+                            "<meta charset=\"utf-8\">{}",
+                            readable::head(route, canonical, script)
+                        ),
+                        1,
+                    );
+                }
+                html
+            };
         // Publishing writes a `.gz` route compressed, and the page's scripts decompress it.
         let stored = |(route, text): (String, String)| {
             let bytes = if route.ends_with(".gz") {
@@ -1676,6 +1817,11 @@ fn build_site(
         // Which pages show blocks of which others, found the first time a page is rendered
         // from new text.
         let transclusions: std::cell::OnceCell<Transclusions> = std::cell::OnceCell::new();
+        // A copy of the reference index in which the page last rendered with its queries
+        // from new text holds that text.
+        let live_index: std::cell::Cell<
+            Option<(String, crate::references::ReferenceIndex<String>)>,
+        > = std::cell::Cell::new(None);
         // Render a prepared page from new text, or say why the garden must be prepared again.
         // Each check guards a part of the page that preparation computed from the old text;
         // a new input to `page_body` that depends on the page's text needs a check here.
@@ -1686,11 +1832,8 @@ fn build_site(
             if text.trim().is_empty() {
                 return Err(PrepareAgain::NotPrepared);
             }
-            if external_build_plugins
-                || contributions.rows.contains_key(route)
-                || contributions.anchors.contains_key(route)
-                || contributions.metadata.contains_key(route)
-            {
+            // A build plugin that is not first-party reads every page.
+            if external_build_plugins {
                 return Err(PrepareAgain::Plugins);
             }
             let edited = crate::garden::GardenDocument {
@@ -1700,30 +1843,6 @@ fn build_site(
                 parsed: crate::garden::parse_document(text),
                 title_spellings: old.title_spellings.clone(),
             };
-            // A first-party build step chooses pages from their properties and outline: one
-            // that would place anchors on the edited page changes it.
-            let page_alone = [(title.to_owned(), route.to_owned(), &edited)];
-            let resolve_plugin = |name: &str| match names.candidates(name) {
-                [route] => format!("route:{route}"),
-                _ => format!("name:{}", lookup_key(name)),
-            };
-            let asset_url = |source: &Path, url: &str| assets::published_route(&root, source, url);
-            for manifest in &plugin_manifests {
-                let Some(crate::plugins::BuildStep::InProcess(plugin)) = manifest.build else {
-                    continue;
-                };
-                let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
-                    pages: &page_alone,
-                    names: &names,
-                    routes: &routes,
-                    hidden_properties: &reference_config.hidden_properties,
-                    resolve: &resolve_plugin,
-                    asset_url: &asset_url,
-                });
-                if step.anchors.values().any(|anchors| !anchors.is_empty()) {
-                    return Err(PrepareAgain::Plugins);
-                }
-            }
             if crate::query::leading_properties(old) != crate::query::leading_properties(&edited)
                 || crate::publication::has_private_properties(&old.parsed.blocks)
                     != crate::publication::has_private_properties(&edited.parsed.blocks)
@@ -1852,12 +1971,6 @@ fn build_site(
                 }
             }
             let lower = text.to_lowercase();
-            if lower.contains("{{query")
-                || lower.contains("#+begin_query")
-                || journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty()
-            {
-                return Err(PrepareAgain::Queries);
-            }
             let view = properties::view(
                 &edited,
                 route,
@@ -1867,6 +1980,60 @@ fn build_site(
                 &routes,
                 &reference_config,
             );
+            // Each first-party build step runs on the edited page alone, reading other pages
+            // through a lookup, and gives the page its metadata and anchors.
+            let page_alone = [(title.to_owned(), route.to_owned(), &edited)];
+            let document = |wanted: &str| {
+                if wanted == route {
+                    Some(&edited)
+                } else {
+                    pages.get(wanted).map(|(_, document)| *document)
+                }
+            };
+            let resolve_plugin = |name: &str| match names.candidates(name) {
+                [route] => format!("route:{route}"),
+                _ => format!("name:{}", lookup_key(name)),
+            };
+            let asset_url = |source: &Path, url: &str| assets::published_route(&root, source, url);
+            let page_id = lookup_key(title);
+            let mut plugin_metadata = BTreeMap::new();
+            let mut plugin_anchors = BTreeSet::new();
+            for manifest in &plugin_manifests {
+                let Some(crate::plugins::BuildStep::InProcess(plugin)) = manifest.build else {
+                    continue;
+                };
+                let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
+                    pages: &page_alone,
+                    document: &document,
+                    names: &names,
+                    routes: &routes,
+                    hidden_properties: &reference_config.hidden_properties,
+                    resolve: &resolve_plugin,
+                    asset_url: &asset_url,
+                });
+                plugin_anchors.extend(step.anchors.get(route).into_iter().flatten().copied());
+                let Some((_, values)) = step.metadata.into_iter().find(|(id, _)| *id == page_id)
+                else {
+                    continue;
+                };
+                // Preparation checks each entry with the page's plugin properties against the
+                // limit, and a save reports an entry over it.
+                let mut whole: serde_json::Map<String, serde_json::Value> = manifest
+                    .page_values(
+                        view.visible
+                            .iter()
+                            .map(|(name, text)| (name.as_str(), text.as_str())),
+                    )
+                    .into_iter()
+                    .map(|(name, text)| (name, serde_json::Value::String(text)))
+                    .collect();
+                whole.extend(values.clone());
+                let size = serde_json::to_string(&whole).map_or(usize::MAX, |json| json.len());
+                if manifest.module.is_none() || size > crate::contributions::METADATA_LIMIT {
+                    return Err(PrepareAgain::Plugins);
+                }
+                plugin_metadata.insert(manifest.id.clone(), values);
+            }
             let source_anchors = references::References::document_source_anchors(
                 &names,
                 route,
@@ -1901,11 +2068,86 @@ fn build_site(
             let search_anchors = options.search.as_ref().map(|search| {
                 search::Search::page_anchors((title, route, &edited), &names, page_targets, search)
             });
+            // A query's results depend on the whole garden, so the page's own queries run
+            // against the references with this page's new text in place of its file's.
+            let mut live_refs = None;
+            let live_queries;
+            let live_boxes;
+            let shows_queries = lower.contains("{{query")
+                || lower.contains("#+begin_query")
+                || journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty();
+            // Another page's references copy a listed block of this page with its children,
+            // and a query there loads the fragment files this page's own boxes write. A live
+            // render would write new results into those files, so it waits for a save.
+            if shows_queries {
+                let index = reference_index.index();
+                let page_blocks = index.blocks_of(&route.to_owned());
+                let copied_query =
+                    index
+                        .listed_elsewhere(&route.to_owned())
+                        .into_iter()
+                        .any(|id| {
+                            let block = index.block(id);
+                            let Some(start) = block.anchor else {
+                                return false;
+                            };
+                            let end = page_blocks[id.block + 1..]
+                                .iter()
+                                .map(|&next| index.block(next))
+                                .find(|next| next.level <= block.level)
+                                .and_then(|next| next.anchor)
+                                .unwrap_or(old.source.len());
+                            let lines = old
+                                .source
+                                .get(start..end)
+                                .unwrap_or_default()
+                                .to_lowercase();
+                            lines.contains("{{query") || lines.contains("#+begin_query")
+                        });
+                if copied_query {
+                    return Err(PrepareAgain::Queries);
+                }
+            }
+            let boxes = if shows_queries {
+                // Copying the garden's index takes longer than a keystroke's render, so the
+                // copy stays for the next render of the same page.
+                let index = match live_index.take() {
+                    Some((page, index)) if page == route => index,
+                    _ => reference_index.index().clone(),
+                };
+                let refs: &references::References<'_> = live_refs
+                    .insert(reference_index.with_page(index, route, &edited, &names, &settings));
+                live_queries = queries::Queries::new(
+                    refs,
+                    &resolve,
+                    &journal_formats,
+                    build_date,
+                    references::Context {
+                        config: &reference_config,
+                        names: &names,
+                        targets: page_targets,
+                        documents,
+                        boxes: None,
+                        results: None,
+                    },
+                    &git_dates,
+                );
+                live_boxes = PageBoxes {
+                    queries: &live_queries,
+                    flashcards: flashcards.as_ref(),
+                };
+                live_queries.render_decks_in_results(&live_boxes);
+                Some(&live_boxes as &dyn PageQueries)
+            } else {
+                None
+            };
             let parts = EditedParts {
                 properties: &view,
                 targets: page_targets,
                 documents,
                 source_anchors,
+                plugin_anchors,
+                boxes,
             };
             let mut copied = BTreeMap::new();
             let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
@@ -1922,14 +2164,24 @@ fn build_site(
             let holds = |marker: &str| {
                 html.contains(marker) || page.files.iter().any(|(_, file)| file.contains(marker))
             };
-            if holds(queries::MARKER) {
+            // The prepared results of a query that a reference section copies, or that an
+            // embed shows from another page, came from the old text; and a box of another
+            // page would number its fragment files apart from that page's own.
+            let other_queries = match boxes {
+                Some(boxes) => boxes.pages_shown().iter().any(|page| page != route),
+                None => holds(queries::MARKER),
+            };
+            if let Some(refs) = live_refs.take() {
+                live_index.set(Some((route.to_owned(), refs.into_index())));
+            }
+            if page.sections_show_queries || other_queries {
                 return Err(PrepareAgain::Queries);
             }
             if holds(flashcards::MARKER) {
                 return Err(PrepareAgain::Flashcards);
             }
             Ok(EditedPage {
-                html: finish(route, html),
+                html: finish(route, html, Some((&view.visible, &plugin_metadata))),
                 files: page.files,
                 copied,
             })
@@ -2117,7 +2369,7 @@ fn build_site(
                             screen == index_route && !has_homepage,
                             &all_pages::head(),
                         );
-                        let html = finish(&screen, html);
+                        let html = finish(&screen, html, None);
                         files.insert(screen, html.into_bytes());
                     }
                     files.insert(
@@ -2128,7 +2380,7 @@ fn build_site(
                 } else {
                     return None;
                 };
-                let html = finish(route, html);
+                let html = finish(route, html, None);
                 files.extend(page_files.into_iter().map(stored));
                 files.extend(
                     copied
@@ -2143,6 +2395,8 @@ fn build_site(
         report.timings = stopwatch.finish();
         serve(&mut PreviewSite {
             sources,
+            fileless,
+            home: homepage_route.clone(),
             notices,
             report: &report,
             render: &mut render_route,
@@ -2802,6 +3056,26 @@ fn build_site(
     Ok(report)
 }
 
+/// Refuse the first manifest file with a `build` section, for a caller that runs no build
+/// commands.
+fn refuse_build_commands(manifests: &[crate::plugins::PluginManifest]) -> Result<(), SiteError> {
+    for manifest in manifests {
+        if let (
+            crate::plugins::PluginSource::File(source),
+            Some(crate::plugins::BuildStep::Command(_)),
+        ) = (&manifest.source, &manifest.build)
+        {
+            return Err(SiteError::InvalidPlugin(crate::plugins::PluginError {
+                source: source.clone(),
+                problem: "the live view runs no build step; remove `build` from the manifest, \
+                          or publish the plugin with `lsg publish --plugin`"
+                    .to_owned(),
+            }));
+        }
+    }
+    Ok(())
+}
+
 /// A build plugin with whether its manifest names a browser module.
 struct BuildEntry {
     plugin: Arc<dyn crate::contributions::BuildPlugin>,
@@ -3003,6 +3277,35 @@ const QUERY_FRAGMENT: &str = "<div class=\"query-fragment\">";
 struct PageBoxes<'x, 'r, 'a> {
     queries: &'x queries::Queries<'r, 'a>,
     flashcards: Option<&'x flashcards::Flashcards<'r, 'a>>,
+}
+
+/// A page's query boxes, with the default journal queries and the fragment files they write.
+trait PageQueries: render::QueryBoxes {
+    fn default_query(
+        &self,
+        page: &str,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> render::QueryBox;
+    fn take_files(&self) -> Vec<(String, String)>;
+    fn pages_shown(&self) -> Vec<String>;
+}
+
+impl PageQueries for PageBoxes<'_, '_, '_> {
+    fn default_query(
+        &self,
+        page: &str,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> render::QueryBox {
+        self.queries.default_query(page, text, asset)
+    }
+    fn take_files(&self) -> Vec<(String, String)> {
+        self.queries.take_files()
+    }
+    fn pages_shown(&self) -> Vec<String> {
+        self.queries.pages_shown()
+    }
 }
 
 impl render::QueryBoxes for PageBoxes<'_, '_, '_> {

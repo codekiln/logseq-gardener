@@ -1,0 +1,1 @@
+- Today [[lsg/How-To/Measure-Performance]] kept build timing and recording as its main steps, folded page loads, search, the language server and the journal replay under optional steps, and moved each troubleshooting item into its step. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

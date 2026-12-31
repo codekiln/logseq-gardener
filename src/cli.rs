@@ -489,6 +489,7 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
             layout_cache: None,
             plugins: args.plugin,
             build_plugins: Default::default(),
+            refuse_build_commands: false,
             page_urls: if args.readable_urls {
                 PageUrls::Readable
             } else {
@@ -498,6 +499,9 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
             every_page: false,
             source_anchors: false,
             live_host: None,
+            // A published site goes to readers who didn't choose the garden's CSS, so it
+            // loads a stylesheet only with `--stylesheet`.
+            garden_stylesheet: false,
         },
     )
     .map_err(|error| Failure {

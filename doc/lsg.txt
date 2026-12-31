@@ -338,6 +338,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	`<Space>uN`, so N for names was taken.
 	Name in |lsg-option-keys|: `toggle_picker_names`.
 
+                                 *lsg-<Space>uV* *lsg-keys.toggle_live_follow*
+<Space>uV
+	Turns following between Neovim and the live view off and on. Off, the
+	browser keeps its page and scroll position while you switch pages and
+	move the cursor in Neovim, and a link you click in the browser opens
+	no page in Neovim. On, the browser comes to the page and the block you
+	are on.
+	Remember it: V as in `\V`, the key that opens the live View. It sits
+	in LazyVim's `<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_live_follow`.
+
                                   *lsg-<Space>uW* *lsg-keys.toggle_block_gaps*
 <Space>uW
 	Draws an empty line above each block, as Logseq spaces its blocks
@@ -1126,6 +1137,15 @@ keys
 	The keys set in a Logseq graph buffer, by name. A key set to `false`
 	stays unset. |lsg-keys| lists each key with its name. These names have
 	no key until you set one: `favorite_toggle`, `toggle_codelens`.
+
+                                                      *lsg-option-live_follow*
+live_follow
+	Once you open the live view with `\V`, show in the browser each page
+	you switch to in Neovim, and open in Neovim each page whose link you
+	click in the browser. On unless you set it to `false`. `<Space>uV`
+	turns it off and on;
+	https://codekiln.github.io/logseq-gardener/lsg/How-To/See-a-Page-Live-in-a-Browser/
+	has the details.
 
                                                        *lsg-option-paste_link*
 paste_link

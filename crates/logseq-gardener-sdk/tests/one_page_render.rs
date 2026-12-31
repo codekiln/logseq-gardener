@@ -6,18 +6,23 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use logseq_gardener_sdk::journals::JournalDate;
 use logseq_gardener_sdk::page_titles::FilenameFormat;
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::search::SearchOptions;
-use logseq_gardener_sdk::site::{PageUrls, PrepareAgain, PreviewSite, SiteOptions, preview_site};
+use logseq_gardener_sdk::site::{
+    PageUrls, PrepareAgain, PreviewSite, RoutePage, SiteOptions, preview_site,
+};
 
 static NEXT_GARDEN: AtomicUsize = AtomicUsize::new(0);
 
 const BLOCK_ID: &str = "6750a1b2-0000-4000-8000-000000000001";
 
-/// A small garden in its own folder, removed when the test ends, and whether its preview
-/// builds search, which anchors every block.
-struct Garden(PathBuf, bool);
+/// A small garden in its own folder, removed when the test ends, whether its preview builds
+/// search, which anchors every block, whether its pages load the live view's plugin host, and
+/// whether a program using the SDK adds a build plugin of its own, and the build date, which is
+/// today when it is `None`.
+struct Garden(PathBuf, bool, bool, bool, Option<JournalDate>);
 
 impl Garden {
     fn new() -> Self {
@@ -26,7 +31,7 @@ impl Garden {
             std::process::id(),
             NEXT_GARDEN.fetch_add(1, Ordering::Relaxed)
         ));
-        let garden = Self(path, true);
+        let garden = Self(path, true, false, false, None);
         garden.write(
             "logseq/config.edn",
             "{:file/name-format :triple-lowbar :publishing/all-pages-public? true}\n",
@@ -58,8 +63,14 @@ impl Garden {
             page_urls: PageUrls::Readable,
             every_page: true,
             search: self.1.then(SearchOptions::default),
+            live_host: self.2.then(|| "/_lsg/live/host.mjs".to_owned()),
+            build_date: self.4,
             ..SiteOptions::default()
         };
+        let mut options = options;
+        if self.3 {
+            options.build_plugins.push(Silent);
+        }
         let mut serve = Some(serve);
         let mut answer = None;
         preview_site(
@@ -92,6 +103,21 @@ impl Garden {
         let fast = self.render_text(source, text).unwrap();
         self.write(source, text);
         assert_eq!(fast, self.served(source));
+    }
+}
+
+/// A build plugin of a program using the SDK that contributes nothing.
+struct Silent;
+
+impl logseq_gardener_sdk::contributions::BuildPlugin for Silent {
+    fn id(&self) -> &str {
+        "silent"
+    }
+    fn contribute(
+        &self,
+        _view: &logseq_gardener_sdk::publication::PluginView<'_>,
+    ) -> Result<Vec<logseq_gardener_sdk::contributions::Contribution>, String> {
+        Ok(Vec::new())
     }
 }
 
@@ -176,10 +202,6 @@ fn edits_that_change_what_other_pages_depend_on_need_a_new_preparation() {
             PrepareAgain::PageProperties,
         ),
         (
-            apple(|text| format!("{text}- {{{{query (task TODO)}}}}\n")),
-            PrepareAgain::Queries,
-        ),
-        (
             apple(|text| text.replace(&format!("  id:: {BLOCK_ID}\n"), "")),
             PrepareAgain::BlockIds,
         ),
@@ -258,21 +280,291 @@ fn reordering_how_the_page_names_itself_needs_a_new_preparation() {
     );
 }
 
-#[test]
-fn an_outline_a_first_party_plugin_starts_to_serve_needs_a_new_preparation() {
+/// A garden whose pages load the live view's plugin host, with `plugins` turned on.
+fn with_plugins(plugins: &str) -> Garden {
     let mut garden = Garden::new();
     garden.1 = false;
+    garden.2 = true;
     garden.write(
         "logseq/config.edn",
-        "{:file/name-format :triple-lowbar :publishing/all-pages-public? true :lsg/plugins [:podcast-episode]}\n",
+        &format!(
+            "{{:file/name-format :triple-lowbar :publishing/all-pages-public? true :lsg/plugins [{plugins}]}}\n"
+        ),
     );
+    garden
+}
+
+/// The page metadata in a page's head.
+fn page_metadata(html: &str) -> serde_json::Value {
+    let start = html.find(" data-lsg-page>").unwrap();
+    let start = start + html[start..].find('>').unwrap() + 1;
+    let end = start + html[start..].find("</script>").unwrap();
+    serde_json::from_str(&html[start..end]).unwrap()
+}
+
+#[test]
+fn typing_on_a_page_with_a_maturity_matches_a_fresh_preparation() {
+    let garden = with_plugins(":page-maturity");
+    garden.write("pages/Fruit.md", "maturity:: budding\n\n- Ripe\n- Sweet\n");
+    let text = "maturity:: budding\n\n- Ripe now\n- Sweet\n";
+    let fast = garden.render_text("pages/Fruit.md", text).unwrap();
+    assert!(fast.contains("Ripe now"));
+    assert_eq!(
+        page_metadata(&fast)["plugins"]["page-maturity"]["stage"],
+        "budding"
+    );
+    garden.assert_matches_fresh("pages/Fruit.md", text);
+}
+
+#[test]
+fn an_outline_a_first_party_plugin_starts_to_serve_matches_a_fresh_preparation() {
+    let garden = with_plugins(":podcast-episode");
     garden.write(
         "pages/Episode.md",
         "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Pilot\n\t- notes\n",
     );
     let text = "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Pilot\n\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01 Intro\n\t- ### 02:00 Main\n";
+    let fast = garden.render_text("pages/Episode.md", text).unwrap();
+    let chapters = &page_metadata(&fast)["plugins"]["podcast-episode"]["chapters"];
+    assert_eq!(chapters.as_array().map(Vec::len), Some(2), "{chapters}");
+    garden.assert_matches_fresh("pages/Episode.md", text);
+}
+
+#[test]
+fn a_new_chapter_moves_the_episodes_anchors() {
+    let garden = with_plugins(":podcast-episode");
+    let old = "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Pilot\n\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01 Intro\n";
+    garden.write("pages/Episode.md", old);
+    let text = old.replace("\t- ### 00:01", "\t- ### 00:00 Cold open\n\t- ### 00:01");
+    garden.assert_matches_fresh("pages/Episode.md", &text);
+}
+
+#[test]
+fn a_set_keeps_its_tracks_when_one_page_is_drawn() {
+    let garden = with_plugins(":ableton-set");
+    garden.write(
+        "pages/Set.md",
+        "logseq-entity:: [[Logseq/Entity/Ableton/Set]]\n\n- # Evening\n\t- {{embed [[Drums]]}}\n",
+    );
+    garden.write(
+        "pages/Drums.md",
+        "logseq-entity:: [[Logseq/Entity/Ableton/Track/Track]]\n\n- # Drums\n  type:: audio\n",
+    );
+    let text = "logseq-entity:: [[Logseq/Entity/Ableton/Set]]\n\n- # Evening\n\t- How it was wired.\n\t- {{embed [[Drums]]}}\n";
+    let fast = garden.render_text("pages/Set.md", text).unwrap();
+    let tracks = &page_metadata(&fast)["plugins"]["ableton-set"]["tracks"];
+    assert_eq!(tracks.as_array().map(Vec::len), Some(1), "{tracks}");
+    garden.assert_matches_fresh("pages/Set.md", text);
+}
+
+#[test]
+fn a_build_plugin_that_is_not_first_party_needs_a_new_preparation() {
+    let mut garden = with_plugins(":page-maturity");
+    garden.3 = true;
+    garden.write("pages/Fruit.md", "maturity:: budding\n\n- Ripe\n");
     assert_eq!(
-        garden.render_text("pages/Episode.md", text),
+        garden.render_text("pages/Fruit.md", "maturity:: budding\n\n- Ripe now\n"),
         Err(PrepareAgain::Plugins)
     );
+}
+
+#[test]
+fn typing_on_a_page_in_a_sequence_matches_a_fresh_preparation() {
+    let garden = with_plugins(":sequence-header");
+    garden.write("pages/Part One.md", "next:: [[Part Two]]\n\n- Start\n");
+    garden.write("pages/Part Two.md", "prev:: [[Part One]]\n\n- Middle\n");
+    let text = "prev:: [[Part One]]\n\n- Middle part\n";
+    let fast = garden.render_text("pages/Part Two.md", text).unwrap();
+    assert!(
+        page_metadata(&fast)["plugins"]["sequence-header"]["prev"].is_object(),
+        "{fast}"
+    );
+    garden.assert_matches_fresh("pages/Part Two.md", text);
+}
+
+#[test]
+fn a_query_on_the_page_lists_what_the_new_text_writes() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- TODO buy bananas\n",
+    );
+    let text = apple(|text| format!("{text}- TODO peel the apple\n- {{{{query (task TODO)}}}}\n"));
+    let page = garden.render_text("pages/Apple.md", &text).unwrap();
+    assert!(
+        page.contains("2 results"),
+        "the results count the new block"
+    );
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn typing_a_query_follows_its_new_text() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- TODO buy bananas\n- DONE peel\n",
+    );
+    garden.write(
+        "pages/Apple.md",
+        &apple(|text| format!("{text}- {{{{query (task TODO)}}}}\n")),
+    );
+    let text = apple(|text| format!("{text}- DONE wash\n- {{{{query (task DONE)}}}}\n"));
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn an_advanced_query_on_the_page_matches_a_fresh_preparation() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- LATER ripen\n",
+    );
+    let text = apple(|text| {
+        format!(
+            "{text}- LATER slice\n- Later\n  #+BEGIN_QUERY\n  {{:title \"Later\" :query (task LATER)}}\n  #+END_QUERY\n"
+        )
+    });
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn todays_journal_shows_its_default_queries_as_you_type() {
+    let mut garden = Garden::new();
+    garden.4 = JournalDate::new(2026, 12, 28);
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :publishing/all-pages-public? true :default-queries {:journals [{:title \"Tasks\" :query (task TODO DOING)}]}}\n",
+    );
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- TODO buy bananas\n",
+    );
+    let text = "- Ate an [[Apple]]\n- DOING write the journal\n";
+    let page = garden.render_text("journals/2026_12_28.md", text).unwrap();
+    assert!(page.contains("lsg-default-queries"));
+    garden.assert_matches_fresh("journals/2026_12_28.md", text);
+}
+
+#[test]
+fn a_query_another_page_shows_still_waits_for_a_save() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Recipes.md",
+        "- Pie uses [[Apple]]\n  - {{query (task TODO)}}\n",
+    );
+    garden.write("pages/Board.md", "- {{query (task DONE)}}\n");
+    let listed = apple(|text| text.replace("is a fruit", "is a crisp fruit"));
+    assert_eq!(
+        garden.render_text("pages/Apple.md", &listed),
+        Err(PrepareAgain::Queries)
+    );
+    let garden = Garden::new();
+    garden.write("pages/Board.md", "- {{query (task DONE)}}\n");
+    let embedded =
+        apple(|text| format!("{text}- {{{{embed [[Board]]}}}}\n- {{{{query (task TODO)}}}}\n"));
+    assert_eq!(
+        garden.render_text("pages/Apple.md", &embedded),
+        Err(PrepareAgain::Queries)
+    );
+}
+
+#[test]
+fn a_query_another_pages_references_copy_waits_for_a_save() {
+    for saved in [
+        "- see [[Banana]] {{query (task TODO)}}\n",
+        "- see [[Banana]]\n  - {{query (task TODO)}}\n",
+    ] {
+        let garden = Garden::new();
+        garden.write(
+            "pages/Banana.md",
+            "- Banana goes with [[Apple]]\n- TODO buy bananas\n",
+        );
+        let text = apple(|text| format!("{text}{saved}"));
+        garden.write("pages/Apple.md", &text);
+        assert_eq!(
+            garden.render_text("pages/Apple.md", &format!("{text}- TODO peel\n")),
+            Err(PrepareAgain::Queries)
+        );
+    }
+}
+
+#[test]
+fn renders_on_one_site_follow_each_new_text() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- TODO buy bananas\n- {{query (task TODO)}}\n",
+    );
+    let first = apple(|text| format!("{text}- TODO peel\n- {{{{query (task TODO)}}}}\n"));
+    let second = apple(|text| format!("{text}- DONE peel\n- {{{{query (task TODO)}}}}\n"));
+    let banana = "- TODO buy bananas\n- TODO ripen\n- {{query (task TODO)}}\n";
+    let (again, other) = garden.prepare(|site| {
+        let apple = Path::new("pages/Apple.md");
+        site.render_text(apple, &first).unwrap();
+        let again = site.render_text(apple, &second).unwrap();
+        let other = site
+            .render_text(Path::new("pages/Banana.md"), banana)
+            .unwrap();
+        let back = site.render_text(apple, &second).unwrap();
+        assert_eq!(again, back);
+        (
+            String::from_utf8(again).unwrap(),
+            String::from_utf8(other).unwrap(),
+        )
+    });
+    garden.write("pages/Apple.md", &second);
+    assert_eq!(again, garden.served("pages/Apple.md"));
+    let garden = Garden::new();
+    garden.write("pages/Banana.md", banana);
+    assert_eq!(other, garden.served("pages/Banana.md"));
+}
+
+#[test]
+fn a_route_names_its_page_s_file_or_title() {
+    let garden = Garden::new();
+    garden.prepare(|site| {
+        let apple = site.route(Path::new("pages/Apple.md")).unwrap().to_owned();
+        assert_eq!(
+            site.page(&apple),
+            Some(RoutePage::File(Path::new("pages/Apple.md")))
+        );
+        let citrus = site
+            .route(Path::new("pages/Fruit___Citrus.md"))
+            .unwrap()
+            .to_owned();
+        // The namespace parent has no file, so its page is named by its title.
+        let parent = citrus.trim_end_matches('/').rsplit_once('/').unwrap().0;
+        assert_eq!(
+            site.page(&format!("{parent}/")),
+            Some(RoutePage::Title("Fruit"))
+        );
+        assert_eq!(site.page("index.html"), None);
+        assert_eq!(site.page("no-such-page/"), None);
+    });
+}
+
+#[test]
+fn the_home_route_names_the_page_default_home_names() {
+    let garden = Garden::new();
+    let selection = NamespaceSelection::new(&[], &[]).unwrap().including_all();
+    let options = SiteOptions {
+        homepage: Some("Recipes".to_owned()),
+        page_urls: PageUrls::Readable,
+        every_page: true,
+        ..SiteOptions::default()
+    };
+    preview_site(
+        &garden.0,
+        FilenameFormat::TripleLowbar,
+        &selection,
+        &options,
+        &mut |site| {
+            assert_eq!(
+                site.page("index.html"),
+                Some(RoutePage::File(Path::new("pages/Recipes.md")))
+            );
+        },
+    )
+    .unwrap();
 }

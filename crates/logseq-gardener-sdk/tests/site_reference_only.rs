@@ -431,3 +431,36 @@ fn a_property_key_with_a_file_lists_the_blocks_writing_it() {
         .collect();
     assert_eq!(kinds, ["page"], "{:?}", report.diagnostics);
 }
+
+#[test]
+fn a_file_the_publication_leaves_out_still_spells_a_page_without_a_file() {
+    // The Logseq app spells a page without a file from every file it loads. Here a journal
+    // in an earlier batch spells two of them, though the publication leaves journals out:
+    // the whiteboard ends the first batch, after the journal.
+    let f = Fixture::new();
+    f.write("whiteboards/board.edn", "{}\n");
+    f.write(
+        "journals/2024_01_01.md",
+        "- [[DENO DEPLOY]] under [[DENO/Q]]\n",
+    );
+    let report = f.publish_with("site", &["Deno", "Sourcegraph"], SiteOptions::default());
+    assert_eq!(report.journals, 0);
+    let deploy = f.page("site", "DENO DEPLOY");
+    assert!(deploy.contains("<h1>DENO DEPLOY</h1>"), "{deploy}");
+    // `DENO/Q` is a generated namespace page over `Deno/Q/Why install deno globally`.
+    let parent = f.page("site", "DENO/Q");
+    assert!(parent.contains("DENO/Q"), "{parent}");
+    assert!(!f.0.join("site").join(route("Deno/Q")).exists());
+}
+
+#[test]
+fn an_unselected_page_read_last_in_its_batch_spells_a_page_without_a_file() {
+    let f = Fixture::new();
+    // Logseq reads `pages/Zebra.md` after the `Deno` pages, in the same batch.
+    f.write("pages/Zebra.md", "- [[DENO deploy]]\n");
+    f.publish_with("site", &["Deno"], SiteOptions::default());
+    let deploy = f.page("site", "DENO deploy");
+    assert!(deploy.contains("<h1>DENO deploy</h1>"), "{deploy}");
+    // A file outside the selection spells the page but adds no reference to it.
+    assert!(deploy.contains("<h2>2 Linked References</h2>"), "{deploy}");
+}

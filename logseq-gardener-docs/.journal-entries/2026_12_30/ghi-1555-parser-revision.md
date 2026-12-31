@@ -1,0 +1,1 @@
+- Today [[lsg/How-To/Change-the-Parser-Revision]] named its steps main steps, like the other How-To pages; it already put the one path first. See [Issue #1555 · Reshape each How-To page the way codekiln reshaped the install page](https://github.com/codekiln/logseq-gardener/issues/1555).

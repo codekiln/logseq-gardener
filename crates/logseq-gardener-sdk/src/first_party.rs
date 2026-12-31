@@ -261,8 +261,12 @@ impl FirstParty {
 /// What a first-party build step reads from a publication besides its view: the published
 /// pages' authored properties and outlines, how names resolve, and where assets are published.
 pub struct FirstPartyInputs<'a> {
-    /// Every published page and journal as `(title, route, document)`.
+    /// The published pages and journals the step chooses from, as `(title, route, document)`:
+    /// every one when a site is prepared, or only the edited page when the live view draws it.
     pub pages: &'a [(String, String, &'a GardenDocument)],
+    /// Any published page's or journal's document, by route, for a step that reads pages
+    /// besides the ones it chooses from, such as the pages a Set embeds.
+    pub document: &'a dyn Fn(&str) -> Option<&'a GardenDocument>,
     /// The published pages by title and alias, each found as its route.
     pub names: &'a PageNameIndex<String>,
     /// Each published route's page title.
@@ -286,6 +290,29 @@ pub struct FirstPartyStep {
     /// The `source-block-<offset>` anchors that the step's metadata names, by page route, which
     /// those pages must carry so the browser module can find the blocks.
     pub anchors: BTreeMap<String, BTreeSet<usize>>,
+    /// The metadata the step chose for each page, by page id, as the plugin contributes it for
+    /// each page in its view.
+    pub metadata: Vec<(String, Map<String, Value>)>,
+}
+
+impl FirstPartyStep {
+    /// A step whose metadata is decided while it is prepared, with its diagnostics and anchors.
+    fn prepared(
+        plugin: FirstParty,
+        entries: Vec<(String, Map<String, Value>)>,
+        diagnostics: Vec<(PathBuf, String)>,
+        anchors: BTreeMap<String, BTreeSet<usize>>,
+    ) -> Self {
+        Self {
+            plugin: Arc::new(PreparedMetadata {
+                id: plugin.id(),
+                entries: entries.clone(),
+            }),
+            diagnostics,
+            anchors,
+            metadata: entries,
+        }
+    }
 }
 
 /// A build step whose metadata is decided while it is prepared: it returns one metadata
@@ -318,15 +345,7 @@ impl BuildPlugin for PreparedMetadata {
 /// one diagnostic.
 fn ableton_set(inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
     use crate::ableton_set::{SET_SETTINGS, SET_TYPE, heading};
-    let documents: BTreeMap<&str, &GardenDocument> = inputs
-        .pages
-        .iter()
-        .map(|(_, route, document)| (route.as_str(), *document))
-        .collect();
-    let set = AbletonSet {
-        inputs,
-        documents: &documents,
-    };
+    let set = AbletonSet { inputs };
     let mut entries = Vec::new();
     let mut diagnostics = Vec::new();
     for (title, route, document) in inputs.pages {
@@ -377,24 +396,20 @@ fn ableton_set(inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
         }
         entries.push((lookup_key(title), values));
     }
-    FirstPartyStep {
-        plugin: Arc::new(PreparedMetadata {
-            id: FirstParty::AbletonSet.id(),
-            entries,
-        }),
+    FirstPartyStep::prepared(
+        FirstParty::AbletonSet,
+        entries,
         diagnostics,
-        anchors: BTreeMap::new(),
-    }
+        BTreeMap::new(),
+    )
 }
 
 /// The published pages of one build, as the `ableton-set` step reads tracks from them.
-struct AbletonSet<'a> {
-    inputs: &'a FirstPartyInputs<'a>,
-    /// Each published page's document, by route.
-    documents: &'a BTreeMap<&'a str, &'a GardenDocument>,
+struct AbletonSet<'i, 'a> {
+    inputs: &'i FirstPartyInputs<'a>,
 }
 
-impl<'a> AbletonSet<'a> {
+impl<'a> AbletonSet<'_, 'a> {
     /// A group may hold groups; Live nests them a few levels at most.
     const MAX_DEPTH: usize = 8;
 
@@ -432,7 +447,7 @@ impl<'a> AbletonSet<'a> {
             return Value::String(value.to_owned());
         };
         let found = match self.inputs.names.candidates(name) {
-            [route] => self.documents.get_key_value(route.as_str()),
+            [route] => (self.inputs.document)(route).map(|document| (route.as_str(), document)),
             _ => None,
         };
         let Some((route, document)) = found else {
@@ -466,10 +481,12 @@ impl<'a> AbletonSet<'a> {
             let [route] = self.inputs.names.candidates(&name) else {
                 continue;
             };
-            let Some((route, embedded)) = self.documents.get_key_value(route.as_str()) else {
+            let Some((route, embedded)) =
+                (self.inputs.document)(route).map(|document| (route.as_str(), document))
+            else {
                 continue;
             };
-            if chain.contains(route) {
+            if chain.contains(&route) {
                 continue;
             }
             let properties = crate::query::leading_properties(embedded);
@@ -589,14 +606,12 @@ fn page_maturity(inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
             })
             .collect()
     };
-    FirstPartyStep {
-        plugin: Arc::new(PreparedMetadata {
-            id: FirstParty::PageMaturity.id(),
-            entries,
-        }),
-        diagnostics: Vec::new(),
-        anchors: BTreeMap::new(),
-    }
+    FirstPartyStep::prepared(
+        FirstParty::PageMaturity,
+        entries,
+        Vec::new(),
+        BTreeMap::new(),
+    )
 }
 
 /// `podcast-episode`: each published page typed [`crate::podcast::EPISODE_TYPE`] gets
@@ -663,14 +678,7 @@ fn podcast_episode(inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
         }
         entries.push((lookup_key(title), values));
     }
-    FirstPartyStep {
-        plugin: Arc::new(PreparedMetadata {
-            id: FirstParty::PodcastEpisode.id(),
-            entries,
-        }),
-        diagnostics,
-        anchors,
-    }
+    FirstPartyStep::prepared(FirstParty::PodcastEpisode, entries, diagnostics, anchors)
 }
 
 /// `sequence-header`: each published page with a published neighbour under the
@@ -701,14 +709,12 @@ fn sequence_header(inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
             (!values.is_empty()).then(|| (lookup_key(title), values))
         })
         .collect();
-    FirstPartyStep {
-        plugin: Arc::new(PreparedMetadata {
-            id: FirstParty::SequenceHeader.id(),
-            entries,
-        }),
-        diagnostics: Vec::new(),
-        anchors: BTreeMap::new(),
-    }
+    FirstPartyStep::prepared(
+        FirstParty::SequenceHeader,
+        entries,
+        Vec::new(),
+        BTreeMap::new(),
+    )
 }
 
 /// The `chapters` values that fit beside `values` in one entry, and how many chapters did not

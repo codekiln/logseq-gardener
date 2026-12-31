@@ -4,7 +4,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Tend the Garden
 	- ## Introduction
 		- A knowledge garden is never finished: as you learn more, a name stops fitting, or one page ends up holding two topics.
-		- You'll give the person's page from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] a new name, with every link to it changed; merge a second page about the same person into it; and move the flashcards from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] out of today's [[lsg/Journal]] onto a page of their own, with a link left where they were.
+		- You'll give the person's page from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] a new name, with every link to it changed ([Logseq 0.10.15's code for renaming a page](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L618-L643)); merge a second page about the same person into it ([Logseq 0.10.15's code for merging pages](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L568-L616)); and move the flashcards from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] out of today's [[lsg/Journal]] onto a page of their own, with a link left where they were.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals

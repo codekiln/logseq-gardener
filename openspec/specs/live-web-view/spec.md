@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Show the page Neovim is editing in a browser, drawn from the unsaved buffer as `lsg publish` draws it and redrawn after each change, and let a person change a block's text in the browser and have the change reach the buffer. `lsg lsp` serves the view, so every editor that runs the language server can open it.
+Show the page Neovim is editing in a browser, drawn from the unsaved buffer as `lsg publish` draws it and redrawn after each change, and let a person change blocks' text and write an outline in the browser, with each change reaching the buffer. `lsg lsp` serves the view, so every editor that runs the language server can open it.
 
 ## Requirements
 
@@ -89,14 +89,19 @@ When `render_text` answers `PrepareAgain` for a change, the browser SHALL keep t
 
 ### Requirement: Edit a block from the browser
 
-In the live view, clicking the text of a block of the page's own outline, away from a link, a checkbox or a button, SHALL open an editor that holds the block's own text: its first line without the bullet and its continuation lines, without its indentation and without its children. Enter SHALL send the text and Escape SHALL close the editor without a change; Shift+Enter SHALL add a line. The browser SHALL send the edit with the block's line and the page version the page was drawn from. `lsg lsp` SHALL refuse an edit whose page version is older than the page's latest, or whose editor has since closed the page, as `stale`, without asking any editor. The browser's request for a block's text SHALL name the page version in the same way. Otherwise it SHALL send a `workspace/applyEdit` request to the editor that made the page's latest version, naming that editor's buffer version, that replaces the block's own lines and keeps the block's bullet and indentation. The edit SHALL leave the buffer unsaved.
+In the live view, clicking the text of a block of the page's own outline, away from a link, a checkbox or a button, SHALL open an editor that holds the block's own text: its first line without the bullet and its continuation lines, without its indentation and without its children. Escape, and leaving the editor by a click elsewhere, SHALL send the text and close the editor, as Logseq 0.10.15 saves a block when the person leaves it; the editor SHALL send nothing when the text did not change. Shift+Enter SHALL add a line. Enter, Tab and Shift+Tab SHALL change the outline, as the requirement `Write an outline from the block editor` says. The browser SHALL send the edit with the block's line and the page version the page was drawn from. While an edit the browser sent has not settled, opening another block's editor SHALL wait for it to settle and for the page version that holds it to be drawn. `lsg lsp` SHALL refuse an edit whose page version is older than the page's latest, or whose editor has since closed the page, as `stale`, without asking any editor. The browser's request for a block's text SHALL name the page version in the same way. Otherwise it SHALL send a `workspace/applyEdit` request to the editor that made the page's latest version, naming that editor's buffer version, that replaces the block's own lines and keeps the block's bullet and indentation. The edit SHALL leave the buffer unsaved.
 
-`lsg lsp` SHALL report the edit's result to the browser from that editor's next change to the buffer, following the block's first line through that change: `landed` when the block that starts there holds the sent text, `stale` when it does not, `refused` when the editor answers that it did not apply the edit, and `timeout` when no change arrives within 2 seconds. The editor's `applied: true` alone SHALL NOT report the edit as landed. The browser SHALL show a result other than `landed` beside the block.
+`lsg lsp` SHALL report the edit's result to the browser from that editor's next change to the buffer, following the first line the edit replaced through that change: `landed` when the buffer holds the lines the edit wrote from that line on, `stale` when it does not, `refused` when the editor answers that it did not apply the edit, and `timeout` when no change arrives within 2 seconds. An edit that would leave the buffer as it is SHALL be reported `landed` without asking the editor. The editor's `applied: true` alone SHALL NOT report the edit as landed. The browser SHALL show a result other than `landed` beside the block.
 
 #### Scenario: An edit lands
 
-- **WHEN** the person clicks the block `second`, changes the text to `second, edited` and presses Enter
+- **WHEN** the person clicks the block `second`, changes the text to `second, edited` and presses Escape
 - **THEN** the Neovim buffer holds `- second, edited` with the block's continuation lines gone, unsaved, and the browser shows the new text
+
+#### Scenario: A click elsewhere keeps the text
+
+- **WHEN** the person changes the text of the block `second` and clicks the block `third`
+- **THEN** the buffer holds the new text of `second`, and the editor opens on `third` once the page shows the change
 
 #### Scenario: An edit from an older version
 
@@ -150,3 +155,278 @@ The Neovim plugin SHALL provide `:Lsg live`, which asks the buffer's `lsg lsp` f
 
 - **WHEN** the person runs `:Lsg live` in a buffer with no `lsg lsp` attached
 - **THEN** Neovim shows a message that the live view needs `lsg lsp`, and opens nothing
+
+### Requirement: Load the garden's own site plugins
+
+The live view SHALL load the site plugins that the top-level `:lsg/live-plugins` key in the garden's `logseq/config.edn` lists, in addition to the first-party plugins `:lsg/plugins` turns on, and SHALL give each the same host, files and page metadata that `lsg publish --plugin` gives it on a published site, plus the live view's host functions. The key's value SHALL be a vector of strings, each a manifest path relative to the garden's folder that uses `/`, contains no `..`, is not absolute, passes through no symlink and names a regular file. The live view SHALL refuse a listed manifest that has a `build` section. When the key or a listed manifest can't be used, the live view SHALL fail the preparation with a reason that names `logseq/config.edn` or the manifest, show it in each browser as it shows any preparation failure, and try again after `config.edn` or a page changes on disk. A garden without the key SHALL get only the first-party plugins. `lsg publish` and `lsg preview` SHALL ignore the key.
+
+#### Scenario: A Clear button empties a block
+
+- **WHEN** `config.edn` holds `:lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]`, that manifest names a module that adds a Clear button to each `Scratch:` block, and the person clicks Clear on the block `Scratch: buy pears` in the live view
+- **THEN** the block in the Neovim buffer becomes `Scratch:`
+
+#### Scenario: A path outside the garden
+
+- **WHEN** `:lsg/live-plugins` lists `../plugins/x/lsg-plugin.json`
+- **THEN** each browser shows that the garden can't be prepared, with a reason that names `:lsg/live-plugins` and the entry, and no plugin from the key loads
+
+#### Scenario: A manifest with a build step
+
+- **WHEN** a listed manifest has a `build` section
+- **THEN** each browser shows a reason that names the manifest and says the live view runs no build step
+
+#### Scenario: The fix shows after a save
+
+- **WHEN** the person fixes the entry or the manifest it names and saves `config.edn`
+- **THEN** the view prepares the garden again and each browser shows its page with the listed plugins loaded
+
+#### Scenario: Publishing ignores the key
+
+- **WHEN** a garden with `:lsg/live-plugins` is published with `lsg publish` and no `--plugin`
+- **THEN** the site loads none of the listed plugins
+
+### Requirement: Send a page's new plugin metadata with its update
+
+When the page metadata a page's head gives its plugins differs from the metadata the browser last received for that page, the live view SHALL send the new page metadata in the same update as the change. The browser SHALL replace the page metadata before it tells plugins about the change, so the next `onPageAdopted` call of a plugin that listens only for adoption carries the new metadata, and SHALL load a plugin whose entry the new metadata adds. The first update for a page the view had not drawn SHALL carry the page metadata. An update whose page metadata did not change SHALL carry none.
+
+#### Scenario: A chapter added while the person types
+
+- **WHEN** the browser shows an episode page with `:podcast-episode` turned on and the person adds a chapter heading in Neovim
+- **THEN** the update carries the page metadata with the new chapter, and the plugin's next `onPageAdopted` call lists it
+
+#### Scenario: A keystroke that leaves the metadata alone
+
+- **WHEN** the browser shows a page with `maturity:: budding` and the person types a letter in a block
+- **THEN** the update carries no page metadata, and the plugin is called again with the stage `budding`
+
+#### Scenario: A recording typed on an episode page
+
+- **WHEN** the browser shows an episode page with no recording, with `:podcast-episode` turned on, and the person types a recording embed in Neovim
+- **THEN** the host loads the `podcast-episode` plugin, which is called with the page's metadata, before a save
+
+### Requirement: Follow the page Neovim shows
+
+`lsg lsp` SHALL answer the `workspace/executeCommand` command `lsg.liveFollow`, whose one argument is the URI of a document, with `null`. When the live view runs, the editor that sent the command is the one that last sent `lsg.liveView`, and the document is a page the view publishes, the view SHALL send each browser that shows another page of the view an update that names the document's page route as `follow`. The browser SHALL then open that route, as a click on a link opens it, unless the person is editing a block in it. The command SHALL change nothing when the view does not run, when another editor sent `lsg.liveView` since, or when the document is not a page the view publishes, such as a file outside the garden; the browser stays where it is.
+
+The Neovim plugin SHALL send `lsg.liveFollow` with the buffer's URI each time the person enters a buffer that `lsg lsp` is attached to, after this Neovim has opened the live view with `:Lsg live`, while the `setup()` option `live_follow` is on. `live_follow` SHALL be on by default. The plugin SHALL offer the switch as a `Snacks.toggle` with the id `lsg_live_follow`, named "Live View Follows Neovim", on the buffer-local key `<leader>uV`, set from the `keys.toggle_live_follow` option, which `false` turns off. Turning the switch on SHALL send the current buffer at once. A buffer with no `lsg lsp`, such as a terminal or the file explorer, SHALL send nothing.
+
+This decides no page that `lsg` knows: the browser opens the route `lsg preview` gives the file, so the page cases of Logseq parity follow the requirement `Serve a garden's pages as publishing renders them` in the live-page-preview specification. Logseq 0.10.15 has no editor outside its own window; its main view always shows the page being edited, which following matches.
+
+#### Scenario: Following a link in Neovim
+
+- **WHEN** the browser shows the live view of `pages/Fruit.md` and the person follows a link to `pages/Pear.md` with `gd`
+- **THEN** the browser shows the page of `pages/Pear.md` without `\V`
+
+#### Scenario: The server sends the route
+
+- **WHEN** a browser subscribes to the page of `pages/Fruit.md` and the editor that opened the view sends `lsg.liveFollow` with the URI of `pages/Pear.md`
+- **THEN** the browser receives an update whose `follow` is the route of `pages/Pear.md`
+
+#### Scenario: A buffer outside the garden
+
+- **WHEN** the editor sends `lsg.liveFollow` with the URI of a file outside the garden
+- **THEN** no browser receives a `follow` update
+
+#### Scenario: The browser follows the Neovim that opened it
+
+- **WHEN** two Neovims share the server, the first opened the view, and the second sends `lsg.liveFollow`
+- **THEN** no browser receives a `follow` update
+
+#### Scenario: The last Neovim to press `\V` leads
+
+- **WHEN** the second Neovim then opens the view with `lsg.liveView` and sends `lsg.liveFollow` with the URI of `pages/Pear.md`
+- **THEN** the browser receives an update whose `follow` is the route of `pages/Pear.md`
+
+#### Scenario: Following turned off
+
+- **WHEN** the person turns off `lsg_live_follow` with `<leader>uV` and switches to another page
+- **THEN** Neovim sends no `lsg.liveFollow` and the browser stays on its page
+
+#### Scenario: A terminal buffer
+
+- **WHEN** the person switches from a page to a terminal buffer
+- **THEN** Neovim sends no `lsg.liveFollow` and the browser stays on its page
+
+### Requirement: Redraw query results as the person types
+
+On a page that shows a query of its own, and on today's journal in a garden with default journal queries, the live view SHALL redraw the page after each change with the query results the new text gives, as Logseq 0.10.15 re-runs a query when the blocks it reads change ([`query_react.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_react.cljs#L92)). The view SHALL show no notice that the change waits for a save, unless the page shows another page's query box, as the `Queries` reason of `render_text` says.
+
+#### Scenario: A task typed on today's journal
+
+- **WHEN** the garden has a default journal query `(task TODO DOING)`, today's journal is open in Neovim and in the browser, and the person types `- DOING write the journal`
+- **THEN** the browser shows the block and the default query's new count before the person saves
+
+#### Scenario: A query on the page
+
+- **WHEN** a page holds `{{query (task TODO)}}` and the person types a new `TODO` block on that page
+- **THEN** the browser shows the query's results with the new block before the person saves
+
+### Requirement: Keep the block under Neovim's cursor in view
+
+`lsg lsp` SHALL answer the `workspace/executeCommand` command `lsg.liveCursor`, whose arguments are the URI of a document and a line of it counted from 1, with `null`. When the live view runs, the editor that sent the command is the one that last sent `lsg.liveView`, and the document is a page the view publishes, the view SHALL send each browser that shows the page an update whose `cursor` is the line, after any redraw of the page from the same batch of changes, and SHALL send the latest such line to a browser that opens the page later. The command SHALL change nothing when the view does not run, when another editor sent `lsg.liveView` since, or when the document is not a page the view publishes. With no arguments, from the leading editor, the view SHALL forget every line it remembered; it SHALL also forget them when another editor sends `lsg.liveView`.
+
+On a `cursor` update, the browser SHALL put the class `block-highlight` on the last block of the page's own outline whose `data-lsg-line` is at most the line, take it off every other block, open each collapsed block around it in the browser without changing the page's file, and scroll that block's first line to the middle of the window when the line is off screen. After each update that changes blocks, the browser SHALL mark the line again, and scroll only when the marked block is another block than the one it last scrolled to. While the person edits a block in the browser, a `cursor` update SHALL change nothing on the page.
+
+The Neovim plugin SHALL send `lsg.liveCursor` with the buffer's URI and the first line of the block under the cursor each time the cursor moves to another block, in normal or insert mode, under the same conditions that send `lsg.liveFollow`: after this Neovim has opened the live view and while `live_follow` is on. Entering a buffer SHALL send its cursor's block again. The `lsg_live_follow` switch on `<leader>uV` SHALL turn cursor following on and off with page following, and turning it off SHALL send `lsg.liveCursor` with no arguments.
+
+This decides no page that `lsg` knows: the view marks a block on a page it already shows. Logseq 0.10.15 keeps the block being edited on screen, and marks a block it scrolls to with `block-highlight` ([`ui.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/ui.cljs#L94-L108)).
+
+#### Scenario: The server sends the cursor's line
+
+- **WHEN** a browser subscribes to the page of `pages/Fruit.md` and the editor that opened the view sends `lsg.liveCursor` with the URI of `pages/Fruit.md` and line 3
+- **THEN** the browser receives an update whose `cursor` is 3
+
+#### Scenario: A browser that opens the page later
+
+- **WHEN** the editor sent `lsg.liveCursor` for `pages/Fruit.md` and line 3, and a browser then subscribes to that page
+- **THEN** the browser receives an update whose `cursor` is 3
+
+#### Scenario: Another page
+
+- **WHEN** a browser shows the page of `pages/Fruit.md` and the editor sends `lsg.liveCursor` with the URI of `pages/Pear.md`
+- **THEN** the browser receives no `cursor` update
+
+#### Scenario: A Neovim that did not open the view
+
+- **WHEN** two Neovims share the server, the first opened the view, and the second sends `lsg.liveCursor`
+- **THEN** no browser receives a `cursor` update
+
+#### Scenario: The browser marks the block that holds the line
+
+- **WHEN** the browser shows blocks with `data-lsg-line` 1, 2 and 5 and receives `cursor` 4
+- **THEN** the block with `data-lsg-line` 2 carries `block-highlight` and no other block does
+
+#### Scenario: A block under a collapsed block
+
+- **WHEN** the browser receives a `cursor` line inside a block whose parent is collapsed
+- **THEN** the browser opens the parent, marks the block and scrolls to it, and the page's file keeps `collapsed:: true`
+
+#### Scenario: Moving within one block
+
+- **WHEN** the person moves the cursor from the first line of a block to its second line in Neovim
+- **THEN** Neovim sends no `lsg.liveCursor`
+
+#### Scenario: Moving to another block
+
+- **WHEN** the person moves the cursor to the next block in Neovim
+- **THEN** Neovim sends `lsg.liveCursor` with that block's first line
+
+#### Scenario: Following turned off
+
+- **WHEN** the person turns off `lsg_live_follow` with `<leader>uV` and moves the cursor to another block
+- **THEN** Neovim sends `lsg.liveCursor` with no arguments once, and nothing for the move
+
+#### Scenario: A page opened while following is off
+
+- **WHEN** the view remembered line 3 of `pages/Fruit.md`, the editor sends `lsg.liveCursor` with no arguments, and a browser then subscribes to that page
+- **THEN** the browser receives no `cursor` update
+
+#### Scenario: A redraw of the cursor's block
+
+- **WHEN** the person has scrolled the browser away from the marked block and a change in Neovim redraws that block
+- **THEN** the browser marks the block again and does not scroll
+
+### Requirement: Write an outline from the block editor
+
+In the live view's block editor, Enter, Tab and Shift+Tab SHALL change the outline as Logseq 0.10.15's editor does ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L536-L568), [`indent-outdent-blocks`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L802-L853)), each as one edit request that carries the editor's current text, so text typed before the key lands with it in one `workspace/applyEdit` and one undo step in Neovim:
+
+- **Enter** SHALL split the block at the cursor: the block keeps the text before the cursor, and a new block holds the text after it with its leading whitespace removed. The new block SHALL be the block's first child when the block has children and no `collapsed:: true`, and SHALL otherwise follow the block and its children at the block's indentation. When the text before the cursor is blank and the text after it is not, an empty block SHALL go in above the block instead, and the block SHALL keep its text and properties. The block SHALL keep its `id::` and `collapsed::` lines, which Logseq's editor doesn't show, wherever the cursor was, and blank lines after the block SHALL stay after the new block. Enter inside a code fence SHALL add a line, as Shift+Enter does.
+- **Tab** SHALL indent the block with its children under the block above it at the same level, as that block's last child, removing that block's `collapsed:: true` line, as the Neovim key does. A block with no block above it at its level SHALL keep its place.
+- **Shift+Tab** SHALL outdent the block with its children when it has a parent: in place, so the blocks after it under the same parent become its children, or, with `:editor/logical-outdenting? true` in `logseq/config.edn`, after its parent's other children. A top-level block SHALL keep its place.
+
+Each indentation step SHALL be a tab, as Logseq and the Neovim keys write it.
+
+`lsg lsp` SHALL report the result as it reports a text edit, and a `landed` answer SHALL name the line of the block the editor opens on next and the page version that holds it: the new block, or the empty block above, after Enter; the moved block after Tab or Shift+Tab. Once the browser has drawn that version, it SHALL open the editor on that block, at the start of a new block and at the same place in the text of a moved one.
+
+These keys change blocks within one page and decide no page `lsg` knows. A page reference typed into a new block makes a page as a reference typed in Neovim does, so the page cases of Logseq parity follow the requirement `Draw the page from the buffer`.
+
+#### Scenario: Enter at the end of a block
+
+- **WHEN** the person edits the block `third` of `- first\n\t- child\n- second\n  continued\n- third\n`, with the cursor at the end, and presses Enter
+- **THEN** the buffer holds `- third\n-\n` at the end, unsaved, and the editor opens on the new empty block
+
+#### Scenario: Enter in the middle of a block
+
+- **WHEN** the person edits the block `second` with the cursor after `sec` and presses Enter
+- **THEN** the buffer holds `- sec\n- ond\n  continued\n` in its place, and the editor opens at the start of `ond`
+
+#### Scenario: Enter on a block with children
+
+- **WHEN** the person edits the block `first`, which has the child `child`, with the cursor at the end, and presses Enter
+- **THEN** the new block goes in as the first child of `first`, before `child`, with `child`'s indentation
+
+#### Scenario: Enter at the start of a block
+
+- **WHEN** the person edits a block `second\nid:: 1234` with the cursor at the start and presses Enter
+- **THEN** an empty block goes in above it, the block keeps `id:: 1234`, and the editor opens on the empty block
+
+#### Scenario: Enter keeps the block's id
+
+- **WHEN** the person edits the block `a\nid:: 1234` with the cursor at the end of `a` and presses Enter
+- **THEN** the buffer holds `- a\n  id:: 1234\n-\n`, so references to the block still find it
+
+#### Scenario: Tab indents with the children
+
+- **WHEN** the person edits the block `second` and presses Tab
+- **THEN** the buffer holds `\t- second\n\t  continued\n` after `child`, and the editor stays on `second`
+
+#### Scenario: Tab with nothing to indent under
+
+- **WHEN** the person edits the block `first`, the first block of the page, and presses Tab
+- **THEN** the buffer is unchanged, Neovim receives no request, and the editor stays on `first`
+
+#### Scenario: Shift+Tab outdents in place
+
+- **WHEN** the page holds `- a\n\t- b\n\t- c\n` and the person presses Shift+Tab on `b`
+- **THEN** the buffer holds `- a\n- b\n\t- c\n`, so `c` becomes `b`'s child
+
+#### Scenario: Logical outdenting
+
+- **WHEN** `logseq/config.edn` holds `:editor/logical-outdenting? true`, the page holds `- a\n\t- b\n\t- c\n` and the person presses Shift+Tab on `b`
+- **THEN** the buffer holds `- a\n\t- c\n- b\n`
+
+#### Scenario: Text typed before Tab
+
+- **WHEN** the person changes the text of `second` to `second!` and presses Tab
+- **THEN** Neovim receives one `workspace/applyEdit` that both changes the text and indents the block
+
+### Requirement: Write the fold set in the browser to the buffer
+
+When the live view runs and the person clicks the arrow of a block of the page's own outline, the browser SHALL fold or unfold the block at once and SHALL post the block's first line, the page version it shows and the new fold, `collapsed: true` or `false`, to `POST /_lsg/live/fold` with the view's token. `lsg lsp` SHALL answer the request as it answers a text edit from the browser: `closed` when no editor has the page open, `stale` when the browser names an older version, and otherwise SHALL send the editor that made the version a `workspace/applyEdit` that changes only the block's own lines, settled by that editor's next change as `landed`, `stale`, `refused` or `timeout`. For `collapsed: true` the edit SHALL add the line `collapsed:: true` after the block's last property line, or replace the block's `collapsed::` line with it. For `collapsed: false` the edit SHALL remove the block's `collapsed::` line. When the block already has the fold asked for, the view SHALL answer `landed` without an edit. The browser SHALL show why a fold did not land beside the block, as for a text edit, except for `closed`, which keeps the fold in the browser only. Folds the view opens by itself around Neovim's cursor SHALL not be written.
+
+This decides no page that `lsg` knows: it changes a block property on a page the view already shows. Logseq 0.10.15 writes `collapsed:: true` when the arrow collapses a block and removes it when the arrow expands one ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3482-L3508)).
+
+#### Scenario: Folding a block
+
+- **WHEN** the buffer of `pages/Fruit.md` holds `- first\n\t- child\n` at version 1 and the browser posts a fold of line 1 at version 1 with `collapsed: true`
+- **THEN** the editor receives an edit that makes the text `- first\n  collapsed:: true\n\t- child\n`, and after its change the browser hears `landed`
+
+#### Scenario: Folding a block with properties
+
+- **WHEN** the block on line 1 reads `- first\n  id:: 1234\n` and the browser folds it
+- **THEN** the block's own lines become `- first\n  id:: 1234\n  collapsed:: true\n`
+
+#### Scenario: Unfolding a block
+
+- **WHEN** the block on line 1 reads `- first\n  collapsed:: true\n` and the browser posts `collapsed: false`
+- **THEN** the block's own lines become `- first\n`
+
+#### Scenario: The fold the file already holds
+
+- **WHEN** the block on line 1 already has `collapsed:: true` and the browser posts `collapsed: true`
+- **THEN** the browser hears `landed` and the editor receives no edit
+
+#### Scenario: An older version
+
+- **WHEN** the browser posts a fold for version 1 after the editor sent version 2
+- **THEN** the browser hears `stale` and the editor receives no edit
+
+#### Scenario: A page no editor has open
+
+- **WHEN** the person clicks an arrow on a page whose live view answers `closed`
+- **THEN** the block folds in the browser only and the browser shows no message
+
+#### Scenario: A fold the view opens for the cursor
+
+- **WHEN** Neovim's cursor moves into a block whose parent has `collapsed:: true`
+- **THEN** the view opens the parent in the browser and posts no fold
