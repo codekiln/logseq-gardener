@@ -82,7 +82,7 @@ The commands decide no page that `lsg` knows, apart from `/Template`, whose temp
 
 #### Scenario: A block command writes its lines in the block
 
-- **WHEN** the editor holds `<quo` and the person picks `quote`
+- **WHEN** the editor holds `<quo` and the person picks `Quote`
 - **THEN** the editor holds Logseq's quote block, `#+BEGIN_QUOTE` and `#+END_QUOTE` around an empty line, with the caret on the empty line
 
 #### Scenario: A template goes to the buffer

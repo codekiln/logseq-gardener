@@ -365,10 +365,14 @@
   };
 
   // The block editor's completion menu: the page names, tags and properties `lsg lsp` offers
-  // at the caret, as Logseq's `[[`, `#` and `::` menus do. `where` names the block and the page
-  // version. The chosen item changes only the editor's text.
-  const completionMenu = (editor, where) => {
+  // at the caret, as Logseq's `[[`, `#` and `::` menus do, and its `/` and `<` commands. `where`
+  // names the block and the page version. A chosen item changes only the editor's text, except
+  // a command that changes other blocks, which `run` sends to the buffer.
+  const completionMenu = (editor, where, run) => {
     let box = null, items = [], selected = 0, asked = 0;
+    // A chosen command's caret stops still ahead, which `Tab` visits in order, as Neovim's
+    // snippet session does, and the change the browser is about to make to the text.
+    let stops = [], typing = null;
     const close = () => {
       asked++;
       box?.remove();
@@ -380,7 +384,13 @@
       const item = items[index];
       close();
       if (!item) return;
-      editor.setRangeText(item.text, item.from, item.to, 'end');
+      if (item.buffer) { run(item); return; }
+      if (item.content != null) {
+        editor.value = item.content;
+        const [first = item.content.length, ...rest] = item.stops ?? [];
+        editor.setSelectionRange(first, first);
+        stops = rest;
+      } else editor.setRangeText(item.text, item.from, item.to, 'end');
       editor.rows = Math.max(1, editor.value.split('\n').length);
     };
     const draw = () => {
@@ -411,11 +421,24 @@
       editor.setAttribute('aria-expanded', 'true');
       box.children[selected]?.scrollIntoView?.({ block: 'nearest' });
     };
-    // Ask after a change when the caret's line, before the caret, holds `[[`, `#` or `::`.
+    // Text typed or removed before a stop moves the stop with it.
+    editor.addEventListener('beforeinput', () => {
+      typing = { at: editor.selectionStart, length: editor.value.length };
+    });
+    const shift = () => {
+      if (!typing) return;
+      const { at, length } = typing;
+      const change = editor.value.length - length;
+      stops = stops.map(stop => (stop > at ? Math.max(at, stop + change) : stop));
+      typing = null;
+    };
+    // Ask after a change when the caret's line, before the caret, holds `[[`, `#`, `::` or
+    // `/`, or starts with `<`.
     const update = async () => {
+      shift();
       const { selectionStart: at, selectionEnd: end, value } = editor;
       const before = value.slice(value.lastIndexOf('\n', at - 1) + 1, at);
-      if (at !== end || !/\[\[|#|::/.test(before)) { close(); return; }
+      if (at !== end || !/\[\[|#|::|\/|^</.test(before)) { close(); return; }
       const mine = ++asked;
       const body = JSON.stringify({ ...where(), content: value, caret: at });
       const answer = await ask('/_lsg/live/complete', { method: 'POST', body })
@@ -425,10 +448,19 @@
       if (mine !== asked || !editor.isConnected) return;
       items = answer.items ?? [];
       selected = 0;
-      if (items.length) draw(); else close();
+      if (items.length) { stops = []; draw(); } else close();
     };
-    // The menu's keys, before the editor's own. Returns whether the menu took the key.
+    // The menu's keys, and `Tab` to the next stop, before the editor's own. Returns whether
+    // the menu took the key.
     const key = event => {
+      if (!box && stops.length && event.key === 'Tab' && !event.shiftKey
+        && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        const [next, ...rest] = stops;
+        stops = rest;
+        editor.setSelectionRange(next, next);
+        return true;
+      }
       if (!box || event.ctrlKey || event.altKey || event.metaKey) return false;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         if (event.shiftKey) return false;
@@ -486,7 +518,9 @@
       const at = Math.min(caret, editor.value.length);
       editor.setSelectionRange(at, at);
     }
-    const menu = completionMenu(editor, () => ({ source: state.source, line, version }));
+    // A command that changes other blocks goes to the buffer with the caret and its label.
+    const menu = completionMenu(editor, () => ({ source: state.source, line, version }),
+      item => send('command', editor.value, undefined, { caret: editor.selectionStart, label: item.label }));
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       menu.close();
@@ -497,15 +531,16 @@
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
-    // `backspace` or `delete`. After an outline change, the editor opens on the block the
-    // answer names, once the page shows it, at the answer's `caret` after a join.
-    const send = (action = 'text', content = editor.value, rest = undefined) => {
+    // `backspace` or `delete`, or `command` with the menu's `caret` and `label` in `more`.
+    // After an outline change, the editor opens on the block the answer names, once the page
+    // shows it, at the answer's `caret` after a join or a command.
+    const send = (action = 'text', content = editor.value, rest = undefined, more = {}) => {
       if (sent) return;
       sent = true;
       if (action === 'text' && content === answer.text) { close(); return; }
       editor.readOnly = true;
       const caretAt = action === 'split' ? 0 : editor.selectionStart;
-      const body = JSON.stringify({ source: state.source, line, version, content, action, rest });
+      const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ...more });
       let next = null;
       let caret = caretAt;
       busy = (async () => {

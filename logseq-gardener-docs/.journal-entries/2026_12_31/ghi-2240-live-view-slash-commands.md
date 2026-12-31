@@ -1,0 +1,1 @@
+- Today the live view's block editor learned Logseq's `/` and `<` commands, such as `/TODO`, `/Link`, `<quote` and templates, through the same menu as page links. See [Issue #2240 · Run Logseq's / and < commands from the live view's block editor](https://github.com/codekiln/logseq-gardener/issues/2240).

@@ -2033,8 +2033,8 @@ fn the_block_editor_completes_page_names_tags_and_property_values() {
             .contains(&"fruit".to_owned())
     );
 
-    // A slash command opens no menu.
-    assert!(labels(&complete(&host, token, 3, version, "/TOD")).is_empty());
+    // A block reference opens no menu.
+    assert!(labels(&complete(&host, token, 3, version, "((ab")).is_empty());
 
     // An older version is stale.
     let stale = complete(
@@ -2050,4 +2050,113 @@ fn the_block_editor_completes_page_names_tags_and_property_values() {
     // Another site cannot ask.
     let body = json!({"source": FRUIT, "line": 3, "version": version, "content": "[[", "caret": 2});
     assert_eq!(post(&host, "complete", None, &body).status, 403);
+}
+
+/// The item labelled `label` in a completion reply.
+fn item<'a>(answer: &'a Value, label: &str) -> &'a Value {
+    answer["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["label"] == label)
+        .unwrap_or_else(|| panic!("no {label} in {answer}"))
+}
+
+fn answer(reply: &Reply) -> Value {
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+#[test]
+fn the_block_editor_runs_slash_and_block_commands_on_its_text() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap();
+    let version = &settings["version"];
+
+    // A task marker goes at the start of the block, with the caret where the `/` was.
+    let todo = answer(&complete(&host, token, 3, version, "buy pears /TOD"));
+    let todo = item(&todo, "TODO");
+    assert_eq!(todo["content"], "TODO buy pears ", "{todo}");
+    assert_eq!(todo["stops"], json!(["TODO buy pears ".len()]), "{todo}");
+    assert!(todo.get("buffer").is_none(), "{todo}");
+
+    // A heading changes the first line of a block with a continuation line.
+    let body = json!({"source": FRUIT, "line": 3, "version": version, "content": "Fruit /h2\nmore", "caret": 9});
+    let heading = answer(&post(&host, "complete", Some(token), &body));
+    assert_eq!(item(&heading, "h2")["content"], "## Fruit \nmore");
+
+    // A link stops at its URL, then its label, then after it.
+    let link = answer(&complete(&host, token, 3, version, "see /Link"));
+    let link = item(&link, "Link");
+    assert_eq!(link["content"], "see []()", "{link}");
+    assert_eq!(link["stops"], json!([7, 5, 8]), "{link}");
+
+    // A block command writes its lines in the block.
+    let quote = answer(&complete(&host, token, 3, version, "<quo"));
+    let quote = item(&quote, "Quote");
+    let content = quote["content"].as_str().unwrap();
+    assert!(content.starts_with("#+BEGIN_QUOTE\n"), "{quote}");
+    assert!(content.ends_with("#+END_QUOTE"), "{quote}");
+    let stop = quote["stops"][0].as_u64().unwrap() as usize;
+    assert_eq!(&content[..stop], "#+BEGIN_QUOTE\n", "{quote}");
+
+    // Choosing an item changed nothing in the buffer.
+    assert_eq!(applied_edits(&client), 0);
+    client.shutdown();
+}
+
+#[test]
+fn a_command_that_changes_other_blocks_goes_to_the_buffer() {
+    let garden = garden();
+    garden.write(
+        "pages/Templates.md",
+        "- Weekly review\n  template:: Weekly\n\t- Wins\n\t- Plans\n",
+    );
+    let text = "- first\n- \n- third\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let reply = complete(&host, &token, 2, &settings["version"], "/week");
+    let menu = answer(&reply);
+    let weekly = item(&menu, "Template: Weekly");
+    assert_eq!(weekly["buffer"], true, "{weekly}");
+    assert!(weekly.get("content").is_none(), "{weekly}");
+
+    // A label no command at the caret has is stale, and no edit goes to Neovim.
+    let gone = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 1, "content": "/week", "action": "command", "caret": 5, "label": "Template: Gone"}),
+    );
+    let result: Value = serde_json::from_str(&gone.body).unwrap();
+    assert_eq!(result["result"], "stale", "{result}");
+
+    // Picking the template writes its blocks as one edit, and the editor opens at the end of
+    // its last block.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "/week", "action": "command", "caret": 5, "label": "Template: Weekly"}),
+    );
+    assert_eq!(
+        text,
+        "- first\n- Weekly review\n\t- Wins\n\t- Plans\n- third\n"
+    );
+    assert_eq!(
+        result,
+        json!({"result": "landed", "line": 4, "version": 2, "caret": 5})
+    );
+    client.shutdown();
 }

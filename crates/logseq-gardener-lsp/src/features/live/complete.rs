@@ -2,10 +2,16 @@
 //! editor's caret, over the page's text with the block's lines holding the editor's unsaved
 //! text.
 //!
+//! A `/` or `<` command is applied here, to the page text with the editor's text in place of
+//! the block. When only the block's lines change, the browser writes the block's new text into
+//! the editor; otherwise the command goes to the buffer as one edit when the person picks it.
+//!
 //! The browser counts in UTF-16 code units, as a `textarea` does; this module converts its
 //! caret to a byte offset and each item's range back.
 
-use logseq_gardener_sdk::index::{CompletionKind, LineIndex};
+use logseq_gardener_sdk::index::{
+    Candidate, CompletionContext, CompletionKind, LineIndex, Replacement, SourceRange,
+};
 use lsp_types::CompletionTextEdit;
 use serde_json::{Value, json};
 
@@ -101,9 +107,9 @@ fn units_of(text: &str, at: usize) -> usize {
 }
 
 /// The browser's items for the block editor whose text is `content`, with the caret at UTF-16
-/// unit `caret`, of the block on `line` of the buffer at `uri` whose text is `text`. Only page
-/// links, tags and properties answer: the items of `/` commands and block references move the
-/// caret or edit other blocks.
+/// unit `caret`, of the block on `line` of the buffer at `uri` whose text is `text`. Page links,
+/// tags, properties and `/` and `<` commands answer; block references, whose items write a
+/// block id on another block, wait for their own menu.
 pub(crate) fn items(
     server: &Server,
     uri: &str,
@@ -114,6 +120,13 @@ pub(crate) fn items(
 ) -> Option<Value> {
     let edited = edited(text, line, content)?;
     let offset = edited.to_text(byte_of(content, caret));
+    if let Some((context, found)) = commands_at(server, uri, &edited, offset) {
+        let items = found
+            .iter()
+            .map(|candidate| command_item(&edited, line, &context, candidate))
+            .collect::<Vec<_>>();
+        return Some(json!({ "items": items }));
+    }
     let Some((context, found)) = completion::items_at(server, uri, &edited.text, offset) else {
         return Some(json!({ "items": [] }));
     };
@@ -159,6 +172,192 @@ pub(crate) fn items(
     Some(json!({ "items": items }))
 }
 
+/// The `/` or `<` commands at byte `offset` of the edited text, or `None` when no command
+/// context starts there.
+fn commands_at(
+    server: &Server,
+    uri: &str,
+    edited: &Edited,
+    offset: usize,
+) -> Option<(CompletionContext, Vec<Candidate>)> {
+    let (context, found) = completion::found_at(server, uri, &edited.text, offset)?;
+    matches!(
+        context.kind,
+        CompletionKind::SlashCommand | CompletionKind::BlockCommand { .. }
+    )
+    .then_some((context, found.candidates))
+}
+
+/// A command applied to the edited text: the new page text and the caret stops in it, as
+/// byte offsets.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Applied {
+    pub(crate) text: String,
+    pub(crate) stops: Vec<usize>,
+}
+
+/// `candidate`'s text in place of the typed command, `replace`, and its edits, applied to
+/// `text`. The stops are the candidate's cursor, then, when it has a second stop, that stop and
+/// the end of its text, as the snippet Neovim gets.
+pub(crate) fn apply(text: &str, replace: SourceRange, candidate: &Candidate) -> Applied {
+    let mut edits: Vec<Replacement> = candidate.block_edits.clone();
+    edits.push(Replacement {
+        range: replace,
+        text: candidate.insert.clone(),
+    });
+    edits.sort_by_key(|edit| (edit.range.start, edit.range.end));
+    let mut new = String::with_capacity(text.len() + candidate.insert.len());
+    let mut from = 0;
+    let mut start = replace.start;
+    for edit in &edits {
+        new.push_str(&text[from..edit.range.start]);
+        if edit.range == replace {
+            start = new.len();
+        }
+        new.push_str(&edit.text);
+        from = edit.range.end;
+    }
+    new.push_str(&text[from..]);
+    let end = candidate.insert.len();
+    let mut stops = vec![candidate.cursor.unwrap_or(end)];
+    if let Some(second) = candidate.second_stop {
+        stops.extend([second, end]);
+    }
+    Applied {
+        text: new,
+        stops: stops.into_iter().map(|stop| start + stop).collect(),
+    }
+}
+
+/// The block's new text and the stops in it, as byte offsets of that text, when `applied`
+/// changed only the lines of the block on `line` of `before` and writes them as the block
+/// editor's text maps to them.
+pub(crate) fn in_block(
+    before: &str,
+    line: usize,
+    applied: &Applied,
+) -> Option<(String, Vec<usize>)> {
+    let old = blocks::own_lines(before, line)?;
+    let own = blocks::own_lines(&applied.text, line)?;
+    if applied.text[..own.start] != before[..old.start]
+        || applied.text[own.end..] != before[old.end..]
+    {
+        return None;
+    }
+    let applied = &blank_lines_emptied(applied, own.start, own.end);
+    let written = edited(&applied.text, line, &own.text)?;
+    if written.text != applied.text {
+        return None;
+    }
+    let stops = applied
+        .stops
+        .iter()
+        .map(|&stop| written.to_content(stop, &own.text))
+        .collect::<Option<Vec<_>>>()?;
+    Some((own.text, stops))
+}
+
+/// `applied` with each line between `start` and `end` that holds only white space emptied, as
+/// the block editor's text writes such a line, such as the line inside the quote `<quote`
+/// writes. A stop on such a line moves to its start.
+fn blank_lines_emptied(applied: &Applied, start: usize, end: usize) -> Applied {
+    // The emptied lines, as their start and length in `applied.text`.
+    let mut blanks = Vec::new();
+    let mut at = start;
+    for part in applied.text[start..end].split_inclusive('\n') {
+        let body = part.strip_suffix('\n').unwrap_or(part);
+        if at > start && !body.is_empty() && body.trim().is_empty() {
+            blanks.push((at, body.len()));
+        }
+        at += part.len();
+    }
+    let mut text = String::with_capacity(applied.text.len());
+    let mut from = 0;
+    for &(at, length) in &blanks {
+        text.push_str(&applied.text[from..at]);
+        from = at + length;
+    }
+    text.push_str(&applied.text[from..]);
+    let stops = applied
+        .stops
+        .iter()
+        .map(|&stop| {
+            let before: usize = blanks
+                .iter()
+                .map(|&(at, length)| stop.saturating_sub(at).min(length))
+                .sum();
+            stop - before
+        })
+        .collect();
+    Applied { text, stops }
+}
+
+/// The browser's item for a command: the block's new text and its stops, in UTF-16 units,
+/// when the command changes only the block, or `buffer` when it goes to the buffer.
+fn command_item(
+    edited: &Edited,
+    line: usize,
+    context: &CompletionContext,
+    candidate: &Candidate,
+) -> Value {
+    let applied = apply(&edited.text, context.replace, candidate);
+    let mut answer = json!({ "label": candidate.label });
+    if let Some(detail) = completion::command_detail(candidate) {
+        answer["detail"] = json!(detail);
+    }
+    match in_block(&edited.text, line, &applied) {
+        Some((content, stops)) => {
+            answer["content"] = json!(content);
+            answer["stops"] = json!(
+                stops
+                    .iter()
+                    .map(|&stop| units_of(&content, stop))
+                    .collect::<Vec<_>>()
+            );
+        }
+        None => answer["buffer"] = json!(true),
+    }
+    answer
+}
+
+/// The page text after the command named `label` at UTF-16 unit `caret` of `content`, the
+/// block editor's text of the block on `line` of `text`, with the line of the block that
+/// holds the command's cursor, counted from 1, and the cursor in that block's text in UTF-16
+/// units. `None` when no command with that label is offered there.
+pub(crate) fn run(
+    server: &Server,
+    uri: &str,
+    text: &str,
+    line: usize,
+    content: &str,
+    caret: usize,
+    label: &str,
+) -> Option<(String, usize, usize)> {
+    let edited = edited(text, line, content)?;
+    let offset = edited.to_text(byte_of(content, caret));
+    let (context, found) = commands_at(server, uri, &edited, offset)?;
+    let candidate = found.iter().find(|candidate| candidate.label == label)?;
+    let applied = apply(&edited.text, context.replace, candidate);
+    let cursor = applied.stops[0];
+    let (focus, caret) = block_at(&applied.text, cursor)?;
+    Some((applied.text, focus, caret))
+}
+
+/// The line, counted from 1, of the block whose own lines hold byte `at` of `text`, and `at`
+/// as UTF-16 units of that block's text.
+fn block_at(text: &str, at: usize) -> Option<(usize, usize)> {
+    let at_line = text[..at].matches('\n').count() + 1;
+    (1..=at_line).rev().find_map(|line| {
+        let own = blocks::own_lines(text, line)?;
+        if at < own.start || at > own.end {
+            return None;
+        }
+        let written = edited(text, line, &own.text)?;
+        let inside = written.to_content(at, &own.text)?;
+        Some((line, units_of(&own.text, inside)))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,5 +400,44 @@ mod tests {
         assert_eq!(byte_of("é😀a", 3), "é😀".len());
         assert_eq!(units_of("é😀a", "é😀".len()), 3);
         assert_eq!(byte_of("ab", 9), 2);
+    }
+
+    #[test]
+    fn a_command_inside_a_nested_block_stays_in_the_editor() {
+        let before = "- a\n\t- <quo\n- b\n";
+        let text = "- a\n\t- #+BEGIN_QUOTE\n\t  \n\t  #+END_QUOTE\n- b\n";
+        let stop = "- a\n\t- #+BEGIN_QUOTE\n\t  ".len();
+        let applied = Applied {
+            text: text.to_owned(),
+            stops: vec![stop],
+        };
+        assert_eq!(
+            in_block(before, 2, &applied),
+            Some(("#+BEGIN_QUOTE\n\n#+END_QUOTE".to_owned(), vec![14]))
+        );
+    }
+
+    #[test]
+    fn a_change_outside_the_block_goes_to_the_buffer() {
+        let before = "- a\n- /week\n- b\n";
+        let applied = Applied {
+            text: "- a\n- Weekly\n\t- Wins\n- b\n".to_owned(),
+            stops: vec![0],
+        };
+        assert_eq!(in_block(before, 2, &applied), None);
+        // An indent the editor's text doesn't map to also goes to the buffer.
+        let applied = Applied {
+            text: "- a\n- x\n    y\n- b\n".to_owned(),
+            stops: vec![0],
+        };
+        assert_eq!(in_block(before, 2, &applied), None);
+    }
+
+    #[test]
+    fn the_block_that_holds_a_cursor() {
+        let text = "- a\n- Weekly\n\t- Wins\n\t- Plans\n- b\n";
+        let at = "- a\n- Weekly\n\t- Wins\n\t- Plans".len();
+        assert_eq!(block_at(text, at), Some((4, 5)));
+        assert_eq!(block_at(text, 2), Some((1, 0)));
     }
 }
