@@ -132,6 +132,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.favorites",
             "lsg.toggleFavorite",
             "lsg.resizeImage",
+            "lsg.indentBlocks",
             "lsg.liveView",
             "lsg.liveFollow",
             "lsg.liveCursor",

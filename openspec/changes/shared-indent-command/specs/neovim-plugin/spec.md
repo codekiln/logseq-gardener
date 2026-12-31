@@ -2,7 +2,7 @@
 
 ### Requirement: Tab and Shift+Tab move blocks through the server
 
-In a Logseq graph buffer with `editing` on, `<Tab>` and `<S-Tab>` in insert, normal and visual mode SHALL run `lsg.indentBlocks` in the buffer's `logseq_gardener` client, with `position` at the cursor's line, or `range` over the selected lines in visual mode, `indent` true for `<Tab>`, and `options` from `shiftwidth()` and `expandtab`. They SHALL wait for the answer, replace the answer's lines in the buffer, and keep the cursor on the same text, as the outline keys requirement describes. When the answer is `null`, the key SHALL keep its LazyVim meaning. When no `logseq_gardener` client is attached, when the client does not offer `lsg.indentBlocks`, or when no answer comes within a second, the key SHALL leave the buffer unchanged and say why with `vim.notify`.
+In a Logseq graph buffer with `editing` on, `<Tab>` and `<S-Tab>` in insert, normal and visual mode SHALL run `lsg.indentBlocks` in the buffer's `logseq_gardener` client, with `position` at the cursor's line, or `range` over the selected lines in visual mode, `indent` true for `<Tab>`, and `options` from `shiftwidth()` and `expandtab`. They SHALL wait for the answer, replace the answer's lines in the buffer, and keep the cursor on the same text, as the outline keys requirement describes. When the answer is `null`, the key SHALL keep its LazyVim meaning. They SHALL wait up to a second for the buffer's client to attach. When no `logseq_gardener` client is attached by then, when the client does not offer `lsg.indentBlocks`, or when no answer comes within a second, the key SHALL leave the buffer unchanged and say why with `vim.notify`.
 
 #### Scenario: Tab asks the server
 

@@ -26,6 +26,13 @@ end
 
 vim.cmd.edit("pages/Outline scratch.md")
 vim.bo.filetype = "markdown"
+-- Tab and Shift+Tab ask the server how to move a block, so wait until it has read the garden.
+local attached = vim.wait(20000, function()
+  return require("lsg.server").client(0) ~= nil
+end, 50)
+if not attached or not require("lsg.server").status(0) then
+  fail("lsg lsp did not attach to pages/Outline scratch.md")
+end
 if vim.fn.maparg("<Tab>", "i", false, true).buffer ~= 1 then
   fail("<Tab> is not mapped in insert mode in a Logseq graph buffer")
 end
@@ -71,6 +78,32 @@ expect({ "- Apple", "\t- Kiwi", "\t\t- Gold", "\t- Plum" }, "2<S-Tab> on - Plum"
 type_keys("u")
 expect({ "- Apple", "\t- Kiwi", "\t\t- Gold", "\t\t\t- Plum" }, "u after 2<S-Tab>")
 io.stdout:write(". and a count repeat normal-mode <Tab> and <S-Tab>\n")
+-- Tab and Shift+Tab run the server's lsg.indentBlocks, which reads :editor/logical-outdenting?
+-- from logseq/config.edn: with it, Shift+Tab moves the block after its parent's other children.
+local config_before = vim.fn.readfile("logseq/config.edn")
+local logical = vim.deepcopy(config_before)
+table.insert(logical, 2, " :editor/logical-outdenting? true")
+vim.fn.writefile(logical, "logseq/config.edn")
+local outdented = vim.wait(10000, function()
+  reset({ "- Apple", "\t- Kiwi", "\t- Pear" })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  type_keys("<S-Tab>")
+  return vim.deep_equal(lines(), { "- Apple", "\t- Pear", "- Kiwi" })
+end, 200)
+if not outdented then
+  fail("<S-Tab> with :editor/logical-outdenting? true left\n" .. table.concat(lines(), "\n"))
+end
+if vim.api.nvim_win_get_cursor(0)[1] ~= 3 then
+  fail("logical <S-Tab> left the cursor on line " .. vim.api.nvim_win_get_cursor(0)[1])
+end
+vim.fn.writefile(config_before, "logseq/config.edn")
+vim.wait(10000, function()
+  reset({ "- Apple", "\t- Kiwi", "\t- Pear" })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  type_keys("<S-Tab>")
+  return vim.deep_equal(lines(), { "- Apple", "- Kiwi", "\t- Pear" })
+end, 200)
+io.stdout:write("<S-Tab> follows :editor/logical-outdenting? through lsg.indentBlocks\n")
 -- On the page's properties, above the first block, <Tab> keeps Neovim's jump forward, and lsg maps
 -- <C-i> to the jump forward.
 reset({ "title:: Outline scratch", "", "- Apple", "- Pear" })
@@ -321,4 +354,22 @@ type_keys("A<S-CR>more<Esc>")
 expect({ "- Apple", "  more", "- Pear" }, "Shift+Enter with :shortcut/doc-mode-enter-for-new-block? true")
 require("lsg").config.document_mode = false
 io.stdout:write(":shortcut/doc-mode-enter-for-new-block? true keeps Enter starting a new block\n")
+-- With no server to ask, Tab leaves the page as it is and says why.
+local client = require("lsg.server").client(0)
+local notices = {}
+local notify = vim.notify
+vim.notify = function(message)
+  notices[#notices + 1] = message
+end
+vim.lsp.buf_detach_client(0, client.id)
+reset({ "- Apple", "- Pear" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("<Tab>")
+vim.notify = notify
+expect({ "- Apple", "- Pear" }, "<Tab> with no lsg lsp attached")
+if not (notices[1] or ""):find("not attached", 1, true) then
+  fail("<Tab> with no lsg lsp attached said " .. vim.inspect(notices))
+end
+vim.lsp.buf_attach_client(0, client.id)
+io.stdout:write("<Tab> with no lsg lsp attached leaves the page and says why\n")
 vim.cmd("qall!")
