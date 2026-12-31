@@ -470,6 +470,116 @@ fn a_browser_that_subscribes_after_a_change_hears_of_it() {
     client.shutdown();
 }
 
+/// The address of the garden's `custom.css` that `page` links.
+fn stylesheet(page: &str) -> String {
+    page.split("href=\"")
+        .find(|part| part.starts_with("custom.css?v="))
+        .and_then(|part| part.split('"').next())
+        .expect("the page links the garden's custom.css")
+        .to_owned()
+}
+
+#[test]
+fn a_browser_that_subscribes_while_the_page_waits_hears_the_new_stylesheet() {
+    let garden = garden();
+    garden.write("logseq/custom.css", ".done { text-decoration: none }\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    let link = stylesheet(&page);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+    let first = updates(&host, &route, serial);
+
+    // The newest text waits for a save, so the saved stylesheet keeps the page's serial.
+    client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    assert!(next(&first)["wait"].is_string());
+    garden.write("logseq/custom.css", ".done { opacity: 1 }\n");
+    client.files_changed(&[(&garden.uri("logseq/custom.css"), 2)]);
+    let styles = loop {
+        let update = next(&first);
+        if let Some(styles) = update["styles"].as_str() {
+            break styles.to_owned();
+        }
+    };
+    assert_ne!(styles, link);
+
+    // A browser that subscribes with the page's serial hears the new stylesheet too.
+    let later = updates(&host, &route, serial);
+    let update = next(&later);
+    assert!(update["wait"].is_string(), "{update}");
+    assert_eq!(update["styles"], styles, "{update}");
+    client.shutdown();
+}
+
+#[test]
+fn a_browser_that_subscribes_after_a_save_hears_of_it() {
+    let garden = garden();
+    garden.write("logseq/custom.css", ".done { text-decoration: none }\n");
+    garden.write("pages/Pear.md", "- ripe\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    let link = stylesheet(&page);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+
+    // The stylesheet is saved before the browser subscribes. Another page links the new
+    // stylesheet once the view has prepared the garden again.
+    garden.write("logseq/custom.css", ".done { opacity: 1 }\n");
+    client.files_changed(&[(&garden.uri("logseq/custom.css"), 2)]);
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+    let styles = loop {
+        let styles = stylesheet(&get(&host, &pear).body);
+        if styles != link {
+            break styles;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+
+    let updates = updates(&host, &route, serial);
+    let update = loop {
+        let update = next(&updates);
+        if update.get("styles").is_some() {
+            break update;
+        }
+    };
+    assert_eq!(update["styles"], styles, "{update}");
+    client.shutdown();
+}
+
+#[test]
+fn a_browser_that_subscribes_while_the_garden_cannot_be_prepared_hears_why() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+    let first = updates(&host, &route, serial);
+    let waits = |updates: &mpsc::Receiver<Value>| loop {
+        let update = next(updates);
+        if let Some(reason) = update["wait"].as_str() {
+            return reason.to_owned();
+        }
+    };
+
+    garden.write(
+        "logseq/config.edn",
+        "{:lsg/live-plugins [\"../plugins/x/lsg-plugin.json\"]}\n",
+    );
+    client.files_changed(&[(&garden.uri("logseq/config.edn"), 2)]);
+    let reason = waits(&first);
+    assert!(reason.contains(":lsg/live-plugins"), "{reason}");
+
+    // A browser that reconnects while the view waits for a fix hears why.
+    assert_eq!(waits(&updates(&host, &route, serial)), reason);
+    client.shutdown();
+}
+
 /// Two editors on one shared server, each with `pages/Fruit.md` open with the saved text.
 #[cfg(unix)]
 fn two_editors(garden: &Garden, runtime: &Runtime) -> (Client, Client, String) {
