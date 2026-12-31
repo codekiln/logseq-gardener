@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.277](https://github.com/codekiln/logseq-gardener/compare/v0.0.276...v0.0.277) - 2026-12-31
+
+### Added
+
+- *(live)* open the page you click in the live view in Neovim (#2188) (#2201)
+
 ## [0.0.276](https://github.com/codekiln/logseq-gardener/compare/v0.0.275...v0.0.276) - 2026-12-31
 
 - Made a click on a block's arrow in the live view write `collapsed:: true` to the page in Neovim, or remove it, as Logseq does (#2193)
