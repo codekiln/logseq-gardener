@@ -1001,13 +1001,24 @@ fn the_browser_hears_the_line_of_the_cursors_block() {
     let later = self::updates(&host, &route, serial);
     assert_eq!(cursor_line(&later), 3);
 
-    // Once following is off, a browser that opens the page hears no line. Its first update
-    // with a cursor is the one sent after following comes back.
+    // Turning following off tells each browser that shows a page to drop its mark.
     let answer = client.request(
         "workspace/executeCommand",
         json!({"command": "lsg.liveCursor", "arguments": []}),
     );
     assert_eq!(answer, Value::Null);
+    for browser in [&updates, &later] {
+        loop {
+            let update = next(browser);
+            if update.get("cursor").is_some() {
+                assert_eq!(update["cursor"], Value::Null, "{update}");
+                break;
+            }
+        }
+    }
+
+    // Once following is off, a browser that opens the page hears no line. Its first update
+    // with a cursor is the one sent after following comes back.
     let after = self::updates(&host, &route, serial);
     cursor(&mut client, &uri, 5);
     assert_eq!(cursor_line(&after), 5);

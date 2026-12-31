@@ -228,10 +228,14 @@
       return;
     }
     // Neovim's cursor moved to another block of this page. A block being edited here keeps the
-    // page still.
-    if (update.cursor != null) {
+    // page still. A null cursor says Neovim stopped following: the mark goes, and the block
+    // Neovim marks next scrolls into view, even when it is the block marked before.
+    if ('cursor' in update) {
       state.cursor = update.cursor;
-      markCursor();
+      if (update.cursor == null) {
+        for (const item of outline()?.querySelectorAll('li.block-highlight') ?? []) item.classList.remove('block-highlight');
+        revealed = null;
+      } else markCursor();
       return;
     }
     const host = window.logseqGardenerLiveHost;
