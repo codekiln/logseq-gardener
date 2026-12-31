@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that site plugins hear page changes and edit blocks in the live web view"
+#MISE description="Verify in Chromium that site plugins, a garden's own included, hear page changes and edit blocks in the live web view"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -18,7 +18,8 @@ with signals that end with them, block names carry the id:: and the line, and ho
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
 Neovim drops the edit or sends nothing. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
-Prints one JSON line of results.
+A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
+empties its block in the buffer. Prints one JSON line of results.
 """
 import argparse
 import json
@@ -399,7 +400,49 @@ def main():
                 browser.close()
         finally:
             neovim.stop()
+    check_garden_plugin(lsg, results)
     print(json.dumps(results))
+
+
+def check_garden_plugin(lsg, results):
+    """A garden's own Clear-button plugin, listed in :lsg/live-plugins, empties a block in
+    the buffer."""
+    fixture = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'plugins' / 'scratch-clear'
+    text = '- first\n- Scratch: buy pears\n- third\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-garden-plugins-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'plugins' / 'scratch-clear').mkdir(parents=True)
+        for name in ('lsg-plugin.json', 'scratch-clear.mjs'):
+            (garden / 'plugins' / 'scratch-clear' / name).write_text((fixture / name).read_text())
+        (garden / 'logseq' / 'config.edn').write_text(
+            '{:file/name-format :triple-lowbar :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]}\n')
+        (garden / 'pages' / 'Notes.md').write_text(text)
+        uri = (garden / 'pages' / 'Notes.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(answer['result']['url'], wait_until='load')
+                button = page.locator('main li[data-lsg-line] button', has_text='Clear')
+                expect(button).to_have_count(1)
+                button.click()
+                page.wait_for_function("""() => [...document.querySelectorAll('main li[data-lsg-line]')]
+                  .some((li) => li.textContent.trim() === 'Scratch:Clear')""")
+                assert neovim.text == '- first\n- Scratch:\n- third\n', neovim.text
+                assert (garden / 'pages' / 'Notes.md').read_text() == text, 'the file stays unsaved'
+                expect(button).to_have_count(1)
+                assert not errors, errors
+                results['garden_plugin_clears_block'] = True
+                browser.close()
+        finally:
+            neovim.stop()
 
 
 if __name__ == '__main__':

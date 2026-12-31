@@ -489,6 +489,7 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
             layout_cache: None,
             plugins: args.plugin,
             build_plugins: Default::default(),
+            refuse_build_commands: false,
             page_urls: if args.readable_urls {
                 PageUrls::Readable
             } else {

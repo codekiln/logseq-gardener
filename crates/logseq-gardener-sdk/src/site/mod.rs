@@ -88,6 +88,10 @@ pub struct SiteOptions {
     /// In-process build plugins. Their ids share one namespace with the manifests' ids. With
     /// none here and no manifest `build` section, the build does no plugin work.
     pub build_plugins: crate::contributions::BuildPlugins,
+    /// Refuse a manifest in [`Self::plugins`] with a `build` section instead of running its
+    /// command, as the live web view does. The check runs on the manifests the build reads, so
+    /// a manifest changed after an earlier check can't run a command.
+    pub refuse_build_commands: bool,
     /// How page files and links are named. [`PageUrls::Readable`] writes each page, journal and
     /// namespace page to `<title path>/index.html` and links to it as its
     /// [`readable_url`](crate::page_urls::readable_url); home, All pages, the journals feed and
@@ -856,6 +860,9 @@ fn build_site(
         crate::garden_settings::read_redirects(root).map_err(SiteError::Redirects)?;
     let plugin_manifests = crate::plugins::read_plugins(&options.plugins, &first_party)
         .map_err(SiteError::InvalidPlugin)?;
+    if options.refuse_build_commands {
+        refuse_build_commands(&plugin_manifests)?;
+    }
     let mut build_plugins = build_plugins(&plugin_manifests, &options.build_plugins)?;
     // Build plugins that run a command read every page, so no page can be rendered alone.
     let external_build_plugins = !build_plugins.is_empty();
@@ -2800,6 +2807,26 @@ fn build_site(
     stopwatch.lap("write");
     report.timings = stopwatch.finish();
     Ok(report)
+}
+
+/// Refuse the first manifest file with a `build` section, for a caller that runs no build
+/// commands.
+fn refuse_build_commands(manifests: &[crate::plugins::PluginManifest]) -> Result<(), SiteError> {
+    for manifest in manifests {
+        if let (
+            crate::plugins::PluginSource::File(source),
+            Some(crate::plugins::BuildStep::Command(_)),
+        ) = (&manifest.source, &manifest.build)
+        {
+            return Err(SiteError::InvalidPlugin(crate::plugins::PluginError {
+                source: source.clone(),
+                problem: "the live view runs no build step; remove `build` from the manifest, \
+                          or publish the plugin with `lsg publish --plugin`"
+                    .to_owned(),
+            }));
+        }
+    }
+    Ok(())
 }
 
 /// A build plugin with whether its manifest names a browser module.

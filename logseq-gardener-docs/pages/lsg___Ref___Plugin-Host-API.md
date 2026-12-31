@@ -97,7 +97,15 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 					- `refused`: the live view's server refused the request or didn't answer.
 			- Logseq 0.10.15's [`logseq.Editor.getBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28) returns a whole block entity, whose `content` is the text [`updateBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L676-L684) replaces. `text` returns only that text, under the same name, `content`. To read a child, call `text` with the child's name.
 		- ### In the live web view
-			- The live web view loads the host and the plugins that `:lsg/plugins` turns on. It does not load `--plugin` manifests yet: [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140).
+			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
+			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:
+			- ```clojure
+			  :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]
+			  ```
+			- Each path uses `/`, has no empty, `.` or `..` segment, ends in `.json`, passes through no symlink and names a regular file, so the code that runs sits in the garden's folder. The manifest gets the same checks as under `--plugin`.
+			- The live view runs no build step: it refuses a listed manifest with a `build` section, because it would run the program each time you save.
+			- When the key or a manifest can't be used, the browser shows `cannot prepare the garden:` and the reason, which names `:lsg/live-plugins` or the manifest. The view tries again after you save `config.edn` or a page.
+			- `lsg publish` and `lsg preview` ignore `:lsg/live-plugins`.
 			- The host imports its live module before it sets up plugins, and leaves links and history to the browser: a link loads the next page normally.
 			- The view never offers to reload a page because the page changed.
 			- A plugin written for version 1, with an `onPageAdopted` listener and no `onPageChanged` listener, keeps working: after each change, the host replaces `<main>` with a new element as the server drew it, runs `lsg`'s page initializers on it, and calls that plugin's `onPageAdopted` listeners again with a new signal, after aborting the old one. Plugins that listen for changes then receive every block as `changed`, and their `onPageAdopted` signal stays. Persistent regions stay, so a playing recording keeps playing.

@@ -594,3 +594,107 @@ fn a_page_without_site_plugins_carries_no_host() {
     assert!(!page.contains("<script type=\"module\" data-lsg-host>"));
     client.shutdown();
 }
+
+/// Copy the Clear-button plugin from `tests/fixtures/plugins/scratch-clear` into the garden's
+/// `plugins/scratch-clear` folder.
+fn add_scratch_clear(garden: &Garden) {
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/plugins/scratch-clear");
+    for name in ["lsg-plugin.json", "scratch-clear.mjs"] {
+        let text = std::fs::read_to_string(fixture.join(name)).unwrap();
+        garden.write(&format!("plugins/scratch-clear/{name}"), &text);
+    }
+}
+
+const LIVE_PLUGINS: &str = "{:file/name-format :triple-lowbar \
+     :lsg/live-plugins [\"plugins/scratch-clear/lsg-plugin.json\"]}\n";
+
+#[test]
+fn the_garden_s_own_plugin_loads_in_the_live_view() {
+    let garden = garden();
+    add_scratch_clear(&garden);
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, page, _) = open_view(&mut client, &uri);
+
+    // The host lists the plugin, and the view serves its module.
+    let host_route = page
+        .split("import('./")
+        .nth(1)
+        .and_then(|rest| rest.split('\'').next())
+        .expect("the page imports the host");
+    let served = get(&host, &format!("/{host_route}"));
+    assert_eq!(served.status, 200, "{host_route}");
+    assert!(served.body.contains("scratch-clear"), "{}", served.body);
+    let module = get(&host, "/plugins/scratch-clear/scratch-clear.mjs");
+    assert_eq!(module.status, 200);
+    assert!(module.body.contains("host.edit"));
+    client.shutdown();
+}
+
+#[test]
+fn a_live_plugin_the_view_cannot_trust_waits_for_a_fix() {
+    let garden = garden();
+    add_scratch_clear(&garden);
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+    let config = garden.uri("logseq/config.edn");
+    let waits_for = |updates: &mpsc::Receiver<Value>, needle: &str| loop {
+        let update = next(updates);
+        if let Some(reason) = update["wait"].as_str()
+            && reason.contains(needle)
+        {
+            return reason.to_owned();
+        }
+    };
+
+    // A path outside the garden.
+    garden.write(
+        "logseq/config.edn",
+        "{:lsg/live-plugins [\"../plugins/x/lsg-plugin.json\"]}\n",
+    );
+    client.files_changed(&[(&config, 2)]);
+    let reason = waits_for(&updates, ":lsg/live-plugins");
+    assert!(
+        reason.contains("\"../plugins/x/lsg-plugin.json\" must stay inside the garden's folder"),
+        "{reason}"
+    );
+
+    // A manifest with a build step.
+    garden.write(
+        "plugins/scratch-clear/lsg-plugin.json",
+        r#"{"id": "scratch-clear", "apiVersion": 1, "version": "1.0.0",
+            "module": "scratch-clear.mjs", "activation": "after-load",
+            "build": {"command": ["node", "build.mjs"]}}"#,
+    );
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    client.files_changed(&[(&config, 2)]);
+    let reason = waits_for(&updates, "build step");
+    assert!(
+        reason.contains("plugins/scratch-clear/lsg-plugin.json"),
+        "{reason}"
+    );
+
+    // The fix shows after a save.
+    add_scratch_clear(&garden);
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    client.files_changed(&[(&config, 2)]);
+    loop {
+        let update = next(&updates);
+        if update.get("wait").is_some_and(Value::is_null) {
+            break;
+        }
+    }
+    assert_eq!(
+        get(&host, "/plugins/scratch-clear/scratch-clear.mjs").status,
+        200
+    );
+    client.shutdown();
+}

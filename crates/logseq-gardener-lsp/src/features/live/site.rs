@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use logseq_gardener_sdk::garden_settings::GardenSettings;
+use logseq_gardener_sdk::garden_settings::{GardenSettings, read_live_plugins};
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::site::serving::{content_type, local_options};
 use logseq_gardener_sdk::site::{Answer, PreviewSite, preview_site};
@@ -81,9 +81,21 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
             return;
         };
         let selection = selection.including_all();
+        let plugins = match garden_plugins(root) {
+            Ok(plugins) => plugins,
+            Err(reason) => {
+                if state.wait_for_disk(&reason, events) {
+                    continue;
+                }
+                return;
+            }
+        };
         let options = logseq_gardener_sdk::site::SiteOptions {
             source_anchors: true,
             live_host: Some(super::LIVE_HOST_ROUTE.to_owned()),
+            plugins,
+            // The view prepares the garden after each save, so it runs no plugin's command.
+            refuse_build_commands: true,
             ..local_options()
         };
         let mut changed = false;
@@ -118,20 +130,18 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                     eprintln!("lsg lsp: the live view left out {title}: {error}");
                 }
                 _ => {
-                    eprintln!("lsg lsp: the live view cannot prepare the garden: {error}");
-                    state.fail(&format!("cannot prepare the garden: {error}"));
-                    // Wait for the next change on disk, then try again.
-                    loop {
-                        match events.recv() {
-                            Ok(ToSite::Changed) => break,
-                            Ok(other) => state.keep(other),
-                            Err(_) => return,
-                        }
+                    if !state.wait_for_disk(&error.to_string(), events) {
+                        return;
                     }
                 }
             },
         }
     }
+}
+
+/// The manifests `:lsg/live-plugins` lists, or why the live view can't load them.
+fn garden_plugins(root: &Path) -> Result<Vec<PathBuf>, String> {
+    read_live_plugins(root).map_err(|error| error.to_string())
 }
 
 fn clashing_title(error: &logseq_gardener_sdk::site::SiteError) -> Option<String> {
@@ -167,6 +177,20 @@ impl State {
                 let _ = reply.send(Err("the live view cannot prepare the garden".to_owned()));
             }
             ToSite::Changed => {}
+        }
+    }
+
+    /// Tell every browser why the garden cannot be prepared, then keep what events say until a
+    /// file changes on disk. Returns `false` when every sender is gone.
+    fn wait_for_disk(&mut self, reason: &str, events: &Receiver<ToSite>) -> bool {
+        eprintln!("lsg lsp: the live view cannot prepare the garden: {reason}");
+        self.fail(&format!("cannot prepare the garden: {reason}"));
+        loop {
+            match events.recv() {
+                Ok(ToSite::Changed) => return true,
+                Ok(other) => self.keep(other),
+                Err(_) => return false,
+            }
         }
     }
 
