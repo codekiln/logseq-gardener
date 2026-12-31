@@ -87,6 +87,12 @@ M.defaults = {
     link_menu = "<localleader>l",
     -- l for link, as Logseq's `mod+l`: in visual mode, makes the selection a Markdown link.
     link_selection = "<localleader>l",
+    -- f for format, in visual mode, then the letter of Logseq's key: `mod+b` bold, `mod+i` italics,
+    -- `mod+shift+h` highlight, `mod+shift+s` strikethrough. In normal mode `\f` opens the flashcards.
+    bold = "<localleader>fb",
+    italic = "<localleader>fi",
+    highlight = "<localleader>fh",
+    strike = "<localleader>fs",
     -- Vim's put in visual mode: a URL put over selected text, or text over a selected URL, makes
     -- a Markdown link, as Logseq's paste does. Every other put runs as before.
     paste = "p",

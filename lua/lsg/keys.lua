@@ -157,6 +157,11 @@ M.actions = {
   -- Writes a Markdown link from the selection, as Logseq's `mod+l` does. `:` adds the `'<,'>`.
   link_selection = { "x", ":Lsg link<cr>", "Link the selection" },
   link_split = { "n", cmd("Lsg split"), "Open link in a split beside" },
+  -- Logseq's `mod+b`, `mod+i`, `mod+shift+h` and `mod+shift+s` on the selection. `:` adds the `'<,'>`.
+  bold = { "x", ":Lsg bold<cr>", "Bold the selection" },
+  italic = { "x", ":Lsg italic<cr>", "Italicize the selection" },
+  highlight = { "x", ":Lsg highlight<cr>", "Highlight the selection" },
+  strike = { "x", ":Lsg strike<cr>", "Strike through the selection" },
   -- Vim's visual `p` and `P`, which write a link when Logseq's paste would and otherwise run the
   -- key's own mapping, such as yanky.nvim's.
   paste = {
@@ -279,6 +284,7 @@ function M.attach(client, bufnr, keys)
       { "<localleader>y", group = "copy", buffer = bufnr },
       { "<localleader>r", group = "replace", buffer = bufnr },
       { "<localleader>q", group = "query", buffer = bufnr },
+      { "<localleader>f", group = "format", mode = "x", buffer = bufnr },
     })
   end
 end

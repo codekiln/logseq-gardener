@@ -43,8 +43,13 @@ Logseq 0.10.15 does the same with `mod+b`, `mod+i`, `mod+shift+h` and `mod+shift
 
 #### Scenario: Bold and italic
 
-- **WHEN** the person selects `guide`, presses `\fb`, then `gv` and `\fi`
+- **WHEN** the person selects `guide`, presses `\fi`, then `gv` and `\fb`
 - **THEN** the line reads `- Read the ***guide*** today`
+
+#### Scenario: Italics inside bold take a marker off
+
+- **WHEN** the line reads `- Read the **guide** today`, and the person selects `guide` and presses `\fi`
+- **THEN** the line reads `- Read the *guide* today`, because the `*` on each side reads as the italics marker, as it does in Logseq
 
 #### Scenario: No selection
 

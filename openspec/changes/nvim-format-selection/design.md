@@ -43,7 +43,7 @@ The live view moves the selection past all whitespace at its ends, and a selecti
 
 ### Normal mode after the key, with `gv` on the text
 
-Logseq leaves its caret inside the closing marker. Insert mode is the LazyVim form of Logseq's editing cursor, and `\l` starts Insert mode because a link needs its other half typed. Bold needs nothing more, so the keys leave Neovim in Normal mode with the cursor on the last character of the text, where Logseq's caret is, and set the `'<` and `'>` marks on the text so `gv` selects it again. A person makes text bold and italic with `\fb` then `gv\fi`, and `a` types on inside the markers.
+Logseq leaves its caret inside the closing marker. Insert mode is the LazyVim form of Logseq's editing cursor, and `\l` starts Insert mode because a link needs its other half typed. Bold needs nothing more, so the keys leave Neovim in Normal mode with the cursor on the last character of the text, where Logseq's caret is, and set the `'<` and `'>` marks on the text so `gv` selects it again. A person makes text bold and italic with `\fi` then `gv\fb`, and `a` types on inside the markers. The other order takes a `*` off instead, because inside `**` the `*` on each side reads as the italics marker; Logseq and the live view do the same, so Neovim keeps it.
 
 ### The subcommands carry Logseq's names
 
