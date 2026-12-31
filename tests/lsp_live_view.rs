@@ -768,8 +768,8 @@ fn followed(updates: &mpsc::Receiver<Value>) -> String {
     }
 }
 
-// The server answers commands in order and the view handles them in order, so a follow that
-// should send nothing is checked by the next follow arriving first.
+// The server answers commands in order, and the view sends only the last follow of a batch of
+// events, so a follow that should send nothing is checked by the next follow arriving first.
 
 #[test]
 fn the_browser_follows_the_page_neovim_enters() {

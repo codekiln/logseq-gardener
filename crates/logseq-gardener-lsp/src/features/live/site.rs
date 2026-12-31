@@ -293,10 +293,11 @@ impl State {
                         let _ = reply.send(page);
                     }
                     // Only the page Neovim entered last matters: a browser sent to one page
-                    // leaves before it could hear of the next.
+                    // leaves before it could hear of the next. The follow remembers how many
+                    // of the batch's subscriptions came before it.
                     ToSite::Follow(path) => {
                         if let Some(route) = site.route(&path).map(str::to_owned) {
-                            follow = Some(route);
+                            follow = Some((route, subscriptions.len()));
                         }
                     }
                     ToSite::Cursor(path, line) => {
@@ -347,13 +348,19 @@ impl State {
                     self.send(&route, json!({ "cursor": line }));
                 }
             }
+            // A follow goes out after the subscriptions that came before it in the batch, so
+            // those browsers hear of it, and before the ones that came after it, which
+            // already show a page Neovim entered later.
+            let before = follow.as_ref().map_or(subscriptions.len(), |(_, at)| *at);
+            let after = subscriptions.split_off(before);
             for (route, serial, events) in subscriptions {
                 self.subscribe(site, route, serial, events);
             }
-            // A follow goes out after the batch's subscriptions, so a browser whose
-            // subscription arrived in the same batch, before or after the follow, hears of it.
-            if let Some(route) = follow {
+            if let Some((route, _)) = follow {
                 self.follow(&route);
+            }
+            for (route, serial, events) in after {
+                self.subscribe(site, route, serial, events);
             }
         }
     }
