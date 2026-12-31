@@ -1,0 +1,1 @@
+- Today the live view's block editor learned completion: typing `[[`, `#` or `::` in the browser opens a menu of the page names, tags and property values that Neovim offers in the same place. See [Issue #2239 · Complete page names, tags and property values in the live view's block editor, as Logseq's `[[` menu does](https://github.com/codekiln/logseq-gardener/issues/2239).

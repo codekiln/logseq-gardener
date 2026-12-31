@@ -1001,13 +1001,28 @@ fn the_browser_hears_the_line_of_the_cursors_block() {
     let later = self::updates(&host, &route, serial);
     assert_eq!(cursor_line(&later), 3);
 
-    // Once following is off, a browser that opens the page hears no line. Its first update
-    // with a cursor is the one sent after following comes back.
+    // Turning following off tells each browser that shows a page to drop its mark, on any page:
+    // one on Pear's page shows the mark of the line Neovim sent for Pear.
+    let pear = route_of(&host, &garden, "pages/Pear.md");
+    let other = self::updates(&host, pear.trim_start_matches('/'), 0);
+    assert_eq!(cursor_line(&other), 1);
     let answer = client.request(
         "workspace/executeCommand",
         json!({"command": "lsg.liveCursor", "arguments": []}),
     );
     assert_eq!(answer, Value::Null);
+    for browser in [&updates, &later, &other] {
+        loop {
+            let update = next(browser);
+            if update.get("cursor").is_some() {
+                assert_eq!(update["cursor"], Value::Null, "{update}");
+                break;
+            }
+        }
+    }
+
+    // Once following is off, a browser that opens the page hears no line. Its first update
+    // with a cursor is the one sent after following comes back.
     let after = self::updates(&host, &route, serial);
     cursor(&mut client, &uri, 5);
     assert_eq!(cursor_line(&after), 5);
@@ -1027,6 +1042,16 @@ fn the_browser_hears_the_cursor_of_the_neovim_that_opened_it_last() {
     cursor(&mut second, &uri, 2);
     cursor(&mut first, &uri, 5);
     assert_eq!(cursor_line(&updates), 5);
+
+    // When the second Neovim opens the view, the first one's mark goes.
+    open_view(&mut second, &uri);
+    loop {
+        let update = next(&updates);
+        if update.get("cursor").is_some() {
+            assert_eq!(update["cursor"], Value::Null, "{update}");
+            break;
+        }
+    }
 }
 
 /// Post a fold from the browser, let the client apply the edit it receives to `text` as
@@ -1958,4 +1983,71 @@ fn a_click_on_a_block_another_editor_drew_moves_no_cursor() {
     visit_block(&host, &token, &fruit, 2, version);
     settled(&host, &token, &mut first);
     assert_eq!(selections(&first).last(), Some(&at(1, 6)));
+}
+
+/// Ask for the block editor's completion items for the block on `line` of `pages/Fruit.md`.
+fn complete(host: &str, token: &str, line: u64, version: &Value, content: &str) -> Reply {
+    let caret = content.encode_utf16().count();
+    let body = json!({"source": FRUIT, "line": line, "version": version, "content": content, "caret": caret});
+    post(host, "complete", Some(token), &body)
+}
+
+fn labels(reply: &Reply) -> Vec<String> {
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    answer["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["label"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn the_block_editor_completes_page_names_tags_and_property_values() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    garden.write("pages/Apple.md", "type:: fruit\n\n- red\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap();
+    let version = &settings["version"];
+
+    // A page link in the unsaved text of the block `second`, on line 3.
+    let reply = complete(&host, token, 3, version, "see [[Pe");
+    assert_eq!(labels(&reply).first().map(String::as_str), Some("Pear"));
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    let pear = &answer["items"][0];
+    assert_eq!(pear["from"], 6, "{pear}");
+    assert_eq!(pear["to"], 8, "{pear}");
+    assert_eq!(pear["text"], "Pear]]", "{pear}");
+    // The buffer is unchanged: no edit went to Neovim.
+    assert_eq!(applied_edits(&client), 0);
+
+    // A tag, and a property value on a continuation line.
+    assert!(labels(&complete(&host, token, 3, version, "see #Pe")).contains(&"Pear".to_owned()));
+    assert!(
+        labels(&complete(&host, token, 3, version, "second\ntype:: fr"))
+            .contains(&"fruit".to_owned())
+    );
+
+    // A slash command opens no menu.
+    assert!(labels(&complete(&host, token, 3, version, "/TOD")).is_empty());
+
+    // An older version is stale.
+    let stale = complete(
+        &host,
+        token,
+        3,
+        &json!(version.as_i64().unwrap() - 1),
+        "[[Pe",
+    );
+    assert_eq!(stale.status, 409, "{}", stale.body);
+    assert!(stale.body.contains("stale"), "{}", stale.body);
+
+    // Another site cannot ask.
+    let body = json!({"source": FRUIT, "line": 3, "version": version, "content": "[[", "caret": 2});
+    assert_eq!(post(&host, "complete", None, &body).status, 403);
 }

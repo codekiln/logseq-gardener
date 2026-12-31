@@ -9,7 +9,7 @@ In the live view's block editor, `Up` and `Down` with no modifier SHALL act as L
 - With no such block, `Up` SHALL put the caret at the start of the text and `Down` at the end of the text Logseq's editor shows, before the `id::` and `collapsed::` lines.
 - On any other row, the keys SHALL move the caret a row, as a textarea does.
 
-A row is a line as the browser draws it, so a long line that wraps has several rows. The last row is the last before the `id::` and `collapsed::` lines at the end of the block, which Logseq's editor hides, so `Down` on the block's own text leaves a block that has them. These keys move between blocks of one page and decide no page `lsg` knows, so the page cases of Logseq parity don't apply.
+While the block editor's completion menu is open, the keys move in the menu instead, as in Logseq. A row is a line as the browser draws it, so a long line that wraps has several rows. The last row is the last before the `id::` and `collapsed::` lines at the end of the block, which Logseq's editor hides, so `Down` on the block's own text leaves a block that has them. These keys move between blocks of one page and decide no page `lsg` knows, so the page cases of Logseq parity don't apply.
 
 #### Scenario: Down on the last row opens the next block
 

@@ -212,6 +212,22 @@ test('marks the block that holds the cursor line, and only that block', () => {
   assert.deepEqual(window.scrolled, [], 'a block on screen does not scroll');
 });
 
+test('drops the mark when Neovim stops following, and marks and scrolls again when it follows', () => {
+  const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
+  const items = blocks(document, window, [1, 40], [0, 2000]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  streams[0].onmessage({ data: JSON.stringify({ cursor: null }) });
+  assert.deepEqual(marked(items), [false, false]);
+  // A redraw while following is off marks nothing.
+  streams[0].onmessage({ data: JSON.stringify({ main: '<ul class="outline"></ul>', version: 2 }) });
+  assert.deepEqual(marked(items), [false, false]);
+  // Following comes back on the same block: the browser marks it and brings it into view.
+  streams[0].onmessage({ data: JSON.stringify({ cursor: 40 }) });
+  assert.deepEqual(marked(items), [false, true]);
+  assert.deepEqual(window.scrolled, [1600, 1600]);
+});
+
 test("scrolls a block off screen so its first line is in the middle of the window", () => {
   const { streams, document, window } = page({ token: 't', route: 'Fruit/', serial: 1, version: 1, source: 'pages/Fruit.md', wait: null });
   blocks(document, window, [1, 40], [0, 2000]);
