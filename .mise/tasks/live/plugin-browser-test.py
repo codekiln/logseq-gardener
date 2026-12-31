@@ -181,8 +181,9 @@ class Neovim:
         self.process.wait(timeout=10)
 
 
+# An episode page with no recording yet, so podcast-episode does not serve it until one is typed.
 EPISODE = ('maturity:: budding\nlogseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n'
-           '- # Pilot\n\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01 Intro\n\t- notes\n')
+           '- # Pilot\n\t- ### 00:01 Intro\n\t- notes\n')
 # Stands in for page-maturity and podcast-episode: each keeps the metadata of every adoption.
 ADOPTIONS = '''export default { id: '%s', apiVersion: 1, setup(host) {
   const calls = window['__%s'] = [];
@@ -215,19 +216,24 @@ def first_party_redraw(lsg, results):
                 for plugin, name in [('page-maturity', 'maturity'), ('podcast-episode', 'episode')]:
                     page.route(f'**/plugins/{plugin}/{plugin}.mjs', probe(ADOPTIONS % (plugin, name)))
                 page.goto(answer['result']['url'], wait_until='load')
-                page.wait_for_function('window.__maturity?.length === 1 && window.__episode?.length === 1')
+                page.wait_for_function('window.__maturity?.length === 1')
+                assert page.evaluate('window.__episode') is None, 'no episode plugin before a recording'
 
-                # Typing in a block redraws the page before a save, and each plugin is called again.
+                # Typing in a block redraws the page before a save, and the plugin is called again.
                 neovim.change(None, neovim.text.replace('- notes', '- notes, typed'))
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("notes, typed")')
-                page.wait_for_function('window.__maturity.length === 2 && window.__episode.length === 2')
+                page.wait_for_function('window.__maturity.length === 2')
                 typed = page.evaluate('''() => ({ stage: window.__maturity[1].stage,
-                  chapters: window.__episode[1].chapters.length,
                   notice: document.querySelector('.lsg-live-notice')?.textContent ?? '' })''')
-                assert typed['stage'] == 'budding' and typed['chapters'] == 1, typed
+                assert typed['stage'] == 'budding', typed
                 assert 'save' not in typed['notice'], typed
                 assert (garden / 'pages' / 'Episode.md').read_text() == EPISODE, 'the file stays unsaved'
                 results['first_party_page_redraws'] = True
+
+                # A typed recording starts the episode plugin on the page, before a save.
+                neovim.change(None, neovim.text.replace('\t- ### 00:01', '\t- ![recording](https://example.com/pilot.mp3)\n\t- ### 00:01'))
+                page.wait_for_function('window.__episode?.at(-1).chapters.length === 1')
+                results['plugin_starts_serving'] = True
 
                 # A new chapter reaches the plugin's metadata in its next adoption.
                 neovim.change(None, neovim.text.replace('\t- notes', '\t- ### 02:00 Main\n\t- notes'))

@@ -22,7 +22,7 @@ In the browser, the host reads page metadata once, from the `script[data-lsg-pag
 **Goals:**
 
 - A page a first-party plugin serves redraws in the live view as the person types, with the metadata and anchors a save would give it.
-- Plugins on that page get their `onPageAdopted` call again, or an `onPageChanged` event, after each change, with current metadata.
+- Plugins on that page get their `onPageAdopted` call again, or an `onPageChanged` event, after each change. A plugin that listens only for adoption gets the current metadata, and a plugin whose page metadata appears while the person types loads then.
 
 **Non-Goals:**
 
@@ -45,13 +45,13 @@ Alternative: build a `PublicationView` for the page and run `contributions::reso
 
 ### Send changed metadata in the update
 
-The live view remembers the `data-lsg-page` JSON it last sent for each page and adds it to an update as `page` when it changed. `live.js` hands it to the live host module, which asks the published host to replace its page record and the head's script before calling plugins. A plugin that listens for adoption gets the new metadata in its next call.
+The live view remembers the `data-lsg-page` JSON it last sent for each page and adds it to an update as `page` when it changed. `live.js` hands it to the live host module, which asks the published host to replace its page record and the head's script before calling plugins. A plugin that listens only for adoption gets the new metadata in its next call, and the host loads a plugin whose entry the new metadata adds. A plugin that also listens for changes is not adopted again, so it keeps the metadata it had until the reader leaves the page; a later change can add `metadata` to the change event if a plugin needs it.
 
 Alternative: send the metadata in every update. Most keystrokes leave it alone, so sending it only on change keeps updates small.
 
 ## Risks / Trade-offs
 
-- [A first-party step added later reads other pages in a way the lookup doesn't cover] → The lookup is the only way the inputs give a step another page's outline, and `tests/one_page_render.rs` draws a page of each first-party plugin from new text and compares it, metadata and anchors included, with a fresh preparation of that text.
+- [A first-party step added later reads other pages in a way the lookup doesn't cover] → The lookup is the only way the inputs give a step another page's outline, and `tests/one_page_render.rs` draws a page of each first-party plugin from new text and compares it, metadata and anchors included, with a fresh preparation of that text. Metadata that comes from page properties can't change in a live redraw, because a change to page properties answers `PageProperties`.
 - [Diagnostics a step finds on the edited text, such as a recording that isn't published] → The live render drops them; the save reports them, as it reports every other diagnostic.
 
 ## Migration Plan

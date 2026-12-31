@@ -422,6 +422,12 @@ impl State {
             None => {
                 let mut whole = serde_json::Map::new();
                 whole.insert("main".to_owned(), json!(main.html()));
+                if let Some(value) = metadata
+                    .as_deref()
+                    .and_then(|text| serde_json::from_str::<Value>(text).ok())
+                {
+                    whole.insert("page".to_owned(), value);
+                }
                 whole
             }
         };
