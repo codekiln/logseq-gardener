@@ -73,6 +73,8 @@ PAGES = {
 GENERATED = {
     'probe': ('after-load', '''export default { id: 'probe', apiVersion: 1, setup(host) {
   window.__probe = [];
+  window.__host = host;
+  window.__removeChanged = host.onPageChanged(() => { window.__changed = true; });
   return host.onPageAdopted(({ page, main, signal, metadata }) => {
     const id = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : '';
     const target = id && document.getElementById(id);
@@ -1212,6 +1214,22 @@ def main():
                 assert page.evaluate(f"document.activeElement?.id === 'block-{BLOCK}'")
                 assert page.evaluate(f"!document.getElementById('block-{BLOCK}').closest('details:not([open])')")
                 results['fragment_after_adoption'] = True
+
+                # A published host names a block by its id:: and offers no edit.
+                published = page.evaluate(f'''() => {{
+                  const anchor = document.getElementById('block-{BLOCK}');
+                  return {{
+                    named: window.__host.block(anchor.parentElement.querySelector('.lsg-bullet, a, span:not([id])') ?? anchor),
+                    unnamed: window.__host.block(document.querySelector('main li')),
+                    title: window.__host.block(document.querySelector('main h1')),
+                    edit: 'edit' in window.__host,
+                    remover: typeof window.__removeChanged,
+                    changed: Boolean(window.__changed),
+                  }};
+                }}''')
+                assert published == {'named': {'uuid': BLOCK, 'line': None, 'version': None}, 'unnamed': None,
+                                      'title': None, 'edit': False, 'remover': 'function', 'changed': False}, published
+                results['published_block_names'] = True
                 now = playing(page)
                 assert now['kept'] and now['recording'] == 'three' and not now['paused'], now
 
