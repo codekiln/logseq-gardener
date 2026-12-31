@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use logseq_gardener_sdk::journals::JournalDate;
 use logseq_gardener_sdk::page_titles::FilenameFormat;
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::search::SearchOptions;
@@ -17,8 +18,9 @@ const BLOCK_ID: &str = "6750a1b2-0000-4000-8000-000000000001";
 
 /// A small garden in its own folder, removed when the test ends, whether its preview builds
 /// search, which anchors every block, whether its pages load the live view's plugin host, and
-/// whether a program using the SDK adds a build plugin of its own.
-struct Garden(PathBuf, bool, bool, bool);
+/// whether a program using the SDK adds a build plugin of its own, and the build date, which is
+/// today when it is `None`.
+struct Garden(PathBuf, bool, bool, bool, Option<JournalDate>);
 
 impl Garden {
     fn new() -> Self {
@@ -27,7 +29,7 @@ impl Garden {
             std::process::id(),
             NEXT_GARDEN.fetch_add(1, Ordering::Relaxed)
         ));
-        let garden = Self(path, true, false, false);
+        let garden = Self(path, true, false, false, None);
         garden.write(
             "logseq/config.edn",
             "{:file/name-format :triple-lowbar :publishing/all-pages-public? true}\n",
@@ -60,6 +62,7 @@ impl Garden {
             every_page: true,
             search: self.1.then(SearchOptions::default),
             live_host: self.2.then(|| "/_lsg/live/host.mjs".to_owned()),
+            build_date: self.4,
             ..SiteOptions::default()
         };
         let mut options = options;
@@ -195,10 +198,6 @@ fn edits_that_change_what_other_pages_depend_on_need_a_new_preparation() {
         (
             apple(|text| format!("alias:: Pomme\n\n{text}")),
             PrepareAgain::PageProperties,
-        ),
-        (
-            apple(|text| format!("{text}- {{{{query (task TODO)}}}}\n")),
-            PrepareAgain::Queries,
         ),
         (
             apple(|text| text.replace(&format!("  id:: {BLOCK_ID}\n"), "")),
@@ -379,4 +378,91 @@ fn typing_on_a_page_in_a_sequence_matches_a_fresh_preparation() {
         "{fast}"
     );
     garden.assert_matches_fresh("pages/Part Two.md", text);
+}
+
+#[test]
+fn a_query_on_the_page_lists_what_the_new_text_writes() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- TODO buy bananas\n",
+    );
+    let text = apple(|text| format!("{text}- TODO peel the apple\n- {{{{query (task TODO)}}}}\n"));
+    let page = garden.render_text("pages/Apple.md", &text).unwrap();
+    assert!(
+        page.contains("2 results"),
+        "the results count the new block"
+    );
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn typing_a_query_follows_its_new_text() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- TODO buy bananas\n- DONE peel\n",
+    );
+    garden.write(
+        "pages/Apple.md",
+        &apple(|text| format!("{text}- {{{{query (task TODO)}}}}\n")),
+    );
+    let text = apple(|text| format!("{text}- DONE wash\n- {{{{query (task DONE)}}}}\n"));
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn an_advanced_query_on_the_page_matches_a_fresh_preparation() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- LATER ripen\n",
+    );
+    let text = apple(|text| {
+        format!(
+            "{text}- LATER slice\n- Later\n  #+BEGIN_QUERY\n  {{:title \"Later\" :query (task LATER)}}\n  #+END_QUERY\n"
+        )
+    });
+    garden.assert_matches_fresh("pages/Apple.md", &text);
+}
+
+#[test]
+fn todays_journal_shows_its_default_queries_as_you_type() {
+    let mut garden = Garden::new();
+    garden.4 = JournalDate::new(2026, 12, 28);
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :publishing/all-pages-public? true :default-queries {:journals [{:title \"Tasks\" :query (task TODO DOING)}]}}\n",
+    );
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]]\n- TODO buy bananas\n",
+    );
+    let text = "- Ate an [[Apple]]\n- DOING write the journal\n";
+    let page = garden.render_text("journals/2026_12_28.md", text).unwrap();
+    assert!(page.contains("lsg-default-queries"));
+    garden.assert_matches_fresh("journals/2026_12_28.md", text);
+}
+
+#[test]
+fn a_query_another_page_shows_still_waits_for_a_save() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Recipes.md",
+        "- Pie uses [[Apple]]\n  - {{query (task TODO)}}\n",
+    );
+    garden.write("pages/Board.md", "- {{query (task DONE)}}\n");
+    let listed = apple(|text| text.replace("is a fruit", "is a crisp fruit"));
+    assert_eq!(
+        garden.render_text("pages/Apple.md", &listed),
+        Err(PrepareAgain::Queries)
+    );
+    let garden = Garden::new();
+    garden.write("pages/Board.md", "- {{query (task DONE)}}\n");
+    let embedded =
+        apple(|text| format!("{text}- {{{{embed [[Board]]}}}}\n- {{{{query (task TODO)}}}}\n"));
+    assert_eq!(
+        garden.render_text("pages/Apple.md", &embedded),
+        Err(PrepareAgain::Queries)
+    );
 }

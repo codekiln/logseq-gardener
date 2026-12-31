@@ -750,6 +750,7 @@ fn remove_blocks<K: Ord>(map: &mut BTreeMap<K, Vec<BlockId>>, page: &K, document
 }
 
 /// Linked references, filters, tagged pages and unlinked mentions over a set of documents.
+#[derive(Clone)]
 pub struct ReferenceIndex<K> {
     titles: BTreeMap<K, String>,
     /// Each page's namespace ancestors, nearest first.
