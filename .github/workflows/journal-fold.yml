@@ -53,6 +53,13 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          TITLE: "📝 docs(journal): fold merged journal entries into their journals"
+          BODY: |
+            Appends each journal entry that has merged to the end of its day's journal, in the order the entries merged, and deletes the entry files. The Journal fold workflow (`.github/workflows/journal-fold.yml`) opens this pull request once a day: https://github.com/codekiln/logseq-gardener/issues/2133
+
+            ## Changelog
+
+            None
         run: |
           if [ -z "$(git status --porcelain)" ]; then
             echo "No journal entries on main to fold"
@@ -63,15 +70,11 @@ jobs:
           git config user.email "${id}+${APP_SLUG}[bot]@users.noreply.github.com"
           git switch --quiet -C "$BRANCH"
           git add -A logseq-gardener-docs
-          git commit --quiet -m "📝 docs(journal): fold merged journal entries into their journals"
+          git commit --quiet -m "$TITLE"
           git push --force origin "$BRANCH"
           number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
-            gh pr create --head "$BRANCH" --base main \
-              --title "📝 docs(journal): fold merged journal entries into their journals" \
-              --body "$(printf '%s\n' \
-                'Appends each journal entry that has merged to the end of its day'"'"'s journal, in the order the entries merged, and deletes the entry files. The Journal fold workflow (`.github/workflows/journal-fold.yml`) opens this pull request once a day: https://github.com/codekiln/logseq-gardener/issues/2133' \
-                '' '## Changelog' '' 'None')"
+            gh pr create --head "$BRANCH" --base main --title "$TITLE" --body "$BODY"
             number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
           fi
           gh pr merge "$number" --auto --squash --delete-branch

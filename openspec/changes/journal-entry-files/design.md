@@ -28,7 +28,7 @@ GitHub offers no merge queue to a repository a personal account owns, as the des
 The issue offered three options:
 
 - **An entry file per pull request, folded into the journal later.** Chosen. Each pull request adds a file no other pull request touches, so neither Git nor GitHub sees a conflict. The entry stays in the diff, where review and `docs:check` see it, as the journal entry is today. Towncrier's news fragments and Changesets work the same way for changelogs.
-- **The entry from the pull request description at merge time, as the changelog bullets are.** Also conflict-free, but the entry leaves the diff, so `docs:check` can't check its links and keys, and something still has to write it into the journal after the merge. The design for Issue #1335 noted it depends on a release after docs-only merges, which release-plz doesn't make.
+- **The entry from the pull request description at merge time, as the changelog bullets are.** Also conflict-free, but the entry leaves the diff, so `docs:check` can't check its links and keys, and something still has to write it into the journal after the merge. The design for Issue #1335 noted it depends on a release after docs-only merges, and a docs-only merge may start no release.
 - **Skip the full CI run when a merge of `main` touched only journals.** This keeps the conflict and makes each repair cheaper. A merge still has to happen, someone or something still pushes it, and a check that decides what to skip is a new place for a bug to hide a real failure.
 
 ### Where entry files live
