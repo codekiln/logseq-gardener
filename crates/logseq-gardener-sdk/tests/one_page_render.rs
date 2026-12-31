@@ -615,6 +615,11 @@ fn a_new_block_id_another_file_holds_or_refers_to_needs_a_new_preparation() {
         held.render_text("pages/Apple.md", &text),
         Err(PrepareAgain::BlockIds)
     );
+    let twice = format!("{text}- Again\n  id:: {NEW_ID}\n");
+    assert_eq!(
+        Garden::new().render_text("pages/Apple.md", &twice),
+        Err(PrepareAgain::BlockIds)
+    );
     let referred = Garden::new();
     referred.write("pages/Quotes.md", &format!("- Quote: (({NEW_ID}))\n"));
     assert_eq!(

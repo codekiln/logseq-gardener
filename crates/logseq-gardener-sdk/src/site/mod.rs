@@ -1832,6 +1832,10 @@ fn build_site(
         // Which pages show blocks of which others, found the first time a page is rendered
         // from new text.
         let transclusions: std::cell::OnceCell<Transclusions> = std::cell::OnceCell::new();
+        // The files of the garden that write each block id, found the first time a page's
+        // new text changes its ids.
+        let mentions: std::cell::OnceCell<BTreeMap<String, Vec<&Path>>> =
+            std::cell::OnceCell::new();
         // A copy of the reference index in which the page last rendered with its queries
         // from new text holds that text.
         let live_index: std::cell::Cell<
@@ -1882,18 +1886,36 @@ fn build_site(
             {
                 return Err(PrepareAgain::BlockIds);
             }
+            // Logseq keeps an id that two blocks give on the first it reads.
+            if new_ids.windows(2).any(|pair| pair[0] == pair[1]) {
+                return Err(PrepareAgain::BlockIds);
+            }
             // A new id that another file already holds stays on the file Logseq reads first,
             // and one that another file refers to changes that file's page. An id is random,
             // so any mention of it in another file counts.
-            for id in new_ids
-                .iter()
-                .filter(|id| old_ids.binary_search(id).is_err())
-            {
-                if garden.documents.iter().any(|document| {
-                    document.relative_path != old.relative_path
-                        && document.source.to_lowercase().contains(id.as_str())
-                }) {
-                    return Err(PrepareAgain::BlockIds);
+            if new_ids != old_ids {
+                let mentions = mentions.get_or_init(|| {
+                    let mut mentions: BTreeMap<String, Vec<&Path>> = BTreeMap::new();
+                    for document in &garden.documents {
+                        for id in crate::transclusion::uuids_in(&document.source) {
+                            let paths = mentions.entry(id).or_default();
+                            if paths.last() != Some(&document.relative_path.as_path()) {
+                                paths.push(&document.relative_path);
+                            }
+                        }
+                    }
+                    mentions
+                });
+                for id in new_ids
+                    .iter()
+                    .filter(|id| old_ids.binary_search(id).is_err())
+                {
+                    if mentions
+                        .get(id)
+                        .is_some_and(|paths| paths.iter().any(|path| *path != old.relative_path))
+                    {
+                        return Err(PrepareAgain::BlockIds);
+                    }
                 }
             }
             let transclusions = transclusions.get_or_init(|| {

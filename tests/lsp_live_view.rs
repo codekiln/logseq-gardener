@@ -2661,3 +2661,25 @@ fn a_reference_to_a_block_another_buffer_gave_an_id_draws_its_text() {
     }
     client.shutdown();
 }
+
+#[test]
+fn a_page_that_embeds_another_open_page_redraws_when_it_changes() {
+    let garden = garden();
+    let pie_text = "- apple pie recipe\n";
+    garden.write("pages/Pie.md", pie_text);
+    let text = format!("{TEXT}- {{{{embed [[Pie]]}}}}\n");
+    garden.write(FRUIT, &text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let pie = garden.uri("pages/Pie.md");
+    client.open(&uri, &text);
+    client.open(&pie, pie_text);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    assert!(page.contains("apple pie recipe"), "{page}");
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+    client.replace(&pie, 2, pie_text, "apple", "cherry");
+    let update = next(&updates);
+    assert!(update.to_string().contains("cherry pie recipe"), "{update}");
+    client.shutdown();
+}

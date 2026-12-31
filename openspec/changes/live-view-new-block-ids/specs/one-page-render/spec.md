@@ -7,7 +7,7 @@
 - `NotPrepared`: `source` is not a page or journal of the prepared site, such as a new file, a file hidden by `:hidden` in `logseq/config.edn`, or a file that shares its title with another and was left out.
 - `PageProperties`: the page's leading properties change, such as `title::`, `alias::`, `tags::` or `public::`, or whether the page holds `public:: false` anywhere.
 - `PageNames`: the text adds or removes a page name it writes, as a link, a tag, a page-valued property value or a property key whose page Logseq makes, and the name is not this page and resolves to neither a page with a file nor a namespace page; or the text changes how Logseq spells the page's own title, such as by reordering blocks that name the page in different letter case.
-- `BlockIds`: the text adds an `id::` that another block of the prepared garden holds, or that a prepared page refers to with `((id))` or `{{embed ((id))}}`; or the prepared page lost an `id::` that an earlier file holds. Any other change to the page's `id::` values renders, because no other prepared page shows a block by an id the prepared garden does not know, and a removed id that another page shows answers `Transcluded`.
+- `BlockIds`: the text adds an `id::` that another file of the garden writes anywhere, such as a block that holds it or a page that refers to it; the text gives one `id::` to two blocks; or the prepared page lost an `id::` that an earlier file holds. Any other change to the page's `id::` values renders, because no other prepared page shows a block by an id the prepared garden does not know, and a removed id that another page shows answers `Transcluded`.
 - `Transcluded`: a block that the page's Linked References or Unlinked References list shows blocks of this page, directly or through other pages, by an embed, or by a block reference to a block whose own lines the text changes.
 - `Queries`: the page as rendered from the new text shows a query box that belongs to another page: a query in a block that the page's Linked References or Unlinked References copy, or a query in another page that an embed shows; or, when the new text shows a query of its own, the saved page holds a query in a block, or under a block, that another page's Linked References or Unlinked References list, because that page's copy loads the query's results files that a live render would rewrite. The page's own queries render otherwise, as the requirement "Run the page's own queries against the new text" says.
 - `Flashcards`: flashcards are on and the page's card blocks change.
@@ -62,6 +62,11 @@ Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them,
 - **WHEN** the new text gives a block the `id::` of a block of `pages/Banana.md`
 - **THEN** `render_text` answers `PrepareAgain` with `BlockIds`
 
+#### Scenario: One new id on two blocks
+
+- **WHEN** the new text gives two blocks the same new `id::`
+- **THEN** `render_text` answers `PrepareAgain` with `BlockIds`
+
 #### Scenario: A block reference from a page the references leave out
 
 - **WHEN** `pages/Quotes.md` refers to a block of `pages/Apple.md` by its `id::` and does not link to `Apple`, and the new text changes that block
@@ -99,7 +104,7 @@ Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them,
 
 `PreviewSite` SHALL offer `render_text_with(source, text, unsaved)`, which renders as `render_text(source, text)` does, where `unsaved` lists other pages of the prepared garden with their new text, such as the other open buffers of an editor. A block reference `((id))` and a block or page embed on the rendered page SHALL resolve against the blocks of each page in `unsaved` as its new text holds them, as Logseq 0.10.15 draws a reference from the block in its database, which an edit updates before any save ([`block-reference`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L866-L871), [`set-blocks-id!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L955-L972)). An id that the new text of a page in `unsaved` adds SHALL name its block unless another block of the garden holds the same id, and then it SHALL name no block, as two blocks with one id do in a prepared garden. A path in `unsaved` that is not a page of the prepared site, or that is `source`, SHALL be ignored. Every other part of the page, such as its Linked References, SHALL read the other pages as prepared. `render_text(source, text)` SHALL answer as `render_text_with(source, text, [])`.
 
-When the rendered page's text holds no block reference and no embed, the answer SHALL be the same as with no `unsaved` pages. When the page's references and embeds name only blocks of pages whose new text changes no `id::` and no referenced block, the answer SHALL be byte for byte the page that a fresh preparation of the garden with every text in its file serves.
+When the rendered page's text holds no block reference and no embed, the answer SHALL be the same as with no `unsaved` pages. When the pages in `unsaved` change only their `id::` values and the text of the blocks the page refers to or embeds, the answer SHALL be byte for byte the page that a fresh preparation of the garden with every text in its file serves.
 
 Block references make no page, so the page cases of the Logseq parity rule don't apply, except a page embed, which resolves by the prepared names as before.
 

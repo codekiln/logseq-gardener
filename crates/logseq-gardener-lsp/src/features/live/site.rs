@@ -11,6 +11,7 @@ use logseq_gardener_sdk::garden_settings::{GardenSettings, read_live_plugins};
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::site::serving::{content_type, local_options};
 use logseq_gardener_sdk::site::{Answer, PreviewSite, RoutePage, preview_site};
+use logseq_gardener_sdk::transclusion::{id_blocks, uuids_in};
 use serde_json::{Value, json};
 
 use super::http::VisitPage;
@@ -294,8 +295,8 @@ impl State {
             let mut batch = vec![event];
             batch.extend(events.try_iter());
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
-            // The block ids each changed buffer held before or after the change: a page that
-            // refers to one shows the buffer's block, so it redraws too.
+            // The ids of the blocks each change wrote, gave or took away: a page that refers to
+            // one shows the block, so it redraws too.
             let mut changed_ids: BTreeSet<String> = BTreeSet::new();
             let mut subscriptions = Vec::new();
             let mut cursors = BTreeSet::new();
@@ -309,16 +310,14 @@ impl State {
                         text,
                         version,
                     } => {
-                        changed_ids.extend(held_ids(&text));
-                        if let Some((old, _)) = self.snapshots.insert(path.clone(), (text, version))
-                        {
-                            changed_ids.extend(held_ids(&old));
-                        }
+                        let old = self.snapshots.get(&path).map(|(old, _)| old.as_str());
+                        changed_ids.extend(changed_blocks(old, Some(&text)));
+                        self.snapshots.insert(path.clone(), (text, version));
                         redraw.insert(path);
                     }
                     ToSite::Closed(path) => {
                         if let Some((old, _)) = self.snapshots.remove(&path) {
-                            changed_ids.extend(held_ids(&old));
+                            changed_ids.extend(changed_blocks(Some(&old), None));
                         }
                         redraw.insert(path);
                     }
@@ -379,12 +378,13 @@ impl State {
                 .iter()
                 .filter_map(|path| site.route(path).map(str::to_owned))
                 .collect();
-            if !changed_ids.is_empty() {
+            // A page that embeds may show a whole page of a changed buffer.
+            if !redraw.is_empty() {
                 for (path, (text, _)) in &self.snapshots {
-                    let text = text.to_lowercase();
-                    if changed_ids.iter().any(|id| text.contains(id.as_str()))
-                        && let Some(route) = site.route(path)
-                    {
+                    let shows = text.contains("{{embed")
+                        || !changed_ids.is_empty()
+                            && uuids_in(text).any(|id| changed_ids.contains(&id));
+                    if shows && let Some(route) = site.route(path) {
                         routes.insert(route.to_owned());
                     }
                 }
@@ -661,15 +661,16 @@ impl State {
     }
 }
 
-/// The block ids that `id::`, `custom-id::` or `custom_id::` lines of `text` give, in lower case.
-fn held_ids(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.lines().filter_map(|line| {
-        let (key, value) = line.trim_start().split_once("::")?;
-        let key = key.to_ascii_lowercase().replace('_', "-");
-        let value = value.trim();
-        (matches!(key.as_str(), "id" | "custom-id") && !value.is_empty())
-            .then(|| value.to_lowercase())
-    })
+/// The ids of the blocks whose lines, with their children, differ between `old` and `new`, a
+/// buffer's text before and after a change: what a reference or an embed of them shows.
+fn changed_blocks(old: Option<&str>, new: Option<&str>) -> Vec<String> {
+    let old = old.map(id_blocks).unwrap_or_default();
+    let new = new.map(id_blocks).unwrap_or_default();
+    old.keys()
+        .chain(new.keys())
+        .filter(|id| old.get(*id) != new.get(*id))
+        .cloned()
+        .collect()
 }
 
 /// The page with its `<main>` as `main` draws it and the live view's script and settings in

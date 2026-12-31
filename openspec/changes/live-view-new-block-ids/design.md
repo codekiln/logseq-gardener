@@ -28,7 +28,7 @@ Options weighed:
 
 ### Which id changes still answer `BlockIds`
 
-An added id answers `BlockIds` when another block of the prepared garden holds it, because the loader keeps the id on the earlier file only and the result depends on file order; or when a prepared page already refers to it, because that page's prepared drawing, or this page's Linked References that copy it, would change. Checking for a prior reference scans the prepared pages' sources, which only happens when the page's ids changed, not on each keystroke.
+An added id answers `BlockIds` when any other file of the garden writes it: a block that holds it keeps it on the file Logseq reads first, so the result depends on file order, and a page that refers to it would draw differently, as would this page's Linked References that copy it. Ids are random, so a mention anywhere counts. The render finds each file's ids once, the first time an edit changes the page's ids, and keeps the map for every later keystroke. New text that gives one id to two blocks also answers `BlockIds`, because Logseq keeps the id on the first block and `lsg`'s targets would name neither.
 
 A removed id renders: a page that shows the block through a reference or embed and that this page's references list already answers `Transcluded`, because the block's contents, which include its id, changed. The existing check that the prepared page lost an id an earlier file holds stays.
 
@@ -40,9 +40,9 @@ An id that two blocks hold names no block, as it does in a prepared garden; the 
 
 ### When the live view redraws another page
 
-When buffer B changes, the view redraws each shown page whose buffer refers, by `((id` in its text, to an id B holds before or after the change. A redraw that draws the same `<main>`, metadata and stylesheet sends nothing. Ids come from scanning B's `id::` lines, without a full parse.
+When buffer B changes, the view compares, for each id B gives before and after the change, the block's lines with its children, and redraws each shown buffer page that names an id whose block changed. It also redraws each shown buffer page that holds an embed, which may show a whole page of B. A redraw that draws the same `<main>`, metadata and stylesheet sends nothing. The comparison scans B's lines without a full parse.
 
 ## Risks / Trade-offs
 
 - [An unsaved page's other changes, such as a new link, don't reach the rendered page's embeds the way a fresh preparation would draw them] → the byte-for-byte promise holds when the unsaved pages change only ids and referenced block text; the spec says so, and the live view's other pages already show the prepared garden until a save.
-- [Parsing other buffers on each keystroke slows the render] → the overlay runs only when the page refers to blocks and the other buffer holds ids; tests time a render with several open buffers.
+- [Parsing other buffers on each keystroke slows the render] → the overlay runs only when the page refers to blocks or embeds, and skips a buffer whose text matches its file or holds no ids.
