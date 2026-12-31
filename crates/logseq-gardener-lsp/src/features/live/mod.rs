@@ -844,6 +844,10 @@ fn send_edit(
             (new, Some(line), None)
         } else if let EditAction::Remove = action {
             (blocks::remove(&base, line).ok_or("stale")?, None, None)
+        } else if let EditAction::Command { caret, label } = action {
+            let (new, focus, caret) =
+                complete::run(server, &uri, &base, line, content, *caret, label).ok_or("stale")?;
+            (new, Some(focus), Some(caret))
         } else if let Some(key) = join {
             let joined = blocks::join(&base, line, content, key).ok_or("stale")?;
             (joined.text, joined.line, joined.caret)
@@ -853,7 +857,8 @@ fn send_edit(
                 | EditAction::Backspace
                 | EditAction::Delete
                 | EditAction::Insert(_)
-                | EditAction::Remove => blocks::Action::Text,
+                | EditAction::Remove
+                | EditAction::Command { .. } => blocks::Action::Text,
                 EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
                 EditAction::Indent => blocks::Action::Indent,
                 EditAction::Move(up) => blocks::Action::Move { up: *up },
