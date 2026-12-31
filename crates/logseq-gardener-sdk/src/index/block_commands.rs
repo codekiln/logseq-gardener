@@ -59,6 +59,12 @@ pub(super) fn block_command_candidates(typed: &str, indent: &str) -> Vec<Candida
         .collect()
 }
 
+/// The positions of command names, such as a live view plugin's `/` commands, that match
+/// `typed`, the text after the `/`, ranked as `lsg`'s own `/` commands are.
+pub fn rank_commands(names: &[String], typed: &str) -> Vec<usize> {
+    ranked(names.iter().map(String::as_str), typed)
+}
+
 /// The positions of the `names` that match `typed` as Logseq's fuzzy search matches them,
 /// best first, and every position in order when nothing is typed.
 pub(super) fn ranked<'a>(names: impl Iterator<Item = &'a str>, typed: &str) -> Vec<usize> {
@@ -101,6 +107,15 @@ fn written(kind: &str, optional: &str, indent: &str) -> (String, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plugin_commands_rank_in_registration_order_among_equals() {
+        let names = ["Insert sunny", "Add checklist", "Insert rainy"].map(String::from);
+        assert_eq!(rank_commands(&names, ""), vec![0, 1, 2]);
+        assert_eq!(rank_commands(&names, "check"), vec![1]);
+        let inserts = rank_commands(&names, "insert");
+        assert_eq!(inserts, vec![0, 2]);
+    }
 
     fn labels(candidates: &[Candidate]) -> Vec<&str> {
         candidates.iter().map(|c| c.label.as_str()).collect()

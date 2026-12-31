@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use logseq_gardener_sdk::index::{
     BlockIdWrite, Candidate, CompletionContext, CompletionKind, LineIndex, Replacement,
-    SourceRange, completion_context_with,
+    SourceRange, completion_context_with, rank_commands,
 };
 use lsp_types::CompletionTextEdit;
 use serde::{Deserialize, Serialize};
@@ -113,7 +113,8 @@ fn units_of(text: &str, at: usize) -> usize {
 
 /// The browser's items for the block editor whose text is `content`, with the caret at UTF-16
 /// unit `caret`, of the block on `line` of the buffer at `uri` whose text is `text`. Page links,
-/// tags, properties, `/` and `<` commands, and block references answer.
+/// tags, properties, `/` and `<` commands, and block references answer. After `/`, the
+/// matching labels of `plugins`, the page's plugins' commands, follow `lsg`'s own.
 pub(crate) fn items(
     server: &Server,
     uri: &str,
@@ -121,6 +122,7 @@ pub(crate) fn items(
     line: usize,
     content: &str,
     caret: usize,
+    plugins: &[String],
 ) -> Option<Value> {
     let edited = edited(text, line, content)?;
     let offset = edited.to_text(byte_of(content, caret));
@@ -139,6 +141,7 @@ pub(crate) fn items(
             .candidates
             .iter()
             .map(|candidate| command_item(&edited, line, &context, candidate))
+            .chain(plugin_items(&edited, content, &context, plugins))
             .collect::<Vec<_>>();
         return Some(json!({ "items": items }));
     }
@@ -267,6 +270,37 @@ impl From<&BlockIdWrite> for IdWrite {
             id: write.id.clone(),
         }
     }
+}
+
+/// The browser's items for the plugins' `/` commands whose labels match the text typed after
+/// `/`: each carries its label's index in `plugins` and the typed text's span, which picking
+/// it removes before the plugin runs. None after `<`.
+fn plugin_items(
+    edited: &Edited,
+    content: &str,
+    context: &CompletionContext,
+    plugins: &[String],
+) -> Vec<Value> {
+    if context.kind != CompletionKind::SlashCommand || plugins.is_empty() {
+        return Vec::new();
+    }
+    let (Some(from), Some(to)) = (
+        edited.to_content(context.replace.start, content),
+        edited.to_content(context.replace.end, content),
+    ) else {
+        return Vec::new();
+    };
+    rank_commands(plugins, &context.typed)
+        .into_iter()
+        .map(|at| {
+            json!({
+                "label": plugins[at],
+                "plugin": at,
+                "from": units_of(content, from),
+                "to": units_of(content, to),
+            })
+        })
+        .collect()
 }
 
 /// Whether `context` is a `/` or `<` command's.

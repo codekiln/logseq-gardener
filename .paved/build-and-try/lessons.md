@@ -112,7 +112,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 
 - **Symptom:** A `mise run nvim:try --lua` script that started the live view and ran a Playwright script with `vim.system` failed with Playwright's "Looks like Playwright was just installed" box. Once Chromium started, the view of the garden's `Logseq` page showed no editable block, with the notice "This change shows after you save the page".
 - **Cause:** The task points the `XDG_*` folders at `.try/lazyvim-check`, so Playwright looked for its browsers in a cache folder with none. And when the buffer changes the page's properties, as replacing a page's text does, the live view draws the page from its file until a save, and the browser can't edit its blocks.
-- **Paved way:** Pass `PLAYWRIGHT_BROWSERS_PATH` in the `env` of `vim.system`: `$HOME/Library/Caches/ms-playwright` on macOS, `$HOME/.cache/ms-playwright` on Linux. Write a plain page of your own into `.try/gardens/<garden>/pages/` and open that page, rather than rewriting a page of the garden in the buffer.
+- **Paved way:** Pass `PLAYWRIGHT_BROWSERS_PATH` in the `env` of `vim.system`, set to the folder Playwright uses outside the try: `$HOME/Library/Caches/ms-playwright` on macOS and `$HOME/.cache/ms-playwright` on Linux. Write a plain page of your own into `.try/gardens/<garden>/pages/` and open that page, rather than rewriting a page of the garden in the buffer.
 - **Link:** [Issue #2191 · Join and delete blocks with Backspace and Delete in the live view's block editor](https://github.com/codekiln/logseq-gardener/issues/2191)
 
 ## 2026-12-31 A second try ran the shared server of the first, on the old build
@@ -128,3 +128,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The plugin names its client `logseq_gardener`. On macOS, Playwright keeps its browsers in `~/Library/Caches/ms-playwright`; `~/.cache/ms-playwright` is the Linux path. Headless Neovim closes an undo block only between keys a person types, so edits a script waits for with `vim.wait` join one undo block.
 - **Paved way:** Find the client with `vim.lsp.get_clients({ bufnr = buf, name = "logseq_gardener" })`. Set `PLAYWRIGHT_BROWSERS_PATH` to `~/Library/Caches/ms-playwright` on macOS and `~/.cache/ms-playwright` on Linux. Check undo steps with a test that counts `workspace/applyEdit` requests, as `tests/lsp_live_view.rs` does, not with `undo` in a `--lua` try.
 - **Link:** [Issue #2268 · Cycle a task's marker with Mod+Enter in the live view's block editor, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2268)
+
+## 2026-12-31 An edit that the browser test confirmed settled as stale in real Neovim
+
+- **Symptom:** A plugin's `host.insert` under a page's last block passed in `mise run live:plugin-browser-test`, but in a `mise run nvim:try --lua` try the block reached the buffer and the promise settled as `stale`.
+- **Cause:** The browser test's stand-in for Neovim applies each edit's range exactly. Real Neovim reports some edits, such as an insert at the end of the buffer, with other ranges, and the live view's confirmation reads those ranges.
+- **Paved way:** For a change that sends edits from the live view, try each edit at the page's first and last block in a `--lua` try, and record the page-change events with `host.onPageChanged` to see the versions and blocks Neovim reports.
+- **Link:** [Issue #2287 · host.insert under a page's last block settles as stale in Neovim although the block lands](https://github.com/codekiln/logseq-gardener/issues/2287)

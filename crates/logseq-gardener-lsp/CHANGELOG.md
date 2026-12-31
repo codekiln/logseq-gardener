@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.291](https://github.com/codekiln/logseq-gardener/compare/v0.0.290...v0.0.291) - 2026-12-31
+
+### Added
+
+- *(live)* let a live view plugin add a / command (#2243) (#2286)
+
+## [0.0.290](https://github.com/codekiln/logseq-gardener/compare/v0.0.289...v0.0.290) - 2026-12-31
+
+### Added
+
+- *(live)* format text with Logseq's Mod keys in the block editor (#2269) (#2291)
+
 ## [0.0.289](https://github.com/codekiln/logseq-gardener/compare/v0.0.288...v0.0.289) - 2026-12-31
 
 ### Added
