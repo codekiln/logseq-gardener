@@ -12,4 +12,4 @@
 
 - [x] 3.1 Update `lsg/How-To/See-a-Page-Live-in-a-Browser` and the audit rows for the formatting keys
 - [x] 3.2 Journal entry file and Changelog bullet
-- [ ] 3.3 Try it with `mise run nvim:try --garden` on a copy of logseq-encode-garden, driving the browser
+- [x] 3.3 Try it with `mise run nvim:try --garden` on a copy of logseq-encode-garden, driving the browser
