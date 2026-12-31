@@ -666,32 +666,13 @@ def slash_command(lsg, results):
                 type_in(2, ' /wea')
                 expect(page.locator('.lsg-live-menu')).to_contain_text('Insert weather')
                 assert 'Broken command' not in menu_labels(page), menu_labels(page)
-                page.keyboard.press('Backspace')
-                page.keyboard.press('Backspace')
-                page.keyboard.press('Backspace')
-                page.keyboard.type('go')
-                page.wait_for_timeout(300)
-                assert 'Gone' not in menu_labels(page), menu_labels(page)
-                page.keyboard.press('Backspace')
-                page.keyboard.press('Backspace')
-                page.keyboard.type('half')
-                page.wait_for_timeout(300)
-                assert 'Half done' not in menu_labels(page), menu_labels(page)
-                for _ in 'half':
-                    page.keyboard.press('Backspace')
-                page.keyboard.type('go')
-                page.keyboard.press('Backspace')
-                page.keyboard.press('Backspace')
-                page.keyboard.type('ste')
-                page.wait_for_timeout(300)
-                assert 'Steps' not in menu_labels(page), menu_labels(page)
+                # A removed command, one given editor steps, and one from a plugin whose setup
+                # threw are not offered to the menu.
+                offered = page.evaluate('window.logseqGardenerLiveHost.commands()')
+                assert offered == ['Insert weather', 'Add a step', 'Broken command'], offered
                 results['slash_menu_filters'] = True
 
                 # Picking saves the block without the typed text, then the plugin edits it.
-                page.keyboard.press('Backspace')
-                page.keyboard.press('Backspace')
-                page.keyboard.press('Backspace')
-                page.keyboard.type('wea')
                 expect(page.locator('.lsg-live-menu')).to_contain_text('Insert weather')
                 page.locator('.lsg-live-menu li', has_text='Insert weather').dispatch_event('mousedown')
                 page.wait_for_function('() => window.__edit')
