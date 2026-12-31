@@ -76,6 +76,10 @@ fn get(host: &str, path: &str) -> Reply {
 }
 
 fn post_edit(host: &str, token: Option<&str>, body: &Value) -> Reply {
+    post(host, "edit", token, body)
+}
+
+fn post(host: &str, route: &str, token: Option<&str>, body: &Value) -> Reply {
     let body = body.to_string();
     let token = token.map_or_else(String::new, |token| {
         format!("X-Lsg-Live-Token: {token}\r\n")
@@ -83,7 +87,7 @@ fn post_edit(host: &str, token: Option<&str>, body: &Value) -> Reply {
     exchange(
         host,
         &format!(
-            "POST /_lsg/live/edit HTTP/1.1\r\nHost: {host}\r\n{token}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            "POST /_lsg/live/{route} HTTP/1.1\r\nHost: {host}\r\n{token}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
         ),
     )
@@ -895,4 +899,90 @@ fn the_browser_hears_the_cursor_of_the_neovim_that_opened_it_last() {
     cursor(&mut second, &uri, 2);
     cursor(&mut first, &uri, 5);
     assert_eq!(cursor_line(&updates), 5);
+}
+
+/// Post a fold from the browser, let the client apply the edit it receives to `text` as
+/// Neovim would at `version`, and return the edited text and the fold's result.
+fn fold_and_apply(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    uri: &str,
+    text: &str,
+    version: i32,
+    fold: Value,
+) -> (String, Value) {
+    let sent = {
+        let (host, token) = (host.to_owned(), token.to_owned());
+        std::thread::spawn(move || post(&host, "fold", Some(&token), &fold))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    // The next fold waits for its own request.
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
+    let edit = &request["edit"]["documentChanges"][0]["edits"][0];
+    let new_text = edit["newText"].as_str().unwrap();
+    let start = client::offset_of(text, &edit["range"]["start"], client.utf8);
+    let end = client::offset_of(text, &edit["range"]["end"], client.utf8);
+    let mut edited = text.to_owned();
+    edited.replace_range(start..end, new_text);
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": version},
+            "contentChanges": [{"range": edit["range"], "text": new_text}],
+        }),
+    );
+    let result = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    (edited, result)
+}
+
+#[test]
+fn a_fold_from_the_browser_writes_collapsed_in_the_buffer() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let fold = json!({"source": FRUIT, "line": 1, "version": 1, "collapsed": true});
+    let (folded, result) = fold_and_apply(&mut client, &host, &token, &uri, TEXT, 2, fold);
+    assert_eq!(
+        folded,
+        "- first\n  collapsed:: true\n\t- child\n- second\n  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 2}));
+    assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
+
+    // A fold the block already has lands without an edit.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let again = json!({"source": FRUIT, "line": 1, "version": 2, "collapsed": true});
+    let reply: Value =
+        serde_json::from_str(&post(&host, "fold", Some(&token), &again).body).unwrap();
+    assert_eq!(reply, json!({"result": "landed", "line": 1, "version": 2}));
+
+    // A fold from an older drawing is stale, and Neovim is not asked.
+    let old = json!({"source": FRUIT, "line": 1, "version": 1, "collapsed": false});
+    let reply: Value = serde_json::from_str(&post(&host, "fold", Some(&token), &old).body).unwrap();
+    assert_eq!(reply["result"], "stale");
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
+
+    let unfold = json!({"source": FRUIT, "line": 1, "version": 2, "collapsed": false});
+    let (unfolded, result) = fold_and_apply(&mut client, &host, &token, &uri, &folded, 3, unfold);
+    assert_eq!(unfolded, TEXT);
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 3}));
+
+    let forbidden = post(&host, "fold", None, &old);
+    assert_eq!(forbidden.status, 403);
+    client.shutdown();
 }

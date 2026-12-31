@@ -38,6 +38,15 @@ pub(crate) enum ToMain {
         content: String,
         reply: Sender<Value>,
     },
+    /// Add `collapsed:: true` to that block, or remove its `collapsed::` line; the reply is
+    /// the edit's result.
+    Fold {
+        path: PathBuf,
+        line: usize,
+        version: i32,
+        collapsed: bool,
+        reply: Sender<Value>,
+    },
 }
 
 /// What every connection thread shares.
@@ -134,6 +143,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     let route = request.path.trim_start_matches('/');
     match (method, route) {
         ("POST", "_lsg/live/edit") => edit(&mut stream, shared, &request),
+        ("POST", "_lsg/live/fold") => fold(&mut stream, shared, &request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
@@ -187,6 +197,51 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         line: body.line,
         version: body.version,
         content: body.content,
+        reply,
+    });
+    // The main loop settles every edit within its deadline; wait a little longer.
+    let result = asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+        .unwrap_or_else(|| json!({ "result": "timeout" }));
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        result.to_string().as_bytes(),
+        "POST",
+    )
+}
+
+/// The body of a fold request: the block, the page version the browser shows and the
+/// block's new fold.
+#[derive(Deserialize)]
+struct FoldBody {
+    source: PathBuf,
+    line: usize,
+    version: i32,
+    collapsed: bool,
+}
+
+fn fold(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<FoldBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad fold\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Fold {
+        path: body.source,
+        line: body.line,
+        version: body.version,
+        collapsed: body.collapsed,
         reply,
     });
     // The main loop settles every edit within its deadline; wait a little longer.

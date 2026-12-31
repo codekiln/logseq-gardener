@@ -450,6 +450,39 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
                 let _ = reply.send(json!({ "result": result }));
             }
         }
+        ToMain::Fold {
+            path,
+            line,
+            version,
+            collapsed,
+            reply,
+        } => fold(hub, &path, line, version, collapsed, &reply),
+    }
+}
+
+/// Set the fold of the block on `line` in the version the browser names, through the same
+/// path as an edit of the block's text. A block that already has the fold lands at once,
+/// since no change would come to settle it.
+fn fold(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    line: usize,
+    version: i32,
+    collapsed: bool,
+    reply: &mpsc::Sender<Value>,
+) {
+    let text = match block_text(hub, path, line, version) {
+        Ok(text) => text,
+        Err(result) => {
+            let _ = reply.send(json!({ "result": result }));
+            return;
+        }
+    };
+    let content = blocks::with_collapsed(&text, collapsed);
+    if content == text {
+        let _ = reply.send(json!({ "result": "landed", "line": line, "version": version }));
+    } else if let Err(result) = edit(hub, path, line, version, content, reply.clone()) {
+        let _ = reply.send(json!({ "result": result }));
     }
 }
 
