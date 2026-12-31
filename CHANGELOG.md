@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.278](https://github.com/codekiln/logseq-gardener/compare/v0.0.277...v0.0.278) - 2026-12-31
+
+- Added today's journal template to the Journals view (`\ja`, `:Lsg journals`): when today's journal has no file or an empty one, the view shows the template that `:default-templates {:journals …}` names, and `:w` saves it (#2109)
+
 ## [0.0.277](https://github.com/codekiln/logseq-gardener/compare/v0.0.276...v0.0.277) - 2026-12-31
 
 - Added opening the page you click in the live view in Neovim, so you can edit it from the browser or from Neovim; `<Space>uV` turns this off with the rest of following (#2201)

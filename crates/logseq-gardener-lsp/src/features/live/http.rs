@@ -40,6 +40,14 @@ pub(crate) enum ToMain {
         action: EditAction,
         reply: Sender<Value>,
     },
+    /// Check or uncheck the task of that block, as a click on its checkbox does; the reply is
+    /// the edit's result.
+    Check {
+        path: PathBuf,
+        line: usize,
+        version: i32,
+        reply: Sender<Value>,
+    },
     /// The person clicked a link to this page in the browser: the editor that leads the view
     /// opens it while following is on.
     Visit(VisitPage),
@@ -156,6 +164,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     let route = request.path.trim_start_matches('/');
     match (method, route) {
         ("POST", "_lsg/live/edit") => edit(&mut stream, shared, &request),
+        ("POST", "_lsg/live/check") => check(&mut stream, shared, &request),
         ("POST", "_lsg/live/fold") => fold(&mut stream, shared, &request),
         ("POST", "_lsg/live/visit") => visit(&mut stream, shared, &request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
@@ -252,6 +261,48 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         reply,
     });
     // The main loop settles every edit within its deadline; wait a little longer.
+    let result = asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+        .unwrap_or_else(|| json!({ "result": "timeout" }));
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        result.to_string().as_bytes(),
+        "POST",
+    )
+}
+
+/// The body of a click on a task's checkbox.
+#[derive(Deserialize)]
+struct CheckBody {
+    source: PathBuf,
+    line: usize,
+    version: i32,
+}
+
+fn check(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<CheckBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad check\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Check {
+        path: body.source,
+        line: body.line,
+        version: body.version,
+        reply,
+    });
+    // The main loop settles every click within its deadline; wait a little longer.
     let result = asked
         .ok()
         .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())

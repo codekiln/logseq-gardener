@@ -1413,3 +1413,150 @@ fn a_click_opens_the_page_in_the_neovim_that_opened_the_view_last() {
     settled(&host, &token, &mut first);
     assert!(shown(&first).is_empty(), "{:?}", shown(&first));
 }
+
+const TASKS: &str = "pages/Tasks.md";
+const TASK_TEXT: &str = "- TODO buy milk\n\t- a note\n- DONE sell eggs\n";
+
+fn post_check(host: &str, token: Option<&str>, body: &Value) -> Reply {
+    let body = body.to_string();
+    let token = token.map_or_else(String::new, |token| {
+        format!("X-Lsg-Live-Token: {token}\r\n")
+    });
+    exchange(
+        host,
+        &format!(
+            "POST /_lsg/live/check HTTP/1.1\r\nHost: {host}\r\n{token}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    )
+}
+
+/// Click the checkbox of the block on `line` from the drawing of `version`, apply the edit
+/// Neovim is asked for as Neovim would, and answer with the new text and the click's result.
+fn click_and_apply(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    uri: &str,
+    text: &str,
+    line: u64,
+    version: i64,
+) -> (String, Value) {
+    client.server_requests.clear();
+    let click = json!({"source": TASKS, "line": line, "version": version});
+    let sent = {
+        let (host, token) = (host.to_owned(), token.to_owned());
+        std::thread::spawn(move || post_check(&host, Some(&token), &click))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0];
+    assert_eq!(change["textDocument"]["version"], version);
+    let mut edits: Vec<(usize, usize, String)> = change["edits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|edit| {
+            (
+                client::offset_of(text, &edit["range"]["start"], client.utf8),
+                client::offset_of(text, &edit["range"]["end"], client.utf8),
+                edit["newText"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.0));
+    let mut edited = text.to_owned();
+    for (start, end, new_text) in edits {
+        edited.replace_range(start..end, &new_text);
+    }
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": version + 1},
+            "contentChanges": [{"text": edited}],
+        }),
+    );
+    let result = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    (edited, result)
+}
+
+#[test]
+fn a_click_on_a_checkbox_checks_and_unchecks_the_task_in_the_buffer() {
+    let garden = garden();
+    garden.write(TASKS, TASK_TEXT);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(TASKS);
+    client.open(&uri, TASK_TEXT);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    assert!(
+        page.contains("<input class=\"task-checkbox\" type=\"checkbox\" disabled>"),
+        "the browser's script enables the box, so the page is drawn as the site draws it"
+    );
+
+    let (text, result) = click_and_apply(&mut client, &host, &token, &uri, TASK_TEXT, 1, 1);
+    assert_eq!(text, "- DONE buy milk\n\t- a note\n- DONE sell eggs\n");
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 2}));
+
+    let (text, result) = click_and_apply(&mut client, &host, &token, &uri, &text, 3, 2);
+    assert_eq!(
+        text, "- DONE buy milk\n\t- a note\n- LATER sell eggs\n",
+        "unchecking writes the garden's first marker, as :Lsg done does"
+    );
+    assert_eq!(result["result"], "landed");
+    assert_eq!(garden.read(TASKS), TASK_TEXT, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
+fn a_click_from_an_older_drawing_or_another_site_does_not_reach_neovim() {
+    let garden = garden();
+    garden.write(TASKS, TASK_TEXT);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(TASKS);
+    client.open(&uri, TASK_TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let click = json!({"source": TASKS, "line": 1, "version": 1});
+    assert_eq!(post_check(&host, None, &click).status, 403);
+    assert_eq!(post_check(&host, Some("not-the-token"), &click).status, 403);
+
+    client.replace(&uri, 2, TASK_TEXT, "milk", "oat milk");
+    // An answer to a request says the server has handled the change before it.
+    client.request("workspace/symbol", json!({"query": ""}));
+    let stale = post_check(&host, Some(&token), &click);
+    let stale: Value = serde_json::from_str(&stale.body).unwrap();
+    assert_eq!(stale["result"], "stale");
+
+    let note = json!({"source": TASKS, "line": 2, "version": 2});
+    let refused: Value =
+        serde_json::from_str(&post_check(&host, Some(&token), &note).body).unwrap();
+    assert_eq!(refused["result"], "refused", "a block that is not a task");
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert!(
+        !client
+            .server_requests
+            .iter()
+            .any(|request| request["method"] == "workspace/applyEdit")
+    );
+    client.shutdown();
+}
+
+#[test]
+fn a_click_on_a_running_task_closes_its_clock_as_lsg_done_does() {
+    let garden = garden();
+    let text = "- DOING write it\n  :LOGBOOK:\n  CLOCK: [2020-01-01 Wed 09:00]\n  :END:\n";
+    garden.write(TASKS, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(TASKS);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let (edited, result) = click_and_apply(&mut client, &host, &token, &uri, text, 1, 1);
+    assert_eq!(result["result"], "landed");
+    assert!(edited.starts_with("- DONE write it\n"), "{edited}");
+    assert!(
+        edited.contains("CLOCK: [2020-01-01 Wed 09:00]--["),
+        "the open clock closes: {edited}"
+    );
+    client.shutdown();
+}

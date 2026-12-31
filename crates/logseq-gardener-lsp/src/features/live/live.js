@@ -1,4 +1,4 @@
-/** The live view: redraw the page as Neovim changes it, and edit a block's text. */
+/** The live view: redraw the page as Neovim changes it, edit a block's text, and check a task. */
 (() => {
   const settingsElement = document.querySelector('script[data-lsg-live]');
   if (!settingsElement || window.logseqGardenerLive) return;
@@ -267,6 +267,7 @@
     }
     // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
     if (structural) markCursor();
+    if (structural || 'version' in update || 'source' in update) enableChecks();
     release();
   };
 
@@ -291,15 +292,15 @@
   });
 
   const reasons = {
-    stale: 'The page changed in Neovim before this edit arrived, so Neovim did not apply it.',
-    refused: 'Neovim refused the edit.',
-    timeout: 'Neovim did not confirm the edit in time.',
+    stale: 'The page changed in Neovim before this change arrived, so Neovim did not apply it.',
+    refused: 'Neovim refused the change.',
+    timeout: 'Neovim did not confirm the change in time.',
     closed: 'The page is no longer open in Neovim.',
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
   const report = (item, result) => {
-    const text = reasons[result] ?? 'The edit did not land: ' + result;
+    const text = reasons[result] ?? 'The change did not land: ' + result;
     if (item?.isConnected) {
       const line = Object.assign(document.createElement('p'), { className: 'lsg-live-result', textContent: text });
       line.setAttribute('role', 'status');
@@ -436,6 +437,47 @@
     edit(item);
   });
 
+  // The checkbox of a task in the page's own outline checks or unchecks it in Neovim. The
+  // renderer draws every checkbox disabled, as the published site keeps it; a task in an
+  // embedded block, a block reference or a query result belongs to another block, so it stays
+  // disabled.
+  const ownBox = box => {
+    const item = box.closest('li');
+    return item != null && item === box.closest('li[data-lsg-line]') && outline()?.contains(item)
+      && !box.closest('a,.block-ref,.embed-block,.embed-page,.custom-query,.query-fragment');
+  };
+  // A page drawn from its file, not from a Neovim buffer, has nothing to send a click to.
+  function enableChecks() {
+    const open = state.version != null && Boolean(state.source);
+    for (const box of outline()?.querySelectorAll('input.task-checkbox') ?? []) {
+      if (ownBox(box) && !box.dataset.lsgChecking) box.disabled = !open;
+    }
+  }
+  const check = async box => {
+    const item = box.closest('li[data-lsg-line]');
+    const body = JSON.stringify({ source: state.source, line: Number(item.dataset.lsgLine), version: state.version });
+    // The box shows the click, and takes no other, until Neovim answers.
+    box.dataset.lsgChecking = 'true';
+    box.disabled = true;
+    const result = await ask('/_lsg/live/check', { method: 'POST', body })
+      .then(response => response.json())
+      .catch(() => ({ result: 'refused' }));
+    delete box.dataset.lsgChecking;
+    box.disabled = false;
+    // A landed click redraws the block from Neovim's change.
+    if (result.result === 'landed') return;
+    box.checked = !box.checked;
+    // A redraw may have replaced the block while the click waited.
+    const shown = item.isConnected ? item : outline()?.querySelector(`li[data-lsg-line="${item.dataset.lsgLine}"]`);
+    report(shown ?? item, result.result);
+  };
+  document.addEventListener('change', event => {
+    const box = event.target;
+    if (!(box instanceof HTMLInputElement) || !box.classList.contains('task-checkbox')) return;
+    if (!ownBox(box)) return;
+    if (state.version == null || !state.source) { box.checked = !box.checked; box.disabled = true; return; }
+    check(box);
+  });
   // A click on a block's arrow also writes the block's fold to the buffer, as Logseq writes
   // `collapsed::`. Listening in the capture phase reads the fold before the site's outline
   // script toggles it. A page no editor has open keeps the fold in the browser only, and the
@@ -482,5 +524,6 @@
   });
 
   notice(state.wait);
+  enableChecks();
   listen();
 })();
