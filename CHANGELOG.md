@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.289](https://github.com/codekiln/logseq-gardener/compare/v0.0.288...v0.0.289) - 2026-12-31
 
-### Added
-
-- *(live)* select blocks and delete them in the live view (#2272) (#2275)
+- Added block selection to the live view: `Escape` in the block editor selects the block, `Shift+Up`, `Shift+Down` and `Shift+click` select more, and `Backspace` or `Delete` removes the selected blocks in one undo step (#2275)
 
 ## [0.0.288](https://github.com/codekiln/logseq-gardener/compare/v0.0.287...v0.0.288) - 2026-12-31
 
