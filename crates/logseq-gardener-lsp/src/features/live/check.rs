@@ -67,6 +67,7 @@ pub(super) fn check(
         }
         // Settled as an edit is: the first line that changes, and the text from there on.
         let change = blocks::change(&text, &after);
+        let (confirm, written, end) = blocks::confirmation(&after, change.line, &change.text);
         let label = step.title();
         let request = commands::edit_request(server, &uri, Some(buffer_version), edits, &label)
             .map_err(|_| "refused")?;
@@ -76,12 +77,13 @@ pub(super) fn check(
         live.pending.push(Pending {
             session,
             uri,
-            line: u32::try_from(change.line).unwrap_or(u32::MAX),
-            written: change.text,
+            line: u32::try_from(confirm).unwrap_or(u32::MAX),
+            written,
+            end,
             // The browser hears back the block's own first line.
             focus: Some(
                 i64::try_from(line - 1).unwrap_or(i64::MAX)
-                    - i64::try_from(change.line).unwrap_or(i64::MAX),
+                    - i64::try_from(confirm).unwrap_or(i64::MAX),
             ),
             caret: None,
             request,

@@ -88,8 +88,11 @@ struct Pending {
     uri: String,
     /// The first line the edit replaced, counted from 0, followed through the changes since.
     line: u32,
-    /// The text the edit wrote from that line on.
+    /// The text the edit wrote from that line on, or for an edit that only removes lines,
+    /// the line next to the removal, as [`blocks::confirmation`] gives it.
     written: String,
+    /// Whether `written` must end the page.
+    end: bool,
     /// How many lines after `line` the block the browser's editor opens on next starts, or
     /// before it when negative: after a text edit, the first line that changed can be below
     /// the block's first line. `None` when no block is left to open.
@@ -409,7 +412,7 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
     live.pending = waiting;
     for pending in settled {
         let line = pending.line;
-        if blocks::holds(&text, line as usize, &pending.written) {
+        if blocks::holds(&text, line as usize, &pending.written, pending.end) {
             let focus = pending
                 .focus
                 .map(|focus| u32::try_from((i64::from(line) + focus).max(0)).unwrap_or(u32::MAX));
@@ -680,14 +683,21 @@ fn edit(
             EditAction::Delete => Some(blocks::Join::Delete),
             _ => None,
         };
-        let (new, focus, caret) = if let Some(key) = join {
+        let (new, focus, caret) = if let EditAction::Insert(place) = action {
+            let (new, line) = blocks::insert(&text, line, content, *place).ok_or("stale")?;
+            (new, Some(line), None)
+        } else if let EditAction::Remove = action {
+            (blocks::remove(&text, line).ok_or("stale")?, None, None)
+        } else if let Some(key) = join {
             let joined = blocks::join(&text, line, content, key).ok_or("stale")?;
             (joined.text, joined.line, joined.caret)
         } else {
             let action = match action {
-                EditAction::Text | EditAction::Backspace | EditAction::Delete => {
-                    blocks::Action::Text
-                }
+                EditAction::Text
+                | EditAction::Backspace
+                | EditAction::Delete
+                | EditAction::Insert(_)
+                | EditAction::Remove => blocks::Action::Text,
                 EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
                 EditAction::Indent => blocks::Action::Indent,
                 EditAction::Move(up) => blocks::Action::Move { up: *up },
@@ -699,7 +709,8 @@ fn edit(
             (new, Some(focus), None)
         };
         let change = blocks::change(&text, &new);
-        let first = u32::try_from(change.line).unwrap_or(u32::MAX);
+        let (confirm, written, end) = blocks::confirmation(&new, change.line, &change.text);
+        let first = u32::try_from(confirm).unwrap_or(u32::MAX);
         let focus = focus.map(|focus| u32::try_from(focus - 1).unwrap_or(u32::MAX));
         if change.text == text[change.start..change.end] {
             let mut answer = json!({ "result": "landed", "version": version });
@@ -730,7 +741,8 @@ fn edit(
             session,
             uri,
             line: first,
-            written: change.text,
+            written,
+            end,
             focus: focus.map(|focus| i64::from(focus) - i64::from(first)),
             caret,
             request,

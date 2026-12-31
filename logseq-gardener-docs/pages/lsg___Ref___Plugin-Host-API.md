@@ -54,6 +54,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `block(element)` | The name of the block that holds `element`, or `null`. |
 		  | `edit({ block, content })` | Only in the live web view: asks Neovim to replace a block's text. A published site has no `edit`, so check `if (host.edit)` before you offer an edit. |
 		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
+		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
+		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
 		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
@@ -96,6 +98,19 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 					- `stale`: the name is out of date, the block isn't on the page, the page changed, the line holds no block, or Neovim no longer has the page open.
 					- `refused`: the live view's server refused the request or didn't answer.
 			- Logseq 0.10.15's [`logseq.Editor.getBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28) returns a whole block entity, whose `content` is the text [`updateBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L676-L684) replaces. `text` returns only that text, under the same name, `content`. To read a child, call `text` with the child's name.
+		- ### insert
+			- `insert` adds a block that holds `content`, in the form `edit` takes, where Logseq 0.10.15's [`insertBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L603-L646) puts it. `sibling` and `before` are `false` when you leave them out:
+				- | `sibling` | `before` | The new block goes |
+				  | --- | --- | --- |
+				  | `false` | `false` | after the block's children, as its last child |
+				  | `false` | `true` | before the block's children, as its first child |
+				  | `true` | `false` | after the block and its children, as its next sibling |
+				  | `true` | `true` | right before the block, as its previous sibling |
+			- A child takes the indentation of the block's other children, or one tab more than the block when it has none. The block keeps its text, its properties and its fold, so a child added under a collapsed block stays hidden until you expand it.
+			- `insert` settles as `edit` does, and with `{ landed: true, block }` it names the new block, so you can insert under it or edit it next. `block.uuid` is the `id::` value when `content` has an `id::` line, and `null` otherwise.
+			- Logseq's `insertBlock` also takes `properties`, `customUUID` and `focus`, and a page name in place of a block. `insert` takes none of these: write property lines, `id::` included, into `content`, and name a block on the page.
+		- ### remove
+			- `remove` removes the block with all its children, as Logseq 0.10.15's [`removeBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673) does. It settles with `{ landed: true }` when Neovim's next change shows the removal, and with `{ landed: false, reason }` as `edit` does.
 		- ### In the live web view
 			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
 			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:

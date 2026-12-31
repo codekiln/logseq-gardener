@@ -78,7 +78,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- If the build stops and names a plugin, its program failed to start, exited non-zero, ran past `timeoutSeconds`, wrote something other than one contributions document, or returned a contribution the build rejected. The program's standard error appears in `lsg`'s.
 		- ### Edit a block where an edit can land
 		  collapsed:: true
-			- In the live web view, which [[lsg/How-To/See-a-Page-Live-in-a-Browser]] shows, a plugin can read a block's text from the Neovim buffer with `host.text` and change it with `host.edit`. A published site has neither, so offer an edit only when `host.edit` exists.
+			- In the live web view, which [[lsg/How-To/See-a-Page-Live-in-a-Browser]] shows, a plugin can read a block's text from the Neovim buffer with `host.text`, change it with `host.edit`, and add or remove blocks with `host.insert` and `host.remove`. A published site has none of these, so offer an edit only when the member exists.
 			- This module adds a Done button to each block that starts with `TODO`. The button reads the block's text, changes `TODO` to `DONE` and writes the text back, so the block's links, references and properties stay as you wrote them:
 			- ```javascript
 			  export default {
@@ -118,7 +118,42 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- Run `:Lsg live` on a page with a block such as `TODO buy pears`, and click Done: the block in Neovim becomes `DONE buy pears`, unsaved. If the browser shows `cannot prepare the garden:`, fix the entry or manifest it names and save `config.edn`. After you change the module, save a page or `config.edn` so the live view loads it again.
 			- The button belongs to the block's content: a block that changes comes back in a change event with a new element and a new `signal`, so it gets one new button. Listening with `onPageChanged` also lets the host update only the blocks that changed, as long as every other plugin on the page listens for changes too.
 			- When `found` or `landed` is `false` with `stale`, the page changed after the plugin read the block's name. Read the block's new name with `host.block` and try again.
-			- [[lsg/Ref/Plugin-Host-API]] describes `text` and `edit` and the results they settle with.
+			- A plugin can also add and remove blocks, with `host.insert` and `host.remove`. This module adds a Step button to each block that starts with `Steps:`, which adds a `TODO` child under it, and a Remove button to each block that starts with `DONE`. The module reads each block's text with `host.text`, because the page shows a `DONE` task as a checked box without the word:
+			- ```javascript
+			  export default {
+			    id: 'steps',
+			    apiVersion: 1,
+			    setup(host) {
+			      if (!host.insert) return;
+			      const button = (item, label, signal, action) => {
+			        const element = host.document.createElement('button');
+			        element.textContent = label;
+			        element.addEventListener('click', async () => {
+			          const result = await action(host.block(item));
+			          if (!result.landed) console.warn('steps:', result.reason);
+			        }, { signal });
+			        item.append(element);
+			      };
+			      const add = async (item, signal) => {
+			        const read = await host.text(host.block(item));
+			        if (!read.found || signal.aborted) return;
+			        if (read.content.startsWith('Steps:')) {
+			          button(item, 'Step', signal, (block) => host.insert({ block, content: 'TODO next step' }));
+			        } else if (/^DONE\s/.test(read.content)) {
+			          button(item, 'Remove', signal, (block) => host.remove({ block }));
+			        }
+			      };
+			      host.onPageChanged(({ blocks }) => {
+			        for (const { element, signal } of blocks) if (element) add(element, signal);
+			      });
+			      return host.onPageAdopted(({ main, signal }) => {
+			        for (const item of main.querySelectorAll('li[data-lsg-line]')) add(item, signal);
+			      });
+			    },
+			  };
+			  ```
+			- With no options, `host.insert` adds the new block as the last child, as Logseq's `insertBlock` does. Pass `sibling: true` to add it after the block instead, and `before: true` as well to add it right before the block; `before: true` alone makes it the first child. `host.remove` takes the block's children with it.
+			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert` and `remove` and the results they settle with.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.

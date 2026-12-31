@@ -1,0 +1,1 @@
+- Today plugins in the live view can add blocks with `host.insert` and remove them with `host.remove`, in the places Logseq's `insertBlock` and `removeBlock` use, as unsaved changes in the Neovim buffer. See [Issue #2168 · Let a live view plugin insert and remove blocks, as Logseq's insertBlock and removeBlock do](https://github.com/codekiln/logseq-gardener/issues/2168).
