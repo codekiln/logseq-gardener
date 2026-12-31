@@ -14,6 +14,7 @@
 //! the browser goes to the editor that made the version the browser shows.
 
 mod blocks;
+mod check;
 mod http;
 mod page;
 mod site;
@@ -447,6 +448,16 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             reply,
         } => {
             if let Err(result) = edit(hub, &path, line, version, content, reply.clone()) {
+                let _ = reply.send(json!({ "result": result }));
+            }
+        }
+        ToMain::Check {
+            path,
+            line,
+            version,
+            reply,
+        } => {
+            if let Err(result) = check::check(hub, &path, line, version, reply.clone()) {
                 let _ = reply.send(json!({ "result": result }));
             }
         }
