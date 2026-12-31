@@ -466,3 +466,54 @@ fn a_query_another_page_shows_still_waits_for_a_save() {
         Err(PrepareAgain::Queries)
     );
 }
+
+#[test]
+fn a_query_another_pages_references_copy_waits_for_a_save() {
+    for saved in [
+        "- see [[Banana]] {{query (task TODO)}}\n",
+        "- see [[Banana]]\n  - {{query (task TODO)}}\n",
+    ] {
+        let garden = Garden::new();
+        garden.write(
+            "pages/Banana.md",
+            "- Banana goes with [[Apple]]\n- TODO buy bananas\n",
+        );
+        let text = apple(|text| format!("{text}{saved}"));
+        garden.write("pages/Apple.md", &text);
+        assert_eq!(
+            garden.render_text("pages/Apple.md", &format!("{text}- TODO peel\n")),
+            Err(PrepareAgain::Queries)
+        );
+    }
+}
+
+#[test]
+fn renders_on_one_site_follow_each_new_text() {
+    let garden = Garden::new();
+    garden.write(
+        "pages/Banana.md",
+        "- TODO buy bananas\n- {{query (task TODO)}}\n",
+    );
+    let first = apple(|text| format!("{text}- TODO peel\n- {{{{query (task TODO)}}}}\n"));
+    let second = apple(|text| format!("{text}- DONE peel\n- {{{{query (task TODO)}}}}\n"));
+    let banana = "- TODO buy bananas\n- TODO ripen\n- {{query (task TODO)}}\n";
+    let (again, other) = garden.prepare(|site| {
+        let apple = Path::new("pages/Apple.md");
+        site.render_text(apple, &first).unwrap();
+        let again = site.render_text(apple, &second).unwrap();
+        let other = site
+            .render_text(Path::new("pages/Banana.md"), banana)
+            .unwrap();
+        let back = site.render_text(apple, &second).unwrap();
+        assert_eq!(again, back);
+        (
+            String::from_utf8(again).unwrap(),
+            String::from_utf8(other).unwrap(),
+        )
+    });
+    garden.write("pages/Apple.md", &second);
+    assert_eq!(again, garden.served("pages/Apple.md"));
+    let garden = Garden::new();
+    garden.write("pages/Banana.md", banana);
+    assert_eq!(other, garden.served("pages/Banana.md"));
+}

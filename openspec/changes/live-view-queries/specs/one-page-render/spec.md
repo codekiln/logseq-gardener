@@ -32,6 +32,16 @@ The query evaluator is the one preparation uses, so a query lists the same pages
 - **WHEN** `logseq/config.edn` sets a default journal query `(task TODO DOING)`, and the new text of the build date's journal adds `- DOING write the journal`
 - **THEN** `render_text` answers the journal with its default queries under it, and the answer matches the fresh preparation
 
+#### Scenario: Another page's references copy the page's query
+
+- **WHEN** the saved `pages/Apple.md` holds `- see [[Banana]] {{query (task TODO)}}`, and its new text adds `- TODO peel`
+- **THEN** `render_text` answers `PrepareAgain` with `Queries`
+
+#### Scenario: Renders on one prepared site
+
+- **WHEN** `render_text` draws `pages/Apple.md` from one text with a query, then from another, then draws another page with a query, then `pages/Apple.md` again
+- **THEN** each answer matches the fresh preparation of its own text
+
 #### Scenario: An embed shows another page's query
 
 - **WHEN** `pages/Board.md` holds `{{query (task DONE)}}`, and the new text of `pages/Apple.md` embeds `[[Board]]` and holds a query of its own
@@ -48,7 +58,7 @@ The query evaluator is the one preparation uses, so a query lists the same pages
 - `PageNames`: the text adds or removes a page name it writes, as a link, a tag, a page-valued property value or a property key whose page Logseq makes, and the name is not this page and resolves to neither a page with a file nor a namespace page; or the text changes how Logseq spells the page's own title, such as by reordering blocks that name the page in different letter case.
 - `BlockIds`: the page's `id::` values change, or the prepared page lost an `id::` that an earlier file holds.
 - `Transcluded`: a block that the page's Linked References or Unlinked References list shows blocks of this page, directly or through other pages, by an embed, or by a block reference to a block whose own lines the text changes.
-- `Queries`: the page as rendered from the new text shows a query box that belongs to another page: a query in a block that the page's Linked References or Unlinked References copy, or a query in another page that an embed shows. The page's own queries render, as the requirement "Run the page's own queries against the new text" says.
+- `Queries`: the page as rendered from the new text shows a query box that belongs to another page: a query in a block that the page's Linked References or Unlinked References copy, or a query in another page that an embed shows; or, when the new text shows a query of its own, the saved page holds a query in a block, or under a block, that another page's Linked References or Unlinked References list, because that page's copy loads the query's results files that a live render would rewrite. The page's own queries render otherwise, as the requirement "Run the page's own queries against the new text" says.
 - `Flashcards`: flashcards are on and the page's card blocks change.
 - `Plugins`: the garden has a build plugin that is not first-party, such as a `--plugin` build step or one a program using the SDK adds, because such a plugin reads every page; or the metadata a first-party plugin gives the page from the new text is over the metadata limit.
 

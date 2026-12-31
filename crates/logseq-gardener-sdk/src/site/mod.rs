@@ -1983,6 +1983,38 @@ fn build_site(
             let shows_queries = lower.contains("{{query")
                 || lower.contains("#+begin_query")
                 || journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty();
+            // Another page's references copy a listed block of this page with its children,
+            // and a query there loads the fragment files this page's own boxes write. A live
+            // render would write new results into those files, so it waits for a save.
+            if shows_queries {
+                let index = reference_index.index();
+                let page_blocks = index.blocks_of(&route.to_owned());
+                let copied_query =
+                    index
+                        .listed_elsewhere(&route.to_owned())
+                        .into_iter()
+                        .any(|id| {
+                            let block = index.block(id);
+                            let Some(start) = block.anchor else {
+                                return false;
+                            };
+                            let end = page_blocks[id.block + 1..]
+                                .iter()
+                                .map(|&next| index.block(next))
+                                .find(|next| next.level <= block.level)
+                                .and_then(|next| next.anchor)
+                                .unwrap_or(old.source.len());
+                            let lines = old
+                                .source
+                                .get(start..end)
+                                .unwrap_or_default()
+                                .to_lowercase();
+                            lines.contains("{{query") || lines.contains("#+begin_query")
+                        });
+                if copied_query {
+                    return Err(PrepareAgain::Queries);
+                }
+            }
             let boxes = if shows_queries {
                 // Copying the garden's index takes longer than a keystroke's render, so the
                 // copy stays for the next render of the same page.

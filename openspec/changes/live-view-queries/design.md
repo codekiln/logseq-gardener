@@ -1,6 +1,6 @@
 ## Decision
 
-`render_text` runs a page's own queries, and today's journal's default queries, in one pass against a copy of the garden's references in which the edited page's new text has replaced its file's. The copy stays between renders of the same page, so after the first keystroke only the edited page is read again. A query box that belongs to another page, from a reference section or an embed, still answers `PrepareAgain::Queries`. The view redraws the whole page once per change; there is no second pass that draws the page first and its query results later.
+`render_text` runs a page's own queries, and today's journal's default queries, in one pass against a copy of the garden's references in which the edited page's new text has replaced its file's. The copy stays between renders of the same page, so after the first keystroke only the edited page is read again. A query box that belongs to another page, from a reference section or an embed, still answers `PrepareAgain::Queries`, and so does a page whose saved query another page's references copy. The view redraws the whole page once per change; there is no second pass that draws the page first and its query results later.
 
 ## Context
 
@@ -34,13 +34,13 @@ Options weighed:
 **Non-Goals:**
 
 - Redraw other pages whose query results include the edited page's blocks, such as a dashboard page open in a second browser tab. The view draws only the edited page from new text, as it does for other cross-page changes.
-- Run a query in a reference section or an embed against the new text. Those boxes number their fragment files under their own page, and the prepared site keeps serving that page's files.
+- Run a query in a reference section or an embed against the new text, or a query whose block another page's references copy. Each would need results files apart from the ones the prepared site serves, which a fresh preparation never writes.
 
 ## Decisions
 
 ### Copy the references once per page, replace the page in the copy
 
-`References::with_page` takes a copy of the index, replaces the edited page's contribution in it, and shares every other map of the prepared `References` through `Rc`. The preview closure keeps the copy in a cell keyed by route, and `References::into_index` hands it back after the render. A render of another page, or a render that ends before the copy is handed back, makes a fresh copy next time.
+`References::with_page` takes a copy of the index, replaces the edited page's contribution in it, and shares every other map of the prepared `References` through `Rc`. The preview closure keeps the copy in a cell keyed by route, and `References::into_index` hands it back after the render. A render of another page with its own query replaces the copy with one for that page. Only a panic during the render loses the copy, and the next render then makes a fresh one. A copy that holds text whose render answered `Queries` is safe to reuse, because `ReferenceIndex::replace` removes the page's stored entries before it adds the new ones.
 
 The leading properties cannot change in a render that gets this far (that answers `PageProperties`), so the page's property targets are the prepared ones and need no copy.
 
@@ -48,9 +48,15 @@ The leading properties cannot change in a render that gets this far (that answer
 
 `EditedParts` carries the edited page's boxes as a `&dyn PageQueries`, a trait over the box renderer that adds the default journal queries, the fragment files and the pages boxes were numbered for. `page_body` uses those boxes for the outline and the default queries, and the prepared boxes for the reference sections, whose block copies the prepared `References` caches.
 
-### Refuse another page's query box
+### Refuse a query box whose results files another page loads
 
-After the render, `render_edited` answers `Queries` when the reference sections show a query, or when the live boxes numbered a box for a page other than the edited one, which an embed causes. A box numbered under another page would write fragment files that overwrite that page's prepared ones.
+A query box writes its results to fragment files named after its page and its number on that page, and every page the preview serves shares those files. The live render writes the edited page's files again, so it refuses whenever a page other than the edited one loads them:
+
+- the reference sections of the edited page show a query, whose box belongs to another page;
+- the live boxes numbered a box for a page other than the edited one, which an embed causes;
+- before the render, the saved page holds a query in, or under, a block that another page's Linked or Unlinked References list. That page's copy of the block loads the edited page's results files. `ReferenceIndex::listed_elsewhere` names the listed blocks.
+
+A page that drops a query while the person types leaves its higher-numbered results files in place until the next preparation; no page loads them.
 
 ## Risks / Trade-offs
 

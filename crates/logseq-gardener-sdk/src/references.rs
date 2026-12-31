@@ -1103,6 +1103,26 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
             .unwrap_or_default()
     }
 
+    /// The page's own blocks that another page's Linked References or Unlinked References
+    /// list, in document order.
+    pub fn listed_elsewhere(&self, page: &K) -> Vec<BlockId> {
+        let Some(&document) = self.positions.get(page) else {
+            return Vec::new();
+        };
+        let contribution = &self.contributions[document];
+        let mentioned: BTreeSet<usize> = self.mentions[document]
+            .iter()
+            .map(|(block, _)| *block)
+            .collect();
+        expanded_blocks(&self.expanded[document], contribution)
+            .enumerate()
+            .filter(|(block, refs)| {
+                refs.iter().any(|other| other != page) || mentioned.contains(block)
+            })
+            .map(|(block, _)| BlockId { document, block })
+            .collect()
+    }
+
     pub fn block(&self, id: BlockId) -> &RefBlock<K> {
         &self.contributions[id.document].blocks[id.block]
     }
