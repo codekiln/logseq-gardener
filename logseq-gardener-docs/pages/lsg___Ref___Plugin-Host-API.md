@@ -36,6 +36,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- A module script that imports `lsg-host-<digest>.mjs` after first paint.
 		- A property hidden by `:block-hidden-properties`, a page without page properties turned on (`:publishing/page-properties?`) and a withheld page give the plugin nothing. A page with none of a plugin's properties or contributions has no entry for it.
 		- Without plugins, or with only build-time plugins, pages carry neither element and request no host or plugin code.
+		- In the live web view, which [[lsg/How-To/See-a-Page-Live-in-a-Browser]] shows, the page metadata also has `live`, the address of the host's live module, and the `revision` is `live`.
 	- ## Module
 		- The module's default export is `{ id, apiVersion: 1, setup(host) }`, with `id` matching the manifest.
 		- The host checks the export, then calls `setup` once per document. `setup` may return a cleanup function.
@@ -49,13 +50,51 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `document` | The document. |
 		  | `baseURL` | The site root. |
 		  | `onPageAdopted(listener)` | Calls `listener` now for the current page and after every later navigation. Returns a function that removes the listener. |
+		  | `onPageChanged(listener)` | Calls `listener` after the live web view changes blocks of the open page. On a published site it never calls `listener`. Returns a function that removes the listener. |
+		  | `block(element)` | The name of the block that holds `element`, or `null`. |
+		  | `edit({ block, content })` | Only in the live web view: asks Neovim to replace a block's text. A published site has no `edit`, so check `if (host.edit)` before you offer an edit. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
+		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
 			- The listener receives `{ page: { id, title, url }, main, revision, metadata, signal }`:
 				- `page` names the adopted page, and `main` is its `<main>` element.
 				- `revision` is the site revision.
 				- `metadata` is this plugin's entry from the page metadata, or `{}`.
-				- `signal` is aborted before the page is replaced. Pass it to `addEventListener` for listeners that belong to one page.
+				- `signal` is aborted before the page is replaced. Pass it to `addEventListener` for listeners that belong to one page. Each plugin has its own signal.
+		- ### block
+			- A block's name is `{ uuid, line, version }`:
+				- `uuid` is the block's `id::` value, or `null` when the block has none. It is Logseq's name for a block.
+				- `line` is the number of the block's first line in the page's file, counted from 1 as Neovim shows it, and `version` is the page version that line belongs to. The live web view counts page versions itself, adding one for each change any editor sharing the server makes to the page.
+			- On a published site `line` and `version` are `null`, and `block` returns `null` for a block without an `id::`.
+			- An element inside an embedded block or a block reference belongs to the block that shows the embed or the reference. An element outside every block, such as the page title, gives `null`.
+			- A name with a `uuid` stays good across changes. A name without one holds only for its `version`; after a change, read the new name from the change event or from `block`.
+		- ### onPageChanged
+			- The listener receives `{ page: { id, title, url }, main, version, blocks }`. `version` is the page's new version, and each entry in `blocks` is `{ block, change, element, signal }`:
+				- `block` is the block's name. For a removed block, it is the name in the version before the change.
+				- `change` is `added`, `changed` or `removed`.
+				- `element` is the block's new `<li>`, or `null` for a removed block.
+				- `signal` aborts when the block changes again, when it is removed, and before the reader leaves the page. Pass it to timers and listeners that belong to the block's content.
+			- A change to a block's own text redraws the block with the blocks under it, so those come as `changed` too, with new elements and new signals.
+			- The event is about the open page only, unlike Logseq's `logseq.DB.onChanged`, which covers the whole graph.
+		- ### edit
+			- `content` is the block's own text without its bullet or indentation: its continuation lines and property lines, without its children. Keep the `id::` line in `content` to keep the block's id.
+			- `edit` returns a promise that settles with `{ landed: true, block }`, where `block` is the block's new name, or `{ landed: false, reason }`:
+				- `stale`, when one of these happened:
+					- The name has no `uuid` and is from an older version, so nothing was sent.
+					- Neovim's next change does not hold the new text, because Neovim dropped the edit or the person typed in the block first.
+					- Neovim no longer has the page open.
+				- `refused`: Neovim refused the edit.
+				- `timeout`: Neovim sent no change within 2 seconds.
+			- A plugin can't yet read a block's own text to change part of it, as Logseq's `getBlock` allows; [Issue #2139 · Let a live view plugin read a block's own text](https://github.com/codekiln/logseq-gardener/issues/2139) tracks it.
+			- Neovim can answer `applied: true` to an edit it then drops, so the host settles the promise from Neovim's next change instead. The edit leaves the buffer unsaved, as typing does.
+		- ### In the live web view
+			- The live web view loads the host and the plugins that `:lsg/plugins` turns on. It does not load `--plugin` manifests yet: [Issue #2140 · Load a garden's own site plugins in the live view](https://github.com/codekiln/logseq-gardener/issues/2140).
+			- The host imports its live module before it sets up plugins, and leaves links and history to the browser: a link loads the next page normally.
+			- The view never offers to reload a page because the page changed.
+			- A plugin written for version 1, with an `onPageAdopted` listener and no `onPageChanged` listener, keeps working: after each change, the host replaces `<main>` with a new element as the server drew it, runs `lsg`'s page initializers on it, and calls that plugin's `onPageAdopted` listeners again with a new signal, after aborting the old one. Plugins that listen for changes then receive every block as `changed`, and their `onPageAdopted` signal stays. Persistent regions stay, so a playing recording keeps playing.
+			- When every plugin listens for changes, the host updates only the blocks that changed, which is faster on a long page.
+			- A plugin that has both listeners keeps its `onPageAdopted` work on the old `<main>` while another plugin forces a fresh one, until the reader leaves the page. Such a plugin sets up per-block work from `onPageChanged` instead.
+			- The live view redraws a page whose plugin metadata comes from a build step only after you save it, so the first-party plugins don't see changes as you type yet. [Issue #2138 · Redraw pages that first-party plugins contribute to in the live view](https://github.com/codekiln/logseq-gardener/issues/2138) tracks the fix.
 	- ## Navigation
 		- On a site with plugins, the host owns navigation. A plain left click on a link to another page of the site, and Back and Forward between such pages, adopt the next page in the same document. The host takes these steps in order:
 			- Fetch and parse the page. A response overtaken by a newer navigation is dropped.

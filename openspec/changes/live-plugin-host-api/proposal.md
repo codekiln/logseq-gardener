@@ -9,7 +9,7 @@ codekiln wants a web view of the garden that stays in sync with LazyVim as they 
 - In the live view, plugins gain `host.edit({ block, content })`, which asks the editor to replace a block's text and settles once the editor's next change shows whether the edit landed. A published site has no `host.edit`, so a plugin offers an edit only where one can land.
 - In the live view, a plugin without an `onPageChanged` listener has its `onPageAdopted` listeners called again on a new `<main>` after each change, so a plugin written for API version 1 stays correct there.
 - The host API version stays `1`; every addition is a new member, and the live view never offers a reload when the page changes.
-- This change is a plan. It builds nothing until the live view of [Issue #1905](https://github.com/codekiln/logseq-gardener/issues/1905) exists.
+- The live view of [Issue #1905](https://github.com/codekiln/logseq-gardener/issues/1905) loads the plugin host and the plugins the garden turns on, and leaves navigation to the browser.
 
 ## Capabilities
 
