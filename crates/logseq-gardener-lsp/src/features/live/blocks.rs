@@ -1405,6 +1405,102 @@ pub(crate) fn remove_all(text: &str, starts: &[usize]) -> Option<String> {
     Some(rejoin(&kept, trailing))
 }
 
+/// Where [`drop_blocks`] puts the dragged blocks, relative to the block they were dropped
+/// on, as Logseq 0.10.15's `*move-to` names the place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Drop {
+    /// `:top`: right before the block, at its level.
+    Top,
+    /// `:sibling`: after the block and its children, at its level.
+    Sibling,
+    /// `:nested`: before the block's other children, at their level.
+    Nested,
+}
+
+/// The page `text` after a drag moves the blocks whose bullets are on `starts`, counted from
+/// 1, with their children, to `to` of the block on `target`, and the first moved block's new
+/// line, counted from 1, as Logseq 0.10.15's `dnd/move-blocks` moves the dragged blocks. Of
+/// the named blocks, only those inside no other named block move, in page order. Each moved
+/// block takes the indentation of its new level, and its lines keep their indentation
+/// relative to it; the blank lines after a block stay where they are. The page stays as it is
+/// when the target is one of the moved blocks or inside one, as `outliner-core/move-blocks`
+/// refuses such a move. `None` when a line starts no block.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/dnd.cljs#L11-L58
+pub(crate) fn drop_blocks(
+    text: &str,
+    starts: &[usize],
+    target: usize,
+    to: Drop,
+) -> Option<(String, usize)> {
+    let (lines, trailing) = split_lines(text);
+    // Each named block's lines, without the blank lines that end it.
+    let mut ranges = Vec::new();
+    for &line in starts {
+        let (at, _, mut end) = subtree(&lines, line)?;
+        while end > at + 1 && lines[end - 1].trim().is_empty() {
+            end -= 1;
+        }
+        ranges.push((at, end));
+    }
+    ranges.sort_unstable();
+    let mut moved: Vec<(usize, usize)> = Vec::new();
+    for range in ranges {
+        if moved.last().is_none_or(|last| range.0 >= last.1) {
+            moved.push(range);
+        }
+    }
+    let (at, own_end, end) = subtree(&lines, target)?;
+    if moved
+        .iter()
+        .any(|(first, last)| (*first..*last).contains(&at))
+    {
+        return Some((text.to_owned(), moved.first()?.0 + 1));
+    }
+    let mut after = end;
+    while after > at + 1 && lines[after - 1].trim().is_empty() {
+        after -= 1;
+    }
+    let own = leading(&lines[at]).to_owned();
+    let (index, indent) = match to {
+        Drop::Top => (at, own),
+        Drop::Sibling => (after, own),
+        // Logseq indents with tabs, and so do the Neovim keys.
+        Drop::Nested if end > own_end => (own_end, leading(&lines[own_end]).to_owned()),
+        Drop::Nested => (after, format!("{own}\t")),
+    };
+    let fenced = fenced_lines(&lines);
+    let mut taken = vec![false; lines.len()];
+    let mut block = Vec::new();
+    for &(first, last) in &moved {
+        taken[first..last].fill(true);
+        let old = leading(&lines[first]);
+        for index in first..last {
+            let line = &lines[index];
+            block.push(match line.strip_prefix(old) {
+                Some(rest) if !line.is_empty() => format!("{indent}{rest}"),
+                _ if fenced[index] || line.is_empty() => line.clone(),
+                _ => format!("{indent}{}", line.trim_start()),
+            });
+        }
+    }
+    let mut out = Vec::with_capacity(lines.len());
+    let mut line = 0;
+    for (number, text) in lines.iter().enumerate() {
+        if number == index {
+            line = out.len();
+            out.extend(block.iter().cloned());
+        }
+        if !taken[number] {
+            out.push(text.clone());
+        }
+    }
+    if index == lines.len() {
+        line = out.len();
+        out.extend(block);
+    }
+    Some((rejoin(&out, trailing), line + 1))
+}
+
 /// The text that confirms an edit which writes `written` at `line`, counted from 0, of
 /// `new`, and the line it starts on. An edit that only removes lines writes nothing, so the
 /// line after the removal confirms it; at the end of the page, the line before it, which
@@ -2652,6 +2748,97 @@ mod tests {
             paste("- a\n", 1, "a!", "\n\n"),
             Some(("- a!\n".to_owned(), 1)),
             "text with no block only sets the block's text"
+        );
+    }
+
+    #[test]
+    fn drop_blocks_moves_the_dragged_blocks_as_logseq_does() {
+        let drop = |text: &str, starts: &[usize], target, to| {
+            drop_blocks(text, starts, target, to).map(|(text, _)| text)
+        };
+        assert_eq!(
+            drop_blocks("- a\n\t- a1\n- b\n- c\n", &[4], 1, Drop::Sibling),
+            Some(("- a\n\t- a1\n- c\n- b\n".to_owned(), 3)),
+            "a sibling drop goes after the target and its children"
+        );
+        assert_eq!(
+            drop_blocks("- a\n- b\n- c\n", &[3], 1, Drop::Top),
+            Some(("- c\n- a\n- b\n".to_owned(), 1)),
+            "a top drop goes before the first block"
+        );
+        assert_eq!(
+            drop("- a\n\t- a1\n- b\n\t- b1\n", &[3], 1, Drop::Nested).as_deref(),
+            Some("- a\n\t- b\n\t\t- b1\n\t- a1\n"),
+            "a nested drop goes first among the target's children, one level in"
+        );
+        assert_eq!(
+            drop("- a\n- b\n", &[2], 1, Drop::Nested).as_deref(),
+            Some("- a\n\t- b\n"),
+            "a nested drop on a block with no children takes a tab more"
+        );
+        assert_eq!(
+            drop("- a\n\t- a1\n- b\n", &[2], 3, Drop::Sibling).as_deref(),
+            Some("- a\n- b\n- a1\n"),
+            "a child dropped after a top-level block goes to the top level"
+        );
+        assert_eq!(
+            drop("- a\n- b\n- c\n- d\n", &[1, 2], 4, Drop::Sibling).as_deref(),
+            Some("- c\n- d\n- a\n- b\n"),
+            "the selected blocks move together in page order"
+        );
+        assert_eq!(
+            drop("- a\n\t- a1\n- b\n- c\n", &[1, 2, 4], 3, Drop::Sibling).as_deref(),
+            Some("- b\n- a\n\t- a1\n- c\n"),
+            "a selected child moves with its parent, and a block may be dropped next to itself"
+        );
+        assert_eq!(
+            drop("- a\n\t- a1\n- b\n", &[1], 2, Drop::Sibling).as_deref(),
+            Some("- a\n\t- a1\n- b\n"),
+            "a drop inside the dragged block changes nothing"
+        );
+        assert_eq!(
+            drop("- a\n\t- a1\n- b\n", &[1], 1, Drop::Nested).as_deref(),
+            Some("- a\n\t- a1\n- b\n"),
+            "a drop on the dragged block changes nothing"
+        );
+        let id = "  id:: 6500a0b0-0000-4000-8000-000000000001";
+        assert_eq!(
+            drop(
+                &format!("- a\n- b\n{id}\n  collapsed:: true\n\t- b1\n"),
+                &[2],
+                1,
+                Drop::Nested
+            ),
+            Some(format!(
+                "- a\n\t- b\n\t{id}\n\t  collapsed:: true\n\t\t- b1\n"
+            )),
+            "the moved block keeps its properties and its children"
+        );
+        assert_eq!(
+            drop(
+                "- a\n  collapsed:: true\n\t- a1\n- b\n",
+                &[4],
+                1,
+                Drop::Nested
+            )
+            .as_deref(),
+            Some("- a\n  collapsed:: true\n\t- b\n\t- a1\n"),
+            "a nested drop leaves the target collapsed"
+        );
+        assert_eq!(
+            drop("- a\n\n- b\n- c\n\n- d", &[4], 1, Drop::Sibling).as_deref(),
+            Some("- a\n- c\n\n- b\n\n- d"),
+            "blank lines stay where they are, and a page without a final newline keeps none"
+        );
+        assert_eq!(
+            drop("  - a\n  - b\n", &[2], 1, Drop::Nested).as_deref(),
+            Some("  - a\n  \t- b\n"),
+            "a page indented with spaces keeps the target's indentation"
+        );
+        assert_eq!(
+            drop("- a\n", &[1], 3, Drop::Top),
+            None,
+            "a line with no block"
         );
     }
 }

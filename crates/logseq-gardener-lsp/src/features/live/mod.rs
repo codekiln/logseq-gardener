@@ -1217,6 +1217,12 @@ fn send_edit(
             let (new, focus) =
                 blocks::shift_run(&base, line, *last, &outline_action(action)).ok_or("stale")?;
             (new, Some(focus), None)
+        } else if let EditAction::Drop { others, target, to } = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            let (new, focus) = blocks::drop_blocks(&base, &starts, *target, *to).ok_or("stale")?;
+            (new, Some(focus), None)
         } else if let EditAction::Insert(place) = action {
             let (new, line) = blocks::insert(&base, line, content, *place).ok_or("stale")?;
             (new, Some(line), None)
