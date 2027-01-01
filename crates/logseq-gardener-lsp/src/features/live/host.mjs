@@ -1,5 +1,5 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
-// plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree` and the property calls for the host
+// plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
 // object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
@@ -295,6 +295,27 @@ export default (host) => {
   const getPage = (name) => askPage(name, false);
   const getPageBlocksTree = (name) => askPage(name, true);
 
+  // The page shown, the block being edited and the selected blocks, as Logseq's
+  // getCurrentPage, getCurrentBlock and getSelectedBlocks answer. live.js tells which blocks
+  // these are; each comes back as the name host.block gives. A zoomed view's current page is
+  // the zoomed block, as Logseq routes a zoom to the block's uuid.
+  const focus = () => view.focus?.() ?? { editing: null, zoomed: null, selected: [] };
+  const currentPage = async () => {
+    const { zoomed } = focus();
+    if (zoomed) return host.block(zoomed);
+    const id = host.current?.()?.id;
+    return id ? getPage(id) : null;
+  };
+  const currentBlock = async () => {
+    const { editing, selected } = focus();
+    const item = editing ?? selected[0];
+    return item ? host.block(item) : null;
+  };
+  const selectedBlocks = async () => {
+    const blocks = focus().selected.map((item) => host.block(item)).filter(Boolean);
+    return blocks.length ? freeze(blocks) : null;
+  };
+
   // Add `callback` under `label` to `list`, and return a function that removes it. A label that
   // is empty or not a string, or a callback that is not a function, adds nothing.
   const register = (list, state, label, callback) => {
@@ -351,5 +372,5 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getPage, getPageBlocksTree, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, version: () => view.version };
+  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, version: () => view.version };
 };

@@ -416,6 +416,16 @@
     grew = way;
     drawSelection();
   };
+  // The blocks a plugin asks about with `host.currentBlock`, `host.currentPage` and
+  // `host.selectedBlocks`: the block whose editor is open, the zoomed block and the selected
+  // blocks in page order, each only while it is still in the page's outline.
+  const onPage = item => (item?.isConnected && outline()?.contains(item) ? item : null);
+  state.focus = () => ({
+    editing: onPage(outline()?.querySelector('.lsg-live-editor')?.closest('li')),
+    zoomed: onPage(zoomed),
+    selected: selection.filter(onPage)
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)),
+  });
   // Whether a block hides its children, as the site's outline script tells.
   const closed = item => item.classList.contains('folded') || item.querySelector(':scope > details')?.open === false;
   // The blocks a person can see, in page order: those inside no collapsed block.

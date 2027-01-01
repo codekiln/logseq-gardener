@@ -59,6 +59,9 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
+		  | `currentPage()` | Only in the live web view: the page the view shows, or the block it is zoomed into, as Logseq's `getCurrentPage` does. A published site has no `currentPage`. |
+		  | `currentBlock()` | Only in the live web view: the block you are editing, or the first selected block, as Logseq's `getCurrentBlock` does. A published site has no `currentBlock`. |
+		  | `selectedBlocks()` | Only in the live web view: the blocks you selected, as Logseq's `getSelectedBlocks` does. A published site has no `selectedBlocks`. |
 		  | `getBlockProperty(block, key)` | Only in the live web view: reads one property of a block, as Logseq's `getBlockProperty` does. A published site has no `getBlockProperty`. |
 		  | `upsertBlockProperty(block, key, value)` | Only in the live web view: asks Neovim to set one property of a block, as Logseq's `upsertBlockProperty` does. A published site has no `upsertBlockProperty`. |
 		  | `removeBlockProperty(block, key)` | Only in the live web view: asks Neovim to remove one property of a block, as Logseq's `removeBlockProperty` does. A published site has no `removeBlockProperty`. |
@@ -175,6 +178,18 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				- `block`, a block name. On the page the view shows, while Neovim has that page open, the name carries the block's line and the page's version, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls. On any other page, and for the block before the first bullet, its `line` and `version` are `null`, because the host can change only the bulleted blocks of the page the view shows.
 			- The text before the page's first bullet, usually the page's properties, is a first block with `"preBlock?": true`, as in Logseq.
 			- Both settle with `null` when `name` is not a string, is a uuid, or the live view's server doesn't answer. Logseq also finds a page by its database id or uuid; `lsg` gives pages neither.
+		- ### The current page and blocks
+			- `currentPage()`, `currentBlock()` and `selectedBlocks()` tell a plugin what you are working on, as Logseq 0.10.15's [`getCurrentPage`, `getSelectedBlocks`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L528-L540) and [`getCurrentBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L704-L712) do. Each returns a promise. A block comes back as a block name, the same as `block(element)` gives, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls:
+				- ```js
+				  host.registerCommandPalette?.({ key: 'mark-read', label: 'Mark as read' }, async () => {
+				    const blocks = (await host.selectedBlocks()) ?? [await host.currentBlock()].filter(Boolean);
+				    for (const block of blocks) await host.upsertBlockProperty(block, 'status', 'read');
+				  });
+				  ```
+			- `currentPage()` settles with the page `getPage` gives for the page the view shows. When the view is zoomed into a block, it settles with that block's name instead, as Logseq does. A block name has a `line` and a page has a `name`, so check which one you got.
+			- `currentBlock()` settles with the block whose editor is open. When no editor is open, it settles with the first selected block, as Logseq does, and with `null` when nothing is selected either.
+			- `selectedBlocks()` settles with the selected blocks in page order, or with `null` when no block is selected. You select blocks with `Escape` in the editor, `Shift+Up` and `Shift+Down`, or a Shift-click.
+			- Logseq gives each block's whole entity, with its content and children. `lsg` gives the name; read the text with `text(block)`.
 		- ### registerSlashCommand
 			- `registerSlashCommand(label, callback)` adds a command named `label` to the `/` menu of the live web view's block editor, as Logseq 0.10.15's [`registerSlashCommand`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.user.ts#L286-L299) does with a callback. It returns a function that removes the command.
 			- The menu lists the plugins' commands after `lsg`'s own, and keeps only those that match the text you type after the `/`, the same way it matches `lsg`'s own commands.
