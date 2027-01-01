@@ -466,16 +466,8 @@ fn toggle_favorite(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
             "{TOGGLE_FAVORITE} takes the document of a page of the garden"
         )));
     };
-    let favorite = toggle_favorite_named(server, &name)?;
-    Ok(Some(json!({ "name": name, "favorite": favorite })))
-}
-
-/// Add the page `name` to `:favorites` in `logseq/config.edn`, or take it out when the setting
-/// already holds it, through the editor, as `lsg.toggleFavorite` does, and answer whether the
-/// page is now a favorite.
-pub(crate) fn toggle_favorite_named(server: &mut Server, name: &str) -> Answer<bool> {
     let (config, open) = config_text(server)?;
-    let edit = favorite_edit(&config, name)
+    let edit = favorite_edit(&config, &name)
         .map_err(|refusal| failed(format!("cannot change the favorites: {refusal}")))?;
     let lines = LineIndex::new(&config);
     let edits = edit
@@ -500,7 +492,10 @@ pub(crate) fn toggle_favorite_named(server: &mut Server, name: &str) -> Answer<b
         None => (server.session.paths.uri(Path::new(CONFIG_PATH)), None),
     };
     send_edits(server, &uri, version, edits, "")?;
-    Ok(edit.change == FavoriteChange::Added)
+    Ok(Some(json!({
+        "name": name,
+        "favorite": edit.change == FavoriteChange::Added,
+    })))
 }
 
 /// The pages under the page at a URI, each as its `name`, the `uri` of its file or of the

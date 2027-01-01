@@ -9,7 +9,8 @@
 """Check Logseq's page items in the live web view's More, with `lsg lsp` and Chromium.
 
 The script plays Neovim with the stand-in from `plugin-browser-test.py`, which here also
-announces `window/showDocument` and writes an edit of another file to disk. The checks follow
+announces `window/showDocument`, answers `lsg/favorite` as lsg's plugin does by running
+`lsg.toggleFavorite`, and writes an edit of another file to disk. The checks follow
 the requirements of `live-web-view` for the page items: More shows them in Logseq's order and
 labels, Make public writes `public:: true` through the buffer, Add to favorites writes
 `:favorites` and turns into Unfavorite, Copy page URL copies Logseq's address, Open with
@@ -21,6 +22,7 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
+import threading
 import time
 from urllib.parse import unquote, urlparse
 
@@ -53,6 +55,13 @@ class Neovim(shared.Neovim):
         return super().request(method, params)
 
     def server_request(self, message):
+        if message['method'] == 'lsg/favorite':
+            # lsg's plugin runs `lsg.toggleFavorite` on the page, as `\F` does.
+            self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': {}})
+            arguments = [message['params']]
+            threading.Thread(target=lambda: self.request('workspace/executeCommand', {
+                'command': 'lsg.toggleFavorite', 'arguments': arguments}), daemon=True).start()
+            return
         if message['method'] == 'workspace/applyEdit':
             change = message['params']['edit']['documentChanges'][0]
             uri = change['textDocument']['uri']

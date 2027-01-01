@@ -12,6 +12,11 @@ use super::blocks::property;
 use crate::features::commands;
 use crate::server::Hub;
 
+/// The request that asks the editor holding a page to add it to the favorites or take it out,
+/// as `mod+shift+f` does in Logseq: lsg's Neovim plugin runs its `lsg.toggleFavorite`, which
+/// saves `logseq/config.edn` after the edit, as Logseq writes the file at once.
+pub(crate) const FAVORITE_REQUEST: &str = "lsg/favorite";
+
 /// An item of the page menu that acts through the editor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PageItem {
@@ -189,26 +194,17 @@ pub(crate) fn state(hub: &mut Hub, path: &Path) -> Value {
 }
 
 /// Run `item` on the page at `path` through the editor that holds it. `closed` when no editor
-/// holds the page, `refused` when the edit or request could not be made, and `no-open` when
-/// the editor does not open documents.
+/// holds the page, `refused` when the request could not be made, and `no-open` when the editor
+/// does not open documents. Add to favorites asks the editor and answers at once, as a zoom
+/// does.
 pub(crate) fn run(hub: &mut Hub, path: &Path, item: PageItem) -> Value {
-    let Some((session, _)) = holder(hub, path) else {
+    let Some((session, uri)) = holder(hub, path) else {
         return json!({ "result": "closed" });
     };
     hub.view(session, |server| match item {
         PageItem::Favorite => {
-            let Some(name) = server
-                .shared
-                .index
-                .document(path)
-                .and_then(|document| document.title.clone())
-            else {
-                return json!({ "result": "closed" });
-            };
-            match commands::toggle_favorite_named(server, &name) {
-                Ok(favorite) => json!({ "result": "landed", "favorite": favorite }),
-                Err(_) => json!({ "result": "refused" }),
-            }
+            server.request_raw(FAVORITE_REQUEST, json!({ "textDocument": { "uri": uri } }));
+            json!({ "result": "landed" })
         }
         PageItem::OpenFile | PageItem::OpenFolder => {
             let target = if item == PageItem::OpenFile {

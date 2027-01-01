@@ -27,17 +27,17 @@ This decides no page `lsg` knows, so the page cases of Logseq parity don't apply
 
 ### Requirement: Favorite a page from More
 
-Add to favorites and Unfavorite SHALL add the page's title to `:favorites` in `logseq/config.edn`, or take it out, as `lsg.toggleFavorite` does, through the editor session that holds the page's buffer: to that editor's buffer of `logseq/config.edn` when it has one open, or else to the file.
+Add to favorites and Unfavorite SHALL ask the editor session that holds the page's buffer, with the request `lsg/favorite` and the page's document, to add the page's title to `:favorites` in `logseq/config.edn` or take it out. lsg's Neovim plugin SHALL answer by running `lsg.toggleFavorite` on the page and saving `logseq/config.edn`, as `\F` does, so the file changes at once, as Logseq writes it ([page.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L342-L350)).
 
 #### Scenario: Add a page to favorites
 
 - **WHEN** the person chooses Add to favorites on `Pear`
-- **THEN** `:favorites` in `logseq/config.edn` holds `"Pear"`, and the next time More opens it shows Unfavorite
+- **THEN** the editor gets `lsg/favorite` with the URI of `Pear`'s file, `logseq/config.edn` holds `"Pear"` in `:favorites` once lsg's plugin has run `lsg.toggleFavorite`, and the next time More opens it shows Unfavorite
 
 #### Scenario: The page is no longer open in Neovim
 
 - **WHEN** the person chooses Add to favorites after Neovim closed the page's buffer
-- **THEN** nothing is written and the view says the page is no longer open in Neovim
+- **THEN** no request goes to an editor and the view says the page is no longer open in Neovim
 
 ### Requirement: Make a page public or private from More
 

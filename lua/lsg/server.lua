@@ -201,6 +201,15 @@ function M.setup(config)
       ["lsg/undo"] = function(_, params)
         return require("lsg.live").undo(params)
       end,
+      -- Add to favorites in the live view's More asks this Neovim to add the page, as `\F` does,
+      -- so `logseq/config.edn` is saved as Logseq saves it.
+      ["lsg/favorite"] = function(_, params)
+        local uri = params and params.textDocument and params.textDocument.uri
+        if uri then
+          require("lsg.commands").toggle_favorite(vim.uri_to_bufnr(uri))
+        end
+        return vim.empty_dict()
+      end,
       -- A zoom in the live view asks this Neovim to zoom the window that shows the page.
       ["lsg/zoom"] = function(_, params)
         return require("lsg.live").zoom_request(params)

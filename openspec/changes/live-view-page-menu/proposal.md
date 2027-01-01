@@ -5,7 +5,7 @@ A person who moves from Logseq to the live view looks in More for what they do t
 ## What Changes
 
 - In the live view, More on a page shows Logseq's page items in Logseq's order: Add to favorites or Unfavorite, Copy page URL, Open in directory, Open with default app, and Make public or Make private. The site's items stay.
-- Add to favorites adds the page to `:favorites` in `logseq/config.edn`, or takes it out, as `lsg.toggleFavorite` does from Neovim.
+- Add to favorites asks Neovim to add the page to `:favorites` in `logseq/config.edn`, or take it out, and lsg's plugin saves the file, as `\F` does.
 - Make public and Make private write `public:: true` or `public:: false` in the page's leading properties, through the Neovim buffer.
 - Copy page URL copies Logseq's `logseq://graph/<graph>?page=<page>` address.
 - Open in directory and Open with default app ask the editor to open the page's folder or file with the computer's default app, through the language server's `window/showDocument`.
@@ -21,8 +21,9 @@ A person who moves from Logseq to the live view looks in More for what they do t
 
 ## Impact
 
-- `crates/logseq-gardener-lsp/src/features/live/page_menu.rs`, new: the page's menu state, the `public::` edit and the file-opening requests.
+- `crates/logseq-gardener-lsp/src/features/live/page_menu.rs`, new: the page's menu state, the `public::` edit, and the favorite and file-opening requests.
 - `crates/logseq-gardener-lsp/src/features/live/http.rs` and `mod.rs`: one route, `/_lsg/live/page-menu`, and a `public` edit action.
-- `crates/logseq-gardener-lsp/src/features/commands.rs`: the favorite toggle split out so the live view can call it.
+- `crates/logseq-gardener-lsp/src/features/commands.rs`: a request that asks the editor to open a file with the computer's default app.
+- `lua/lsg/server.lua`: the plugin answers `lsg/favorite` as `\F` does.
 - `crates/logseq-gardener-lsp/src/features/live/live.js`: the items in More.
 - The live view's How-To and the audit rows for favorites and page menus.

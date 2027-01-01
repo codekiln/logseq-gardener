@@ -3619,11 +3619,19 @@ fn more_favorites_the_page_and_makes_it_public_or_private() {
         json!({"result": "landed", "name": "Fruit", "favorite": true, "public": true, "graph": graph}),
     );
 
-    // Unfavorite takes the page out of `:favorites`, through the editor.
+    // Unfavorite asks the editor that holds the page to run `lsg.toggleFavorite` on it, as the
+    // plugin's `\F` does, so the plugin saves `logseq/config.edn`.
     client.server_requests.clear();
     let reply = page_menu_item(&host, Some(&token), "favorite");
     let answer: Value = serde_json::from_str(&reply.body).unwrap();
-    assert_eq!(answer, json!({"result": "landed", "favorite": false}));
+    assert_eq!(answer, json!({"result": "landed"}));
+    let params = client.wait_for_server_request("lsg/favorite");
+    assert_eq!(params, json!({"textDocument": {"uri": uri}}));
+    client.server_requests.clear();
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.toggleFavorite", "arguments": [params]}),
+    );
     let params = client.wait_for_server_request("workspace/applyEdit");
     client.apply_edit(&params["edit"]);
     assert!(!garden.read("logseq/config.edn").contains("\"fruit\""));
