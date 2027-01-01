@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.303](https://github.com/codekiln/logseq-gardener/compare/v0.0.302...v0.0.303) - 2027-01-01
 
-### Added
-
-- *(live)* right-click a block's bullet for Logseq's block menu (#2331) (#2349)
+- Added a right-click menu on a block's bullet, and on the selected blocks, in the live view, with Logseq's Copy block ref, Copy block embed, Cut, Delete, Make a Flashcard, Toggle number list, Expand all and Collapse all (#2349)
 
 ## [0.0.302](https://github.com/codekiln/logseq-gardener/compare/v0.0.301...v0.0.302) - 2027-01-01
 
