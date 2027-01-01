@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.293](https://github.com/codekiln/logseq-gardener/compare/v0.0.292...v0.0.293) - 2027-01-01
+
+- Added pasting an outline or paragraphs in the live view's block editor as separate blocks, with their nesting kept, as in Logseq (#2274)
+- Reduced the memory `lsg lsp` uses on a large garden by about a tenth (#2304)
+
 ## [0.0.292](https://github.com/codekiln/logseq-gardener/compare/v0.0.291...v0.0.292) - 2026-12-31
 
 - Added Tab, Shift+Tab and the move keys for the blocks selected in the live view, which move them together in one undo step (#2293)
