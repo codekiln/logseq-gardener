@@ -47,6 +47,9 @@ pub mod code_blocks;
 /// Block depth, ancestry, task markers, headings and stable block identifiers.
 pub mod outline;
 
+/// Blocks as text, OPML or HTML, as Logseq's Copy / Export as.. dialog writes them.
+pub mod block_export;
+
 /// Journal dates, titles and date references.
 pub mod journals;
 

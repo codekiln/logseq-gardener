@@ -3361,3 +3361,79 @@ fn a_zoom_in_the_browser_zooms_neovim() {
     assert_eq!(zooms(&client).len(), 2);
     client.shutdown();
 }
+
+/// Ask the view for the blocks on `lines` as Copy / Export as.. writes them, with `query`
+/// adding the format and options.
+fn export(host: &str, token: &str, version: i32, lines: &str, query: &str) -> Reply {
+    let (line, rest) = lines.split_once(',').unwrap_or((lines, ""));
+    exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/export?source={FRUIT}&line={line}&lines={rest}&version={version}&{query} HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    )
+}
+
+#[test]
+fn copy_as_writes_the_selected_blocks_as_logseq_exports_them() {
+    let garden = garden();
+    garden.write(
+        "pages/Target.md",
+        "- target **text**\n  id:: 6571a0a0-0000-4000-8000-000000000001\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text =
+        "- first [[Pear]]\n\t- child\n- see ((6571a0a0-0000-4000-8000-000000000001))\n- third\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let answer = |reply: Reply| -> Value {
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        serde_json::from_str(&reply.body).unwrap()
+    };
+
+    // A block and its child, as text.
+    let reply = answer(export(&host, &token, 1, "1", "format=text"));
+    assert_eq!(reply["text"], "- first [[Pear]]\n\t- child\n");
+
+    // The options Logseq's dialog offers, and a block inside a selected block left out.
+    let reply = answer(export(
+        &host,
+        &token,
+        1,
+        "1,2,3",
+        "format=text&indent=no-indent&remove=page-ref,emphasis&level=1",
+    ));
+    assert_eq!(reply["text"], "first Pear\nsee target text\n");
+
+    let reply = answer(export(&host, &token, 1, "3", "format=opml"));
+    assert!(
+        reply["text"]
+            .as_str()
+            .unwrap()
+            .contains("<outline text=\"see target **text**\"/>"),
+        "{reply}"
+    );
+
+    let reply = answer(export(&host, &token, 1, "1", "format=html"));
+    assert_eq!(
+        reply["text"],
+        "<ul>\n  <li>first <a>[[Pear]]</a></li>\n  <ul>\n    <li>child</li>\n  </ul>\n</ul>"
+    );
+
+    // An old version, and an option the dialog never sends.
+    let stale = export(&host, &token, 0, "1", "format=text");
+    assert_eq!(stale.status, 409, "{}", stale.body);
+    assert_eq!(
+        serde_json::from_str::<Value>(&stale.body).unwrap()["result"],
+        "stale"
+    );
+    assert_eq!(export(&host, &token, 1, "5", "format=text").status, 409);
+    assert_eq!(export(&host, &token, 1, "1", "format=png").status, 400);
+    assert_eq!(
+        export(&host, &token, 1, "1", "format=text&remove=all").status,
+        400
+    );
+    client.shutdown();
+}
