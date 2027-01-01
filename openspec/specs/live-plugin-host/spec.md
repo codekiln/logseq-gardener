@@ -264,3 +264,123 @@ When the person picks a plugin's command, the editor SHALL remove the typed `/` 
 - **WHEN** a plugin registers a command and the person types `https://example.com/wea`
 - **THEN** no menu opens
 
+### Requirement: A block's properties from a plugin
+
+In the live web view, the host SHALL provide `host.getBlockProperty(block, key)`, `host.upsertBlockProperty(block, key, value)` and `host.removeBlockProperty(block, key)`, as Logseq 0.10.15's plugin API does ([`LSPlugin.ts`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L784-L792)), each returning a promise. `block` SHALL be a block name, or a block's `uuid` as a string. Each call SHALL read the block's text as `host.text` does, and a call that changes the block SHALL write the new text as `host.edit` does, with the name `host.text` returned, so that it settles `landed`, `stale`, `refused` or `timeout` as `host.edit` does and never overwrites a change made after the read. The key SHALL match a property line's key regardless of letter case and with `_` read as `-`, as Logseq's parser reads keys ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L214-L216)), and SHALL be written in lower case. A key that is not a string, is empty, or holds a space or a colon SHALL make `getBlockProperty` settle with `null` and a change settle with `landed: false` and reason `refused`, without a request.
+
+A block's properties SHALL be the lines of the form `key:: value` that follow its first line when that line is a title, and that start at its first line when that line is itself a property or opens a code fence, a quote or a table, as Logseq's `simplified-property?` and `insert-property` read them ([`property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L47-L51)).
+
+- `getBlockProperty` SHALL settle with the property's value as the buffer holds it, trimmed, or with `null` when the block has no such property or cannot be read.
+- `upsertBlockProperty` SHALL write `key:: value`, with `value` converted to text and trimmed. When the block has the property, its line SHALL take the new value in place. Otherwise the line SHALL go after the block's last property, or on the line after its first line when it has none, or as its first line when its text is empty, and before a `collapsed::` line, as Logseq's `set-block-property!` and its file writer order them ([`editor/property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor/property.cljs#L73-L140), [`file/core.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/file/core.cljs#L20-L30)). An `id::` line SHALL NOT be kept last. A `value` of `null` or `undefined` SHALL remove the property, as Logseq's `nil` does. A `value` that holds a line break SHALL settle with `landed: false` and reason `refused`, and nothing SHALL be sent.
+- `removeBlockProperty` SHALL remove the property's line. When the block has no such property, it SHALL settle with `{ landed: true, block }` and send no edit.
+
+Each change SHALL settle with `{ landed: true, block }` as `host.edit` does, and SHALL leave the buffer unsaved. The block's first line, its other properties and its other lines SHALL keep their text.
+
+#### Scenario: Set a new property
+
+- **WHEN** a plugin calls `host.upsertBlockProperty` with the name of the block `Water the plants`, whose only property is `id:: 6512a0f4-0000-4000-8000-000000000003`, the key `status` and the value `done`
+- **THEN** the Neovim buffer holds the block with `id::` and then `status:: done` under its first line, unsaved, and the promise settles with `landed: true`
+
+#### Scenario: Set a property on a block without properties
+
+- **WHEN** a plugin sets `status` to `done` on a block whose text is two lines and has no properties
+- **THEN** `status:: done` is the block's second line, and the old second line follows it
+
+#### Scenario: Keep collapsed last
+
+- **WHEN** a plugin sets a new property on a block with `collapsed:: true`
+- **THEN** the new property's line sits right before `collapsed:: true`
+
+#### Scenario: Change a property in place
+
+- **WHEN** a plugin sets `status` to `done` on a block whose properties are `Status:: todo` and then `owner:: Ann`
+- **THEN** the block's properties are `status:: done` and then `owner:: Ann`
+
+#### Scenario: A block that opens a code fence
+
+- **WHEN** a plugin sets `status` to `done` on a block whose first line opens a code fence
+- **THEN** `status:: done` is the block's first line, and the code follows it unchanged
+
+#### Scenario: Read a property
+
+- **WHEN** a plugin calls `host.getBlockProperty` with the key `status` on a block with `status:: done`, and with the key `owner` on the same block
+- **THEN** the first promise settles with `done` and the second with `null`
+
+#### Scenario: Remove a property
+
+- **WHEN** a plugin calls `host.removeBlockProperty` with the key `status` on a block with `status:: done` and `owner:: Ann`
+- **THEN** the buffer holds the block with `owner:: Ann` and without the `status::` line, and the promise settles with `landed: true`
+
+#### Scenario: Someone typed first
+
+- **WHEN** the person types in the page after the host read the block and before the property's edit reaches Neovim
+- **THEN** the promise settles with `landed: false` and reason `stale`, and the person's typing stays
+
+#### Scenario: A value with a line break
+
+- **WHEN** a plugin sets a property to a value that holds a line break
+- **THEN** the promise settles with `landed: false` and reason `refused`, and Neovim receives no request
+
+### Requirement: A plugin's commands in the command palette
+
+In the live web view, the host SHALL provide `host.registerCommandPalette({ key, label, keybinding }, callback)`, which adds a command named `label` to the command palette, as Logseq 0.10.15's `registerCommandPalette` does ([`LSPlugin.ts`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L374-L389), [`plugin.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/plugin.cljs#L289-L315)), and returns a function that removes the command. A `key` or `label` that is empty or not a string, or a callback that is not a function, SHALL register nothing and return a function that does nothing.
+
+- The palette SHALL list a plugin's command with the view's own commands, under the id `plugin.<plugin id>/<key>`, in the same order and with the same filter as the view's commands. The palette SHALL list a command whose `keybinding.mode` is `editing` only in the block editor, one whose mode is `non-editing` only on a selection or on the page with neither, and any other command everywhere.
+- Run from the block editor, the command SHALL save the block's text as leaving the editor does and close the editor, and once the page shows the saved text, the host SHALL call the callback once with `{ key, label, block, blocks }`, where `block` is the name `host.block` gives the edited block in that version and `blocks` is empty. When the save does not land, the host SHALL show the reason as the editor does for any save and SHALL NOT call the callback.
+- Run on a selection, the host SHALL call the callback with `block` `null` and `blocks` holding the names of the selected blocks in page order, and the selection SHALL stay. Run on the page with neither, `block` SHALL be `null` and `blocks` empty.
+- `keybinding.binding`, a key or a list of keys, or `keybinding.mac` on macOS, SHALL bind the command to each key, written with `mod` for Command on macOS and Control elsewhere, as Logseq writes keys. A bound key SHALL run the command where the palette would list it, and SHALL do nothing while the focus is in a text field other than the block editor. The palette SHALL show the command's key beside its name.
+- The host SHALL leave a key unbound and log a warning under the plugin's id when the key is a sequence, has neither Mod nor Ctrl, has an arrow, Home, End, Page Up, Page Down, Backspace or Delete as its key, is a key the live view or the browser uses, or is a key an earlier palette command took, and SHALL still register the command without that key. A second command with the same `key` from one plugin SHALL register nothing and log a warning.
+- A held key SHALL run the command once, and a key event with AltGr SHALL run nothing.
+- An error the callback throws SHALL be logged under the plugin's id and SHALL leave the view and other plugins working. The host SHALL remove a plugin's commands when the reader leaves the page, and when the plugin's `setup` throws.
+
+The commands decide no page that `lsg` knows, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Find a plugin's command in the palette
+
+- **WHEN** a plugin registers `{ key: 'word-count', label: 'Count words' }` and the person presses `Mod+Shift+P` on the page and types `count`
+- **THEN** the palette lists `Count words`
+
+#### Scenario: Run from the block editor
+
+- **WHEN** the person types `Call Ann` in a block, opens the palette, and runs a plugin command whose callback calls `host.edit` with the `block` it receives and the content `Call Ann today`
+- **THEN** the callback runs once with a name from the version whose block reads `Call Ann`, the editor is closed, and the Neovim buffer holds `Call Ann today`, unsaved
+
+#### Scenario: Run on the selection
+
+- **WHEN** two blocks are selected and the person runs a plugin command from the palette
+- **THEN** the callback receives `block` `null` and the two blocks' names in page order, and both blocks stay selected
+
+#### Scenario: A key runs the command
+
+- **WHEN** a plugin registers a command with `keybinding: { binding: 'mod+shift+e' }` and the person presses `Mod+Shift+E` in the block editor
+- **THEN** the callback runs as it does from the palette, and the palette shows `Mod+Shift+E` beside the command
+
+#### Scenario: A key the view uses stays with the view
+
+- **WHEN** a plugin registers a command with `keybinding: { binding: 'mod+enter' }` and the person presses `Mod+Enter` in the block editor
+- **THEN** the host logs a warning under the plugin's id, the task marker rotates as before, the callback doesn't run, and the palette lists the command with no key
+
+#### Scenario: A key another plugin took
+
+- **WHEN** two plugins each register a command with `mod+shift+e`
+- **THEN** the first plugin's command has the key, and the host logs a warning for the second and lists it with no key
+
+#### Scenario: A key that types
+
+- **WHEN** a plugin registers a command with `keybinding: { binding: 'alt+e' }`
+- **THEN** the host logs a warning, registers the command with no key, and `Alt+E` in the block editor types as before
+
+#### Scenario: A command for editing only
+
+- **WHEN** a plugin registers a command with `keybinding: { mode: 'editing', binding: 'mod+shift+e' }` and the person opens the palette with no block edited or selected
+- **THEN** the palette doesn't list the command, and `Mod+Shift+E` doesn't run it
+
+#### Scenario: A callback that throws
+
+- **WHEN** a plugin command's callback throws
+- **THEN** the host logs the error under the plugin's id, and the palette and the view's keys keep working
+
+#### Scenario: Removing a command
+
+- **WHEN** a plugin calls the function `registerCommandPalette` returned and the person opens the palette
+- **THEN** the palette no longer lists the command, and its key does nothing

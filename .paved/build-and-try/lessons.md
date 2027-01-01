@@ -122,9 +122,58 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Paved way:** Before a new try on a garden copy, stop the server you started for it: `pgrep -af "serve-garden .*\.try/gardens"` lists it. Check the try's server runs the new build when the behavior you test looks unchanged.
 - **Link:** [Issue #2189 · Move Neovim's cursor to the block you click in the live view](https://github.com/codekiln/logseq-gardener/issues/2189)
 
+## 2026-12-31 A --lua try on macOS found no Chromium at the path the earlier lesson gave, and one `u` undid two browser edits
+
+- **Symptom:** A `mise run nvim:try --lua` script that waited for the client named `lsg` failed with "lsg lsp never attached". With the client found, Playwright still showed its "Looks like Playwright was just installed" box although `PLAYWRIGHT_BROWSERS_PATH` was `$HOME/.cache/ms-playwright`. Once the browser ran, two `Mod+Enter` presses each landed, and a single `undo` in the script took back both.
+- **Cause:** The plugin names its client `logseq_gardener`. On macOS, Playwright keeps its browsers in `~/Library/Caches/ms-playwright`; `~/.cache/ms-playwright` is the Linux path. Headless Neovim closes an undo block only between keys a person types, so edits a script waits for with `vim.wait` join one undo block.
+- **Paved way:** Find the client with `vim.lsp.get_clients({ bufnr = buf, name = "logseq_gardener" })`. Set `PLAYWRIGHT_BROWSERS_PATH` to `~/Library/Caches/ms-playwright` on macOS and `~/.cache/ms-playwright` on Linux. Check undo steps with a test that counts `workspace/applyEdit` requests, as `tests/lsp_live_view.rs` does, not with `undo` in a `--lua` try.
+- **Link:** [Issue #2268 · Cycle a task's marker with Mod+Enter in the live view's block editor, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2268)
+
 ## 2026-12-31 An edit that the browser test confirmed settled as stale in real Neovim
 
 - **Symptom:** A plugin's `host.insert` under a page's last block passed in `mise run live:plugin-browser-test`, but in a `mise run nvim:try --lua` try the block reached the buffer and the promise settled as `stale`.
-- **Cause:** The browser test's stand-in for Neovim applies each edit's range exactly. Real Neovim reports some edits, such as an insert at the end of the buffer, with other ranges, and the live view's confirmation reads those ranges.
-- **Paved way:** For a change that sends edits from the live view, try each edit at the page's first and last block in a `--lua` try, and record the page-change events with `host.onPageChanged` to see the versions and blocks Neovim reports.
+- **Cause:** The browser test's stand-in for Neovim applied each edit's range exactly. Real Neovim applies an edit after the buffer's last line by adding an empty line, writing the edit over the newline before it and removing the extra line, and it reports those steps as two changes that start on the last block's line. The live view's confirmation reads those ranges. The stand-in in `plugin-browser-test.py` now reports such an edit the same way.
+- **Paved way:** For a change that sends edits from the live view, try each edit at the page's first and last block in a `--lua` try. To see what Neovim sends, wrap `client.rpc.notify` in the script and print each `textDocument/didChange`'s `contentChanges` to stderr. When Neovim sends a shape the stand-in doesn't, teach the stand-in that shape.
 - **Link:** [Issue #2287 · host.insert under a page's last block settles as stale in Neovim although the block lands](https://github.com/codekiln/logseq-gardener/issues/2287)
+
+## 2026-12-31 Playwright couldn't copy HTML from a page it made with set_content
+
+- **Symptom:** A `--lua` try that copied a list from a page in Chromium, to paste it into the live view as a person would, failed with "Cannot read properties of undefined (reading 'read')" when it read `navigator.clipboard`.
+- **Cause:** `page.set_content` leaves the page at `about:blank`, which isn't a secure context, so the browser gives it no `navigator.clipboard`.
+- **Paved way:** Serve the page at an `https` address with `page.route('https://web.test/', …)` and `page.goto`, grant `clipboard-read` and `clipboard-write` on the context, select the content and press `ControlOrMeta+c`. The copy then carries the `text/html` Chrome writes, styles included, and `ControlOrMeta+v` in the live view pastes it.
+- **Link:** [Issue #2281 · Paste HTML from a web page as blocks in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2281)
+
+## 2026-12-31 A property edit landed in Neovim but the live view's version stayed put
+
+- **Symptom:** In a `--lua` try, `host.upsertBlockProperty(block, 'status', 'done')` landed in the buffer, but a Playwright wait for `window.logseqGardenerLive.version` to reach the edit's version timed out.
+- **Cause:** A property's key names a page, as does a `[[link]]` or `#tag` in its value. When the garden has no file for `status`, the change adds a page name the prepared site depends on, so the live view keeps its last drawing, and its version, until a save, as it does for a typed new `[[link]]`. Separately, `--fresh` copies the garden again and drops any plugin you wrote into the copy.
+- **Paved way:** In a try that makes several property edits, use a key and value that already have pages in the garden, such as `type:: book` in logseq-encode-garden, or give a test garden files for them. Add your try plugin and its `:lsg/live-plugins` line after the last `--fresh` run.
+- **Link:** [Issue #2333 · Let a live view plugin read, set and remove a block's property, as Logseq's upsertBlockProperty does](https://github.com/codekiln/logseq-gardener/issues/2333)
+
+## 2027-01-01 A browser check's clipboard wait passed on text the clipboard never held
+
+- **Symptom:** `mise run live:block-menu-browser-test` passed a wait for the clipboard to hold `((id))`, but a `--lua` try in real Neovim showed the block menu copied `- ((id))`.
+- **Cause:** The wait was `page.wait_for_function('() => navigator.clipboard.readText().then(text => …)')`. The function returns a promise, and Playwright's Python `wait_for_function` counts the promise itself as a true value, so the wait ends at once whatever the clipboard holds.
+- **Paved way:** Read the clipboard with `page.evaluate('() => navigator.clipboard.readText()')` in a Python loop and compare the whole text, as `wait_clipboard` in `.mise/tasks/live/block-menu-browser-test.py` does, or assert the exact text right after the wait.
+- **Link:** [Issue #2331 · Right-click a block's bullet in the live view for Logseq's block menu](https://github.com/codekiln/logseq-gardener/issues/2331)
+
+## 2027-01-01 A --lua try's browser edits never reached the buffer
+
+- **Symptom:** A `mise run nvim:try --lua` script that ran a Playwright script with `vim.system(...):wait()` saw the live view's keys do nothing: the buffer it printed afterwards was unchanged, though `mise run live:palette-browser-test` passed with the stand-in Neovim.
+- **Cause:** `:wait()` blocks Neovim's event loop, so the `workspace/applyEdit` requests that `lsg lsp` sent while the browser ran waited unanswered until the script had printed the buffer.
+- **Paved way:** Start the browser script with a callback, `vim.system(cmd, opts, function(result) done = result end)`, and wait with `vim.wait(timeout, function() return done ~= nil end)`, which keeps answering the language server.
+- **Link:** [Issue #2334 · Find and run the live view's commands in a palette with Mod+Shift+P, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2334)
+
+## 2027-01-01 An edit that removed every block settled as stale although it landed
+
+- **Symptom:** In a `--lua` try, selecting every block in the live view and pressing `Backspace` emptied the buffer, but the browser reported that the page changed in Neovim before the change arrived. The end-to-end test in `tests/lsp_live_view.rs` passed.
+- **Cause:** Neovim keeps one empty line in a buffer an edit empties, so the buffer's text is `"\n"`, while the planned text is `""`. The test's stand-in applies the edit's range exactly and gets `""`.
+- **Paved way:** For an edit that can empty a page, try it in real Neovim. `blocks::holds` now counts Neovim's one empty line as an empty page.
+- **Link:** [Issue #2341 · Show an empty page in the live view after every block is deleted, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2341)
+
+## 2027-01-01 A palette command changed the first selected block and settled the second as stale
+
+- **Symptom:** In a `--lua` try, a plugin's palette command run on two selected blocks called `host.upsertBlockProperty` on each name in `blocks`. The first landed; the second settled as `stale`, although `mise run live:palette-browser-test` had passed.
+- **Cause:** A block name without a `uuid` holds only for the page version it comes from. The first edit made a new version, so the second name was old. The browser test only checked the names the callback received, not edits made with each of them.
+- **Paved way:** When a try or test has a plugin act on several blocks, give the blocks `id::` properties or change one block, and check every result, not only the first. Read with `host.text` freely: reads make no new version.
+- **Link:** [Issue #2364 · Let a live view plugin change several blocks from names of one page version](https://github.com/codekiln/logseq-gardener/issues/2364)

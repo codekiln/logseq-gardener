@@ -17,7 +17,9 @@ change while the other keeps its signal, change events name changed, added and r
 with signals that end with them, block names carry the id:: and the line, and host.edit lands,
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
 Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
-puts it and names it, and host.remove takes a block with its children. A command a plugin adds
+puts it and names it, and host.remove takes a block with its children. host.upsertBlockProperty,
+host.getBlockProperty and host.removeBlockProperty set, read and remove one property where
+Logseq writes it. A command a plugin adds
 with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
 picking it saves the block without the typed text and runs the plugin with the block's name. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
@@ -162,15 +164,25 @@ class Neovim:
         """Change the buffer as Neovim would: `range_` and its new text, or the whole text."""
         if range_ is None:
             self.text = text
-            change = {'text': text}
+            changes = [{'text': text}]
         else:
             lines = self.text.split('\n')
             offset = lambda position: sum(len(line) + 1 for line in lines[:position['line']]) + position['character']
             self.text = self.text[:offset(range_['start'])] + text + self.text[offset(range_['end']):]
-            change = {'range': range_, 'text': text}
+            changes = [{'range': range_, 'text': text}]
+            # Neovim applies an edit after the buffer's last line by adding an empty line,
+            # writing the edit over the newline before it, and removing the extra line again.
+            after_last = range_['start'] == range_['end'] == {'line': len(lines) - 1, 'character': 0}
+            if after_last and lines[-1] == '' and len(lines) > 1 and text.endswith('\n'):
+                end = {'line': len(lines) - 2, 'character': len(lines[-2])}
+                extra = len(lines) - 1 + text.count('\n')
+                changes = [{'range': {'start': end, 'end': {'line': len(lines) - 1, 'character': 0}},
+                            'text': '\n' + text + '\n'},
+                           {'range': {'start': {'line': extra, 'character': 0},
+                                      'end': {'line': extra + 1, 'character': 0}}, 'text': ''}]
         self.version += 1
         self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
-                                                'contentChanges': [change]})
+                                                'contentChanges': changes})
 
     def save(self, path):
         """Write the buffer to `path` and tell the server, as `:w` in Neovim does."""
@@ -471,6 +483,7 @@ def main():
             neovim.stop()
     check_garden_plugin(lsg, results)
     insert_and_remove(lsg, results)
+    block_properties(lsg, results)
     slash_command(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
@@ -596,6 +609,83 @@ def insert_and_remove(lsg, results):
             neovim.stop()
 
 
+def block_properties(lsg, results):
+    """A plugin sets, reads and removes a block's property in the unsaved buffer, by the
+    block's uuid and by its name."""
+    uuid = '6512a0f4-0000-4000-8000-000000000003'
+    text = f'- first\n- second\n  id:: {uuid}\n  collapsed:: true\n\t- child\n- third\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-property-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        # A property's key names a page; with a file for it, the view draws each change before a
+        # save.
+        for name in ('status',):
+            (garden / 'pages' / f'{name}.md').write_text('- \n')
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+                shown = '(version) => window.logseqGardenerLive.version >= version'
+                set_by_uuid = '([uuid, key, value]) => window.__host.upsertBlockProperty(uuid, key, value)'
+
+                # A new property goes after id:: and before collapsed::, found by the uuid string.
+                upserted = page.evaluate(set_by_uuid, [uuid, 'status', 'todo'])
+                assert upserted == {'landed': True, 'block': {'uuid': uuid, 'line': 2, 'version': 2}}, upserted
+                assert neovim.text == f'- first\n- second\n  id:: {uuid}\n  status:: todo\n  collapsed:: true\n\t- child\n- third\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                results['property_set'] = True
+
+                # Reading it back, and changing it in place by the block's name.
+                page.wait_for_function(shown, arg=2)
+                read = page.evaluate('([uuid]) => window.__host.getBlockProperty(uuid, "Status")', [uuid])
+                assert read == 'todo', read
+                changed = page.evaluate('''([uuid]) => window.__host.upsertBlockProperty(
+                  window.__host.block(document.getElementById('block-' + uuid)), 'status', 'done')''', [uuid])
+                assert changed['landed'], changed
+                assert f'  id:: {uuid}\n  status:: done\n  collapsed:: true\n' in neovim.text, neovim.text
+                results['property_read_and_changed'] = True
+
+                # Removing it gives the block back as it was.
+                page.wait_for_function(shown, arg=3)
+                removed = page.evaluate('([uuid]) => window.__host.removeBlockProperty(uuid, "status")', [uuid])
+                assert removed['landed'], removed
+                assert neovim.text == text, neovim.text
+                results['property_removed'] = True
+
+                # A value with a line break and a stale name ask Neovim nothing.
+                page.wait_for_function(shown, arg=4)
+                asked = neovim.edits
+                broken = page.evaluate(set_by_uuid, [uuid, 'status', 'a\nb'])
+                stale = page.evaluate('() => window.__host.upsertBlockProperty({ uuid: null, line: 2, version: 1 }, "status", "done")')
+                assert [broken, stale] == [{'landed': False, 'reason': 'refused'}, {'landed': False, 'reason': 'stale'}], [broken, stale]
+                assert neovim.edits == asked
+                results['property_refused_and_stale'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
 # Stands in for sequence-header: adds `/` commands to the block editor's menu.
 SLASH = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
   window.__host = host;
@@ -706,6 +796,17 @@ def slash_command(lsg, results):
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("!")')
                 assert neovim.text.endswith('!\n'), neovim.text
                 results['slash_command_error_contained'] = True
+
+                # A command adds a block under the page's last block, which Neovim reports as
+                # added at the end of the line before.
+                page.evaluate('window.__step = null')
+                type_in(4, ' /step')
+                page.locator('.lsg-live-menu li', has_text='Add a step').dispatch_event('mousedown')
+                page.wait_for_function('() => window.__step')
+                step = page.evaluate('window.__step')
+                assert step['landed'], (step, neovim.text)
+                assert neovim.text.endswith('- third ! \n\t- TODO next step\n'), neovim.text
+                results['slash_command_inserts_under_the_last_block'] = True
                 assert not errors, errors
                 browser.close()
         finally:

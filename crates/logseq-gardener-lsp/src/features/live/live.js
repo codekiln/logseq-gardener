@@ -1,5 +1,7 @@
 /** The live view: redraw the page as Neovim changes it, edit a block's text, and check a task. */
 (() => {
+  // The site's fuzzy score, `fuzzyScore`, goes here when the server sends the script.
+  // __LSG_FUZZY__
   const settingsElement = document.querySelector('script[data-lsg-live]');
   if (!settingsElement || window.logseqGardenerLive) return;
   const state = JSON.parse(settingsElement.textContent);
@@ -156,6 +158,8 @@
     // browser changes; the page's `collapsed::` properties stay as they are.
     for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
       const details = item.querySelector(':scope > details');
+      // The fold keys still read such a block as closed, as the file has it.
+      if ((details && !details.open) || item.classList.contains('folded')) item.dataset.lsgRevealed = 'true';
       if (details && !details.open) details.open = true;
       item.classList.remove('folded');
       item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
@@ -175,6 +179,12 @@
   // The selected blocks of the page's own outline, in page order, and the way the selection
   // last grew, `'up'` or `'down'`, as Logseq keeps its block selection. Only the browser draws
   // the selection; a selected block carries Logseq's class `selected`.
+  // The command palette, once `Mod+Shift+P` opens it. `open` is true while it has the focus.
+  const palette = { open: false };
+  // Each open block editor's save for a plugin's palette command: it saves the text as leaving
+  // the block does, closes the editor, then calls the function it's given with the saved
+  // block's element.
+  const savers = new WeakMap();
   let selection = [];
   let grew = null;
   const drawSelection = () => {
@@ -212,6 +222,9 @@
     select(up ? [next, ...selection] : [...selection, next], up ? 'up' : 'down');
     next.scrollIntoView?.({ block: 'nearest' });
   };
+  // Every shown block, so a collapsed block is selected and the blocks it hides are not, as
+  // Logseq's `select-all-blocks!` leaves out a collapsed block's children.
+  const selectAll = () => select(shownBlocks());
 
   // Put the garden's custom.css at `href` in place of the page's link, or remove the link when
   // `href` is null. The old link stays until the new file loads, so the page never shows
@@ -361,6 +374,7 @@
     clipboard: 'The browser refused to write the clipboard, so nothing was copied or cut.',
     closed: 'The page is no longer open in Neovim.',
     unsupported: "Undo in the live view needs lsg's Neovim plugin in the editor that has the page open.",
+    asset: 'lsg could not add the file to assets/, so no link was written.',
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
@@ -397,6 +411,33 @@
     && /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
   const moveKey = event => event.shiftKey && !event.ctrlKey
     && (mac ? event.metaKey && !event.altKey : event.altKey && !event.metaKey);
+  // Mod+Enter, Logseq 0.10.15's `:editor/cycle-todo`: Command+Enter on macOS, Control+Enter
+  // elsewhere.
+  const cycleKey = event => event.key === 'Enter' && !event.shiftKey && !event.altKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  // Mod+Shift+A, which selects every shown block, as Logseq's `select-all-blocks!` does.
+  const selectAllKey = event => event.key.toLowerCase() === 'a' && event.shiftKey && !event.altKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  // `'collapse'` for Mod+Up and `'expand'` for Mod+Down, as Logseq 0.10.15 binds
+  // `:editor/collapse-block-children` and `:editor/expand-block-children`, or `null`.
+  const foldKey = event => {
+    if (event.shiftKey || event.altKey || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return null;
+    return event.key === 'ArrowUp' ? 'collapse' : event.key === 'ArrowDown' ? 'expand' : null;
+  };
+  // Whether a block of the page's own outline has children, which Logseq's `collapsable?`
+  // asks before it closes a block.
+  const hasChildren = item => item.querySelector('li[data-lsg-line]') != null;
+  // The task marker at the start of a block's text, after a heading's `#` marks, or ''.
+  const markerOf = text => /^(?:#{1,6}[ \t]+)?(NOW|LATER|TODO|DOING|DONE|WAITING|WAIT|CANCELED|CANCELLED|IN-PROGRESS)(?=[ \t\n]|$)/
+    .exec(text)?.[1] ?? '';
+  // The caret after the marker changed from `before`'s to `after`'s, as Logseq's
+  // `compute-pos-delta-when-change-marker` moves it: by the change in the marker's length,
+  // with the space after it.
+  const cycledCaret = (before, after, caret) => {
+    const [from, to] = [markerOf(before), markerOf(after)];
+    const delta = to.length - from.length + (from ? 0 : 1) - (to ? 0 : 1);
+    return Math.max(caret + delta, 0);
+  };
   // Whether the key undoes (`'undo'`) or redoes (`'redo'`), as Logseq 0.10.15 binds
   // `:editor/undo` to Mod+Z and `:editor/redo` to Mod+Shift+Z and Mod+Y, or `null`.
   const undoKey = event => {
@@ -455,7 +496,119 @@
       else if (result.result !== 'nothing') report(null, result.result);
     }).catch(error => console.error(error));
   };
+  // The text after an asset's link goes in at `at`, as Logseq's `commands/insert!` writes it
+  // with `concat-without-spaces`: one space between the link and the text before it, unless
+  // that text is blank or ends a line, one space before the text after it, and the caret after
+  // the link.
+  const withLink = (value, at, link) => {
+    const before = value.slice(0, at).replace(/[ \t]+$/, '');
+    const prefix = before + (!before.trim() || before.endsWith('\n') ? '' : ' ') + link;
+    const after = value.slice(at);
+    return { value: after.trim() ? prefix + ' ' + after.replace(/^[ \t]+/, '') : prefix, caret: prefix.length };
+  };
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
+
+  // The Markdown for pasted HTML, as Logseq 0.10.15's `html-parser/convert` writes it, or null
+  // when it is blank or holds a tag Logseq's converter refuses. The port keeps Logseq's output,
+  // whitespace between most tags included, so a paste gives Logseq's blocks. It differs where
+  // Logseq's output isn't what the page showed: whitespace between list items and table rows is
+  // left out, as the browser leaves it out when it draws them, where Logseq's copy of it can
+  // nest a list's later items under its first; a table keeps only its cells, with a separator
+  // cell for each header cell; a link around an image is a Markdown link, where Logseq writes an
+  // export block; and HTML comments are left out, where Logseq keeps all but the clipboard's
+  // fragment markers.
+  const htmlMarkdown = html => {
+    const denied = new Set(['script', 'base', 'head', 'link', 'meta', 'style', 'title', 'xml',
+      'svg', 'frame', 'frameset', 'embed', 'object', 'canvas', 'applet']);
+    const refused = new Set(['aside', 'center', 'figure', 'figcaption', 'fieldset', 'footer', 'header']);
+    const spaced = new Set(['p', 'hr', 'ul', 'ol', 'dl', 'table', 'pre', 'blockquote', 'div']);
+    let inPre = false;
+    const join = (node, opts, list = false) => {
+      const inner = list ? { ...opts, level: (opts.level ?? 0) + 1 } : opts;
+      // Whitespace between list items or table rows draws nothing, so it is left out.
+      const rows = ['table', 'thead', 'tbody', 'tfoot'].includes(node.localName);
+      return [...node.childNodes]
+        .filter(child => !(list || rows) || child.nodeType !== 3 || child.data.trim())
+        .map(child => walk(child, inner)).join('');
+    };
+    const emphasis = (tag, node, opts) => {
+      const style = node.getAttribute('style');
+      const has = (pattern) => style != null && pattern.test(style);
+      const bold = has(/font-weight:\s*(([6789]\d\d)|1000|(semi)?bold)\b/);
+      const italic = has(/font-style:\s*italic\b/);
+      const strike = has(/text-decoration:\s*line-through\b/);
+      const mark = has(/background-color:\s*yellow\b/);
+      const unless = text => style != null && style.includes(text);
+      let pattern = '';
+      if (tag === 'b' || tag === 'strong') pattern = unless('font-weight: normal') ? '' : '**';
+      else if (tag === 'i' || tag === 'em') pattern = unless('font-style: normal') ? '' : bold ? '**' : '*';
+      else if (tag === 'u' || tag === 'ins') pattern = '';
+      else if (tag === 'del' || tag === 's' || tag === 'strike') pattern = unless('text-decoration: normal') ? '' : '~~';
+      else if (tag === 'mark' || mark) pattern = unless('background-color: transparent') ? '' : '==';
+      else if (tag === 'span' && [...node.childNodes].some(child => child.nodeType !== 3 || child.data.trim())) {
+        pattern = (bold ? '**' : '') + (italic ? '*' : '') + (strike ? '~~' : '');
+      }
+      const inner = join(node, opts);
+      if (!inner) return null;
+      if (!pattern || inner.startsWith(pattern)) return inner;
+      return pattern + inner + [...pattern].reverse().join('');
+    };
+    const walk = (node, opts) => {
+      if (node.nodeType === 3) return node.data;
+      if (node.nodeType !== 1) return '';
+      const tag = node.localName;
+      if (refused.has(tag)) throw new Error(`HTML->Markdown: ${tag} not supported`);
+      if (denied.has(tag)) return '';
+      const heading = /^h([1-6])$/.exec(tag);
+      let out;
+      if (heading) {
+        out = '#'.repeat(Number(heading[1])) + ' '
+          + [...node.childNodes].map(child => walk(child, opts)).join(' ') + '\n';
+      } else if (tag === 'a') {
+        const href = node.getAttribute('href') ?? '';
+        out = href.trim() ? `[${join(node, opts).trim()}](${href})` : null;
+      } else if (tag === 'img') {
+        // Logseq's converter throws on an image with no `src`.
+        const src = node.getAttribute('src');
+        if (src == null) throw new Error('HTML->Markdown: img without src');
+        const unsafe = src.startsWith('data:') && !/^data:.*?;base64,/.test(src);
+        out = unsafe ? null : `![${node.getAttribute('alt') ?? ''}](${src})`;
+      } else if (tag === 'hr') out = '---';
+      else if (['b', 'strong', 'i', 'em', 'ins', 'u', 'del', 's', 'strike', 'mark', 'span'].includes(tag)) {
+        out = emphasis(tag, node, opts);
+      } else if (tag === 'code') {
+        out = !inPre && node.firstChild?.nodeType === 3 ? '`' + join(node, opts) + '`' : join(node, opts);
+      } else if (tag === 'pre') {
+        inPre = true;
+        const inner = join(node, opts).trim();
+        inPre = false;
+        out = inner.startsWith('```') ? inner : '```\n' + inner + '\n```';
+      } else if (tag === 'blockquote') out = '> ' + join(node, opts);
+      else if (tag === 'li') out = '\t'.repeat(Math.max(0, (opts.level ?? 1) - 1)) + '- ' + join(node, opts);
+      else if (tag === 'br') out = '\n';
+      else if (tag === 'dt') out = join(node, opts) + '\n';
+      else if (tag === 'dd') out = ': ' + join(node, opts) + '\n';
+      else if (tag === 'thead') {
+        const cells = node.querySelector('tr')?.querySelectorAll(':scope > th, :scope > td').length ?? 0;
+        out = join(node, opts) + '| ' + Array(cells).fill('----').join(' | ') + ' |';
+      } else if (tag === 'tr') {
+        out = '| ' + [...node.children].map(cell => walk(cell, { ...opts, inTable: true })).join(' | ') + ' |';
+      } else if (tag === 'ul' || tag === 'ol' || tag === 'dl') out = join(node, opts, true);
+      else out = join(node, opts);
+      if (tag === 'p' && opts.inTable) return out;
+      if (spaced.has(tag)) return `\n\n${out ?? ''}\n\n`;
+      if (tag === 'thead' || tag === 'tr' || tag === 'li') return `${out ?? ''}\n`;
+      return out ?? '';
+    };
+    try {
+      const body = new DOMParser().parseFromString(html, 'text/html').body;
+      const text = walk(body, {}).trim().replace(/\n\n+/g, '\n\n').replace(/(\n*-\s*\n*)*$/, '');
+      return text.trim() ? text : null;
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  };
 
   // Where the caret of a textarea is drawn, relative to the page: a copy of the textarea's
   // text up to the caret, laid out with the same styles, puts a marker there.
@@ -751,6 +904,7 @@
       send('text', content, undefined, null, {},
         found => window.logseqGardenerLiveHost?.runCommand(item.plugin, item.label, found));
     });
+    savers.set(editor, after => send('text', editor.value, undefined, null, {}, after));
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       menu.close();
@@ -766,10 +920,13 @@
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
-    // `backspace` or `delete`, or `command` with the menu's `caret` and `label` in `more`.
-    // After an outline change, the editor opens on the block the answer names, once the page
-    // shows it, at the answer's `caret` after a join or a command. With `then`, a block and a
-    // caret, the editor opens on that block instead, found again at its position.
+    // `backspace`, `delete`, `cycle` for the next task state, `collapse` and `expand` for the
+    // block's fold, `paste` with the pasted text as `rest`, or `command` with the menu's
+    // `caret` and `label` in `more`. After an outline
+    // change, the editor opens on the block the answer names, once the page shows it, at the
+    // answer's `caret` after a join or a command, or at the end of the last block after a
+    // paste. With `then`, a block and a caret, the editor opens on that block instead, found
+    // again at its position.
     // With `after`, once the page shows the saved text, `after` receives the block's element.
     // Resolves to whether the text landed, or needed no edit.
     const send = (action = 'text', content = editor.value, rest = undefined, then = null, more = {}, after = null) => {
@@ -783,7 +940,8 @@
       }
       const thenPath = then && pathOf(then.item);
       editor.readOnly = true;
-      const caretAt = action === 'split' ? 0 : editor.selectionStart;
+      // A paste opens the last pasted block at its end, as Logseq does.
+      const caretAt = action === 'split' ? 0 : action === 'paste' ? Infinity : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ids: menu.writes(), ...more });
       let next = null;
       let caret = caretAt;
@@ -808,19 +966,28 @@
         }
         if (action === 'text' || result.line == null) return true;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
-        caret = result.caret ?? caretAt;
+        caret = action === 'cycle' ? text => cycledCaret(content, text, caretAt) : result.caret ?? caretAt;
         return true;
       })();
       busy.then(() => { if (next) edit(next, caret); });
       return busy;
     };
+    // Set by Mod+Shift+V for the paste it starts.
+    let rawPaste = false;
     editor.addEventListener('keydown', event => {
       if (event.isComposing || menu.key(event)) return;
+      if (event.key.toLowerCase() === 'v' && event.shiftKey && !event.altKey
+          && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
+        rawPaste = true;
+        setTimeout(() => { rawPaste = false; });
+        return;
+      }
       const which = undoKey(event);
       const marker = formatKey(event);
       // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
       // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do. The
-      // moving end of a text selection is the caret Logseq measures.
+      // moving end of a text selection is the caret Logseq measures. Mod+Shift+A leaves every
+      // shown block selected instead.
       const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
       const edge = arrow && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && (() => {
         const caretAt = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
@@ -828,10 +995,12 @@
         const end = shownText(editor.value).length;
         return caretAt > end || sameRow(editor, caretAt, end);
       })();
-      if (event.key === 'Escape' || edge) {
+      const all = selectAllKey(event);
+      if (event.key === 'Escape' || edge || all) {
         event.preventDefault();
         const path = pathOf(item);
         send().then(() => {
+          if (all) { selectAll(); return; }
           const found = item.isConnected ? item : itemAt(main(), path);
           if (found) select([found]);
         });
@@ -852,6 +1021,19 @@
         menu.update();
       }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
+      // Mod+Enter moves the block to its next task state, with the text typed so far.
+      else if (cycleKey(event)) { event.preventDefault(); send('cycle'); }
+      // Mod+Up closes the block and Mod+Down opens it, with the text typed so far, as Logseq's
+      // `collapse!` and `expand!` do while editing. The editor's text holds the block's
+      // `collapsed::` line, so it tells the fold even where the view opened the block itself.
+      else if (foldKey(event)) {
+        event.preventDefault();
+        const which = foldKey(event);
+        const changes = which === 'collapse'
+          ? hasChildren(item) && !/^collapsed::[ \t]*true[ \t]*$/m.test(editor.value)
+          : /^collapsed::/m.test(editor.value);
+        if (changes && !editor.readOnly) send(which);
+      }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
         send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
@@ -908,12 +1090,93 @@
         send('split', value.slice(0, from), value.slice(to));
       }
     });
+    // Pasted Markdown blocks, or paragraphs split by blank lines, become blocks, as Logseq's
+    // `paste-copied-text` makes them, and the block keeps its text, a selection included. Other
+    // text, and a paste in a code fence, goes in at the caret. The tests match `list_item` and
+    // `heading` in `blocks.rs`. HTML on the clipboard, such as a list copied from a web page,
+    // is converted to Markdown and takes the plain text's place, as in Logseq; Markdown that
+    // makes no blocks goes in at the caret.
+    editor.addEventListener('paste', event => {
+      if (inFence(editor.value, editor.selectionStart)) return;
+      const plain = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
+      // Mod+Shift+V pastes the plain text at the caret, as Logseq's raw paste does. HTML copied
+      // from this view, whose links lead back to it, is pasted as plain text too: its bullets
+      // and links are the view's drawing, not the page's Markdown.
+      const raw = rawPaste;
+      rawPaste = false;
+      if (raw) return;
+      const html = event.clipboardData?.getData('text/html') ?? '';
+      const own = html.includes(location.origin);
+      const markdown = html.trim() && !own ? htmlMarkdown(html) : null;
+      const text = markdown ?? plain;
+      if (!text.trim()) return;
+      if (/^[ \t]*(?:[-+*]|#+)(?:[ \t]|$)/m.test(text) || /\n{2,}/.test(text)) {
+        event.preventDefault();
+        send('paste', editor.value, text);
+      } else if (markdown != null && markdown !== plain) {
+        // `insertText` keeps the text field's own undo.
+        event.preventDefault();
+        if (!document.execCommand('insertText', false, markdown)) {
+          editor.setRangeText(markdown, editor.selectionStart, editor.selectionEnd, 'end');
+          editor.dispatchEvent(new Event('input'));
+        }
+      }
+    });
     editor.addEventListener('input', () => {
       editor.rows = Math.max(1, editor.value.split('\n').length);
       menu.update();
     });
     // Leaving the block keeps its text, as Logseq saves a block when you leave it.
-    editor.addEventListener('blur', () => { menu.close(); send(); });
+    // A blur because the window lost focus, such as to start dragging a file from the file
+    // manager, keeps the box open, so the file can be dropped on it. The text waits for files
+    // still on their way to `assets/`, so their links go in with it.
+    // The command palette takes the focus without closing the block, so its command runs here.
+    editor.addEventListener('blur', () => {
+      if (!document.hasFocus()) return;
+      menu.close();
+      if (palette.open) return;
+      adding.then(() => send());
+    });
+    // A pasted or dropped file goes into `assets/` and its link in at the caret, one file after
+    // another, as Logseq's `upload-asset` writes them. The link reaches Neovim with the block's
+    // text when the person leaves the block.
+    let adding = Promise.resolve();
+    const addFiles = files => {
+      adding = adding.then(async () => {
+        for (const file of files) {
+          const query = `source=${encodeURIComponent(state.source)}&name=${encodeURIComponent(file.name)}`;
+          const answer = await fetch('/_lsg/live/asset?' + query, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: { 'X-Lsg-Live-Token': state.token },
+            body: file,
+          }).then(response => (response.ok ? response.json() : null)).catch(() => null);
+          if (!answer?.link) { report(item, 'asset'); return; }
+          if (!editor.isConnected || editor.readOnly) { report(item, 'asset'); return; }
+          const next = withLink(editor.value, editor.selectionStart, answer.link);
+          editor.value = next.value;
+          editor.setSelectionRange(next.caret, next.caret);
+          editor.rows = Math.max(1, editor.value.split('\n').length);
+        }
+      });
+    };
+    // A paste takes the clipboard's files only when it holds no text and no HTML, as Logseq's
+    // `editor-on-paste!` does; a screenshot has neither, and a file copied in a file manager
+    // carries its name as text, which is pasted instead.
+    editor.addEventListener('paste', event => {
+      const data = event.clipboardData;
+      if (!data?.files.length || data.getData('text/plain').trim() || data.getData('text/html').trim()) return;
+      event.preventDefault();
+      addFiles([...data.files]);
+    });
+    editor.addEventListener('dragover', event => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    });
+    editor.addEventListener('drop', event => {
+      if (!event.dataTransfer?.files.length) return;
+      event.preventDefault();
+      addFiles([...event.dataTransfer.files]);
+    });
   };
 
   // Remove the selected blocks with their children in one edit, so Neovim records one undo
@@ -980,13 +1243,33 @@
     }).catch(error => console.error(error));
   };
 
-  // Mod+C copies the selected blocks with their children as a Markdown outline, as Logseq's
-  // `copy-selection-blocks` does, and Mod+X then removes them as Backspace does, in the same
-  // step of `busy`. The server writes the outline from the shown version. The clipboard write
-  // starts during the key press with a promise of the text, as Safari allows only then, and a
-  // refused write removes nothing.
-  const copySelection = cut => {
-    let next = null;
+  // An edit of the selected blocks in one request, so Neovim records one undo step: `cycle`
+  // for Mod+Enter, as Logseq's `cycle-todos!` does, where the server leaves a blank block as it
+  // is, and the block menu's `card` and `number-list`. None of them moves a block, so the
+  // selection finds its blocks again by path.
+  const editSelected = action => {
+    busy = busy.then(async () => {
+      const found = selectedLines();
+      if (!found) return;
+      const { items, lines } = found;
+      const paths = items.map(pathOf);
+      const body = JSON.stringify({
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action,
+      });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result !== 'landed') { report(items[0], result.result); return; }
+      await drawn(result.version);
+      select(paths.map(path => itemAt(main(), path)), grew);
+    }).catch(error => console.error(error));
+  };
+  const cycleSelection = () => editSelected('cycle');
+
+  // A clipboard write started now, during the key press or click, with a promise of the text,
+  // as Safari allows a write only then. `settle` gives the text or refuses it, and `written`
+  // resolves once the clipboard holds it.
+  const clipboardLater = () => {
     let settle;
     const text = new Promise((resolve, reject) => { settle = { resolve, reject }; });
     text.catch(() => {});
@@ -994,6 +1277,17 @@
       ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(value => new Blob([value], { type: 'text/plain' })) })])
       : text.then(value => navigator.clipboard.writeText(value));
     written.catch(() => {});
+    return { settle, written };
+  };
+
+  // Mod+C copies the selected blocks with their children as a Markdown outline, as Logseq's
+  // `copy-selection-blocks` does, and Mod+X then removes them as Backspace does, in the same
+  // step of `busy`. The server writes the outline from the shown version. The clipboard write
+  // starts during the key press with a promise of the text, as Safari allows only then, and a
+  // refused write removes nothing.
+  const copySelection = cut => {
+    let next = null;
+    const { settle, written } = clipboardLater();
     busy = busy.then(async () => {
       const found = selectedLines();
       if (!found) { settle.reject(new Error('nothing selected')); return; }
@@ -1040,8 +1334,10 @@
     const item = target.closest('li[data-lsg-line]');
     if (item && outline()?.contains(item)) event.preventDefault();
   }, true);
-  // Any other click clears the selection, as in Logseq.
+  // Any other click clears the selection, as in Logseq, except a click in the block menu or
+  // the command palette, whose items act on the selection.
   document.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu,.lsg-live-palette')) return;
     if (!event.shiftKey && selection.length) select([]);
   }, true);
 
@@ -1049,6 +1345,16 @@
   const modLetter = (event, letter) => !event.altKey && !event.shiftKey
     && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
     && event.key.toLowerCase() === letter;
+
+  // Mod+Shift+A outside every text field selects every shown block, with or without a
+  // selection, as Logseq binds it in every state.
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || !selectAllKey(event) || state.version == null || !state.source) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    event.preventDefault();
+    selectAll();
+  });
 
   // The selection's keys, while the focus is outside every text field.
   document.addEventListener('keydown', event => {
@@ -1059,6 +1365,7 @@
     if (arrow && moveKey(event)) shiftSelection(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
     else if (modLetter(event, 'c')) copySelection(false);
     else if (modLetter(event, 'x')) copySelection(true);
+    else if (cycleKey(event)) cycleSelection();
     else if (event.ctrlKey || event.altKey || event.metaKey) return;
     else if (event.key === 'Tab') shiftSelection(event.shiftKey ? 'outdent' : 'indent');
     else if (event.shiftKey && arrow) extend(event.key === 'ArrowUp');
@@ -1073,6 +1380,275 @@
     else if (event.key === 'Backspace' || event.key === 'Delete') removeSelection();
     else return;
     event.preventDefault();
+  });
+
+  // Fold or unfold the blocks `choose` gives, once the edit on its way has landed, in one
+  // request, so Neovim records one undo step, as Logseq's `set-blocks-collapsed!` saves the
+  // folds in one transaction.
+  const foldBlocks = (choose, collapsed) => {
+    busy = busy.then(async () => {
+      const items = choose().filter(item => item.isConnected && item.dataset.lsgLine);
+      if (!items.length || state.version == null || !state.source) return;
+      const lines = items.map(item => Number(item.dataset.lsgLine));
+      const body = JSON.stringify({ source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, collapsed });
+      const result = await ask('/_lsg/live/fold', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      // A page no editor has open changes nothing, as for a click on an arrow.
+      if (result.result === 'closed') return;
+      if (result.result !== 'landed') { report(items[0], result.result); return; }
+      await drawn(result.version);
+    }).catch(error => console.error(error));
+  };
+  // Whether the file closes a block: a block the view opened around Neovim's cursor is still
+  // closed there. The fold keys read the page as the file has it, as Logseq reads its database.
+  const closedInFile = item => closed(item) || item.dataset.lsgRevealed === 'true';
+  // The blocks inside no block the file closes, in page order.
+  const shownInFile = () => ownBlocks().filter(item => {
+    for (let above = item.parentElement?.closest('li'); above; above = above.parentElement?.closest('li')) {
+      if (closedInFile(above)) return false;
+    }
+    return true;
+  });
+  const depthOf = item => {
+    let count = 0;
+    for (let up = item.parentElement?.closest('li'); up; up = up.parentElement?.closest('li')) count++;
+    return count;
+  };
+  // The blocks at the deepest (`deepest`) or the shallowest level among `items`.
+  const atLevel = (items, deepest) => {
+    const depths = items.map(depthOf);
+    const level = deepest ? Math.max(...depths) : Math.min(...depths);
+    return items.filter((_, index) => depths[index] === level);
+  };
+  const ownBlocks = () => [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []];
+  // Mod+Up and Mod+Down on the selected blocks, or with nothing selected one level of the
+  // page, as Logseq's `collapse!` and `expand!` do. Mod+Up closes the deepest open blocks
+  // with children that a person can see, so each press closes one more level; Logseq picks
+  // closed blocks too, and then stops closing.
+  const foldLevel = which => foldBlocks(() => {
+    if (which === 'collapse') {
+      const open = (selection.length ? selection : shownInFile()).filter(item => hasChildren(item) && !closedInFile(item));
+      return selection.length || !open.length ? open : atLevel(open, true);
+    }
+    const shut = (selection.length ? selection : ownBlocks()).filter(closedInFile);
+    return selection.length || !shut.length ? shut : atLevel(shut, false);
+  }, which === 'collapse');
+  // `t o` opens every closed block of the page when any is closed, and otherwise closes
+  // every block with children, as Logseq's `toggle-open!` does.
+  const toggleOpen = () => {
+    const shut = ownBlocks().filter(closedInFile);
+    if (shut.length) foldBlocks(() => ownBlocks().filter(closedInFile), false);
+    else foldBlocks(() => ownBlocks().filter(hasChildren), true);
+  };
+  // The fold keys, while the focus is outside every text field. `t` then `o` within a second
+  // is Logseq's `t o`, read as the site's own `t` keys are read.
+  let pressedT = 0;
+  document.addEventListener('keydown', event => {
+    // A key another script took ends the sequence too.
+    if (event.defaultPrevented || event.isComposing || state.version == null || !state.source) { pressedT = 0; return; }
+    const target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) {
+      pressedT = 0;
+      return;
+    }
+    const which = foldKey(event);
+    if (which) {
+      event.preventDefault();
+      foldLevel(which);
+      return;
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) { pressedT = 0; return; }
+    const key = event.key.toLowerCase();
+    if (key === 'o' && pressedT && Date.now() - pressedT <= 1000) {
+      pressedT = 0;
+      event.preventDefault();
+      toggleOpen();
+      return;
+    }
+    // A `t` right after a `t` is the site's `t t`, not the start of `t o`.
+    pressedT = key === 't' && !(pressedT && Date.now() - pressedT <= 1000) ? Date.now() : 0;
+  });
+
+  // Copy block ref and Copy block embed: `lsg lsp` writes an `id::` line on each selected block
+  // that has none, in one edit, and answers with the text Logseq copies: for `reference`, the
+  // block menu's `((id))`, as `copy-block-ref!` copies it; for `references`, the selection
+  // menu's outline of references, as `copy-block-refs` copies it; for `embeds`, one embed per
+  // block. The ids are written before the copy, as Logseq writes them, so a refused clipboard
+  // leaves them written.
+  const copyReferences = action => {
+    const { settle, written } = clipboardLater();
+    busy = busy.then(async () => {
+      const found = selectedLines();
+      if (!found) { settle.reject(new Error('nothing selected')); return; }
+      const { items, lines } = found;
+      const paths = items.map(pathOf);
+      const body = JSON.stringify({
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action,
+      });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result !== 'landed' || typeof result.text !== 'string') {
+        settle.reject(new Error(result.result));
+        report(items[0], result.result);
+        return;
+      }
+      settle.resolve(result.text);
+      try { await written; } catch { report(items[0], 'clipboard'); }
+      await drawn(result.version);
+      select(paths.map(path => itemAt(main(), path)), grew);
+    }).catch(error => console.error(error));
+  };
+
+  // Expand all and Collapse all: each selected block and the blocks of the page's own outline
+  // under it, in one fold request, as Logseq's `expand-all!` and `collapse-all!` do. Collapse
+  // all closes the open ones with children, and Expand all opens the closed ones, reading a
+  // block the view opened around Neovim's cursor as closed, as the fold keys do.
+  const foldAll = collapsed => foldBlocks(() => {
+    const under = new Set(selection.flatMap(item => (item.isConnected ? own(item) : [])));
+    return [...under].filter(item => (collapsed ? hasChildren(item) && !closedInFile(item) : closedInFile(item)));
+  }, collapsed);
+
+  // A key as the menu shows it: Mod is ⌘ on macOS and Ctrl elsewhere.
+  const keyLabel = key => key.replace('Mod+', mac ? '⌘' : 'Ctrl+');
+  // A block's own bullet, which the site's outline script puts inside the fold's summary when
+  // the block has children.
+  const bulletOf = item => item.querySelector(':scope > .bullet, :scope > details > summary > .bullet');
+  // Whether the page has the site's right sidebar, which opens on a wide window only.
+  const hasSidebar = () => document.querySelector('[data-lsg-right-toggle]') != null
+    && (window.matchMedia?.('(min-width: 640px)').matches ?? true);
+
+  // The items of Logseq 0.10.15's block menu, `block-context-menu-content`, for a right-click
+  // on a bullet, or of its selection menu, `custom-context-menu-content`, in Logseq's order and
+  // with its labels. `null` draws a line between groups. Each item acts on the selection. A
+  // plugin's items go at the end of the block menu, where Logseq draws them.
+  const menuItems = kind => {
+    const copyRefs = { label: 'Copy block ref', run: () => copyReferences(kind === 'selection' ? 'references' : 'reference') };
+    const copyEmbeds = { label: 'Copy block embed', run: () => copyReferences('embeds') };
+    const cut = { label: 'Cut', key: 'Mod+X', run: () => copySelection(true) };
+    const remove = { label: 'Delete selected blocks', key: 'Backspace', run: removeSelection };
+    const card = { label: 'Make a Flashcard', run: () => editSelected('card') };
+    const numbers = { label: 'Toggle number list', run: () => editSelected('number-list') };
+    const expand = { label: 'Expand all', run: () => foldAll(false) };
+    const collapse = { label: 'Collapse all', run: () => foldAll(true) };
+    if (kind === 'selection') {
+      return [cut, remove, { label: 'Copy', key: 'Mod+C', run: () => copySelection(false) }, copyRefs, copyEmbeds, null,
+        card, numbers, { label: 'Rotate the TODO state', key: 'Mod+Enter', run: cycleSelection }, null,
+        expand, collapse];
+    }
+    const sidebar = hasSidebar() ? [{
+      label: 'Open in sidebar',
+      key: 'Shift+click',
+      // The site's shell shows a block in the right sidebar on a Shift-click of its bullet.
+      run: () => {
+        const bullet = selection[0] && bulletOf(selection[0]);
+        bullet?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, view: window }));
+      },
+    }, null] : [];
+    return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, card, numbers, null, expand, collapse];
+  };
+
+  // The open block menu, if any.
+  let blockMenu = null;
+  const closeBlockMenu = () => {
+    blockMenu?.remove();
+    blockMenu = null;
+  };
+  // Draw the menu at the page position `x`, `y`, kept inside the window, with the focus on its
+  // first item. `Up` and `Down` move, `Enter` or a click chooses, and `Escape`, `Tab` or a
+  // click elsewhere closes it.
+  const openBlockMenu = (kind, x, y) => {
+    closeBlockMenu();
+    const menu = Object.assign(document.createElement('ul'), { className: 'lsg-live-menu lsg-live-block-menu' });
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', kind === 'selection' ? 'Selected blocks' : 'Block');
+    const choices = [];
+    for (const item of menuItems(kind)) {
+      const entry = document.createElement('li');
+      if (!item) {
+        entry.setAttribute('role', 'separator');
+        entry.className = 'lsg-live-menu-separator';
+        menu.append(entry);
+        continue;
+      }
+      entry.setAttribute('role', 'menuitem');
+      entry.tabIndex = -1;
+      entry.append(Object.assign(document.createElement('span'), { className: 'lsg-live-menu-label', textContent: item.label }));
+      if (item.key) {
+        entry.append(Object.assign(document.createElement('span'), { className: 'lsg-live-menu-detail', textContent: keyLabel(item.key) }));
+      }
+      entry.addEventListener('click', event => {
+        event.preventDefault();
+        closeBlockMenu();
+        item.run();
+      });
+      entry.addEventListener('mouseenter', () => entry.focus());
+      choices.push(entry);
+      menu.append(entry);
+    }
+    menu.addEventListener('keydown', event => {
+      // The page's own keys, such as the selection's, wait while the menu is open.
+      event.stopPropagation();
+      const at = choices.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        choices[(at + step + choices.length) % choices.length]?.focus();
+      } else if (event.key === 'Enter' || event.key === ' ') choices[at]?.click();
+      else if (event.key === 'Escape' || event.key === 'Tab') closeBlockMenu();
+      else return;
+      event.preventDefault();
+    });
+    document.body.append(menu);
+    const right = window.scrollX + document.documentElement.clientWidth;
+    const bottom = window.scrollY + document.documentElement.clientHeight;
+    Object.assign(menu.style, {
+      left: Math.max(window.scrollX, Math.min(x, right - menu.offsetWidth)) + 'px',
+      top: Math.max(window.scrollY, Math.min(y, bottom - menu.offsetHeight)) + 'px',
+    });
+    blockMenu = menu;
+    choices[0]?.focus();
+  };
+  document.addEventListener('mousedown', event => {
+    if (blockMenu && !(event.target instanceof Element && blockMenu.contains(event.target))) closeBlockMenu();
+  }, true);
+  window.addEventListener('blur', closeBlockMenu);
+  window.addEventListener('resize', closeBlockMenu);
+
+  // A right-click on the bullet of a block of the page's own outline selects the block alone
+  // and opens the block menu, as Logseq's `block-content-on-context-menu` does. Any other
+  // right-click in the window while blocks are selected opens the selection menu, as in Logseq. Other right-clicks, such as
+  // on a block of an embed, keep the browser's menu.
+  document.addEventListener('contextmenu', event => {
+    const target = event.target;
+    if (!(target instanceof Element) || state.version == null || !state.source) return;
+    if (blockMenu?.contains(target)) { event.preventDefault(); return; }
+    const bullet = target.closest('.bullet');
+    const item = bullet?.closest('li');
+    const x = event.pageX, y = event.pageY;
+    if (item?.dataset.lsgLine && outline()?.contains(item)) {
+      event.preventDefault();
+      const editor = document.querySelector('.lsg-live-editor');
+      if (!editor) { select([item]); openBlockMenu('block', x, y); return; }
+      // The editor's text is sent first, as Logseq saves a block before the menu acts on it.
+      // The editor's blur handler starts the send after files still on their way, a step
+      // later, so the wait for `busy` starts after it.
+      const path = pathOf(item);
+      editor.blur();
+      (async () => {
+        await new Promise(resolve => setTimeout(resolve));
+        await busy;
+        const found = item.isConnected ? item : itemAt(main(), path);
+        if (!found) return;
+        select([found]);
+        openBlockMenu('block', x, y);
+      })().catch(error => console.error(error));
+      return;
+    }
+    if (selection.length && !bullet) {
+      event.preventDefault();
+      openBlockMenu('selection', x, y);
+    }
   });
 
   // A click on a block's text, away from its links and controls, edits the block, and moves
@@ -1188,6 +1764,209 @@
       body: JSON.stringify({ route: url.pathname }),
     }).catch(() => {});
   });
+
+
+  // The live view's commands, as Logseq 0.10.15's command palette lists them: each with
+  // Logseq's id, its English name from `en.edn`, its keys, and where it acts: in the block
+  // editor, on the selected blocks, or on the page with neither. Logseq's palette lists the
+  // shortcuts of its `editor-global`, `global-prevent-default` and `global-non-editing-only`
+  // groups, so bold and the other keys of `block-editing-only` stay out. A command runs by
+  // sending its first key to where the palette opened, so it does what the key does.
+  const EDITOR = 'editor', SELECTION = 'selection', PAGE = 'page';
+  const commands = [
+    { id: 'editor/cycle-todo', name: 'Rotate the TODO state', keys: ['mod+enter'], where: [EDITOR, SELECTION] },
+    { id: 'editor/move-block-up', name: 'Move block up', keys: [mac ? 'mod+shift+up' : 'alt+shift+up'], where: [EDITOR, SELECTION] },
+    { id: 'editor/move-block-down', name: 'Move block down', keys: [mac ? 'mod+shift+down' : 'alt+shift+down'], where: [EDITOR, SELECTION] },
+    { id: 'editor/indent', name: 'Indent block', keys: ['tab'], where: [EDITOR, SELECTION] },
+    { id: 'editor/outdent', name: 'Outdent block', keys: ['shift+tab'], where: [EDITOR, SELECTION] },
+    { id: 'editor/collapse-block-children', name: 'Collapse', keys: ['mod+up'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/expand-block-children', name: 'Expand', keys: ['mod+down'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/toggle-open-blocks', name: 'Toggle open blocks (collapse or expand all blocks)', keys: ['t o'], where: [SELECTION, PAGE] },
+    { id: 'editor/open-edit', name: 'Edit selected block', keys: ['enter'], where: [SELECTION] },
+    { id: 'editor/delete-selection', name: 'Delete selected blocks', keys: ['backspace', 'delete'], where: [SELECTION] },
+    { id: 'editor/copy', name: 'Copy (copies either selection, or block reference)', keys: ['mod+c'], where: [SELECTION] },
+    { id: 'editor/cut', name: 'Cut', keys: ['mod+x'], where: [SELECTION] },
+    { id: 'editor/select-up', name: 'Select content above', keys: ['shift+up'], where: [SELECTION] },
+    { id: 'editor/select-down', name: 'Select content below', keys: ['shift+down'], where: [SELECTION] },
+    { id: 'editor/select-all-blocks', name: 'Select all blocks', keys: ['mod+shift+a'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/insert-link', name: 'HTML Link', keys: ['mod+l'], where: [EDITOR] },
+    { id: 'editor/undo', name: 'Undo', keys: ['mod+z'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/redo', name: 'Redo', keys: ['mod+shift+z', 'mod+y'], where: [EDITOR, SELECTION, PAGE] },
+  ];
+  // Logseq lists the commands no one has run in the reverse order of their ids.
+  const byId = (a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+  commands.sort(byId);
+  // The keys a plugin's palette command can't take: the commands' keys, the block editor's
+  // formatting, paste and text keys, the palette's and the site's search, the text field's own
+  // Control keys on macOS, and the browser's window, tab, find, print and save keys.
+  state.ownKeys = [...new Set([...commands.flatMap(command => command.keys),
+    'mod+b', 'mod+i', 'mod+shift+h', 'mod+shift+s', 'mod+a', 'mod+v', 'mod+shift+v', 'mod+shift+p', 'mod+k', mac ? 'ctrl+k' : 'meta+k',
+    ...(mac ? [...'abdefhknoptv'].map(letter => 'ctrl+' + letter) : []),
+    ...['r', 'w', 't', 'n', 'f', 'g', 'p', 's', 'q', 'h', 'm', 'o', 'd', 'j', 'u', 'shift+r', 'shift+t', 'shift+n', 'shift+w', 'shift+j', 'shift+delete'].map(key => 'mod+' + key)])];
+  // The character of each punctuation key without Shift, which changes `event.key`.
+  const punctuation = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/' };
+  // A key event in the form the plugin host writes a plugin's keys, such as `mod+shift+e`. A
+  // letter or digit follows the layout, and comes from the key's place only when Option or
+  // Shift changed the character.
+  const eventKey = event => {
+    const code = /^Key([A-Z])$|^Digit(\d)$/.exec(event.code ?? '');
+    const key = /^[a-z0-9]$/i.test(event.key) ? event.key.toLowerCase()
+      : code ? (code[1] ?? code[2]).toLowerCase()
+      : punctuation[event.code] ?? { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ' ': 'space' }[event.key] ?? event.key.toLowerCase();
+    const mod = mac ? event.metaKey : event.ctrlKey;
+    return [mod && 'mod', mac && event.ctrlKey && 'ctrl', !mac && event.metaKey && 'meta', event.altKey && 'alt', event.shiftKey && 'shift', key]
+      .filter(Boolean).join('+');
+  };
+  // The plugins' palette commands, each acting where its mode lets its key work in Logseq.
+  const pluginCommands = () => (window.logseqGardenerLiveHost?.palette?.() ?? []).map(command => ({
+    id: command.id, name: command.label, keys: command.keys, plugin: command,
+    where: command.mode === 'editing' ? [EDITOR] : command.mode === 'non-editing' ? [SELECTION, PAGE] : [EDITOR, SELECTION, PAGE],
+  }));
+  const keyNames = { up: 'ArrowUp', down: 'ArrowDown', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
+  const shownNames = { up: 'Up', down: 'Down', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
+  // A key as the How To writes it, such as `Cmd+Shift+Up`, and a sequence such as `t o` as typed.
+  const shownKey = binding => {
+    if (binding.includes(' ')) return binding;
+    return binding.split('+').map(part => ({ mod: mac ? 'Cmd' : 'Ctrl', ctrl: 'Ctrl', meta: 'Meta', shift: 'Shift', alt: mac ? 'Opt' : 'Alt' })[part]
+      ?? shownNames[part] ?? part.toUpperCase()).join('+');
+  };
+  // The key events of a binding, one for each key of a sequence.
+  const keyEvents = binding => binding.split(' ').map(combo => {
+    const parts = combo.split('+');
+    const last = parts[parts.length - 1];
+    const has = name => parts.includes(name);
+    const shift = has('shift');
+    return {
+      key: keyNames[last] ?? (shift ? last.toUpperCase() : last),
+      shiftKey: shift, altKey: has('alt'),
+      metaKey: has('mod') && mac, ctrlKey: has('mod') && !mac,
+      bubbles: true, cancelable: true,
+    };
+  });
+  // The commands that act where the palette opened, filtered by Logseq's fuzzy score on the
+  // lowercased query and name, at most twenty, best first, as Logseq's `fuzzy-search` keeps them.
+  const paletteItems = (where, query) => {
+    const here = [...commands, ...pluginCommands()].sort(byId).filter(command => command.where.includes(where));
+    const text = query.trim().toLowerCase();
+    if (!text) return here;
+    return here.map(command => ({ command, score: fuzzyScore(text, command.name.toLowerCase()) }))
+      .filter(entry => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 20)
+      .map(entry => entry.command);
+  };
+  // Close the palette. With `restore`, the block editor it opened from gets the focus back;
+  // without, the editor saves its text and closes, as when it loses the focus.
+  const closePalette = (restore = true) => {
+    if (!palette.box) return null;
+    const { box, editor } = palette;
+    Object.assign(palette, { open: false, box: null });
+    box.remove();
+    if (!editor?.isConnected) return null;
+    if (restore) editor.focus(); else editor.dispatchEvent(new FocusEvent('blur'));
+    return editor;
+  };
+  // Run a plugin's command in the block editor, which saves and closes first, on the
+  // selection, or on the page.
+  const runPlugin = (command, editor) => {
+    if (editor) {
+      savers.get(editor)?.(saved => (saved ? command.run({ element: saved })
+        : console.warn(`lsg: no block to run "${command.label}" on`)));
+    }
+    else command.run({ elements: selection });
+  };
+  const runCommand = command => {
+    const opened = palette.editor;
+    const editor = closePalette();
+    if (command.plugin) { if (!opened || editor) runPlugin(command.plugin, editor); return; }
+    // A redraw that replaced the block editor leaves its command nothing to act on.
+    if (opened && !editor) return;
+    const target = editor ?? document.body;
+    for (const init of keyEvents(command.keys[0])) target.dispatchEvent(new KeyboardEvent('keydown', init));
+  };
+  const openPalette = () => {
+    const active = document.activeElement;
+    const editor = active?.classList?.contains('lsg-live-editor') && !active.readOnly ? active : null;
+    const where = editor ? EDITOR : selection.length ? SELECTION : PAGE;
+    const box = Object.assign(document.createElement('div'), { className: 'lsg-live-palette' });
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Commands');
+    const input = Object.assign(document.createElement('input'), { className: 'lsg-live-palette-input', type: 'text', placeholder: 'Search commands' });
+    const list = Object.assign(document.createElement('ul'), { id: 'lsg-live-palette-list', className: 'lsg-live-palette-list' });
+    list.setAttribute('role', 'listbox');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-controls', list.id);
+    input.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-autocomplete', 'list');
+    box.append(input, list);
+    let items = [];
+    let chosen = 0;
+    const draw = () => {
+      list.replaceChildren(...items.map((command, index) => {
+        const option = Object.assign(document.createElement('li'), { id: 'lsg-live-palette-' + index });
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(index === chosen));
+        option.dataset.lsgCommand = command.id;
+        option.append(
+          Object.assign(document.createElement('span'), { className: 'lsg-live-palette-name', textContent: command.name }),
+          Object.assign(document.createElement('kbd'), { className: 'lsg-live-palette-key', textContent: command.keys.map(shownKey).join(' | ') }),
+        );
+        // The input keeps the focus, so the block editor stays open behind the palette.
+        option.addEventListener('mousedown', event => event.preventDefault());
+        option.addEventListener('click', () => runCommand(command));
+        return option;
+      }));
+      if (items.length) input.setAttribute('aria-activedescendant', 'lsg-live-palette-' + chosen);
+      else input.removeAttribute('aria-activedescendant');
+      list.children[chosen]?.scrollIntoView?.({ block: 'nearest' });
+    };
+    const filter = () => { items = paletteItems(where, input.value); chosen = 0; draw(); };
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && items.length) {
+        chosen = (chosen + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        draw();
+      } else if (event.key === 'Enter') { if (items[chosen]) runCommand(items[chosen]); }
+      else if (event.key === 'Escape') closePalette();
+      else return;
+      event.preventDefault();
+    });
+    // A click elsewhere closes the palette, and the click then acts as it would have.
+    input.addEventListener('blur', () => { if (document.hasFocus()) closePalette(false); });
+    Object.assign(palette, { open: true, box, editor });
+    document.body.append(box);
+    input.focus();
+    filter();
+  };
+  // `Mod+Shift+P` opens the command palette, and closes it again, as Logseq's
+  // `:command-palette/toggle` does.
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.altKey || !event.shiftKey || event.key.toLowerCase() !== 'p') return;
+    if (!(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return;
+    if (!palette.box && (state.version == null || !state.source)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (palette.box) closePalette(); else openPalette();
+  }, true);
+  // A plugin's palette command runs from its key where the palette would list it. The host
+  // gives plugins only keys the view doesn't use, so this listener can run before the editor's
+  // own key handling. A held key runs it once, and AltGr, which types, runs nothing.
+  document.addEventListener('keydown', event => {
+    if (!event.isTrusted || event.repeat || event.isComposing || event.defaultPrevented || state.version == null || !state.source) return;
+    if (!(event.ctrlKey || event.metaKey) || event.getModifierState?.('AltGraph')) return;
+    const active = document.activeElement;
+    const editor = active?.classList?.contains('lsg-live-editor') ? active : null;
+    if (editor?.readOnly) return;
+    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),.lsg-live-block-menu')) return;
+    const where = editor ? EDITOR : selection.length ? SELECTION : PAGE;
+    const key = eventKey(event);
+    const command = pluginCommands().find(entry => entry.keys.includes(key) && entry.where.includes(where));
+    if (!command) return;
+    event.preventDefault();
+    event.stopPropagation();
+    runPlugin(command.plugin, editor);
+  }, true);
 
   notice(state.wait);
   enableChecks();

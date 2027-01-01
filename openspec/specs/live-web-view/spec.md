@@ -441,6 +441,60 @@ This decides no page that `lsg` knows: it changes a block property on a page the
 - **WHEN** Neovim's cursor moves into a block whose parent has `collapsed:: true`
 - **THEN** the view opens the parent in the browser and posts no fold
 
+### Requirement: Fold and unfold blocks with Logseq's keys
+
+In the live view of a page an editor has open, `Mod+Up` and `Mod+Down`, where Mod is Command on macOS and Control elsewhere, SHALL fold and unfold blocks of the page's own outline as Logseq 0.10.15's `collapse!` and `expand!` do ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3510-L3584)), and `t` followed by `o` within a second, outside every text field and without modifiers, SHALL act as Logseq's `toggle-open!`:
+
+- In the block editor, `Mod+Up` SHALL send the editor's text with the action `collapse` when the block has children and its text holds no `collapsed:: true`, and `Mod+Down` SHALL send it with the action `expand` when its text holds a `collapsed::` line. `lsg lsp` SHALL give the block that text and then set its fold as the fold request does, in one edit, and the editor SHALL open again on the block at the same caret. Otherwise the key SHALL change nothing.
+- The keys SHALL read a block that the view opened around Neovim's cursor, and whose file keeps `collapsed:: true`, as closed.
+- With blocks selected, `Mod+Up` SHALL close each selected block that has children and is open, and `Mod+Down` SHALL open each selected block that is closed. The selection SHALL stay.
+- With no block edited or selected, `Mod+Up` SHALL close every open block with children at the deepest level among the blocks a person can see, and `Mod+Down` SHALL open every closed block at the shallowest level that has one.
+- `t o` SHALL open every closed block of the page when any is closed, and otherwise close every block that has children.
+
+Each key press SHALL send one request, so Neovim records one undo step. The fold request SHALL take an optional `lines` list of the first lines of more blocks, and `lsg lsp` SHALL set the fold of the block on `line` and of each block on `lines` in one `workspace/applyEdit`, answering as for one block; a line that starts no block SHALL make the answer `stale`. The browser SHALL show why a fold did not land beside the first block, as for a click on an arrow.
+
+The keys change block properties on a page the view already shows and decide no page that `lsg` knows, so the page cases of Logseq parity don't apply. Logseq binds the keys in [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L310-L314) and [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L533-L534).
+
+#### Scenario: Close the edited block
+
+- **WHEN** the person edits the block `- first` of `- first\n\t- child\n`, types ` one` at its end and presses `Mod+Up`
+- **THEN** Neovim is asked for one edit, its buffer holds `- first one\n  collapsed:: true\n\t- child\n`, and the editor is open on the block
+
+#### Scenario: A block without children
+
+- **WHEN** the person presses `Mod+Up` in the editor of a block with no children
+- **THEN** nothing is sent and the editor stays open
+
+#### Scenario: Open a selected block
+
+- **WHEN** the block `- first\n  collapsed:: true\n\t- child\n` is selected and the person presses `Mod+Down`
+- **THEN** the buffer holds `- first\n\t- child\n` and the block stays selected
+
+#### Scenario: Mod+Down opens only the block
+
+- **WHEN** a selected closed block has a closed child and the person presses `Mod+Down`
+- **THEN** the block opens and its child keeps `collapsed:: true`
+
+#### Scenario: Close one level at a time
+
+- **WHEN** the page holds `- a\n\t- b\n\t\t- c\n`, nothing is selected and the person presses `Mod+Up` twice
+- **THEN** the first press closes `b` and the second closes `a`
+
+#### Scenario: Toggle every block
+
+- **WHEN** the page holds `- a\n\t- b\n\t\t- c\n- d\n\t- e\n` with no closed block and the person presses `t` then `o`
+- **THEN** one edit gives `a`, `b` and `d` the line `collapsed:: true`, and pressing `t` then `o` again removes all three lines in one edit
+
+#### Scenario: Fold several blocks in one request
+
+- **WHEN** the buffer holds `- a\n\t- b\n- c\n\t- d\n` at version 1 and the browser posts a fold of line 1 with `lines: [3]` and `collapsed: true`
+- **THEN** the editor receives one edit that makes the text `- a\n  collapsed:: true\n\t- b\n- c\n  collapsed:: true\n\t- d\n`
+
+#### Scenario: A key in a text field
+
+- **WHEN** the focus is in a text field other than the block editor, such as a plugin's input, and the person types `t` then `o`
+- **THEN** no block folds
+
 ### Requirement: Open the clicked page in Neovim
 
 When the person clicks a link in a page of the live view to another page the view serves, with the main mouse button and no modifier key, the browser SHALL tell the view the link's route with `POST /_lsg/live/visit`, which carries the view's token, and SHALL then load the page itself as any link loads, so the browser's Back button returns to the page before. A link to one of the view's own files under `/_lsg/`, a link to another site and a link with a `target` SHALL send nothing.
@@ -1015,6 +1069,36 @@ Deleting blocks changes one page's text and decides no page `lsg` knows, so the 
 - **WHEN** the person types in Neovim after the browser drew the page, and then deletes the selection
 - **THEN** the browser reports that the page changed, the selection stays, and Neovim receives no request
 
+### Requirement: Select every block on the page
+
+`Mod+Shift+A`, Command+Shift+A on macOS and Control+Shift+A elsewhere, SHALL select every shown block of the page's own outline in page order, as Logseq 0.10.15's `select-all-blocks!` does ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3683-L3694)). A shown block is one inside no collapsed block, as the requirement `Select blocks in the browser` counts it for Shift+Down: a collapsed block SHALL be selected and the blocks it hides SHALL NOT.
+
+The key SHALL work with the focus outside every text field, whether or not blocks are selected, and in the block editor, as Logseq binds it in its `global-prevent-default` group ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L343-L344)). In the block editor, the key SHALL send the text as Escape does, close the editor and, once the edit settles, select every shown block. In any other text field, the key SHALL do what the browser does.
+
+The selection SHALL then behave as any other selection: its keys act on every selected block.
+
+Selecting blocks decides no page `lsg` knows, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Select every block from a selection
+
+- **WHEN** the page holds `- a\n- b\n\t- b1\n- c\n`, `a` is selected, and the person presses `Mod+Shift+A`
+- **THEN** `a`, `b`, `b1` and `c` are selected
+
+#### Scenario: Select every block from the block editor
+
+- **WHEN** the person edits `a`, types `!`, and presses `Mod+Shift+A`
+- **THEN** the buffer holds `a!`, the editor is closed, and every block is selected
+
+#### Scenario: A collapsed block's children stay unselected
+
+- **WHEN** `b` is collapsed with its child `b1` hidden, nothing is selected, and the person presses `Mod+Shift+A`
+- **THEN** `a`, `b` and `c` are selected and `b1` is not
+
+#### Scenario: The selection keys act on the whole page
+
+- **WHEN** every block is selected and the person presses Backspace
+- **THEN** Neovim receives one `workspace/applyEdit` that removes every block
+
 ### Requirement: Format text with Logseq's keys in the block editor
 
 In the live view's block editor, where `Mod` is Command on macOS and Control elsewhere, `Mod+B`, `Mod+I`, `Mod+Shift+H` and `Mod+Shift+S` SHALL format text as Logseq 0.10.15's `format-text!` does ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L220-L231), [`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L106-L163)), with the Markdown markers `**`, `*`, `==` and `~~`:
@@ -1077,3 +1161,392 @@ The keys SHALL change only the editor's text, which reaches Neovim when the pers
 
 - **WHEN** the person bolds a word and presses `Escape`
 - **THEN** the Neovim buffer holds the bolded word, unsaved
+
+### Requirement: Cycle a task's marker from the block editor
+
+In the live view's block editor, `Mod+Enter`, Command+Enter on macOS and Control+Enter elsewhere, SHALL act as Logseq 0.10.15's `cycle-todo!` does while a block is edited ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L757-L772)): the browser SHALL send the editor's text with the action `cycle`, and `lsg lsp` SHALL ask the editor that made the page version for one edit that gives the block that text and then moves the block to its next task state as `lsg.cycleTask` does, following `:preferred-workflow` and writing the `CLOCK:` line while the garden tracks time. A block whose first line holds no text that `lsg.cycleTask` marks, such as an empty line, a property or a code fence, SHALL get the garden's first marker and a space right after its bullet, as Logseq's `cycle-marker` writes the marker at the start of the editor's text.
+
+Once the page version that holds the edit is drawn, the editor SHALL open again on the block, with the caret moved as Logseq's `compute-pos-delta-when-change-marker` moves it: by the new marker's length minus the old marker's, plus one when the block had no marker and minus one when the marker is removed, and never before the start of the text. The key changes one block's marker and decides no page `lsg` knows, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Typed text and the marker land as one edit
+
+- **WHEN** the page holds `- buy milk\n` in a garden with the default workflow, and the person changes the text to `buy oat milk` and presses `Mod+Enter`
+- **THEN** Neovim is asked for one edit, its buffer holds `- LATER buy oat milk\n`, unsaved, and the editor is open on the block with the caret six characters further on
+
+#### Scenario: The todo workflow
+
+- **WHEN** the garden's `config.edn` sets `:preferred-workflow :todo` and the person presses `Mod+Enter` three times in the editor of `- buy milk`
+- **THEN** the buffer holds `- TODO buy milk`, then `- DOING buy milk` with a `:LOGBOOK:` that holds an open `CLOCK:` line, then `- DONE buy milk` with that line closed
+
+#### Scenario: DONE goes back to no marker
+
+- **WHEN** the person presses `Mod+Enter` in the editor of `- DONE buy milk` with the caret at the end
+- **THEN** the buffer holds `- buy milk` and the caret is at the end of `buy milk`
+
+#### Scenario: An empty block becomes a task
+
+- **WHEN** the person presses `Mod+Enter` in the editor of an empty block, in a garden with the default workflow
+- **THEN** the block's line is `- LATER ` and the caret is after the space
+
+#### Scenario: A heading keeps its marks
+
+- **WHEN** the person presses `Mod+Enter` in the editor of `- ## plans`
+- **THEN** the block's line is `- ## LATER plans`
+
+#### Scenario: A block that opens a code fence
+
+- **WHEN** the page holds `- ```\n  x\n  ```\n` and the person changes `x` to `x y` and presses `Mod+Enter`
+- **THEN** the buffer holds `- LATER ```\n  x y\n  ```\n`, as Logseq writes it
+
+### Requirement: Cycle the task markers of the selected blocks
+
+With blocks selected as the requirement `Select blocks in the browser` says, `Mod+Enter`, Command+Enter on macOS and Control+Enter elsewhere, SHALL move each selected block on to its next task state, as Logseq 0.10.15's `cycle-todo!` runs `cycle-todos!` on a selection ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L745-L772)). Each block SHALL move on from the marker it has, following `:preferred-workflow` and writing the `CLOCK:` line while the garden tracks time, as the requirement `Cycle a task's marker from the block editor` says for one block. A selected block whose own lines are all blank SHALL stay as it is, as Logseq skips a block with empty content; a block that holds only properties is marked, because Logseq's content holds the property lines.
+
+The browser SHALL send one request to `/_lsg/live/edit` with `action` `cycle`, the first selected block's line as `line`, the other selected blocks' lines as `lines`, and the page version it shows. A `cycle` request with `lines`, even an empty list, SHALL act on those blocks and ignore `content`. `lsg lsp` SHALL plan every block over the text of that version and send the result to the editor as one `workspace/applyEdit`, so Neovim records one undo step, and SHALL leave the buffer unsaved. A line that starts no block SHALL make the edit `stale`. When no block changes, `lsg lsp` SHALL answer that the edit landed and ask the editor for nothing.
+
+Once the page is drawn at the version that holds the edit, the same blocks SHALL be selected. An edit refused as `stale` SHALL be reported beside the first selected block and leave the selection as it was.
+
+Cycling the selected blocks changes one page's text and decides no page `lsg` knows, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Each selected block moves from its own marker
+
+- **WHEN** the page holds `- buy milk\n- DONE read\n- \n- c\n` in a garden with the default workflow that doesn't track time, `buy milk`, `read` and the empty block are selected, and the person presses `Mod+Enter`
+- **THEN** Neovim receives one `workspace/applyEdit`, the buffer holds `- LATER buy milk\n- read\n- \n- c\n`, unsaved, and the same three blocks are still selected
+
+#### Scenario: A task that starts gets its clock
+
+- **WHEN** the garden tracks time, a selected block reads `LATER call`, and the person presses `Mod+Enter`
+- **THEN** the block reads `NOW call` and its `:LOGBOOK:` holds an open `CLOCK:` line, in the same edit as the other selected blocks
+
+#### Scenario: Only empty blocks are selected
+
+- **WHEN** only an empty block is selected and the person presses `Mod+Enter`
+- **THEN** the buffer is unchanged and Neovim receives no request
+
+#### Scenario: A cycle from an older version
+
+- **WHEN** the person types in Neovim after the browser drew the page, and then presses `Mod+Enter` on the selection
+- **THEN** the browser reports that the page changed, the selection stays, and Neovim receives no request
+
+### Requirement: Draw a new block reference before the page is saved
+
+The live view SHALL render each page it draws from a buffer with `render_text_with`, passing the text of every other open buffer, so a block reference shows a block whose `id::` only an unsaved buffer holds, as Logseq 0.10.15 shows the referenced block's text as soon as the reference is chosen ([`block-reference`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L866-L871)). When a buffer changes, the view SHALL also redraw each other page it shows from a buffer whose text names the id of a block whose lines or children the change wrote, gave an id or took one away, and each such page that holds an embed; it SHALL send a browser no update when the page draws the same as before.
+
+Block references make no page, so the page cases of the Logseq parity rule don't apply.
+
+#### Scenario: Reference a block on the same page
+
+- **WHEN** the person types `((` in a block of `pages/Apple.md`, chooses another block of the page that has no id, and leaves the block
+- **THEN** the browser shows the reference with the chosen block's text, with no notice that the change waits for a save
+
+#### Scenario: Reference a block on another open page
+
+- **WHEN** `pages/Pie.md` is open in Neovim, and the person references its block `- apple pie recipe`, which has no id, from a block of `pages/Apple.md`
+- **THEN** the browser that shows `Apple` draws the reference as `apple pie recipe` before either page is saved
+
+#### Scenario: The referenced block changes
+
+- **WHEN** the person then edits the block `apple pie recipe` in the buffer of `pages/Pie.md`
+- **THEN** the browser that shows `Apple` redraws the reference with the new text
+
+#### Scenario: A change the reference doesn't show
+
+- **WHEN** the person edits another block of `pages/Pie.md`
+- **THEN** the browser that shows `Apple` gets no update
+
+#### Scenario: A page embed of another open page
+
+- **WHEN** `pages/Apple.md` embeds `[[Pie]]`, both are open, and the person edits `Pie`
+- **THEN** the browser that shows `Apple` redraws the embed with the new text
+
+### Requirement: Paste blocks in the block editor
+
+In the live view's block editor, a paste of plain text SHALL make blocks as Logseq 0.10.15's `paste-copied-text` does ([`paste.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L118-L177)):
+
+- Text with a line that starts, after spaces or tabs, with `-`, `*`, `+` or `#` signs and then a space, a tab or the line's end SHALL become the blocks of that outline, with their nesting kept. A `-`, `*` or `+` marker SHALL be left out of the block's text, a heading line without indentation SHALL start a block that keeps the heading, and other lines SHALL continue the block above.
+- Other text with a blank line SHALL become one top-level block for each paragraph between blank lines, with each line of a paragraph a line of its block.
+- Other text, text of blank lines alone, and any paste with the caret inside a code fence, SHALL go in at the caret, replacing the selection.
+
+The browser SHALL send a paste that makes blocks as one edit request that carries the editor's text and the pasted text, so the edited block's text and every new block land in one `workspace/applyEdit` and one undo step in Neovim. The edited block SHALL keep its text, a selection included, as Logseq's block paste does, and the new blocks SHALL go, as Logseq's `paste-blocks` places them ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2013-L2078)): in place of the edited block when its text is blank, it has no `id::` line and it has no children or one block is pasted; as its first children when it has children; and otherwise right after it at its indentation. Each nesting step SHALL be a tab past the first pasted block's indentation.
+
+`lsg lsp` SHALL report the result as it reports a text edit, and a `landed` answer SHALL name the line of the last pasted block and the page version that holds it. Once the browser has drawn that version, it SHALL open the editor on that block at the end of its text.
+
+A paste changes blocks within one page and decides no page `lsg` knows. A page reference in pasted text makes a page as a reference typed in Neovim does, so the page cases of Logseq parity follow the requirement `Draw the page from the buffer`.
+
+#### Scenario: Paste an outline
+
+- **WHEN** the person edits the block `third` of `- first\n\t- child\n- second\n  continued\n- third\n` and pastes `- a\n  - b\n- c`
+- **THEN** the buffer ends with `- third\n- a\n\t- b\n- c\n`, unsaved, in one undo step, and the editor opens at the end of `c`
+
+#### Scenario: Paste paragraphs
+
+- **WHEN** the person edits the block `third` and pastes `One line.\nStill one.\n\nTwo.`
+- **THEN** the buffer ends with `- third\n- One line.\n  Still one.\n- Two.\n`
+
+#### Scenario: Paste a single line
+
+- **WHEN** the person edits the block `third` with the caret after `th` and pastes `ree, th`
+- **THEN** the editor holds `three, third`, and no request is sent until the person leaves the editor
+
+#### Scenario: Paste into an empty block
+
+- **WHEN** the person edits an empty block with no children and pastes `- a\n- b`
+- **THEN** the block is replaced by `- a` and `- b` at its indentation
+
+#### Scenario: Paste into a block with children
+
+- **WHEN** the person edits the block `first`, which has the child `child`, and pastes `- a\n- b`
+- **THEN** `a` and `b` go in as the first children of `first`, before `child`, with `child`'s indentation
+
+#### Scenario: Paste keeps text typed before it
+
+- **WHEN** the person changes the text of `third` to `third, edited` and pastes `- a\n- b` without leaving the editor
+- **THEN** the buffer holds `- third, edited\n- a\n- b\n` from that block on, from one `workspace/applyEdit`
+
+#### Scenario: Paste inside a code fence
+
+- **WHEN** the caret is inside a code fence in the editor and the person pastes `- a\n- b`
+- **THEN** the text goes in at the caret, inside the fence
+
+### Requirement: Paste a web page's HTML in the block editor
+
+In the live view's block editor, outside a code fence, a paste whose clipboard holds `text/html` SHALL convert the HTML to Markdown as Logseq 0.10.15's `html-parser/convert` does ([`html_parser.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/html_parser.cljs)), and SHALL use the Markdown in place of the plain text, as `paste-copied-text` does ([`paste.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L155-L177)):
+
+- Markdown that makes blocks, as the requirement `Paste blocks in the block editor` tests pasted text, SHALL become those blocks, placed as that requirement places them, in one `workspace/applyEdit` and one undo step in Neovim. Each list item SHALL be a block, a nested list SHALL give child blocks, and each heading SHALL be a block that keeps its `#` signs.
+- Other Markdown SHALL go in at the caret in place of the selection.
+- HTML that converts to blank text, or that holds a tag Logseq's converter refuses, such as `figure` or `header`, or an image with no `src`, SHALL keep the plain-text paste.
+- A paste started with `Mod+Shift+V`, as Logseq's raw paste is, and HTML that holds the live view's own address SHALL keep the plain-text paste.
+
+The design lists the conversions that differ from Logseq's: whitespace between list items and table rows, a table's cells, a link around an image and HTML comments.
+
+A paste changes blocks within one page and decides no page `lsg` knows. A page reference in pasted text makes a page as a reference typed in Neovim does, so the page cases of Logseq parity follow the requirement `Draw the page from the buffer`.
+
+#### Scenario: Paste a nested HTML list
+
+- **WHEN** the person edits the block `third` at the end of a page and pastes HTML `<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>` with the plain text `a\nb\nc`
+- **THEN** the buffer ends with `- third\n- a\n\t- b\n- c\n`, unsaved, in one undo step, and the editor opens at the end of `c`
+
+#### Scenario: Paste HTML headings
+
+- **WHEN** the person edits the block `third` and pastes HTML `<h2>Title</h2><p>Text</p><h3>Sub</h3>`
+- **THEN** the buffer ends with `- third\n- ## Title\n\n  Text\n- ### Sub\n`, as Logseq's parser puts a paragraph under the heading above it
+
+#### Scenario: Paste HTML with whitespace between the tags
+
+- **WHEN** the person pastes HTML whose source puts a line break and spaces before each `<li>` of a nested list
+- **THEN** the blocks are the same as for the HTML without the whitespace
+
+#### Scenario: Paste formatted text
+
+- **WHEN** the person edits the block `third` with the caret after `th` and pastes HTML `<b>bold</b> and <a href="https://example.com">link</a>`
+- **THEN** the editor holds `th**bold** and [link](https://example.com)ird`, and no request is sent until the person leaves the editor
+
+#### Scenario: Paste HTML Logseq's converter refuses
+
+- **WHEN** the person pastes HTML `<figure>one</figure>` with the plain text `one`
+- **THEN** the text `one` goes in at the caret
+
+#### Scenario: Paste plain text with Mod+Shift+V
+
+- **WHEN** the person presses `Mod+Shift+V` with HTML `<ul><li>a</li><li>b</li></ul>` and the plain text `a\n\nb` on the clipboard
+- **THEN** the plain text goes in at the caret
+
+#### Scenario: Paste blocks copied from the live view
+
+- **WHEN** the person pastes HTML copied from the live view, whose bullets link to the view's address
+- **THEN** the plain text goes in as it did before HTML was converted
+
+#### Scenario: Paste HTML inside a code fence
+
+- **WHEN** the caret is inside a code fence and the person pastes HTML `<ul><li>a</li></ul>` with the plain text `a`
+- **THEN** the text `a` goes in at the caret, inside the fence
+
+### Requirement: Paste or drop a file in the block editor
+
+When the person pastes in the block editor and the clipboard holds files but no plain text and no HTML, or drops files on the block editor, the live view SHALL save each file in the garden's `assets/` folder and write its link at the caret, as Logseq 0.10.15's `editor-on-paste!` and `upload-asset` do ([`paste.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L219-L259), [`upload-asset`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1530-L1559)). A paste whose clipboard holds text SHALL keep the editor's text paste, as Logseq's does unless its `:editor/preferred-pasting-file?` setting is on.
+
+The browser SHALL send each file's bytes in its own request to `POST /_lsg/live/asset`, with the page's path and the file's name in the query and the token in the request header that edits use. The view SHALL name the copy as `lsg.addAsset` names it, `<stem>_<milliseconds>_<count><extension>`, raising the count past a name already taken, SHALL write it without replacing any file, and SHALL answer with the copy's path and the link `lsg.addAsset` gives: `![name](../assets/…)` for an image, audio, video or PDF file and `[name](../assets/…)` for any other file, relative to the page's folder. A request without the token, with a page path that is absolute or holds `..`, with no file name or one that holds `:`, or whose body ends before its `Content-Length`, SHALL copy nothing and leave no partial file.
+
+The editor SHALL put each link at the caret as Logseq's `commands/insert!` does: one space between the link and the text before it, unless the link starts the text or a line, one space before the text after it, and the caret after the link. The link SHALL reach Neovim as the block's text when the person leaves the block, as typed text does.
+
+#### Scenario: Paste a screenshot
+
+- **WHEN** the person pastes a clipboard that holds only an image named `image.png` in the block editor of `journals/2026_12_31.md`, with the caret after `see`
+- **THEN** `assets/` holds `image_<ms>_0.png` with the image's bytes, and the editor's text reads `see ![image.png](../assets/image_<ms>_0.png)` with the caret after the link
+
+#### Scenario: Drop a PDF
+
+- **WHEN** the person drops `report.pdf` on the block editor of `pages/Fruit.md`
+- **THEN** `assets/` holds `report_<ms>_0.pdf`, and the editor writes `![report.pdf](../assets/report_<ms>_0.pdf)` at the caret
+
+#### Scenario: Drop a file Logseq links without embedding
+
+- **WHEN** the person drops `notes.zip` on the block editor
+- **THEN** the editor writes `[notes.zip](../assets/notes_<ms>_0.zip)` at the caret, without `!`
+
+#### Scenario: Drop two files
+
+- **WHEN** the person drops `a.png` and `b.png` on the block editor
+- **THEN** both land in `assets/`, and the editor writes both links at the caret, one space apart
+
+#### Scenario: A paste with text keeps the text
+
+- **WHEN** the clipboard holds a file and its name as plain text
+- **THEN** the editor pastes the text, and nothing is added to `assets/`
+
+#### Scenario: A request without the token
+
+- **WHEN** a request posts a file's bytes to `/_lsg/live/asset` without the token
+- **THEN** the view answers `403`, and `assets/` holds no new file
+
+#### Scenario: A page path outside the garden
+
+- **WHEN** a request with the token names the page `../outside.md`
+- **THEN** the view answers `400`, and `assets/` holds no new file
+
+#### Scenario: A body cut short
+
+- **WHEN** a request with the token ends its body before its `Content-Length`
+- **THEN** `assets/` holds no new file
+
+### Requirement: Find and run commands in a palette with Mod+Shift+P
+
+In the live view of a page an editor has open, `Mod+Shift+P`, where Mod is Command on macOS and Control elsewhere, SHALL open a command palette, as Logseq 0.10.15's `:command-palette/toggle` opens its search in commands mode ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L366-L367), [`cmdk.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/cmdk.cljs#L196-L213)).
+
+- The palette SHALL list the live view's commands that Logseq's palette lists, each with Logseq's English name for it and the key that runs it in the view: `Rotate the TODO state`, `Move block up`, `Move block down`, `Indent block`, `Outdent block`, `Collapse`, `Expand`, `Toggle open blocks (collapse or expand all blocks)`, `Edit selected block`, `Delete selected blocks`, `Copy (copies either selection, or block reference)`, `Cut`, `Select content above`, `Select content below`, `Select all blocks`, `HTML Link`, `Undo` and `Redo`.
+- The palette SHALL list only the commands that act where it opened: in the block editor, on the selected blocks, or on the page with neither.
+- With an empty query, the palette SHALL list the commands in the reverse order of their Logseq ids, as Logseq lists commands no one has run. Typing SHALL keep the commands whose name has a fuzzy score above zero, at most twenty, highest score first, with the score of `site/fuzzy.js` on the lowercased query and name.
+- Up and Down SHALL move the highlight, Enter or a click SHALL run the highlighted command and close the palette, and Escape SHALL close it and return to where it opened.
+- A command SHALL run as its key does where the palette opened: the block editor keeps its text and caret while the palette is open, and the selection stays.
+- The commands SHALL be one list, each entry with Logseq's id, its name and its keys, so more commands can be added to it.
+
+The palette acts on a page the view already shows and decides no page that `lsg` knows, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Find a command by part of its name
+
+- **WHEN** the person presses `Mod+Shift+P` in the block editor and types `rotate`
+- **THEN** the palette lists `Rotate the TODO state` first, with `Mod+Enter` as its key
+
+#### Scenario: Run a command on the edited block
+
+- **WHEN** the person edits the block `- buy milk`, opens the palette, types `rotate` and presses Enter
+- **THEN** the palette closes, the block's marker changes as `Mod+Enter` changes it, and the editor is open on the block
+
+#### Scenario: Run a command on the selection
+
+- **WHEN** two blocks are selected and the person opens the palette and runs `Indent block`
+- **THEN** both blocks are indented as `Tab` indents them, and they stay selected
+
+#### Scenario: Only commands that act here
+
+- **WHEN** the person opens the palette with no block edited or selected
+- **THEN** the palette lists `Collapse`, `Expand`, `Toggle open blocks (collapse or expand all blocks)`, `Select all blocks`, `Undo` and `Redo`, and not `Indent block`
+
+#### Scenario: Close without running
+
+- **WHEN** the person opens the palette in the block editor and presses Escape
+- **THEN** the palette closes, nothing is sent, and the editor has the focus with its text and caret as before
+
+### Requirement: Open Logseq's block menu with a right-click
+
+In the live view of a page an editor has open, a right-click on the bullet of a block of the page's own outline SHALL make that block the only selected block and open Logseq 0.10.15's block menu beside the pointer, as `block-context-menu-content` in [`content.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L168-L300) does. A right-click anywhere else while blocks are selected SHALL open Logseq's selection menu, as `custom-context-menu-content` does. Any other right-click, such as on a block of an embed, SHALL keep the browser's own menu.
+
+The block menu SHALL list, in this order and with a line between the groups: Open in sidebar; Copy block ref, Copy block embed, Cut, Delete selected blocks; Make a Flashcard, Toggle number list; Expand all, Collapse all. Open in sidebar SHALL be left out when the page has no right sidebar to open. The selection menu SHALL list: Cut, Delete selected blocks, Copy, Copy block ref, Copy block embed; Make a Flashcard, Toggle number list, Rotate the TODO state; Expand all, Collapse all. An item that has a key in the view SHALL show the key. `Up` and `Down` SHALL move between the items, `Enter` SHALL choose one, and `Escape` or a click outside the menu SHALL close it. The browser's script SHALL build each menu from one list of items.
+
+The items SHALL act on the selected blocks:
+
+- Open in sidebar SHALL show the block in the right sidebar, as a Shift-click on its bullet does.
+- Copy block ref SHALL send the edit action `reference` from the block menu and `references` from the selection menu, Copy block embed SHALL send `embeds`, and each SHALL copy the answer's `text`.
+- Cut, Delete selected blocks and Copy SHALL do what `Mod+X`, `Backspace` and `Mod+C` do on the selection.
+- Make a Flashcard SHALL send the edit action `card`, and Toggle number list the edit action `number-list`.
+- Rotate the TODO state SHALL do what `Mod+Enter` does on the selection.
+- Collapse all SHALL close each selected block and every open block with children under it, and Expand all SHALL open each selected block and every closed block under it, in one fold request, as Logseq's `collapse-all!` and `expand-all!` do ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3623-L3666)).
+
+The edit request SHALL take the actions `reference`, `references`, `embeds`, `number-list` and `card` with `lines`, the first lines of the other selected blocks, and SHALL change every block in one `workspace/applyEdit`:
+
+- `reference`, `references` and `embeds` SHALL give each block without an `id::` line a new id, written where `lsg.writeBlockId` writes it, and the answer SHALL hold `text`: `((id))` of the request's block for `reference`, as Logseq's `copy-block-ref!` copies it; one `- ((id))` line per block, indented by level with a blank line between them, for `references`, and one `{{embed ((id))}}` per block for `embeds`, as Logseq's `copy-block-refs` and `copy-block-embeds` write them ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1016-L1064)). When every block has an id, the answer SHALL come without an edit.
+- `number-list` SHALL remove `logseq.order-list-type:: number` from every block when any of them has it, and otherwise write it on every block, as `lsg.toggleNumberList` does.
+- `card` SHALL add ` #card` to the end of the first line of each block that doesn't name the `card` page, as Logseq's `batch-make-cards!` does ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L780-L807)), and SHALL leave the other blocks as they are.
+
+A line that starts no block SHALL make the answer `stale`. The browser SHALL show why an item did not land beside the first selected block, as for the selection's keys.
+
+The menu edits blocks of a page the view already shows and decides no page that `lsg` knows, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Right-click a bullet
+
+- **WHEN** the person right-clicks the bullet of the block `- first` while the block `- second` is selected
+- **THEN** only `- first` is selected and the block menu opens, starting with Open in sidebar and ending with Collapse all
+
+#### Scenario: Right-click the selection
+
+- **WHEN** two blocks are selected and the person right-clicks the text of one of them
+- **THEN** the selection menu opens, starting with Cut, and both blocks stay selected
+
+#### Scenario: Close the menu
+
+- **WHEN** the menu is open and the person presses `Escape`
+- **THEN** the menu closes and nothing is sent
+
+#### Scenario: Copy a reference to a block without an id
+
+- **WHEN** the buffer holds `- first\n- second\n` and the person chooses Copy block ref on `- second`
+- **THEN** Neovim is asked for one edit, its buffer holds `- first\n- second\n  id:: <new id>\n`, and the clipboard holds `((<new id>))`
+
+#### Scenario: Copy a reference to a block with an id
+
+- **WHEN** the block holds `id:: 6745a1b2-0000-4000-8000-000000000001` and the person chooses Copy block embed
+- **THEN** no edit is sent and the clipboard holds `{{embed ((6745a1b2-0000-4000-8000-000000000001))}}`
+
+#### Scenario: Copy references to selected blocks
+
+- **WHEN** the blocks `- a` and its child `- b`, both with ids, are selected and the person chooses Copy block ref
+- **THEN** the clipboard holds `- ((<id of a>))\n\n\t- ((<id of b>))`
+
+#### Scenario: Make a flashcard
+
+- **WHEN** the selected blocks are `- question` and `- old #card`, and the person chooses Make a Flashcard
+- **THEN** the buffer holds `- question #card` and `- old #card`, in one edit
+
+#### Scenario: Toggle a number list
+
+- **WHEN** the person chooses Toggle number list on the block `- one`
+- **THEN** the buffer holds `- one\n  logseq.order-list-type:: number\n`, and choosing it again removes the line
+
+#### Scenario: Collapse all
+
+- **WHEN** the page holds `- a\n\t- b\n\t\t- c\n- d\n\t- e\n` and the person chooses Collapse all on `a`
+- **THEN** one edit gives `a` and `b` the line `collapsed:: true`, and `d` stays open
+
+#### Scenario: Cut from the menu
+
+- **WHEN** the person chooses Cut on the block `- first` of `- first\n\t- child\n- next\n`
+- **THEN** the clipboard holds `- first\n\t- child` and the buffer holds `- next\n`
+
+### Requirement: Draw a page whose buffer holds no blocks
+
+When the text of an open page holds only whitespace, the live view SHALL draw the page as if its text were one empty block, `-`, with the block on line 1, instead of keeping the last drawing and waiting for a save. The block SHALL show the hint "Click here to edit...", which is not part of the block's text, as Logseq 0.10.15 draws a page with no blocks as `dummy-block` ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L113-L148), [`page-blocks-cp`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L167-L184)).
+
+Clicking the block SHALL open the block editor with empty text. `lsg lsp` SHALL answer the block text request, completion and each edit action on line 1 of such a page as if the page's text were `-`, followed by a newline when the buffer ends with one, and SHALL send the editor the difference between the buffer's real text and the planned text, as for any other edit.
+
+This holds however the buffer was emptied, from the browser or in Neovim. It decides how one open page draws, not which pages `lsg` knows: the page stays a page of the prepared site, so the page cases of Logseq parity don't apply.
+
+#### Scenario: Delete every block from the browser
+
+- **WHEN** the page holds `- a\n- b\n`, the person selects every block and presses Backspace
+- **THEN** the buffer holds no block, and the browser shows one empty block with the hint "Click here to edit..." and no notice
+
+#### Scenario: Empty the buffer in Neovim
+
+- **WHEN** the person runs `ggdG` in the page's buffer
+- **THEN** the browser shows one empty block with the hint, and no notice
+
+#### Scenario: Write the first block again
+
+- **WHEN** the browser shows the empty page, the person clicks the block, types `pear` and presses Escape
+- **THEN** the buffer holds `- pear`, unsaved, and the browser shows the block `pear`
+
+#### Scenario: Enter in the empty block
+
+- **WHEN** the person clicks the block, types `pear` and presses Enter
+- **THEN** the buffer holds `- pear\n-`, and the editor opens on the new block
+

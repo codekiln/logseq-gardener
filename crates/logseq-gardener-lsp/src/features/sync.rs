@@ -10,11 +10,13 @@ use std::path::Path;
 use logseq_gardener_sdk::index::LineIndex;
 use lsp_types::{
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
-    DocumentChangeOperation, DocumentChanges, ResourceOp, WorkspaceEdit,
+    DocumentChangeOperation, DocumentChanges, ResourceOp, TextDocumentContentChangeEvent,
+    WorkspaceEdit,
 };
 
 use crate::dispatch::{Answer, failed};
 use crate::features::{code_lens, diagnostics, inlay_hints, live, rename};
+use crate::positions::Encoding;
 use crate::server::Server;
 
 pub(crate) fn did_open(server: &mut Server, params: DidOpenTextDocumentParams) {
@@ -43,16 +45,8 @@ pub(crate) fn did_change(server: &mut Server, params: DidChangeTextDocumentParam
         server.log(&format!("ignored a change to {uri}, which is not open"));
         return;
     };
-    for change in params.content_changes {
-        match change.range {
-            Some(range) => {
-                let lines = LineIndex::new(text);
-                let start = encoding.offset(text, &lines, range.start);
-                let end = encoding.offset(text, &lines, range.end);
-                text.replace_range(start.min(end)..end.max(start), &change.text);
-            }
-            None => *text = change.text,
-        }
+    for change in &params.content_changes {
+        apply_change(text, encoding, change);
     }
     server
         .session
@@ -63,6 +57,23 @@ pub(crate) fn did_change(server: &mut Server, params: DidChangeTextDocumentParam
     // for it.
     live::snapshot(server, &uri);
     live::settle_changes(server, &uri);
+}
+
+/// Change `text` as an editor's `change` to it says.
+pub(crate) fn apply_change(
+    text: &mut String,
+    encoding: Encoding,
+    change: &TextDocumentContentChangeEvent,
+) {
+    match change.range {
+        Some(range) => {
+            let lines = LineIndex::new(text);
+            let start = encoding.offset(text, &lines, range.start);
+            let end = encoding.offset(text, &lines, range.end);
+            text.replace_range(start.min(end)..end.max(start), &change.text);
+        }
+        None => text.clone_from(&change.text),
+    }
 }
 
 pub(crate) fn did_close(server: &mut Server, params: DidCloseTextDocumentParams) {

@@ -56,7 +56,11 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
 		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
+		  | `getBlockProperty(block, key)` | Only in the live web view: reads one property of a block, as Logseq's `getBlockProperty` does. A published site has no `getBlockProperty`. |
+		  | `upsertBlockProperty(block, key, value)` | Only in the live web view: asks Neovim to set one property of a block, as Logseq's `upsertBlockProperty` does. A published site has no `upsertBlockProperty`. |
+		  | `removeBlockProperty(block, key)` | Only in the live web view: asks Neovim to remove one property of a block, as Logseq's `removeBlockProperty` does. A published site has no `removeBlockProperty`. |
 		  | `registerSlashCommand(label, callback)` | Only in the live web view: adds a command to the block editor's `/` menu, as Logseq's `registerSlashCommand` does. Returns a function that removes the command. A published site has no `registerSlashCommand`. |
+		  | `registerCommandPalette({ key, label, keybinding }, callback)` | Only in the live web view: adds a command to the command palette, optionally with a key, as Logseq's `registerCommandPalette` does. Returns a function that removes the command. A published site has no `registerCommandPalette`. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
 		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
@@ -112,6 +116,20 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- Logseq's `insertBlock` also takes `properties`, `customUUID` and `focus`, and a page name in place of a block. `insert` takes none of these: write property lines, `id::` included, into `content`, and name a block on the page.
 		- ### remove
 			- `remove` removes the block with all its children, as Logseq 0.10.15's [`removeBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673) does. It settles with `{ landed: true }` when Neovim's next change shows the removal, and with `{ landed: false, reason }` as `edit` does.
+		- ### Block properties
+			- `getBlockProperty(block, key)`, `upsertBlockProperty(block, key, value)` and `removeBlockProperty(block, key)` take the arguments Logseq 0.10.15's [calls of the same names](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L784-L792) take. `block` is a block's name, or its `uuid` as a string:
+				- ```js
+				  host.registerSlashCommand?.('Mark done', async ({ block }) => {
+				    await host.upsertBlockProperty(block, 'status', 'done');
+				  });
+				  ```
+			- A block's properties are the `key:: value` lines right after its first line. When the first line is itself a property, or opens a code fence, a quote or a table, the properties start on the first line, as in Logseq.
+			- The key is written in lower case. It matches a property line whatever its letter case, and `due_date` matches `due-date`, as Logseq's parser reads them. Logseq's `getBlockProperty` matches only the key as you pass it, so `Status` finds nothing there and finds `status::` here.
+			- `getBlockProperty` settles with the value as the Neovim buffer holds it, such as `done`, or with `null` when the block has no such property or can't be read. Logseq returns a parsed value, such as a set of page names for `tags::`; `lsg` returns the text, so split `a, b` yourself. To learn why a block can't be read, call `text`.
+			- `upsertBlockProperty` writes `key:: value`, with `value` turned into text. A property the block has keeps its line and takes the new value. A new one goes after the block's other properties, `id::` included, and before `collapsed::`, or on the line after the block's first line when it has none, as Logseq writes it. In an empty block, the property becomes the block's only line. A `value` of `null` or `undefined` removes the property, as in Logseq.
+			- `removeBlockProperty` removes the property's line.
+			- A property's key names a page, and so does a `[[link]]` or `#tag` in its value, as in Logseq. When the garden has no page for them yet, the view shows the new property after you save, as it does for a new link you type.
+			- Each call reads the block with `text` and writes with `edit`, so a change settles as `edit` does: with `{ landed: true, block }`, or with `{ landed: false, reason }` when someone changed the page after the read. A value with a line break, or a key that is empty or holds a space or a colon, settles as `refused` without asking Neovim. Setting a value the block already has, or removing a property it lacks, sends no edit and settles with `landed: true`. Logseq's calls return nothing.
 		- ### registerSlashCommand
 			- `registerSlashCommand(label, callback)` adds a command named `label` to the `/` menu of the live web view's block editor, as Logseq 0.10.15's [`registerSlashCommand`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.user.ts#L286-L299) does with a callback. It returns a function that removes the command.
 			- The menu lists the plugins' commands after `lsg`'s own, and keeps only those that match the text you type after the `/`, the same way it matches `lsg`'s own commands.
@@ -123,6 +141,30 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  ```
 			- When the save doesn't land, the editor shows why and the host doesn't call `callback`. An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
 			- Logseq's editor stays open while the callback runs; `lsg`'s closes first, so the block's text in the buffer is what the callback reads and changes. Logseq's `registerSlashCommand` also takes a list of editor steps in place of a callback. `lsg` doesn't run those steps: such a call adds no command.
+		- ### registerCommandPalette
+			- `registerCommandPalette({ key, label, keybinding }, callback)` adds a command named `label` to the live web view's command palette, which `Cmd+Shift+P` (`Ctrl+Shift+P` off macOS) opens, as Logseq 0.10.15's [`registerCommandPalette`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L374-L389) does. `key` names the command within your plugin. It returns a function that removes the command.
+			- The palette lists your command with the view's own, and finds it by its label the same way. Its id is `plugin.<your plugin's id>/<key>`, as in Logseq, so plugin commands come first until you type.
+			- `callback` receives `{ key, label, block, blocks }`. Run from the block editor, the editor saves the block's text and closes first, as for a `/` command, and `block` names the block in the page version that holds the saved text. Run on selected blocks, `block` is `null`, `blocks` names the selected blocks in page order, and they stay selected. Run with neither, `block` is `null` and `blocks` is empty:
+				- ```js
+				  host.registerCommandPalette?.({ key: 'count-words', label: 'Count words', keybinding: { binding: 'mod+shift+e' } }, async ({ block, blocks }) => {
+				    let words = 0;
+				    for (const name of block ? [block] : blocks) {
+				      const read = await host.text(name);
+				      if (read.found) words += read.content.split(/\s+/).filter(Boolean).length;
+				    }
+				    console.log(`${words} words`);
+				  });
+				  ```
+			- A name without a `uuid` holds only for the page version it comes from. Once one edit from your command lands, the other names in `blocks` settle as `stale`, unless their blocks have an `id::` property. [Issue #2364 · Let a live view plugin change several blocks from names of one page version](https://github.com/codekiln/logseq-gardener/issues/2364) tracks changing several blocks in one command.
+			- `keybinding.binding` is a key, such as `mod+shift+e`, or a list of keys; `keybinding.mac` replaces it on macOS. `mod` is `Cmd` on macOS and `Ctrl` elsewhere. The palette shows the key beside the label, and pressing it runs the command as the palette does. `keybinding.mode` limits where the command works: `editing` only in the block editor, `non-editing` only outside it, and `global`, the default, everywhere; the palette lists the command only where it works.
+			- The host leaves a key unbound, logs a warning under your plugin's id and still registers the command, so the palette lists it without the key, when the key:
+				- has neither `mod` nor `ctrl`. The editor types those keys, `alt` and `Option` ones included, and the site reads `t` and `g` as the start of its own key sequences.
+				- is a sequence, such as `g n`.
+				- moves the caret or deletes text, such as `mod+left` or `ctrl+backspace`.
+				- is a key the live view uses, such as `mod+enter`, or a browser key, such as `mod+s` or `mod+w`.
+				- is a key an earlier command already has, from your plugin or another.
+			- A second command with the same `key` from the same plugin is not registered, and the host logs a warning.
+			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id. Logseq's `registerCommandShortcut`, a key without a palette entry, isn't in `lsg` yet.
 		- ### In the live web view
 			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
 			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:

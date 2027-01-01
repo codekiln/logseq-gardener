@@ -1,0 +1,1 @@
+- In the live view, `Cmd+Enter` (`Ctrl+Enter` off macOS) on selected blocks now moves each of them to its next task state in one change, as in Logseq. See [Issue #2292 · Cycle the task markers of the selected blocks with Mod+Enter in the live view](https://github.com/codekiln/logseq-gardener/issues/2292).

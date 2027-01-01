@@ -27,15 +27,16 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use logseq_gardener_sdk::index::{LineIndex, Target, id_line_edit};
+use logseq_gardener_sdk::index::{LineIndex, Target, TaskSteps, id_line_edit};
 use lsp_server::{RequestId, Response};
 use lsp_types::{MessageType, Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
 pub(crate) use http::ToMain;
-use http::{EditAction, VisitBlock, VisitPage};
+use http::{Copied, EditAction, VisitBlock, VisitPage};
 use site::ToSite;
 
+use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
 use crate::features::commands;
 use crate::positions::uri_to_path;
@@ -49,8 +50,11 @@ pub(crate) const LIVE_FOLLOW: &str = "lsg.liveFollow";
 /// arguments, the view forgets the lines it remembered, as when following is turned off.
 pub(crate) const LIVE_CURSOR: &str = "lsg.liveCursor";
 
-/// The browser's script and styles, written into each page the view serves.
-const LIVE_JS: &str = include_str!("live.js");
+/// The browser's script and styles, written into each page the view serves. The script gets
+/// the site's fuzzy score, which its command palette uses.
+static LIVE_JS: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    logseq_gardener_sdk::site::with_fuzzy_score(include_str!("live.js"))
+});
 const LIVE_CSS: &str = include_str!("live.css");
 /// The live view's part of the plugin host, which the host imports on a page the view serves.
 const LIVE_HOST: &str = include_str!("host.mjs");
@@ -110,6 +114,8 @@ struct Pending {
     /// Whether this is an undo or a redo, which any next change settles, since it can change
     /// any part of the page.
     undo: bool,
+    /// The text the browser copies once the edit lands, such as a block reference.
+    clipboard: Option<String>,
 }
 
 impl Pending {
@@ -124,6 +130,9 @@ impl Pending {
             answer["version"] = json!(version);
             if let Some(caret) = self.caret {
                 answer["caret"] = json!(caret);
+            }
+            if let Some(text) = &self.clipboard {
+                answer["text"] = json!(text);
             }
         }
         let _ = self.reply.send(answer);
@@ -381,17 +390,25 @@ pub(crate) fn follow_changes(
     changes: &[TextDocumentContentChangeEvent],
 ) {
     let id = server.session.id;
+    let encoding = server.session.encoding;
     let Some(live) = &mut server.shared.live else {
         return;
     };
-    for pending in live
-        .pending
-        .iter_mut()
-        .filter(|pending| pending.session == id && pending.uri == uri)
-    {
-        for change in changes {
-            pending.line = blocks::follow(pending.line, change);
+    let mine = |pending: &Pending| pending.session == id && pending.uri == uri;
+    if !live.pending.iter().any(mine) {
+        return;
+    }
+    let mut text = server.session.buffers.get(uri).cloned().unwrap_or_default();
+    for change in changes {
+        let at_line_end = change.range.is_some_and(|range| {
+            let start = encoding.offset(&text, &LineIndex::new(&text), range.start);
+            text[start..].starts_with('\n')
+        });
+        let change_here = blocks::line_start_form(change, at_line_end);
+        for pending in live.pending.iter_mut().filter(|pending| mine(pending)) {
+            pending.line = blocks::follow(pending.line, &change_here);
         }
+        crate::features::sync::apply_change(&mut text, encoding, change);
     }
 }
 
@@ -558,10 +575,11 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         ToMain::Fold {
             path,
             line,
+            lines,
             version,
             collapsed,
             reply,
-        } => fold(hub, &path, line, version, collapsed, &reply),
+        } => fold(hub, &path, line, lines, version, collapsed, &reply),
         ToMain::Undo {
             path,
             version,
@@ -613,6 +631,7 @@ fn undo(
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,
             undo: true,
+            clipboard: None,
         });
         Ok(())
     })
@@ -689,13 +708,14 @@ fn block_start(text: &str, line: usize) -> Option<Range> {
     Some(Range::new(at, at))
 }
 
-/// Set the fold of the block on `line` in the version the browser names, through the same
-/// path as an edit of the block's text. A block that already has the fold lands at once,
-/// since no change would come to settle it.
+/// Set the fold of the block on `line` and of each block on `others` in the version the
+/// browser names, in one edit, through the same path as an edit of the block's text. Blocks
+/// that already have the fold land at once, since no change would come to settle them.
 fn fold(
     hub: &mut Hub,
     path: &std::path::Path,
     line: usize,
+    others: Vec<usize>,
     version: i32,
     collapsed: bool,
     reply: &mpsc::Sender<Value>,
@@ -707,17 +727,14 @@ fn fold(
             return;
         }
     };
-    let content = blocks::with_collapsed(&text, collapsed);
-    if content == text {
-        let _ = reply.send(json!({ "result": "landed", "line": line, "version": version }));
-    } else if let Err(result) = send_edit(
+    if let Err(result) = send_edit(
         hub,
         path,
         Edit {
             line,
             version,
-            content: &content,
-            action: &EditAction::Text,
+            content: &text,
+            action: &EditAction::Fold { collapsed, others },
             ids: Vec::new(),
         },
         reply.clone(),
@@ -756,6 +773,7 @@ fn block_text(
         .get(&session)
         .and_then(|session| session.buffers.get(&uri))
         .ok_or("closed")?;
+    let text = &*blocks::shown_text(text);
     if let Some(lines) = outline {
         let starts: Vec<usize> = std::iter::once(line).chain(lines.iter().copied()).collect();
         return blocks::outline_text(text, &starts).ok_or_else(|| "stale".to_owned());
@@ -791,6 +809,7 @@ fn completion(hub: &mut Hub, path: &std::path::Path, at: &Caret) -> Result<Value
     }
     hub.view(session, |server| {
         let text = server.session.buffers.get(&uri).cloned().ok_or("closed")?;
+        let text = blocks::shown_text(&text);
         complete::items(server, &uri, &text, line, content, caret, plugins)
             .ok_or_else(|| "stale".to_owned())
     })
@@ -848,7 +867,8 @@ fn send_edit(
         if server.session.versions.get(&uri) != Some(&buffer_version) {
             return Err("stale");
         }
-        let (base, line, refused) = with_ids(&text, line, &here);
+        // An empty page is planned as one empty block, and sent as its difference from `text`.
+        let (base, line, refused) = with_ids(&blocks::shown_text(&text), line, &here);
         if refused > 0 {
             server.show(
                 MessageType::WARNING,
@@ -873,12 +893,37 @@ fn send_edit(
             },
             _ => blocks::Action::Text,
         };
-        let (new, focus, caret) = if let EditAction::Selected { last, action } = action {
+        let mut label = String::new();
+        let mut clipboard = None;
+        let (new, focus, caret) = if let EditAction::References { copied, others } = action {
+            let (new, text) = with_references(server, path, &base, line, others, *copied)?;
+            clipboard = Some(text);
+            label = if *copied == Copied::Embeds {
+                "Copy block embed"
+            } else {
+                "Copy block ref"
+            }
+            .to_owned();
+            (new, None, None)
+        } else if let EditAction::NumberList(others) = action {
+            let (new, title) = number_listed(&base, line, others)?;
+            label = title;
+            (new, None, None)
+        } else if let EditAction::Card(others) = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            label = "Make a Flashcard".to_owned();
+            (blocks::card_all(&base, &starts).ok_or("stale")?, None, None)
+        } else if let EditAction::Selected { last, action } = action {
             let (new, focus) =
                 blocks::shift_run(&base, line, *last, &outline_action(action)).ok_or("stale")?;
             (new, Some(focus), None)
         } else if let EditAction::Insert(place) = action {
             let (new, line) = blocks::insert(&base, line, content, *place).ok_or("stale")?;
+            (new, Some(line), None)
+        } else if let EditAction::Paste(pasted) = action {
+            let (new, line) = blocks::paste(&base, line, content, pasted).ok_or("stale")?;
             (new, Some(line), None)
         } else if let EditAction::Remove(others) = action {
             let starts: Vec<usize> = std::iter::once(line)
@@ -889,6 +934,24 @@ fn send_edit(
                 None,
                 None,
             )
+        } else if let EditAction::Fold { collapsed, others } = action {
+            let (typed, focus) =
+                blocks::plan(&base, line, content, &blocks::Action::Text).ok_or("stale")?;
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            (
+                blocks::fold_all(&typed, &starts, *collapsed).ok_or("stale")?,
+                Some(focus),
+                None,
+            )
+        } else if let EditAction::CycleSelected(others) = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            let (new, title) = cycled_all(server, &base, &starts)?;
+            label = title;
+            (new, None, None)
         } else if let EditAction::Command { caret, label } = action {
             let (new, focus, caret) =
                 complete::run(server, &uri, &base, line, content, *caret, label).ok_or("stale")?;
@@ -901,6 +964,13 @@ fn send_edit(
                 blocks::plan(&base, line, content, &outline_action(action)).ok_or("stale")?;
             (new, Some(focus), None)
         };
+        let new = if let EditAction::Cycle = action {
+            let (new, title) = cycled(server, &new, line)?;
+            label = title;
+            new
+        } else {
+            new
+        };
         let change = blocks::change(&text, &new);
         let (confirm, written, end) = blocks::confirmation(&new, change.line, &change.text);
         let first = u32::try_from(confirm).unwrap_or(u32::MAX);
@@ -909,6 +979,9 @@ fn send_edit(
             let mut answer = json!({ "result": "landed", "version": version });
             if let Some(focus) = focus {
                 answer["line"] = json!(focus + 1);
+            }
+            if let Some(text) = &clipboard {
+                answer["text"] = json!(text);
             }
             let _ = reply.send(answer);
             return Ok(());
@@ -925,8 +998,9 @@ fn send_edit(
             range,
             new_text: change.text.clone(),
         };
-        let request = commands::edit_request(server, &uri, Some(buffer_version), vec![edit], "")
-            .map_err(|_| "refused")?;
+        let request =
+            commands::edit_request(server, &uri, Some(buffer_version), vec![edit], &label)
+                .map_err(|_| "refused")?;
         let Some(live) = &mut server.shared.live else {
             return Err("closed");
         };
@@ -942,10 +1016,152 @@ fn send_edit(
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,
             undo: false,
+            clipboard,
         });
         write_elsewhere(server, elsewhere);
         Ok(())
     })
+}
+
+/// `text` after the block whose bullet is on `line`, counted from 1, moves to its next task
+/// state, as `lsg.cycleTask` plans it but over `text`, which holds the block editor's text
+/// before the index does, and the edit's title. `refused` when the block holds no text to
+/// mark.
+fn cycled(server: &Server, text: &str, line: usize) -> Result<(String, String), &'static str> {
+    let own = blocks::own_lines(text, line).ok_or("stale")?;
+    // Just after the bullet, which only this block's range holds.
+    let bullet = own.start + text[own.start..].find('-').ok_or("stale")? + 1;
+    let step = server
+        .shared
+        .index
+        .next_task_state_in(text, bullet, clock::now())
+        .map_err(|_| "refused")?;
+    let mut new = text.to_owned();
+    let mut replacements: Vec<_> = step.edits.iter().collect();
+    replacements.sort_by_key(|replacement| replacement.range.start);
+    for replacement in replacements.iter().rev() {
+        new.replace_range(
+            replacement.range.start..replacement.range.end,
+            &replacement.text,
+        );
+    }
+    Ok((new, step.title()))
+}
+
+/// Returns the text after each block whose bullet is on one of `lines`, counted from 1,
+/// moves to its next task state from the marker it has, as Logseq's `cycle-todos!` cycles
+/// the selected blocks, and the edit's title. A block whose own lines are all blank stays as
+/// it is, as Logseq skips a block with empty content. Every other block is marked as the
+/// block editor's `Mod+Enter` marks it. Fails with `stale` when a line starts no block, and
+/// returns `text` unchanged when no block changes.
+fn cycled_all(
+    server: &Server,
+    text: &str,
+    lines: &[usize],
+) -> Result<(String, String), &'static str> {
+    let now = clock::now();
+    let mut bullets = Vec::new();
+    for &line in lines {
+        let own = blocks::own_lines(text, line).ok_or("stale")?;
+        if own.text.trim().is_empty() || bullets.contains(&own.start) {
+            continue;
+        }
+        bullets.push(own.start);
+    }
+    // In the order of the document, as `TaskSteps` keeps its steps.
+    bullets.sort_unstable();
+    let mut steps = Vec::new();
+    for start in bullets {
+        // Just after the bullet, which only this block's range holds.
+        let bullet = start + text[start..].find('-').ok_or("stale")? + 1;
+        let step = server
+            .shared
+            .index
+            .next_task_state_in(text, bullet, now)
+            .map_err(|_| "refused")?;
+        steps.push(step);
+    }
+    let mut replacements: Vec<_> = steps.iter().flat_map(|step| &step.edits).collect();
+    replacements.sort_by_key(|replacement| replacement.range.start);
+    let mut new = text.to_owned();
+    for replacement in replacements.iter().rev() {
+        new.replace_range(
+            replacement.range.start..replacement.range.end,
+            &replacement.text,
+        );
+    }
+    let title = TaskSteps { steps }.title();
+    Ok((new, title))
+}
+
+/// The byte offsets of the bullet lines of the blocks on `line` and on `others`, counted
+/// from 1, in that order without repeats. `stale` when a line starts no block.
+fn bullet_starts(text: &str, line: usize, others: &[usize]) -> Result<Vec<usize>, &'static str> {
+    let mut starts = Vec::new();
+    for &at in std::iter::once(&line).chain(others) {
+        let start = blocks::own_lines(text, at).ok_or("stale")?.start;
+        if !starts.contains(&start) {
+            starts.push(start);
+        }
+    }
+    Ok(starts)
+}
+
+/// `text` with an `id::` line on each of the blocks on `line` and on `others` that has none,
+/// and the text Logseq's menus copy for them, as `copied` says. The block menu's reference
+/// names the block on `line` alone. The ids come from the index, which holds the buffer's text when the browser names
+/// the page's latest version; other text in the index answers `stale`.
+fn with_references(
+    server: &Server,
+    path: &std::path::Path,
+    text: &str,
+    line: usize,
+    others: &[usize],
+    copied: Copied,
+) -> Result<(String, String), &'static str> {
+    let starts = bullet_starts(text, line, others)?;
+    let found = server
+        .shared
+        .index
+        .block_references_at(path, text, &starts)
+        .map_err(|_| "stale")?;
+    let mut writes: Vec<(usize, &str)> = found
+        .writes()
+        .map(|write| (write.insert_at, write.text.as_str()))
+        .collect();
+    // From the end, so each offset still counts in the text before it.
+    writes.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let mut new = text.to_owned();
+    for (at, written) in writes {
+        new.insert_str(at, written);
+    }
+    let text = match copied {
+        Copied::Reference => found
+            .blocks
+            .first()
+            .map(|(reference, _)| reference.reference())
+            .ok_or("stale")?,
+        Copied::References => found.references(),
+        Copied::Embeds => found.embeds(),
+    };
+    Ok((new, text))
+}
+
+/// `text` with the numbered list turned on or off for the blocks on `line` and on `others`,
+/// as `lsg.toggleNumberList` turns it for a range, and the edit's title.
+fn number_listed(
+    text: &str,
+    line: usize,
+    others: &[usize],
+) -> Result<(String, String), &'static str> {
+    let starts = bullet_starts(text, line, others)?;
+    let steps =
+        logseq_gardener_sdk::index::toggle_number_list_at(text, &starts).map_err(|_| "stale")?;
+    let mut new = text.to_owned();
+    for edit in steps.edits.iter().rev() {
+        new.replace_range(edit.range.start..edit.range.end, &edit.text);
+    }
+    Ok((new, steps.title()))
 }
 
 /// The writes with the first one for each block.

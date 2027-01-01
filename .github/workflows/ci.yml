@@ -163,6 +163,31 @@ jobs:
       - run: mise run live:editor-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that Mod+Enter in the live web view's block editor
+      # cycles a task's marker.
+      - run: mise run live:cycle-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that Mod+Up, Mod+Down and t o fold and unfold blocks in
+      # the live web view.
+      - run: mise run live:fold-keys-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that a right-click on a bullet or the selection opens
+      # Logseq's block menu in the live web view, and that its items write to Neovim.
+      - run: mise run live:block-menu-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that Mod+Shift+P opens the live web view's command palette
+      # and runs its commands on the page, the edited block and the selected blocks.
+      - run: mise run live:palette-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that a file pasted or dropped in the live web view's
+      # block editor lands in assets/ with its link at the caret.
+      - run: mise run live:asset-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium, with lsg lsp, that Logseq's Mod keys format text in the live web
       # view's block editor.
       - run: mise run live:format-browser-test

@@ -16,6 +16,22 @@ pub(crate) struct OwnLines {
     pub(crate) text: String,
 }
 
+/// The text the live view reads for a page whose buffer is `text`: one empty block, `-`, with
+/// the buffer's trailing newline, when `text` holds only whitespace, as Logseq 0.10.15 draws a
+/// page with no blocks as one block to click into; otherwise `text` itself. An edit planned on
+/// this text is sent as its difference from the buffer's real text.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L167-L184
+pub(crate) fn shown_text(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.trim().is_empty() {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    if text.ends_with('\n') {
+        std::borrow::Cow::Borrowed("-\n")
+    } else {
+        std::borrow::Cow::Borrowed("-")
+    }
+}
+
 /// Whether a line starts a block: optional whitespace, then `-` alone or followed by a space.
 fn bullet(line: &str) -> Option<(&str, &str)> {
     let trimmed = line.trim_start_matches([' ', '\t']);
@@ -113,6 +129,79 @@ pub(crate) fn with_collapsed(text: &str, collapsed: bool) -> String {
         (None, false) => {}
     }
     lines.join("\n")
+}
+
+/// The page `text` with the fold of each block whose bullet is on one of `starts`, counted
+/// from 1, set as [`with_collapsed`] sets it, as Logseq's `set-blocks-collapsed!` folds
+/// several blocks at once. The blocks change from the last up, so the lines of the blocks
+/// still to change stay where `starts` names them. `None` when a line starts no block.
+pub(crate) fn fold_all(text: &str, starts: &[usize], collapsed: bool) -> Option<String> {
+    let mut starts = starts.to_vec();
+    starts.sort_unstable();
+    starts.dedup();
+    let mut new = text.to_owned();
+    for &line in starts.iter().rev() {
+        let block = own_lines(&new, line)?;
+        let content = with_collapsed(&block.text, collapsed);
+        new = plan(&new, line, &content, &Action::Text)?.0;
+    }
+    Some(new)
+}
+
+/// Whether a block's own text names the `card` page, as Logseq's `card-block?` reads the
+/// block's references: by `#card`, `#[[card]]`, `[[card]]` or a `tags::` value, in any letter
+/// case.
+pub(crate) fn names_card(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    if lower.contains("[[card]]") {
+        return true;
+    }
+    let tag = lower.match_indices("#card").any(|(at, _)| {
+        let before = lower[..at].chars().next_back();
+        let after = lower[at + "#card".len()..].chars().next();
+        before.is_none_or(char::is_whitespace)
+            && after.is_none_or(|next| next.is_whitespace() || ",.;:!?)".contains(next))
+    });
+    tag || lower.lines().any(|line| {
+        line.trim_start()
+            .strip_prefix("tags::")
+            .is_some_and(|value| value.split(',').any(|name| name.trim() == "card"))
+    })
+}
+
+/// The page `text` with ` #card` at the end of the first line of each block whose bullet is
+/// on one of `starts`, counted from 1, unless the block names the `card` page already, as
+/// Logseq's `batch-make-cards!` makes cards of the selected blocks. A block whose first line
+/// is empty becomes `- #card`. `None` when a line starts no block.
+pub(crate) fn card_all(text: &str, starts: &[usize]) -> Option<String> {
+    let mut starts = starts.to_vec();
+    starts.sort_unstable();
+    starts.dedup();
+    let mut new = text.to_owned();
+    for &line in starts.iter().rev() {
+        let block = own_lines(&new, line)?;
+        if names_card(&block.text) {
+            continue;
+        }
+        let (first, rest) = block
+            .text
+            .split_once('\n')
+            .map_or((block.text.as_str(), None), |(first, rest)| {
+                (first, Some(rest))
+            });
+        let first = first.trim_end();
+        let mut content = if first.is_empty() {
+            "#card".to_owned()
+        } else {
+            format!("{first} #card")
+        };
+        if let Some(rest) = rest {
+            content.push('\n');
+            content.push_str(rest);
+        }
+        new = plan(&new, line, &content, &Action::Text)?.0;
+    }
+    Some(new)
 }
 
 /// A block that holds `content`, with `indent` before its bullet and each continuation line
@@ -680,12 +769,13 @@ pub(crate) fn change(old: &str, new: &str) -> Change {
 
 /// Whether `text` holds `written` from the start of `line`, counted from 0, and with `end`,
 /// nothing after it.
+/// An edit that empties the page is held by a buffer with one empty line, which Neovim keeps.
 pub(crate) fn holds(text: &str, line: usize, written: &str, end: bool) -> bool {
     let start: usize = text.split_inclusive('\n').take(line).map(str::len).sum();
     let rest = &text[start..];
     text.split_inclusive('\n').count() >= line
         && if end {
-            rest == written
+            rest == written || (written.is_empty() && start == 0 && rest == "\n")
         } else {
             rest.starts_with(written)
         }
@@ -705,6 +795,34 @@ pub(crate) fn follow(line: u32, change: &TextDocumentContentChangeEvent) -> u32 
     let added = u32::try_from(change.text.matches('\n').count()).unwrap_or(u32::MAX);
     let removed = range.end.line - range.start.line;
     (line + added).saturating_sub(removed)
+}
+
+/// `change` moved to start on the next line, when it writes text that starts with a newline at
+/// the end of a line, as `at_line_end` says. Neovim reports lines added
+/// after a buffer's last line that way, and [`follow`] would otherwise count the added lines as
+/// above a block that starts on them. Any other change stays as it is.
+pub(crate) fn line_start_form(
+    change: &TextDocumentContentChangeEvent,
+    at_line_end: bool,
+) -> TextDocumentContentChangeEvent {
+    match (change.range, change.text.strip_prefix('\n')) {
+        (Some(range), Some(rest)) if at_line_end => {
+            let next = lsp_types::Position::new(range.start.line + 1, 0);
+            // Replaced text starts with the same newline, so the change starts after it. An
+            // insert moves the newline from the front of its text to the end.
+            let (end, text) = if range.start == range.end {
+                (next, format!("{rest}\n"))
+            } else {
+                (range.end, rest.to_owned())
+            };
+            TextDocumentContentChangeEvent {
+                range: Some(lsp_types::Range::new(next, end)),
+                range_length: None,
+                text,
+            }
+        }
+        _ => change.clone(),
+    }
 }
 
 /// Backspace at the start of a block, or Delete at the end of one.
@@ -1006,6 +1124,167 @@ pub(crate) fn insert(
     Some((rejoin(&lines, trailing), index + 1))
 }
 
+/// A line that starts with a list marker, `-`, `*` or `+` followed by whitespace or the
+/// line's end: the width of its indentation, a tab counting four columns, and the text after
+/// the marker.
+fn list_item(line: &str) -> Option<(usize, &str)> {
+    let trimmed = line.trim_start_matches([' ', '\t']);
+    let indent = &line[..line.len() - trimmed.len()];
+    let after = trimmed.strip_prefix(['-', '*', '+'])?;
+    if !after.is_empty() && !after.starts_with([' ', '\t']) {
+        return None;
+    }
+    let width = indent.chars().map(|c| if c == '\t' { 4 } else { 1 }).sum();
+    Some((width, after.trim_start_matches([' ', '\t'])))
+}
+
+/// Whether a line, after its indentation, is a Markdown heading: `#` signs followed by
+/// whitespace or the line's end.
+fn heading(line: &str) -> bool {
+    let body = line.trim_start_matches([' ', '\t']);
+    let after = body.trim_start_matches('#');
+    after.len() < body.len() && (after.is_empty() || after.starts_with([' ', '\t']))
+}
+
+/// Whether pasted text holds Markdown blocks, as Logseq 0.10.15's `markdown-blocks?` tests
+/// it: a line that starts with a list marker or a heading.
+fn markdown_blocks(text: &str) -> bool {
+    text.split('\n')
+        .any(|line| list_item(line).is_some() || heading(line))
+}
+
+/// The blocks of pasted text, each with its depth below the first: Markdown blocks as an
+/// outline, and other text as one block for each paragraph between blank lines, as Logseq
+/// 0.10.15's `paste-text-parseable` and `paste-segmented-text` make them.
+pub(crate) fn pasted_blocks(pasted: &str) -> Vec<(usize, String)> {
+    let text = pasted.replace("\r\n", "\n");
+    if !markdown_blocks(&text) {
+        // Each paragraph is a block as written, so a fence in it keeps its lines.
+        let mut paragraphs = Vec::new();
+        let mut current: Vec<&str> = Vec::new();
+        for line in text.split('\n').chain([""]) {
+            if line.is_empty() {
+                let paragraph = current.join("\n");
+                if !paragraph.trim().is_empty() {
+                    paragraphs.push((0, paragraph.trim().to_owned()));
+                }
+                current.clear();
+            } else {
+                current.push(line);
+            }
+        }
+        return paragraphs;
+    }
+    // Each block's indentation width and its lines.
+    let mut blocks: Vec<(usize, Vec<String>)> = Vec::new();
+    let mut fenced = false;
+    for line in text.split('\n') {
+        let start = if fenced {
+            None
+        } else if let Some((width, rest)) = list_item(line) {
+            Some((width, rest.to_owned()))
+        } else if heading(line) && !line.starts_with([' ', '\t']) {
+            Some((0, line.to_owned()))
+        } else {
+            None
+        };
+        let body = if let Some((width, rest)) = start {
+            blocks.push((width, Vec::new()));
+            rest
+        } else {
+            if blocks.is_empty() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                blocks.push((0, Vec::new()));
+            }
+            // Drop the block's indentation and up to two more columns, a tab counting four.
+            let mut room = blocks.last().map_or(0, |block| block.0) + 2;
+            let mut rest = line;
+            while room > 0
+                && let Some(c) = rest.chars().next().filter(|c| *c == ' ' || *c == '\t')
+            {
+                room = room.saturating_sub(if c == '\t' { 4 } else { 1 });
+                rest = &rest[1..];
+            }
+            rest.to_owned()
+        };
+        if fence(&body) {
+            fenced = !fenced;
+        }
+        if let Some(block) = blocks.last_mut() {
+            block.1.push(body);
+        }
+    }
+    let mut depths: Vec<usize> = Vec::new();
+    blocks
+        .into_iter()
+        .map(|(width, mut lines)| {
+            while lines.len() > 1 && lines.last().is_some_and(|line| line.trim().is_empty()) {
+                lines.pop();
+            }
+            while depths.last().is_some_and(|&top| top >= width) {
+                depths.pop();
+            }
+            let depth = depths.len();
+            depths.push(width);
+            (depth, lines.join("\n"))
+        })
+        .collect()
+}
+
+/// The page `text` after the block whose bullet is on `line`, counted from 1, takes `content`
+/// as its own text and the blocks of `pasted` go in next to it, as Logseq 0.10.15's
+/// `paste-blocks` places them, and the line, counted from 1, of the last pasted block. `None`
+/// when that line starts no block. Text with no block only sets the block's text.
+pub(crate) fn paste(
+    text: &str,
+    line: usize,
+    content: &str,
+    pasted: &str,
+) -> Option<(String, usize)> {
+    let blocks = pasted_blocks(pasted);
+    let (with_text, _) = plan(text, line, content, &Action::Text)?;
+    if blocks.is_empty() {
+        return Some((with_text, line));
+    }
+    let (mut lines, trailing) = split_lines(&with_text);
+    let (at, own_end, end) = subtree(&lines, line)?;
+    let indent = leading(&lines[at]).to_owned();
+    let has_children = end > own_end;
+    // A block with an `id::` line may be referenced, so Logseq keeps it.
+    let blank = content
+        .split('\n')
+        .all(|line| line.trim().is_empty() || line.trim().starts_with("collapsed::"));
+    let referable = content
+        .split('\n')
+        .any(|line| line.trim().starts_with("id::"));
+    let (index, base, replace) = if blank && !referable && (!has_children || blocks.len() == 1) {
+        (at, indent, true)
+    } else if has_children {
+        (own_end, leading(&lines[own_end]).to_owned(), false)
+    } else {
+        // Right after the block, before the blank lines that follow it.
+        let mut after = end;
+        while after > at + 1 && lines[after - 1].trim().is_empty() {
+            after -= 1;
+        }
+        (after, indent, false)
+    };
+    let mut new = Vec::new();
+    let mut last = index;
+    for (depth, content) in &blocks {
+        last = index + new.len();
+        new.extend(block_lines(
+            &format!("{base}{}", "\t".repeat(*depth)),
+            content,
+        ));
+    }
+    let removed = if replace { own_end - at } else { 0 };
+    lines.splice(index..index + removed, new);
+    Some((rejoin(&lines, trailing), last + 1))
+}
+
 /// The page `text` without each block whose bullet is on one of `starts`, counted from 1, and
 /// their children, as Logseq's `removeBlock` removes one block and `delete-selection` removes
 /// the selected blocks. A block inside
@@ -1049,6 +1328,67 @@ pub(crate) fn confirmation(new: &str, line: usize, written: &str) -> (usize, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The buffer `text` after the browser's edit of the block on `line`, planned on
+    /// [`shown_text`] and applied as its difference from `text`, as `send_edit` sends it.
+    fn edited_empty_page(text: &str, line: usize, content: &str, action: &Action) -> String {
+        let (new, _) = plan(&shown_text(text), line, content, action).unwrap();
+        let change = super::change(text, &new);
+        format!(
+            "{}{}{}",
+            &text[..change.start],
+            change.text,
+            &text[change.end..]
+        )
+    }
+
+    #[test]
+    fn an_empty_page_reads_as_one_empty_block() {
+        for (text, shown) in [
+            ("", "-"),
+            ("\n", "-\n"),
+            ("  \n\n", "-\n"),
+            ("- a\n", "- a\n"),
+        ] {
+            assert_eq!(shown_text(text), shown, "{text:?}");
+        }
+        assert_eq!(own_lines(&shown_text(""), 1).unwrap().text, "");
+    }
+
+    #[test]
+    fn neovim_s_one_empty_line_holds_an_emptied_page() {
+        let (line, written, end) = confirmation("", 0, "");
+        assert!(holds("", line, &written, end));
+        assert!(
+            holds("\n", line, &written, end),
+            "Neovim keeps one empty line"
+        );
+        assert!(!holds("- a\n", line, &written, end));
+    }
+
+    #[test]
+    fn an_edit_of_an_empty_page_writes_its_first_block() {
+        for text in ["", "\n", "\n\n"] {
+            assert_eq!(
+                edited_empty_page(text, 1, "pear", &Action::Text),
+                if text.is_empty() {
+                    "- pear"
+                } else {
+                    "- pear\n"
+                },
+                "{text:?}"
+            );
+        }
+        let split = Action::Split {
+            rest: String::new(),
+        };
+        assert_eq!(edited_empty_page("", 1, "pear", &split), "- pear\n-");
+        assert_eq!(
+            remove_all(&shown_text(""), &[1]).as_deref(),
+            Some(""),
+            "removing the empty block leaves the page empty"
+        );
+    }
     use lsp_types::{Position, Range};
 
     const TEXT: &str = "- first\n\t- child\n- second\n  continued\n- third";
@@ -1100,6 +1440,51 @@ mod tests {
         );
         assert_eq!(edited, "- first\n\t- child\n- second, edited\n- third");
         assert_eq!(own_lines(&edited, 3).unwrap().text, "second, edited");
+    }
+
+    #[test]
+    fn folds_several_blocks_at_once() {
+        let text = "- a\n\t- b\n\t\t- c\n- d\n\t- e\n";
+        let folded = fold_all(text, &[4, 1, 2], true).unwrap();
+        assert_eq!(
+            folded,
+            "- a\n  collapsed:: true\n\t- b\n\t  collapsed:: true\n\t\t- c\n- d\n  collapsed:: true\n\t- e\n"
+        );
+        assert_eq!(fold_all(&folded, &[1, 3, 6], false).unwrap(), text);
+        assert_eq!(
+            fold_all(text, &[1, 1], true)
+                .unwrap()
+                .matches("collapsed")
+                .count(),
+            1
+        );
+        assert_eq!(
+            fold_all(text, &[1, 9], true),
+            None,
+            "line 9 starts no block"
+        );
+    }
+
+    #[test]
+    fn makes_cards_of_blocks_that_are_not_cards() {
+        let text =
+            "- question\n  id:: 1234\n\t- answer\n- old #card\n-\n- Tagged\n  tags:: card, math\n";
+        assert_eq!(
+            card_all(text, &[6, 1, 4, 5]).unwrap(),
+            "- question #card\n  id:: 1234\n\t- answer\n- old #card\n- #card\n- Tagged\n  tags:: card, math\n"
+        );
+        assert_eq!(card_all(text, &[2]), None, "line 2 starts no block");
+    }
+
+    #[test]
+    fn reads_a_card_as_logseq_does() {
+        assert!(names_card("old #card"));
+        assert!(names_card("#Card, then text"));
+        assert!(names_card("see [[Card]]"));
+        assert!(names_card("see #[[card]]"));
+        assert!(names_card("title\ntags:: math, card"));
+        assert!(!names_card("#cards and cardboard"));
+        assert!(!names_card("a#card"));
     }
 
     #[test]
@@ -1162,6 +1547,31 @@ mod tests {
             follow(5, &change((4, 0), (5, 0), "")),
             4,
             "a removed line above"
+        );
+    }
+
+    #[test]
+    fn follows_lines_added_at_the_end_of_a_buffer_as_neovim_reports_them() {
+        // Neovim reports a line added after a buffer's last line as text that starts with a
+        // newline at the end of the line before, so the added block starts on the next line.
+        let appended = change((1, 6), (1, 6), "\n\t- TODO last child");
+        assert_eq!(follow(2, &line_start_form(&appended, true)), 2);
+        assert_eq!(
+            follow(5, &line_start_form(&appended, true)),
+            6,
+            "a block below the added line moves down"
+        );
+        // Neovim applies an edit after the last line by adding an empty line, writing the
+        // edit over the newline before it, and removing the extra line again.
+        let written = change((1, 6), (2, 0), "\n-\n\n");
+        let removed = change((3, 0), (4, 0), "");
+        let line = follow(2, &line_start_form(&written, true));
+        assert_eq!(follow(line, &line_start_form(&removed, false)), 2);
+        let split = change((1, 2), (1, 2), "\nrest");
+        assert_eq!(
+            follow(2, &line_start_form(&split, false)),
+            3,
+            "a line split in the middle moves the line after it"
         );
     }
 
@@ -1909,6 +2319,137 @@ mod tests {
         assert!(
             !holds(text, line, &written, end),
             "a dropped removal is stale"
+        );
+    }
+
+    #[test]
+    fn pasted_text_becomes_blocks_as_logseq_reads_it() {
+        let read = pasted_blocks;
+        let one = |depth: usize, text: &str| (depth, text.to_owned());
+        assert_eq!(
+            read("- a\n  - b\n    more\n- c"),
+            vec![one(0, "a"), one(1, "b\nmore"), one(0, "c")],
+            "an outline indented with spaces"
+        );
+        assert_eq!(
+            read("- a\r\n\t- b\r\n\t\t- c\r\n\t- d\r\n"),
+            vec![one(0, "a"), one(1, "b"), one(2, "c"), one(1, "d")],
+            "tabs and Windows line ends"
+        );
+        assert_eq!(
+            read("* a\n* b\n+ c"),
+            vec![one(0, "a"), one(0, "b"), one(0, "c")],
+            "other list markers"
+        );
+        assert_eq!(
+            read("# Title\ntext\n## Part\n- item"),
+            vec![one(0, "# Title\ntext"), one(0, "## Part"), one(0, "item")],
+            "a heading starts a block"
+        );
+        assert_eq!(
+            read("intro\n- a"),
+            vec![one(0, "intro"), one(0, "a")],
+            "text before the first bullet is a block"
+        );
+        assert_eq!(
+            read("- code\n  ```\n  - not a block\n  ```\n- next"),
+            vec![one(0, "code\n```\n- not a block\n```"), one(0, "next")],
+            "a fence keeps its lines"
+        );
+        assert_eq!(
+            read("One line.\nStill one.\n\n\nTwo.\n"),
+            vec![one(0, "One line.\nStill one."), one(0, "Two.")],
+            "paragraphs"
+        );
+        assert_eq!(read("  - a\n- b"), vec![one(0, "a"), one(0, "b")]);
+        assert_eq!(
+            read("```\ncode\n\nmore\n```"),
+            vec![one(0, "```\ncode"), one(0, "more\n```")],
+            "paragraphs are blocks as written, fences and all"
+        );
+        assert_eq!(
+            read("\t- b\n\t      code"),
+            vec![one(0, "b\n    code")],
+            "a continuation keeps indentation past the block's, with tabs and spaces mixed"
+        );
+        assert_eq!(read("\n\n  \n"), vec![], "only blank lines");
+        assert!(
+            !markdown_blocks("\u{a0}- a"),
+            "only spaces and tabs indent, as in the browser"
+        );
+        assert_eq!(read("- a\n\n- b"), vec![one(0, "a"), one(0, "b")]);
+    }
+
+    #[test]
+    fn a_paste_places_blocks_as_logseq_s_paste_blocks_does() {
+        let text = "- first\n\t- child\n- second\n  continued\n- third\n";
+        assert_eq!(
+            paste(text, 5, "third", "- a\n  - b\n- c"),
+            Some((
+                "- first\n\t- child\n- second\n  continued\n- third\n- a\n\t- b\n- c\n".to_owned(),
+                8
+            )),
+            "after a block without children"
+        );
+        assert_eq!(
+            paste(text, 5, "third", "One line.\nStill one.\n\nTwo."),
+            Some((
+                "- first\n\t- child\n- second\n  continued\n- third\n- One line.\n  Still one.\n- Two.\n"
+                    .to_owned(),
+                8
+            )),
+            "paragraphs"
+        );
+        assert_eq!(
+            paste(text, 1, "first", "- a\n- b"),
+            Some((
+                "- first\n\t- a\n\t- b\n\t- child\n- second\n  continued\n- third\n".to_owned(),
+                3
+            )),
+            "as first children of a block with children"
+        );
+        assert_eq!(
+            paste(text, 5, "third, edited", "- a\n- b"),
+            Some((
+                "- first\n\t- child\n- second\n  continued\n- third, edited\n- a\n- b\n".to_owned(),
+                7
+            )),
+            "with the text typed before the paste"
+        );
+        assert_eq!(
+            paste("- a\n\t-\n- b\n", 2, "", "- x\n\t- y"),
+            Some(("- a\n\t- x\n\t\t- y\n- b\n".to_owned(), 3)),
+            "in place of an empty block"
+        );
+        assert_eq!(
+            paste("- a\n\t- a1\n", 1, "", "- x"),
+            Some(("- x\n\t- a1\n".to_owned(), 1)),
+            "one block in place of an empty block with children"
+        );
+        assert_eq!(
+            paste("-\n  id:: 1234\n", 1, "\nid:: 1234", "- x"),
+            Some(("-\n  id:: 1234\n- x\n".to_owned(), 3)),
+            "an empty block with an id stays"
+        );
+        assert_eq!(
+            paste(
+                "- a\n  collapsed:: true\n\t- a1\n",
+                1,
+                "a\ncollapsed:: true",
+                "- x"
+            ),
+            Some(("- a\n  collapsed:: true\n\t- x\n\t- a1\n".to_owned(), 3)),
+            "under a collapsed block"
+        );
+        assert_eq!(
+            paste("- a\n\n- b\n", 1, "a\n", "- x"),
+            Some(("- a\n- x\n\n- b\n".to_owned(), 2)),
+            "before the blank lines after the block"
+        );
+        assert_eq!(
+            paste("- a\n", 1, "a!", "\n\n"),
+            Some(("- a!\n".to_owned(), 1)),
+            "text with no block only sets the block's text"
         );
     }
 }

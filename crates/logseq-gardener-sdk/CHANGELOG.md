@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.305](https://github.com/codekiln/logseq-gardener/compare/v0.0.304...v0.0.305) - 2027-01-01
+
+### Added
+
+- *(live)* let a live view plugin add a command to the palette (#2335) (#2360)
+
+## [0.0.303](https://github.com/codekiln/logseq-gardener/compare/v0.0.302...v0.0.303) - 2027-01-01
+
+### Added
+
+- *(live)* right-click a block's bullet for Logseq's block menu (#2331) (#2349)
+
+## [0.0.302](https://github.com/codekiln/logseq-gardener/compare/v0.0.301...v0.0.302) - 2027-01-01
+
+### Added
+
+- *(live)* find and run the live view's commands with Mod+Shift+P (#2334) (#2352)
+
+## [0.0.300](https://github.com/codekiln/logseq-gardener/compare/v0.0.299...v0.0.300) - 2027-01-01
+
+### Added
+
+- *(live)* give live view plugins Logseq's block property calls (#2333) (#2340)
+
+## [0.0.295](https://github.com/codekiln/logseq-gardener/compare/v0.0.294...v0.0.295) - 2027-01-01
+
+### Added
+
+- *(live)* draw a new block reference before the page is saved (#2263) (#2302)
+
+## [0.0.294](https://github.com/codekiln/logseq-gardener/compare/v0.0.293...v0.0.294) - 2027-01-01
+
+### Added
+
+- *(live)* cycle a task's marker with Mod+Enter in the block editor (#2268) (#2276)
+
+## [0.0.293](https://github.com/codekiln/logseq-gardener/compare/v0.0.292...v0.0.293) - 2027-01-01
+
+### Performance
+
+- *(lsp)* keep each page's name spellings in a compact map (#2300) (#2304)
+
 ## [0.0.291](https://github.com/codekiln/logseq-gardener/compare/v0.0.290...v0.0.291) - 2026-12-31
 
 ### Added

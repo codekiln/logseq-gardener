@@ -386,6 +386,68 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
 }
 
 #[test]
+fn an_emptied_buffer_draws_one_empty_block_to_write_in() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // As Neovim's `ggdG` empties the buffer.
+    let text = client.replace(&uri, 2, TEXT, TEXT, "");
+    let update = next(&updates);
+    assert!(update["wait"].is_null(), "no save is asked for: {update}");
+    assert_eq!(update["version"], 2);
+    assert!(
+        update.to_string().contains("lsg-empty-page"),
+        "one empty block with the hint: {update}"
+    );
+    let page = get(&host, &format!("/{route}")).body;
+    assert!(
+        page.contains("<li data-lsg-line=\"1\" class=\"lsg-empty-page\">"),
+        "the block is on line 1: {page}"
+    );
+
+    let block = exchange(
+        &host,
+        &format!(
+            "GET /_lsg/live/block?source={FRUIT}&line=1&version=2 HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(block.status, 200, "{}", block.body);
+    let block: Value = serde_json::from_str(&block.body).unwrap();
+    assert_eq!(block["text"], "");
+
+    let edit = json!({"source": FRUIT, "line": 1, "version": 2, "content": "pear"});
+    let sent = {
+        let host = host.clone();
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0]["edits"][0];
+    let start = client::offset_of(&text, &change["range"]["start"], client.utf8);
+    let end = client::offset_of(&text, &change["range"]["end"], client.utf8);
+    let new_text = change["newText"].as_str().unwrap();
+    let mut edited = text.clone();
+    edited.replace_range(start..end, new_text);
+    assert_eq!(edited, "- pear", "the first block is written");
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": 3},
+            "contentChanges": [{"range": change["range"], "text": new_text}],
+        }),
+    );
+    let result: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
 fn a_saved_custom_css_restyles_the_page() {
     let garden = garden();
     garden.write("logseq/custom.css", ".done { text-decoration: none }\n");
@@ -1140,6 +1202,72 @@ fn a_fold_from_the_browser_writes_collapsed_in_the_buffer() {
     client.shutdown();
 }
 
+#[test]
+fn a_fold_key_writes_every_fold_and_the_typed_text_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- a\n\t- b\n\t\t- c\n- d\n\t- e\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // `t o` folds every block with children in one request, so one edit.
+    let fold =
+        json!({"source": FRUIT, "line": 1, "lines": [2, 4], "version": 1, "collapsed": true});
+    let (folded, result) = fold_and_apply(&mut client, &host, &token, &uri, text, 2, fold);
+    assert_eq!(
+        folded,
+        "- a\n  collapsed:: true\n\t- b\n\t  collapsed:: true\n\t\t- c\n- d\n  collapsed:: true\n\t- e\n"
+    );
+    assert_eq!(result["result"], "landed");
+
+    // A line that starts no block makes the whole fold stale.
+    let wrong = json!({"source": FRUIT, "line": 1, "lines": [2], "version": 2, "collapsed": false});
+    let reply: Value =
+        serde_json::from_str(&post(&host, "fold", Some(&token), &wrong).body).unwrap();
+    assert_eq!(
+        reply["result"], "stale",
+        "line 2 is a's collapsed:: line now"
+    );
+
+    let unfold =
+        json!({"source": FRUIT, "line": 1, "lines": [3, 6], "version": 2, "collapsed": false});
+    let (unfolded, _) = fold_and_apply(&mut client, &host, &token, &uri, &folded, 3, unfold);
+    assert_eq!(unfolded, text);
+
+    // Mod+Up in the block editor sends the typed text with the fold, and the editor opens on
+    // the block's line.
+    let (result, collapsed) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &unfolded,
+        json!({"source": FRUIT, "line": 1, "version": 3, "content": "a one", "action": "collapse"}),
+    );
+    assert_eq!(
+        collapsed,
+        "- a one\n  collapsed:: true\n\t- b\n\t\t- c\n- d\n\t- e\n"
+    );
+    assert_eq!(result["result"], "landed");
+    assert_eq!(result["line"], 1);
+
+    // Mod+Down removes the fold, with the editor's text that holds the collapsed:: line.
+    let (_, expanded) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        5,
+        &collapsed,
+        json!({"source": FRUIT, "line": 1, "version": 4, "content": "a one\ncollapsed:: true", "action": "expand"}),
+    );
+    assert_eq!(expanded, "- a one\n\t- b\n\t\t- c\n- d\n\t- e\n");
+    client.shutdown();
+}
+
 /// Post `edit` from the browser, apply the `workspace/applyEdit` it makes to `text` as Neovim
 /// would, send the change as buffer version `version`, and return the edit's result and the
 /// new text.
@@ -1318,6 +1446,50 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
 }
 
 #[test]
+fn a_paste_in_the_browser_adds_blocks_in_one_edit() {
+    let garden = garden();
+    let text = "- first\n\t- child\n- third\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // The pasted outline lands with the text typed before it, and the editor opens on the
+    // last pasted block.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 3, "version": 1, "content": "third!", "action": "paste", "rest": "- a\n  - b\n- c"}),
+    );
+    assert_eq!(edited, "- first\n\t- child\n- third!\n- a\n\t- b\n- c\n");
+    assert_eq!(result, json!({"result": "landed", "line": 6, "version": 2}));
+
+    // Paragraphs go in as first children of a block with children.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &edited,
+        json!({"source": FRUIT, "line": 1, "version": 2, "content": "first", "action": "paste", "rest": "One.\n\nTwo."}),
+    );
+    assert_eq!(
+        edited,
+        "- first\n\t- One.\n\t- Two.\n\t- child\n- third!\n- a\n\t- b\n- c\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 3}));
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
 fn shift_tab_follows_logical_outdenting() {
     let garden = garden();
     garden.write(
@@ -1400,6 +1572,191 @@ fn mod_shift_up_and_down_in_the_browser_move_a_block() {
     client.request("workspace/symbol", json!({"query": ""}));
     assert_eq!(asked(&client), before);
     assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+/// A view of `text` in `pages/Fruit.md`, in a garden whose `config.edn` holds `config`:
+/// the client, the view's host and its token.
+fn cycle_view(garden: &Garden, config: &str, text: &str) -> (Client, String, String) {
+    garden.write("logseq/config.edn", config);
+    garden.write(FRUIT, text);
+    let mut client = Client::start(garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    (client, host, token)
+}
+
+#[test]
+fn mod_enter_in_the_browser_cycles_the_task_with_the_typed_text() {
+    let garden = garden();
+    let text = "- buy milk\n- \n- ## plans\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let uri = garden.uri(FRUIT);
+
+    // The typed text and the garden's first marker land as one edit.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "buy oat milk", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- \n- ## plans\n");
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 2}));
+
+    // An empty block gets the marker and a space, and a heading keeps its marks.
+    let (_, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &edited,
+        json!({"source": FRUIT, "line": 2, "version": 2, "content": "", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- LATER \n- ## plans\n");
+    let (_, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &edited,
+        json!({"source": FRUIT, "line": 3, "version": 3, "content": "## plans", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- LATER \n- ## LATER plans\n");
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
+fn mod_enter_follows_the_todo_workflow_and_tracks_time() {
+    let garden = garden();
+    let text = "- buy milk\n";
+    let config = "{:file/name-format :triple-lowbar :preferred-workflow :todo}\n";
+    let (mut client, host, token) = cycle_view(&garden, config, text);
+    let uri = garden.uri(FRUIT);
+    let mut edited = text.to_owned();
+    let mut shown = Vec::new();
+    for version in 1..=4 {
+        // The browser sends the block's text as its editor shows it.
+        let content = edited
+            .strip_prefix("- ")
+            .unwrap()
+            .trim_end()
+            .replace("\n  ", "\n");
+        let (result, next) = outline_edit(
+            &mut client,
+            &host,
+            &token,
+            &uri,
+            version + 1,
+            &edited,
+            json!({"source": FRUIT, "line": 1, "version": version, "content": content, "action": "cycle"}),
+        );
+        assert_eq!(result["result"], "landed", "{result}");
+        edited = next;
+        shown.push(edited.lines().next().unwrap().to_owned());
+    }
+    assert_eq!(
+        shown,
+        [
+            "- TODO buy milk",
+            "- DOING buy milk",
+            "- DONE buy milk",
+            "- buy milk"
+        ]
+    );
+    assert!(
+        edited.contains(":LOGBOOK:") && edited.contains("CLOCK: [") && edited.contains("] =>  "),
+        "DOING opens a clock and DONE closes it: {edited}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn mod_enter_marks_a_block_that_starts_with_a_code_fence_as_logseq_does() {
+    let garden = garden();
+    let text = "- ```\n  x\n  ```\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let uri = garden.uri(FRUIT);
+    // Logseq writes the marker before whatever the first line holds, and the typed text lands
+    // with it.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "```\nx y\n```", "action": "cycle"}),
+    );
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(edited, "- LATER ```\n  x y\n  ```\n");
+    client.shutdown();
+}
+
+#[test]
+fn mod_enter_on_selected_blocks_cycles_each_in_one_edit() {
+    let garden = garden();
+    let text = "- buy milk\n- DONE read\n\t- \n\t- LATER call\n- c\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let uri = garden.uri(FRUIT);
+
+    // Each selected block moves from its own marker, the empty block stays as it is, and the
+    // block that starts gets its clock, all in one edit.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "lines": [2, 3, 4], "version": 1, "content": "", "action": "cycle"}),
+    );
+    assert_eq!(result, json!({"result": "landed", "version": 2}));
+    let (head, tail) = edited.split_once("\t- NOW call\n").unwrap();
+    assert_eq!(head, "- LATER buy milk\n- read\n\t- \n");
+    assert!(
+        tail.starts_with("\t  :LOGBOOK:\n\t  CLOCK: [") && tail.ends_with(":END:\n- c\n"),
+        "NOW opens a clock: {edited}"
+    );
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+
+    // A selection of empty blocks changes nothing, so Neovim is not asked.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 3, "lines": [], "version": 2, "content": "", "action": "cycle"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result, json!({"result": "landed", "version": 2}));
+
+    // A line that starts no block makes the edit stale.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "lines": [99], "version": 2, "content": "", "action": "cycle"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result["result"], "stale", "{result}");
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
     client.shutdown();
 }
 
@@ -2586,5 +2943,211 @@ fn a_deleted_reference_writes_no_id() {
     let (result, edited) = outline_edit(&mut client, &host, &token, &uri, version + 1, TEXT, edit);
     assert_eq!(result["result"], "landed", "{result}");
     assert_eq!(edited, "- first\n\t- child\n- see nothing\n- third\n");
+    client.shutdown();
+}
+
+const NEW_ID: &str = "6750a1b2-0000-4000-8000-0000000000ee";
+
+#[test]
+fn a_new_block_reference_on_the_same_page_draws_without_a_save() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // As choosing the third block after `((` does: one edit writes the reference and the id.
+    let text = TEXT
+        .replace("- first\n", &format!("- first (({NEW_ID}))\n"))
+        .replace("- third\n", &format!("- third\n  id:: {NEW_ID}\n"));
+    let whole = client.replace(&uri, 2, TEXT, TEXT, &text);
+    assert_eq!(whole, text);
+    let update = next(&updates);
+    assert!(update["wait"].is_null(), "{update}");
+    assert!(
+        !update.to_string().contains(&format!("(({NEW_ID}))")),
+        "{update}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn a_reference_to_a_block_another_buffer_gave_an_id_draws_its_text() {
+    let garden = garden();
+    let pie_text = "- apple pie recipe\n- crust\n";
+    garden.write("pages/Pie.md", pie_text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let pie = garden.uri("pages/Pie.md");
+    client.open(&uri, TEXT);
+    client.open(&pie, pie_text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // Choosing the block on `Pie` writes its id there and the reference here, neither saved.
+    let pie_text = client.replace(
+        &pie,
+        2,
+        pie_text,
+        "- apple pie recipe\n",
+        &format!("- apple pie recipe\n  id:: {NEW_ID}\n"),
+    );
+    client.replace(&uri, 2, TEXT, "- first", &format!("- first (({NEW_ID}))"));
+    let update = loop {
+        let update = next(&updates);
+        if update.to_string().contains("first") {
+            break update;
+        }
+    };
+    assert!(update["wait"].is_null(), "{update}");
+    assert!(update.to_string().contains("apple pie recipe"), "{update}");
+
+    // Editing the referenced block on `Pie` redraws the reference on `Fruit`.
+    client.replace(&pie, 3, &pie_text, "apple pie recipe", "cherry pie recipe");
+    let update = next(&updates);
+    assert!(update.to_string().contains("cherry pie recipe"), "{update}");
+
+    // A change on `Pie` that the reference doesn't show sends `Fruit` nothing.
+    let pie_text = pie_text.replace("apple pie recipe", "cherry pie recipe");
+    client.replace(&pie, 4, &pie_text, "crust", "crumb");
+    if let Ok(update) = updates.recv_timeout(Duration::from_millis(500)) {
+        panic!("a change the page doesn't show sent {update}");
+    }
+    client.shutdown();
+}
+
+#[test]
+fn a_page_that_embeds_another_open_page_redraws_when_it_changes() {
+    let garden = garden();
+    let pie_text = "- apple pie recipe\n";
+    garden.write("pages/Pie.md", pie_text);
+    let text = format!("{TEXT}- {{{{embed [[Pie]]}}}}\n");
+    garden.write(FRUIT, &text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let pie = garden.uri("pages/Pie.md");
+    client.open(&uri, &text);
+    client.open(&pie, pie_text);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    assert!(page.contains("apple pie recipe"), "{page}");
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+    client.replace(&pie, 2, pie_text, "apple", "cherry");
+    let update = next(&updates);
+    assert!(update.to_string().contains("cherry pie recipe"), "{update}");
+    client.shutdown();
+}
+
+#[test]
+fn the_block_menu_copies_references_and_writes_missing_ids_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- a\n\t- b\n\t  id:: 6745a1b2-0000-4000-8000-000000000002\n- c\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // A block with an id answers at once, with no edit.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "embeds"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "landed");
+    assert_eq!(
+        answer["text"],
+        "{{embed ((6745a1b2-0000-4000-8000-000000000002))}}"
+    );
+
+    // The block menu's reference names the one block.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "reference"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["text"], "((6745a1b2-0000-4000-8000-000000000002))");
+
+    // Blocks without one get an id line each, in one edit, and the answer copies
+    // the selection's references by level.
+    let (answer, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "lines": [2, 4], "version": 1, "content": "", "action": "references"}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    let ids: Vec<&str> = edited
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("id:: "))
+        .collect();
+    assert_eq!(ids.len(), 3, "{edited}");
+    assert!(
+        edited.starts_with(&format!("- a\n  id:: {}\n\t- b\n", ids[0])),
+        "{edited}"
+    );
+    assert!(
+        edited.ends_with(&format!("- c\n  id:: {}\n", ids[2])),
+        "{edited}"
+    );
+    assert_eq!(
+        answer["text"],
+        format!("- (({}))\n\n\t- (({}))\n\n- (({}))", ids[0], ids[1], ids[2])
+    );
+    client.shutdown();
+}
+
+#[test]
+fn the_block_menu_makes_cards_and_toggles_a_number_list() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- question\n- old #card\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let (answer, carded) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "lines": [2], "version": 1, "content": "", "action": "card"}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(carded, "- question #card\n- old #card\n");
+
+    let (_, numbered) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &carded,
+        json!({"source": FRUIT, "line": 1, "version": 2, "content": "", "action": "number-list"}),
+    );
+    assert_eq!(
+        numbered,
+        "- question #card\n  logseq.order-list-type:: number\n- old #card\n"
+    );
+
+    // A line that starts no block makes the item stale.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 3, "content": "", "action": "card"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "stale", "line 2 is a property line now");
     client.shutdown();
 }

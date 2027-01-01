@@ -153,7 +153,7 @@ pub use new_ids::{
     new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
-pub use number_lists::{NumberListRefusal, NumberListSteps};
+pub use number_lists::{NumberListRefusal, NumberListSteps, toggle_number_list_at};
 pub use occurrences::{
     AssetLink, BlockIdSite, FileLink, ImageLink, Occurrence, OccurrenceKind, PropertyLine,
     SourceRange, Target, asset_file, graph_file,

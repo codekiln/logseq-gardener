@@ -246,6 +246,45 @@ impl GardenIndex {
         }
         Ok(BlockReferences { blocks })
     }
+
+    /// The references to the blocks whose bullet lines start at the offsets `starts` of the
+    /// document at `path`, in the order given, each with its level, as Logseq's "Copy block
+    /// refs" and "Copy block embeds" take the selected blocks. `source` is the text the
+    /// caller read the offsets from; when the index holds other text for the document, or an
+    /// offset starts no block, the answer is [`ReferenceRefusal::NoBlock`].
+    pub fn block_references_at(
+        &self,
+        path: &Path,
+        source: &str,
+        starts: &[usize],
+    ) -> Result<BlockReferences, ReferenceRefusal> {
+        let document = self.documents.get(path).ok_or(ReferenceRefusal::NoBlock)?;
+        if document.source() != source || starts.is_empty() {
+            return Err(ReferenceRefusal::NoBlock);
+        }
+        let tree = block_tree(source);
+        let blocks = starts
+            .iter()
+            .map(|&start| {
+                let level = level_of(&tree.blocks, start, 1).ok_or(ReferenceRefusal::NoBlock)?;
+                reference_of(self, path, document, start).map(|reference| (reference, level))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(BlockReferences { blocks })
+    }
+}
+
+/// The level of the block whose bullet line starts at `start` among `blocks` at `level`.
+fn level_of(blocks: &[super::TreeBlock], start: usize, level: usize) -> Option<usize> {
+    blocks.iter().find_map(|block| {
+        if block.range.start == start {
+            Some(level)
+        } else if block.range.start < start && start < block.range.end {
+            level_of(&block.children, start, level + 1)
+        } else {
+            None
+        }
+    })
 }
 
 /// The reference to the block whose bullet's line starts at `block_start`.
@@ -379,6 +418,18 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    #[test]
+    fn a_block_start_gives_its_level() {
+        let text = "- a\n\t- b\n\t\t- c\n- d\n";
+        let tree = block_tree(text);
+        let at = |name: &str| text.find(&format!("- {name}")).unwrap();
+        let start_of_line = |name: &str| text[..at(name)].rfind('\n').map_or(0, |n| n + 1);
+        assert_eq!(level_of(&tree.blocks, start_of_line("a"), 1), Some(1));
+        assert_eq!(level_of(&tree.blocks, start_of_line("c"), 1), Some(3));
+        assert_eq!(level_of(&tree.blocks, start_of_line("d"), 1), Some(1));
+        assert_eq!(level_of(&tree.blocks, at("b"), 1), None);
     }
 
     #[test]

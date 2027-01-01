@@ -11,6 +11,7 @@ use logseq_gardener_sdk::garden_settings::{GardenSettings, read_live_plugins};
 use logseq_gardener_sdk::publishing::NamespaceSelection;
 use logseq_gardener_sdk::site::serving::{content_type, local_options};
 use logseq_gardener_sdk::site::{Answer, PreviewSite, RoutePage, preview_site};
+use logseq_gardener_sdk::transclusion::{id_blocks, uuids_in};
 use serde_json::{Value, json};
 
 use super::http::VisitPage;
@@ -294,6 +295,9 @@ impl State {
             let mut batch = vec![event];
             batch.extend(events.try_iter());
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
+            // The ids of the blocks each change wrote, gave or took away: a page that refers to
+            // one shows the block, so it redraws too.
+            let mut changed_ids: BTreeSet<String> = BTreeSet::new();
             let mut subscriptions = Vec::new();
             let mut cursors = BTreeSet::new();
             let mut forget = false;
@@ -306,11 +310,15 @@ impl State {
                         text,
                         version,
                     } => {
+                        let old = self.snapshots.get(&path).map(|(old, _)| old.as_str());
+                        changed_ids.extend(changed_blocks(old, Some(&text)));
                         self.snapshots.insert(path.clone(), (text, version));
                         redraw.insert(path);
                     }
                     ToSite::Closed(path) => {
-                        self.snapshots.remove(&path);
+                        if let Some((old, _)) = self.snapshots.remove(&path) {
+                            changed_ids.extend(changed_blocks(Some(&old), None));
+                        }
                         redraw.insert(path);
                     }
                     ToSite::Get(route, reply) => {
@@ -366,10 +374,23 @@ impl State {
             }
             // Redraw each page a browser was given, even before the browser subscribes, so
             // a browser that subscribes after a change learns of it from the serial.
-            for path in redraw {
-                if let Some(route) = site.route(&path).map(str::to_owned)
-                    && self.shown.contains_key(&route)
-                {
+            let mut routes: BTreeSet<String> = redraw
+                .iter()
+                .filter_map(|path| site.route(path).map(str::to_owned))
+                .collect();
+            // A page that embeds may show a whole page of a changed buffer.
+            if !redraw.is_empty() {
+                for (path, (text, _)) in &self.snapshots {
+                    let shows = text.contains("{{embed")
+                        || !changed_ids.is_empty()
+                            && uuids_in(text).any(|id| changed_ids.contains(&id));
+                    if shows && let Some(route) = site.route(path) {
+                        routes.insert(route.to_owned());
+                    }
+                }
+            }
+            for route in routes {
+                if self.shown.contains_key(&route) {
                     self.redraw(site, &route);
                 }
             }
@@ -469,9 +490,22 @@ impl State {
     ) -> Option<(String, Main, Option<i32>, Option<String>)> {
         if let Some(path) = self.source_of(site, route) {
             let (text, version) = self.snapshots[&path].clone();
-            match site.render_text(&path, &text) {
+            // A page with no blocks draws as one empty block to click into, as in Logseq.
+            let empty = text.trim().is_empty();
+            let text = super::blocks::shown_text(&text).into_owned();
+            // References and embeds show other buffers' blocks as they stand unsaved.
+            let unsaved: Vec<(&Path, &str)> = self
+                .snapshots
+                .iter()
+                .filter(|(other, _)| **other != path)
+                .map(|(other, (text, _))| (other.as_path(), text.as_str()))
+                .collect();
+            match site.render_text_with(&path, &text, &unsaved) {
                 Ok(bytes) => {
-                    let html = String::from_utf8_lossy(&bytes).into_owned();
+                    let mut html = String::from_utf8_lossy(&bytes).into_owned();
+                    if empty {
+                        html = with_empty_page_hint(&html);
+                    }
                     let main = Main::of_page(&html, Some(&text))?;
                     return Some((html, main, Some(version), None));
                 }
@@ -553,6 +587,15 @@ impl State {
             }
             Some(shown) => {
                 let mut update = shown.main.update(&main);
+                // A page redrawn because another buffer changed may draw the same as before.
+                if update.is_empty()
+                    && styles == shown.styles
+                    && metadata == shown.metadata
+                    && version == shown.version
+                    && waiting == shown.waiting
+                {
+                    return;
+                }
                 // A saved `custom.css` restyles the page in place.
                 if styles != shown.styles {
                     update.insert("styles".to_owned(), json!(styles));
@@ -624,6 +667,31 @@ impl State {
     }
 }
 
+/// `html`, a page drawn from the one empty block of [`super::blocks::shown_text`], with that
+/// block marked `lsg-empty-page`, which `live.css` draws with Logseq's "Click here to edit..."
+/// hint, as Logseq 0.10.15's `dummy-block` shows it.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L113-L148
+fn with_empty_page_hint(html: &str) -> String {
+    const BLOCK: &str = "<li><span id=\"source-block-0\"></span>";
+    html.replacen(
+        BLOCK,
+        "<li class=\"lsg-empty-page\"><span id=\"source-block-0\"></span>",
+        1,
+    )
+}
+
+/// The ids of the blocks whose lines, with their children, differ between `old` and `new`, a
+/// buffer's text before and after a change: what a reference or an embed of them shows.
+fn changed_blocks(old: Option<&str>, new: Option<&str>) -> Vec<String> {
+    let old = old.map(id_blocks).unwrap_or_default();
+    let new = new.map(id_blocks).unwrap_or_default();
+    old.keys()
+        .chain(new.keys())
+        .filter(|id| old.get(*id) != new.get(*id))
+        .cloned()
+        .collect()
+}
+
 /// The page with its `<main>` as `main` draws it and the live view's script and settings in
 /// its `<head>`, in place of `lsg preview`'s reload script.
 #[allow(clippy::too_many_arguments)]
@@ -653,7 +721,7 @@ fn page_with_script(
     );
     // The script runs right after `</main>`, so it can keep a copy of `<main>` as the server
     // drew it before any page script or plugin changes it.
-    let script = format!("<script data-lsg-live-script>{}</script>", super::LIVE_JS);
+    let script = format!("<script data-lsg-live-script>{}</script>", *super::LIVE_JS);
     let page = match (html.find("<main"), html.rfind("</main>")) {
         (Some(open), Some(end)) => match html[open..].find('>') {
             Some(close) => format!(
@@ -672,6 +740,15 @@ fn page_with_script(
 #[cfg(test)]
 mod tests {
     use super::custom_styles;
+
+    #[test]
+    fn marks_the_empty_block_of_an_empty_page() {
+        let page = "<main><ul class=\"outline\"><li><span id=\"source-block-0\"></span><a class=\"bullet\" href=\"#\"></a></li></ul></main>";
+        assert_eq!(
+            super::with_empty_page_hint(page),
+            "<main><ul class=\"outline\"><li class=\"lsg-empty-page\"><span id=\"source-block-0\"></span><a class=\"bullet\" href=\"#\"></a></li></ul></main>"
+        );
+    }
 
     #[test]
     fn finds_the_gardens_stylesheet_in_the_head() {

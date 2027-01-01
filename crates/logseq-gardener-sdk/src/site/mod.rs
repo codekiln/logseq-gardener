@@ -419,6 +419,12 @@ fn html_page(
     )
 }
 
+/// Logseq's fuzzy score, `fuzzyScore`, as the site's search and All pages use it, for a
+/// script that puts it in place of a `// __LSG_FUZZY__` line, such as the live view's.
+pub fn with_fuzzy_score(script: &str) -> String {
+    script.replacen(search::FUZZY_MARKER, include_str!("fuzzy.js"), 1)
+}
+
 /// The search styles, linked by every page when search is published.
 pub(crate) const SEARCH_STYLES_ROUTE: &str = "lsg-search.css";
 /// The search start-up, loaded with `defer` by every page when search is published.
@@ -566,8 +572,8 @@ pub struct PreviewSite<'a> {
 enum Ask<'r> {
     /// The file at a route.
     Route(&'r str),
-    /// The page of a source file, from new text.
-    Text(&'r Path, &'r str),
+    /// The page of a source file, from new text, with other pages' unsaved text.
+    Text(&'r Path, &'r str, &'r [(&'r Path, &'r str)]),
 }
 
 /// The answer to an [`Ask`] of the same kind.
@@ -708,7 +714,22 @@ impl PreviewSite<'_> {
     /// something the prepared site or another page depends on, such as the page's title or a
     /// link to a page the site does not have, the answer is [`PrepareAgain`] with the reason.
     pub fn render_text(&mut self, source: &Path, text: &str) -> Result<Vec<u8>, PrepareAgain> {
-        match (self.render)(Ask::Text(source, text)) {
+        self.render_text_with(source, text, &[])
+    }
+
+    /// Like [`render_text`](Self::render_text), where `unsaved` holds other pages of the
+    /// prepared site with their new text, such as an editor's other open buffers. A block
+    /// reference or embed on the page shows those pages' blocks from that text, so a reference
+    /// to an `id::` that only an unsaved text holds shows the block. Every other part of the
+    /// page, such as its linked references, reads the other pages as prepared. A path that
+    /// is not a page of the prepared site, or that is `source`, is ignored.
+    pub fn render_text_with(
+        &mut self,
+        source: &Path,
+        text: &str,
+        unsaved: &[(&Path, &str)],
+    ) -> Result<Vec<u8>, PrepareAgain> {
+        match (self.render)(Ask::Text(source, text, unsaved)) {
             Reply::Text(answer) => answer,
             Reply::Route(_) => Err(PrepareAgain::NotPrepared),
         }
@@ -1817,6 +1838,10 @@ fn build_site(
         // Which pages show blocks of which others, found the first time a page is rendered
         // from new text.
         let transclusions: std::cell::OnceCell<Transclusions> = std::cell::OnceCell::new();
+        // The files of the garden that write each block id, found the first time a page's
+        // new text changes its ids.
+        let mentions: std::cell::OnceCell<BTreeMap<String, Vec<&Path>>> =
+            std::cell::OnceCell::new();
         // A copy of the reference index in which the page last rendered with its queries
         // from new text holds that text.
         let live_index: std::cell::Cell<
@@ -1825,7 +1850,10 @@ fn build_site(
         // Render a prepared page from new text, or say why the garden must be prepared again.
         // Each check guards a part of the page that preparation computed from the old text;
         // a new input to `page_body` that depends on the page's text needs a check here.
-        let render_edited = |source: &Path, text: &str| -> Result<EditedPage, PrepareAgain> {
+        let render_edited = |source: &Path,
+                             text: &str,
+                             unsaved: &[(&Path, &str)]|
+         -> Result<EditedPage, PrepareAgain> {
             let route = *page_sources.get(source).ok_or(PrepareAgain::NotPrepared)?;
             let (title, old) = pages[route];
             // Logseq reads no page from a file that holds only whitespace.
@@ -1858,11 +1886,43 @@ fn build_site(
                 ids
             };
             let old_ids = block_ids(&old.parsed.blocks);
-            if block_ids(&edited.parsed.blocks) != old_ids
-                || old.source.contains("id::")
-                    && block_ids(&crate::garden::parse_document(&old.source).blocks) != old_ids
+            let new_ids = block_ids(&edited.parsed.blocks);
+            if old.source.contains("id::")
+                && block_ids(&crate::garden::parse_document(&old.source).blocks) != old_ids
             {
                 return Err(PrepareAgain::BlockIds);
+            }
+            // Logseq keeps an id that two blocks give on the first it reads.
+            if new_ids.windows(2).any(|pair| pair[0] == pair[1]) {
+                return Err(PrepareAgain::BlockIds);
+            }
+            // A new id that another file already holds stays on the file Logseq reads first,
+            // and one that another file refers to changes that file's page. An id is random,
+            // so any mention of it in another file counts.
+            if new_ids != old_ids {
+                let mentions = mentions.get_or_init(|| {
+                    let mut mentions: BTreeMap<String, Vec<&Path>> = BTreeMap::new();
+                    for document in &garden.documents {
+                        for id in crate::transclusion::uuids_in(&document.source) {
+                            let paths = mentions.entry(id).or_default();
+                            if paths.last() != Some(&document.relative_path.as_path()) {
+                                paths.push(&document.relative_path);
+                            }
+                        }
+                    }
+                    mentions
+                });
+                for id in new_ids
+                    .iter()
+                    .filter(|id| old_ids.binary_search(id).is_err())
+                {
+                    if mentions
+                        .get(id)
+                        .is_some_and(|paths| paths.iter().any(|path| *path != old.relative_path))
+                    {
+                        return Err(PrepareAgain::BlockIds);
+                    }
+                }
             }
             let transclusions = transclusions.get_or_init(|| {
                 Transclusions::find(
@@ -2041,17 +2101,65 @@ fn build_site(
                 reference_config.properties.then_some(&view.targets),
                 &settings,
             );
+            // References and embeds show the blocks of other pages from their unsaved text.
+            // An unsaved page matters to references only when it holds ids, and to page
+            // embeds whenever the page embeds.
+            let embeds = lower.contains("{{embed");
+            let others: Vec<(
+                &str,
+                &str,
+                &crate::garden::GardenDocument,
+                crate::garden::GardenDocument,
+            )> = if embeds || text.contains("((") {
+                unsaved
+                    .iter()
+                    .filter_map(|(path, other)| {
+                        let other_route = *page_sources.get(path)?;
+                        let (other_title, prepared) = pages[other_route];
+                        if other_route == route
+                            || *other == prepared.source
+                            || other.trim().is_empty()
+                            || !embeds
+                                && !other.contains("id::")
+                                && !prepared.source.contains("id::")
+                        {
+                            return None;
+                        }
+                        Some((
+                            other_route,
+                            other_title,
+                            prepared,
+                            crate::garden::GardenDocument {
+                                relative_path: prepared.relative_path.clone(),
+                                kind: prepared.kind,
+                                source: (*other).to_owned(),
+                                parsed: crate::garden::parse_document(other),
+                                title_spellings: prepared.title_spellings.clone(),
+                            },
+                        ))
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
             let moved;
-            let page_targets = if old_ids.is_empty() {
+            let page_targets = if old_ids.is_empty() && new_ids.is_empty() && others.is_empty() {
                 &targets
             } else {
                 let mut copy = targets.clone();
-                copy.move_page(&route.to_owned(), &edited.parsed.blocks);
+                copy.replace_page(&route.to_owned(), &old.parsed.blocks, &edited.parsed.blocks);
+                for (other_route, _, prepared, document) in &others {
+                    copy.replace_page(
+                        &(*other_route).to_owned(),
+                        &prepared.parsed.blocks,
+                        &document.parsed.blocks,
+                    );
+                }
                 moved = copy;
                 &moved
             };
             let replaced;
-            let documents = if lower.contains("{{embed") {
+            let documents = if embeds {
                 let mut copy = selected_documents.clone();
                 copy.insert(
                     route.to_owned(),
@@ -2060,6 +2168,15 @@ fn build_site(
                         document: &edited,
                     },
                 );
+                for (other_route, other_title, _, document) in &others {
+                    copy.insert(
+                        (*other_route).to_owned(),
+                        crate::transclusion::EmbedPage {
+                            title: other_title,
+                            document,
+                        },
+                    );
+                }
                 replaced = copy;
                 &replaced
             } else {
@@ -2189,8 +2306,8 @@ fn build_site(
         let mut render_route = |ask: Ask<'_>| -> Reply {
             let route = match ask {
                 Ask::Route(route) => route,
-                Ask::Text(source, text) => {
-                    return Reply::Text(render_edited(source, text).map(|page| {
+                Ask::Text(source, text, unsaved) => {
+                    return Reply::Text(render_edited(source, text, unsaved).map(|page| {
                         files.extend(page.files.into_iter().map(stored));
                         files.extend(
                             page.copied

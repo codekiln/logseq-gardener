@@ -7,6 +7,94 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.305](https://github.com/codekiln/logseq-gardener/compare/v0.0.304...v0.0.305) - 2027-01-01
+
+### Added
+
+- *(live)* let a live view plugin add a command to the palette (#2335) (#2360)
+
+## [0.0.304](https://github.com/codekiln/logseq-gardener/compare/v0.0.303...v0.0.304) - 2027-01-01
+
+### Added
+
+- *(live)* draw an emptied page as one empty block to write in (#2341) (#2356)
+
+## [0.0.303](https://github.com/codekiln/logseq-gardener/compare/v0.0.302...v0.0.303) - 2027-01-01
+
+### Added
+
+- *(live)* right-click a block's bullet for Logseq's block menu (#2331) (#2349)
+
+## [0.0.302](https://github.com/codekiln/logseq-gardener/compare/v0.0.301...v0.0.302) - 2027-01-01
+
+### Added
+
+- *(live)* find and run the live view's commands with Mod+Shift+P (#2334) (#2352)
+
+## [0.0.301](https://github.com/codekiln/logseq-gardener/compare/v0.0.300...v0.0.301) - 2027-01-01
+
+### Added
+
+- *(live)* select every shown block with Mod+Shift+A (#2330) (#2342)
+
+## [0.0.300](https://github.com/codekiln/logseq-gardener/compare/v0.0.299...v0.0.300) - 2027-01-01
+
+### Added
+
+- *(live)* give live view plugins Logseq's block property calls (#2333) (#2340)
+
+## [0.0.299](https://github.com/codekiln/logseq-gardener/compare/v0.0.298...v0.0.299) - 2027-01-01
+
+### Added
+
+- *(live)* fold blocks with Logseq's keys in the live view (#2329) (#2336)
+
+## [0.0.298](https://github.com/codekiln/logseq-gardener/compare/v0.0.297...v0.0.298) - 2027-01-01
+
+### Added
+
+- *(live)* cycle the task markers of the selected blocks with Mod+Enter (#2292) (#2326)
+
+## [0.0.297](https://github.com/codekiln/logseq-gardener/compare/v0.0.296...v0.0.297) - 2027-01-01
+
+### Added
+
+- *(live)* paste or drop a file in the live view to add it to assets/ (#2271) (#2319)
+
+### Fixed
+
+- *(live)* settle an insert under a page's last block as landed (#2316)
+
+## [0.0.296](https://github.com/codekiln/logseq-gardener/compare/v0.0.295...v0.0.296) - 2027-01-01
+
+### Added
+
+- *(live)* paste a web page's HTML as blocks in the live view (#2281) (#2315)
+
+## [0.0.295](https://github.com/codekiln/logseq-gardener/compare/v0.0.294...v0.0.295) - 2027-01-01
+
+### Added
+
+- *(live)* draw a new block reference before the page is saved (#2263) (#2302)
+
+## [0.0.294](https://github.com/codekiln/logseq-gardener/compare/v0.0.293...v0.0.294) - 2027-01-01
+
+### Added
+
+- *(live)* cycle a task's marker with Mod+Enter in the block editor (#2268) (#2276)
+
+## [0.0.293](https://github.com/codekiln/logseq-gardener/compare/v0.0.292...v0.0.293) - 2027-01-01
+
+### Added
+
+- *(live)* paste an outline or paragraphs as blocks in the live view (#2270) (#2274)
+
+## [0.0.292](https://github.com/codekiln/logseq-gardener/compare/v0.0.291...v0.0.292) - 2026-12-31
+
+### Added
+
+- *(live)* edit the selected blocks with Logseq's keys in the live view (#2273) (#2293)
+
 ## [0.0.291](https://github.com/codekiln/logseq-gardener/compare/v0.0.290...v0.0.291) - 2026-12-31
 
 ### Added

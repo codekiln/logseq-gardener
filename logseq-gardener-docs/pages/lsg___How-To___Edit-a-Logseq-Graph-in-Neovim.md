@@ -57,6 +57,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | [`\rt`]([[lsg/Keymap/Backslash-rt]]), [`\re`]([[lsg/Keymap/Backslash-re]]) | Replace the block reference under the cursor with the block's text, or with an embed | **r**eplace with **t**ext, **e**mbed |
 				  | [`\yl`]([[lsg/Keymap/Backslash-yl]]) | Copy the link under the cursor as a reference | **y**ank **l**ink |
 				  | [`\l`]([[lsg/Keymap/Backslash-l]]) | Show what you can do with the link under the cursor | **l**ink |
+				  | [`\fb`]([[lsg/Keymap/Backslash-fb]]), [`\fi`]([[lsg/Keymap/Backslash-fi]]), [`\fh`]([[lsg/Keymap/Backslash-fh]]), [`\fs`]([[lsg/Keymap/Backslash-fs]]) | In Visual mode, bold, italicize, highlight or strike through the selected text, or take the markers off | **f**ormat, then the letter of Logseq's key: **b**old, **i**talics, **h**ighlight, **s**trikethrough |
 				  | [`\t`]([[lsg/Keymap/Backslash-t]]) | Move the block to its next task state | **t**ask |
 				  | [`\d`]([[lsg/Keymap/Backslash-d]]) | Mark the task done, or open a done task again | **d**one |
 				  | [`\T`]([[lsg/Keymap/Backslash-Shift-t]]) | Put a started task back to `TODO` or `LATER`, or start it again | **T**ask, capital because it steps back, as [`\Z`]([[lsg/Keymap/Backslash-Shift-z]]) steps back from [`\z`]([[lsg/Keymap/Backslash-z]]) |
@@ -101,6 +102,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg query {edit,table,sort,properties} [column]` | `edit` opens the blocks the query on the cursor's block matches in a buffer of their own, where `:w` saves each one you changed to its page, as Logseq edits a result in place. The others change the query's table, as Logseq's switch, column titles and settings dialog do: `table` switches between a table and a list, `sort` sorts by a column, the other way when it sorts by that column already, and `properties` shows or hides a column |
 				  | `:Lsg split` | Open the page or block that the link under the cursor names in a split to the right, where Logseq's right sidebar sits |
 				  | `:Lsg link` | Make the selected text a Markdown link to a web page, as `Ctrl-l` does in Logseq |
+				  | `:Lsg bold`, `:Lsg italic`, `:Lsg highlight`, `:Lsg strike` | Wrap the selected text in `**`, `*`, `==` or `~~`, or take the markers off, as `mod+b`, `mod+i`, `mod+shift+h` and `mod+shift+s` do in Logseq. With nothing selected, write the pair and start Insert mode between them |
 				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
 				  | `:Lsg asset <path>` | Copy any file into `assets/` and link it after the cursor |
 				  | `:Lsg resize +`, `:Lsg resize -`, `:Lsg resize =`, `:Lsg resize 400` | Make the image under the cursor a quarter wider, or narrower by the same step, show it at its own size, or make it 400 pixels wide, and write the size after the link as Logseq does |

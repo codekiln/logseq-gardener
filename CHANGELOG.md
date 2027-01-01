@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.305](https://github.com/codekiln/logseq-gardener/compare/v0.0.304...v0.0.305) - 2027-01-01
+
+- Added `host.registerCommandPalette` for live view plugins, so a plugin's command shows up in the `Cmd+Shift+P` palette and can have a key of its own (#2360)
+
+## [0.0.304](https://github.com/codekiln/logseq-gardener/compare/v0.0.303...v0.0.304) - 2027-01-01
+
+- Fixed the live view keeping a page's old blocks after every block was deleted: the page now shows one empty block to click into, as Logseq does (#2356)
+
+## [0.0.303](https://github.com/codekiln/logseq-gardener/compare/v0.0.302...v0.0.303) - 2027-01-01
+
+- Added a right-click menu on a block's bullet, and on the selected blocks, in the live view, with Logseq's Copy block ref, Copy block embed, Cut, Delete, Make a Flashcard, Toggle number list, Expand all and Collapse all (#2349)
+
+## [0.0.302](https://github.com/codekiln/logseq-gardener/compare/v0.0.301...v0.0.302) - 2027-01-01
+
+- Added `Cmd+Shift+P` (`Ctrl+Shift+P` off macOS) in the live view to find a command by name, see its key and run it, as Logseq's command palette does (#2352)
+
+## [0.0.301](https://github.com/codekiln/logseq-gardener/compare/v0.0.300...v0.0.301) - 2027-01-01
+
+- Added `Cmd+Shift+A` (`Ctrl+Shift+A` off macOS) in the live view to select every block on the page, as Logseq does (#2342)
+
+## [0.0.300](https://github.com/codekiln/logseq-gardener/compare/v0.0.299...v0.0.300) - 2027-01-01
+
+- Added `host.getBlockProperty`, `host.upsertBlockProperty` and `host.removeBlockProperty` to the live view's plugin host, so a plugin can set a property such as `status:: done` on a block without rewriting its text (#2340)
+
+## [0.0.299](https://github.com/codekiln/logseq-gardener/compare/v0.0.298...v0.0.299) - 2027-01-01
+
+- Added `Mod+Up`, `Mod+Down` and `t o` to fold and unfold blocks in the live view, as in Logseq (#2336)
+
+## [0.0.298](https://github.com/codekiln/logseq-gardener/compare/v0.0.297...v0.0.298) - 2027-01-01
+
+- Added `Mod+Enter` on selected blocks in the live view, to move each of them to its next task state in one change, as in Logseq (#2326)
+
+## [0.0.297](https://github.com/codekiln/logseq-gardener/compare/v0.0.296...v0.0.297) - 2027-01-01
+
+- Added pasting an image, or dropping any file, in the live view's block editor: the file goes into `assets/` and its link goes in at the caret, as in Logseq (#2319)
+- Fixed a live view plugin's `host.insert` under a page's last block, and Enter at the end of the last block, reporting the edit as stale although the block was added (#2316)
+
+## [0.0.296](https://github.com/codekiln/logseq-gardener/compare/v0.0.295...v0.0.296) - 2027-01-01
+
+- Added pasting a list or headings copied from a web page in the live view's block editor as blocks, with their nesting kept, as in Logseq (#2315)
+- Added `Cmd+Shift+V` (`Ctrl+Shift+V` off macOS) in the live view's block editor to paste only the plain text at the cursor, as in Logseq (#2315)
+
+## [0.0.295](https://github.com/codekiln/logseq-gardener/compare/v0.0.294...v0.0.295) - 2027-01-01
+
+- Fixed the live view waiting for `:w` after you reference a block with `((`; the reference now shows the block's text at once, even when the block's page is unsaved in another buffer (#2302)
+
+## [0.0.294](https://github.com/codekiln/logseq-gardener/compare/v0.0.293...v0.0.294) - 2027-01-01
+
+- Added `Cmd+Enter` (`Ctrl+Enter` off macOS) in the live view's block editor to move a block to its next task state, as in Logseq (#2276)
+- Added `\fb`, `\fi`, `\fh` and `\fs` in Visual mode to bold, italicize, highlight or strike through the selected text in Neovim, or take the markers off, as Logseq's `Cmd+B`, `Cmd+I`, `Cmd+Shift+H` and `Cmd+Shift+S` do (#2305)
+
+## [0.0.293](https://github.com/codekiln/logseq-gardener/compare/v0.0.292...v0.0.293) - 2027-01-01
+
+- Added pasting an outline or paragraphs in the live view's block editor as separate blocks, with their nesting kept, as in Logseq (#2274)
+- Reduced the memory `lsg lsp` uses on a large garden by about a tenth (#2304)
+
+## [0.0.292](https://github.com/codekiln/logseq-gardener/compare/v0.0.291...v0.0.292) - 2026-12-31
+
+- Added Tab, Shift+Tab and the move keys for the blocks selected in the live view, which move them together in one undo step (#2293)
+- Added `Mod+C` and `Mod+X` to copy and cut the blocks selected in the live view as a Markdown outline (#2293)
+
 ## [0.0.291](https://github.com/codekiln/logseq-gardener/compare/v0.0.290...v0.0.291) - 2026-12-31
 
 - Added `host.registerSlashCommand` so a live view plugin can add its own command to the block editor's `/` menu (#2286)
