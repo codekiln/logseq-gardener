@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.313](https://github.com/codekiln/logseq-gardener/compare/v0.0.312...v0.0.313) - 2027-01-01
 
-### Added
-
-- *(live)* make a template from the block menu (#2374) (#2414)
+- Added Make a Template to the live view's block menu, which asks for a name and refuses one another template already has, as Logseq does (#2414)
+- Fixed folding a code block from the live view writing `collapsed:: true` inside the code (#2414)
 
 ## [0.0.312](https://github.com/codekiln/logseq-gardener/compare/v0.0.311...v0.0.312) - 2027-01-01
 
