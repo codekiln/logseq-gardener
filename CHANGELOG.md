@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.303](https://github.com/codekiln/logseq-gardener/compare/v0.0.302...v0.0.303) - 2027-01-01
+
+- Added a right-click menu on a block's bullet, and on the selected blocks, in the live view, with Logseq's Copy block ref, Copy block embed, Cut, Delete, Make a Flashcard, Toggle number list, Expand all and Collapse all (#2349)
+
 ## [0.0.302](https://github.com/codekiln/logseq-gardener/compare/v0.0.301...v0.0.302) - 2027-01-01
 
 - Added `Cmd+Shift+P` (`Ctrl+Shift+P` off macOS) in the live view to find a command by name, see its key and run it, as Logseq's command palette does (#2352)
