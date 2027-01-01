@@ -6,7 +6,7 @@ Logseq 0.10.15 draws a block's color in `block-title` ([`block.cljs`](https://gi
 
 Both block menus start with `ui/menu-background-color`, then `ui/menu-heading` ([`content.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L32-L40)). A swatch calls `set-block-property!` or `batch-add-block-property!` with `:background-color`; the Remove button calls the matching remove.
 
-`lsg`'s outline reads `heading::` and `collapsed::` into `OutlineBlock` today, and `render.rs` draws each block's first line in `heading_content`. The live view's edit request already has a `heading` action with a value ([PR #2376](https://github.com/codekiln/logseq-gardener/pull/2376)) and a fold action that writes a property on several blocks with `blocks::fold_all`.
+`lsg`'s outline reads `heading::` and `collapsed::` into `OutlineBlock`, and `render.rs` draws each block's first line in `heading_content`. The live view's edit request already has a `heading` action with a value ([PR #2376](https://github.com/codekiln/logseq-gardener/pull/2376)) and a fold action that writes a property on several blocks with `blocks::fold_all`.
 
 ## Goals / Non-Goals
 
@@ -26,11 +26,11 @@ Both block menus start with `ui/menu-background-color`, then `ui/menu-heading` (
 
 ### Read the color into the outline, draw it in `heading_content`
 
-`OutlineBlock` gets `background_color: Option<String>`, read with `bullet_property` like `heading`. `heading_content` takes the color and puts `class="with-bg-color"` and the style on the `<hN>` it already writes, or wraps the line in `<span class="inline with-bg-color">` when the block is no heading. A block whose first line holds an embed gets a `<div>` instead of a span, since the embed draws block content. Drawing the color on the whole `<li>` was rejected: Logseq colors only the first line, and a colored `<li>` would also color the block's children.
+`OutlineBlock` gets `background_color: Option<String>`, read in any letter case, as `heading` is. `heading_content` takes the color and puts `class="with-bg-color"` and the style on the `<hN>` it already writes, or wraps the line in `<span class="inline with-bg-color">` when the block is no heading. When the drawn line holds a `<div>`, as an embed or a video draws one, the wrapper is a `<div>` too, so the HTML stays valid. Drawing the color on the whole `<li>` was rejected: Logseq colors only the first line, and a colored `<li>` would also color the block's children.
 
-### Keep a value out of the style when it can't be a color
+### Keep a value from adding other style properties
 
-A value is drawn as written only when it holds letters, digits, spaces and `#(),.%-`. Logseq passes the value to React's style object, where it stays one property value; a string in an HTML `style` attribute could add other properties, so the renderer drops a value with any other character.
+Logseq passes the value to React's style object, where it stays one property value. A string in an HTML `style` attribute could add other properties, so the renderer drops a value that holds `;`, `{`, `}`, `\`, a quote, `<`, `>` or a control character, none of which a CSS color needs. Values such as `#533e7d` or `rgb(1 2 3 / 50%)` are drawn as written.
 
 ### Define the seven highlight colors in the site's outline stylesheet
 
@@ -50,5 +50,5 @@ The property draws no page and the row edits blocks of a page the view already s
 
 ## Risks / Trade-offs
 
-- [Two other workers change the same block menu at once: the template item (#2374) and zoom sync (#2391).] → The color row is a separate function placed before the heading row, and the server action is a separate branch, so merges touch few shared lines.
-- [A value Logseq would draw, such as `rgb(1 2 3 / 50%)`, holds `/` and is dropped.] → Rare in gardens; the character list can grow when a garden needs it.
+- [Other pull requests change the same block menu, such as the template item of #2374.] → The color row is a separate function placed before the heading row, and the server action is a separate branch, so merges touch few shared lines.
+- [A value that Logseq would draw but that holds a dropped character, such as a CSS `var(--x;)`, draws no color.] → No CSS color needs those characters.

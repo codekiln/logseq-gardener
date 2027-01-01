@@ -83,10 +83,10 @@ pub(super) fn escape(text: &str) -> String {
     out
 }
 
-/// A depth-limit violation withholds the document rather than assuming visibility.
 /// The style Logseq 0.10.15 gives a block with `background-color:: <value>`: one of Logseq's
 /// built-in colors by its highlight color, any other value as written with white text.
-/// `None` for a value with a character no CSS color holds, so it can't add other properties.
+/// `None` for a value with a character that could end the property or the attribute, such as
+/// `;` or `{`, so the value can't add other properties.
 /// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1967-L1974
 fn background_style(value: &str) -> Option<String> {
     const BUILT_IN: [&str; 7] = ["yellow", "red", "pink", "green", "blue", "purple", "gray"];
@@ -97,12 +97,13 @@ fn background_style(value: &str) -> Option<String> {
         ));
     }
     (!value.is_empty()
-        && value
+        && !value
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || " #(),.%-".contains(c)))
+            .any(|c| c.is_control() || ";{}\\\"'<>".contains(c)))
     .then(|| format!("background-color:{value};color:white"))
 }
 
+/// A depth-limit violation withholds the document rather than assuming visibility.
 #[cfg(test)]
 use crate::publication::has_private_properties;
 
@@ -978,23 +979,13 @@ impl Renderer<'_> {
         let colored = color
             .and_then(background_style)
             .map(|style| format!(" class=\"with-bg-color\" style=\"{}\"", escape(&style)));
-        // A line that is no heading gets an element of its own for the color: a `<div>` when
-        // an embed draws block content in it.
+        // A line that is no heading gets an element of its own for the color, opened once the
+        // line is drawn: a `<div>` when the line draws block content, such as an embed or a
+        // video, and a `<span>` otherwise.
         let wrapper = colored
-            .as_ref()
+            .clone()
             .filter(|_| size.is_none())
-            .map(|attributes| {
-                let tag = if contains_embed(inline, 0) {
-                    "div"
-                } else {
-                    "span"
-                };
-                self.html.push_str(&format!(
-                    "<{tag}{}>",
-                    attributes.replacen("class=\"", "class=\"inline ", 1)
-                ));
-                tag
-            });
+            .map(|attributes| (self.html.len(), attributes));
         // Inside a reference's link a heading stays phrasing content.
         let heading = |size: u32, close: bool, reference: bool| match (reference, close) {
             (true, false) => {
@@ -1074,7 +1065,14 @@ impl Renderer<'_> {
         if let Some(size) = size {
             self.html.push_str(&heading(size, true, self.in_reference));
         }
-        if let Some(tag) = wrapper {
+        if let Some((start, attributes)) = wrapper {
+            let tag = if self.html[start..].contains("<div") {
+                "div"
+            } else {
+                "span"
+            };
+            let attributes = attributes.replacen("class=\"", "class=\"inline ", 1);
+            self.html.insert_str(start, &format!("<{tag}{attributes}>"));
             self.html.push_str(&format!("</{tag}>"));
         }
     }
@@ -2209,7 +2207,7 @@ mod tests {
     #[test]
     fn background_colors_as_logseq_draws_them() {
         let rendered = render(
-            "- Buy milk\n  Background-Color:: yellow\n- ## Plan\n  background-color:: blue\n- Hex\n  background-color:: #533e7d\n- Bad\n  background-color:: red;position:fixed\n- Snake\n  background_color:: red\n",
+            "- Buy milk\n  Background-Color:: yellow\n- ## Plan\n  background-color:: blue\n- Hex\n  background-color:: #533e7d\n- Bad\n  background-color:: red;position:fixed\n- Snake\n  background_color:: red\n- Alpha\n  background-color:: rgb(1 2 3 / 50%)\n",
         );
         let html = &rendered.html;
         assert!(
@@ -2224,7 +2222,16 @@ mod tests {
             html.contains("style=\"background-color:#533e7d;color:white\">Hex</span>"),
             "{html}"
         );
-        assert_eq!(html.matches("with-bg-color").count(), 3, "{html}");
+        assert!(
+            html.contains("style=\"background-color:rgb(1 2 3 / 50%);color:white\">Alpha</span>"),
+            "{html}"
+        );
+        assert_eq!(html.matches("with-bg-color").count(), 4, "{html}");
+        let video = render("- {{video https://www.youtube.com/watch?v=dQw4w9WgXcQ}}\n  background-color:: red\n").html;
+        assert!(
+            video.contains("<div class=\"inline with-bg-color\""),
+            "{video}"
+        );
     }
 
     #[test]

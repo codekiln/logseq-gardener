@@ -185,7 +185,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Paved way:** For a change that follows a block through redraws, make two changes at once in the browser test, with `neovim.change(None, new_text)`, and try the same two changes back to back in a `--lua` try, with a `vim.wait` after them so the client sends them.
 - **Link:** [Issue #2387 · Zoom into a block with Mod+. and out with Mod+, in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2387)
 
-## 2027-01-01 CSS written through a shell variable lost characters after `$VAR:r`
+## 2027-01-01 A zsh `:r` modifier cut CSS written after `$VAR`
 
 - **Symptom:** The site drew a block's light background color in the dark theme too, though the stylesheet's source seemed to hold a dark rule.
 - **Cause:** The rule was appended with `printf '%s' "$LIGHT:root[...]{...}"` in zsh, where `$LIGHT:r` is a modifier that drops the text after the last dot of the value, so part of the light rule and the start of the dark selector went missing.

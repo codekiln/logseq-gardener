@@ -4,10 +4,10 @@ In Logseq, a person colors a block from the row of color swatches at the top of 
 
 ## What Changes
 
-- The site draws a block's `background-color::` behind the block's first line, as Logseq 0.10.15 draws it: one of Logseq's seven colors by its highlight color, any other value as written, in white text. The live view uses the same renderer, so it draws the color too.
-- The live view's block menu and selection menu get Logseq's row of seven color swatches and a Remove background button, above the heading row.
+- The site draws a block's `background-color::` behind the block's first line, as Logseq 0.10.15 draws it: one of Logseq's built-in colors by its highlight color, any other value as written, in white text. The live view uses the same renderer, so it draws the color too.
+- The live view's block menu and selection menu get Logseq's row of color swatches and a Remove background button, above the heading row.
 - The edit request takes a new action, `background-color`, that writes or removes `background-color::` on the request's block and each other selected block in one edit.
-- The How To for the live view, the audit's block menu row and the Changelog say so.
+- The How To for the live view describes the color row, and the audit's block menu row lists it as built.
 
 ## Capabilities
 
