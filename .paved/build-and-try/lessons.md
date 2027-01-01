@@ -184,3 +184,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The stand-in sends each change as its own `didChange`, and the live view redraws each as a small splice. Real Neovim's client waits a moment and sends both in one, so the redraw removed the parent and added it back beside the new block, and the browser had no element that paired with the old one.
 - **Paved way:** For a change that follows a block through redraws, make two changes at once in the browser test, with `neovim.change(None, new_text)`, and try the same two changes back to back in a `--lua` try, with a `vim.wait` after them so the client sends them.
 - **Link:** [Issue #2387 · Zoom into a block with Mod+. and out with Mod+, in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2387)
+
+## 2027-01-01 Neovim reported a new line as a change to the next block's first line
+
+- **Symptom:** A plugin command set `type:: book` on three selected blocks in a `mise run nvim:try --lua` try. The first and last landed, and the middle block settled as `stale`, though `mise run live:plugin-browser-test` passed the same case.
+- **Cause:** To add `  type:: book` after `- Dune`, real Neovim sent a change that replaced the next line, `- Piranesi`, with `  type:: book\n- Piranesi`. A rule that read the change's range marked `- Piranesi` as changed. The browser test's stand-in for Neovim reports the smallest range instead.
+- **Paved way:** To learn which lines a change really altered, compare the text before and after it line by line with `blocks::change`, as `live/history.rs` does, rather than trusting the range. To see Neovim's ranges, wrap `client.rpc.notify` in the `--lua` script and print each `textDocument/didChange`'s `contentChanges`.
+- **Link:** [Issue #2364 · Let a live view plugin change several blocks from names of one page version](https://github.com/codekiln/logseq-gardener/issues/2364)
