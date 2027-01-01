@@ -134,6 +134,13 @@ def main():
             assert neovim.text == TEXT, neovim.text
             results['t_o_toggles_every_block'] = True
 
+            # `t t` is the site's theme key, so an `o` after it folds nothing.
+            for key in ['t', 't', 'o']:
+                page.keyboard.press(key)
+            page.wait_for_timeout(300)
+            assert neovim.edits == 6, neovim.edits
+            results['t_t_o_folds_nothing'] = True
+
             # In the block editor, the typed text and the fold land as one edit, and the editor
             # opens again on the block.
             open_editor(page, 1)

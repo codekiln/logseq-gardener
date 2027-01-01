@@ -40,11 +40,19 @@ The fold request takes an optional `lines` list beside `line`. `lsg lsp` applies
 
 ### The edited block's fold goes with its text
 
-In the block editor, the key sends the editor's text with the action `collapse` or `expand`. `lsg lsp` puts the text in the block as a text edit does and then sets the fold, in one edit, and the editor opens again on the block at the same caret. Logseq also saves the block before it folds it. A fold request after a text edit was considered and rejected, because it makes two undo steps. The browser sends nothing when the key would change nothing: `Mod+Up` on a block with no children or with `collapsed:: true` already, and `Mod+Down` on a block without it. The editor's text holds the block's `collapsed::` line, so the browser reads the fold from the text, not from the drawing, which the view may have opened around Neovim's cursor.
+In the block editor, the key sends the editor's text with the action `collapse` or `expand`. `lsg lsp` puts the text in the block as a text edit does and then sets the fold, in one edit, and the editor opens again on the block at the same caret. Logseq also saves the block before it folds it. A fold request after a text edit was considered and rejected, because it makes two undo steps. The browser sends nothing when the key would change nothing: `Mod+Up` on a block with no children or with `collapsed:: true` already, and `Mod+Down` on a block without it. A person who deletes the `collapsed::` line in the editor and presses `Mod+Down` sends nothing until they leave the block, which then saves the text without the line; Logseq saves at once. The editor's text holds the block's `collapsed::` line, so the browser reads the fold from the text, not from the drawing, which the view may have opened around Neovim's cursor.
+
+### The keys read the folds the file holds
+
+The view opens the closed blocks around Neovim's cursor without writing to the file. The browser marks each block it opens that way, and the keys count it as closed, as the file has it. Without the mark, `Mod+Up` would pick such a block again at each press, since the file already closes it and no redraw follows, and `t o` would close every block where Logseq opens that one.
+
+### Only blocks with children fold
+
+Logseq's `collapsable?` also counts a block that holds a query, and a block with a title when `:outliner/block-title-collapse-enabled?` is set. The live view draws no arrow on such a block and folds no query result, so its keys fold only blocks with children, as its arrows do.
 
 ### `t o` is a key sequence
 
-`t` then `o` within a second, outside any text field and with no modifier, as `shell.js` reads its `t` keys. `shell.js` has no `t o`, so the two scripts don't compete for it.
+`t` then `o` within a second, outside any text field and with no modifier, as `shell.js` reads its `t` keys. `shell.js` has no `t o`, so the two scripts don't compete for it. A key that `shell.js` takes, such as the second `t` of `t t`, ends the sequence.
 
 ### Logseq parity rule
 
@@ -52,7 +60,7 @@ The keys change block properties on a page the view already shows and decide no 
 
 ## Risks / Trade-offs
 
-- [The browser reads which blocks are closed from its drawing, which the view opens around Neovim's cursor without writing.] → `Mod+Down` with nothing selected and `t o` may skip such a block, whose file still says `collapsed:: true`. The person can open it with a click on its arrow or with `Mod+Down` in its editor. Reading the buffer for each press would need a new request and was left out.
+- [The browser reads the folds from its drawing and its marks, not from the buffer.] → A fold Neovim changed since the last redraw is read after that redraw, as for every other key. Reading the buffer for each press would need a new request and was left out.
 - [Keys pressed while an edit is on its way wait for it.] → The folds queue behind the pending edit, as the selection's keys do.
 
 ## Migration Plan

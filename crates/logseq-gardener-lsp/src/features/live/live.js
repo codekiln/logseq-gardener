@@ -156,6 +156,8 @@
     // browser changes; the page's `collapsed::` properties stay as they are.
     for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
       const details = item.querySelector(':scope > details');
+      // The fold keys still read such a block as closed, as the file has it.
+      if ((details && !details.open) || item.classList.contains('folded')) item.dataset.lsgRevealed = 'true';
       if (details && !details.open) details.open = true;
       item.classList.remove('folded');
       item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
@@ -1350,10 +1352,22 @@
       const result = await ask('/_lsg/live/fold', { method: 'POST', body })
         .then(response => response.json())
         .catch(() => ({ result: 'refused' }));
+      // A page no editor has open changes nothing, as for a click on an arrow.
+      if (result.result === 'closed') return;
       if (result.result !== 'landed') { report(items[0], result.result); return; }
       await drawn(result.version);
     }).catch(error => console.error(error));
   };
+  // Whether the file closes a block: a block the view opened around Neovim's cursor is still
+  // closed there. The fold keys read the page as the file has it, as Logseq reads its database.
+  const closedInFile = item => closed(item) || item.dataset.lsgRevealed === 'true';
+  // The blocks inside no block the file closes, in page order.
+  const shownInFile = () => ownBlocks().filter(item => {
+    for (let above = item.parentElement?.closest('li'); above; above = above.parentElement?.closest('li')) {
+      if (closedInFile(above)) return false;
+    }
+    return true;
+  });
   const depthOf = item => {
     let count = 0;
     for (let up = item.parentElement?.closest('li'); up; up = up.parentElement?.closest('li')) count++;
@@ -1372,24 +1386,25 @@
   // closed blocks too, and then stops closing.
   const foldLevel = which => foldBlocks(() => {
     if (which === 'collapse') {
-      const open = (selection.length ? selection : shownBlocks()).filter(item => hasChildren(item) && !closed(item));
+      const open = (selection.length ? selection : shownInFile()).filter(item => hasChildren(item) && !closedInFile(item));
       return selection.length || !open.length ? open : atLevel(open, true);
     }
-    const shut = (selection.length ? selection : ownBlocks()).filter(closed);
+    const shut = (selection.length ? selection : ownBlocks()).filter(closedInFile);
     return selection.length || !shut.length ? shut : atLevel(shut, false);
   }, which === 'collapse');
   // `t o` opens every closed block of the page when any is closed, and otherwise closes
   // every block with children, as Logseq's `toggle-open!` does.
   const toggleOpen = () => {
-    const shut = ownBlocks().filter(closed);
-    if (shut.length) foldBlocks(() => ownBlocks().filter(closed), false);
+    const shut = ownBlocks().filter(closedInFile);
+    if (shut.length) foldBlocks(() => ownBlocks().filter(closedInFile), false);
     else foldBlocks(() => ownBlocks().filter(hasChildren), true);
   };
   // The fold keys, while the focus is outside every text field. `t` then `o` within a second
   // is Logseq's `t o`, read as the site's own `t` keys are read.
   let pressedT = 0;
   document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.isComposing || state.version == null || !state.source) return;
+    // A key another script took ends the sequence too.
+    if (event.defaultPrevented || event.isComposing || state.version == null || !state.source) { pressedT = 0; return; }
     const target = event.target;
     if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) {
       pressedT = 0;
@@ -1409,7 +1424,8 @@
       toggleOpen();
       return;
     }
-    pressedT = key === 't' ? Date.now() : 0;
+    // A `t` right after a `t` is the site's `t t`, not the start of `t o`.
+    pressedT = key === 't' && !(pressedT && Date.now() - pressedT <= 1000) ? Date.now() : 0;
   });
 
   // A click on a block's text, away from its links and controls, edits the block, and moves
