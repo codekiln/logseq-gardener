@@ -34,7 +34,7 @@ Logseq passes the value to React's style object, where it stays one property val
 
 ### Carry each color's light and dark values in the block's style
 
-A built-in color draws `var(--ls-highlight-color-<color>,light-dark(<light>,<dark>))`, with the Radix step 5 values Logseq's classic theme uses. `light-dark()` follows the `color-scheme` the site's theme sets, and naming the variable as Logseq does lets a garden's `custom.css` written for Logseq change it. Defining the variables in the site's stylesheet was rejected: every page carries that stylesheet in its first paint, and the rules grew the largest page past the site's size budget in `docs/parity/budgets.toml`, while a page without a colored block needs none of them.
+A built-in color draws `var(--ls-highlight-color-<color>,light-dark(<light>,<dark>))`, with the Radix step 5 values Logseq's classic theme uses. `light-dark()` follows the `color-scheme` the site's theme sets, and naming the variable as Logseq does lets a garden's `custom.css` written for Logseq change it. Defining the variables in the site's stylesheet was rejected: every page carries that stylesheet in its first paint, and the rules grew the largest page past the site's size budget in `docs/parity/budgets.toml`, while a page without a colored block needs none of them. For the same reason Logseq's `px-1` padding goes in the style too.
 
 ### One `background-color` action with the color in the request
 

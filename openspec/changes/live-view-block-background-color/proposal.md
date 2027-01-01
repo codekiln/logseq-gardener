@@ -20,7 +20,7 @@ In Logseq, a person colors a block from the row of color swatches at the top of 
 
 ## Impact
 
-- `crates/logseq-gardener-sdk/src/outline.rs` and `site/render.rs`, `site/outline.css`: read the property and draw the color.
+- `crates/logseq-gardener-sdk/src/outline.rs` and `site/render.rs`: read the property and draw the color.
 - `crates/logseq-gardener-lsp/src/features/live/`: `live.js` and `live.css` draw the row; `http.rs`, `mod.rs` and `blocks.rs` take the `background-color` action.
 - Tests: unit tests, `tests/lsp_live_view.rs`, and the block menu's browser check.
 - Docs: `lsg/How-To/See-a-Page-Live-in-a-Browser` and the Logseq-Desktop-in-Neovim audit.

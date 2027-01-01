@@ -991,7 +991,13 @@ impl Renderer<'_> {
         // Logseq 0.10.15 draws `background-color::` on the element that holds the first line.
         let colored = color
             .and_then(background_style)
-            .map(|style| format!(" class=\"with-bg-color\" style=\"{}\"", escape(&style)));
+            // Logseq's `px-1`, in the style so pages without a color carry no rule for it.
+            .map(|style| {
+                format!(
+                    " class=\"with-bg-color\" style=\"{}\"",
+                    escape(&format!("{style};padding:0 .25rem;border-radius:.25rem"))
+                )
+            });
         // A line that is no heading gets an element of its own for the color, opened once the
         // line is drawn: a `<div>` when the line draws block content, such as an embed or a
         // video, and a `<span>` otherwise.
@@ -2224,19 +2230,19 @@ mod tests {
         );
         let html = &rendered.html;
         assert!(
-            html.contains("<span class=\"inline with-bg-color\" style=\"background-color:var(--ls-highlight-color-yellow,light-dark(#fef2a4,#3e3000))\">Buy milk</span>"),
+            html.contains("<span class=\"inline with-bg-color\" style=\"background-color:var(--ls-highlight-color-yellow,light-dark(#fef2a4,#3e3000));padding:0 .25rem;border-radius:.25rem\">Buy milk</span>"),
             "{html}"
         );
         assert!(
-            html.contains("<h2 class=\"with-bg-color\" style=\"background-color:var(--ls-highlight-color-blue,light-dark(#cee7fe,#0f3058))\">Plan</h2>"),
+            html.contains("<h2 class=\"with-bg-color\" style=\"background-color:var(--ls-highlight-color-blue,light-dark(#cee7fe,#0f3058));padding:0 .25rem;border-radius:.25rem\">Plan</h2>"),
             "{html}"
         );
         assert!(
-            html.contains("style=\"background-color:#533e7d;color:white\">Hex</span>"),
+            html.contains("style=\"background-color:#533e7d;color:white;padding:0 .25rem;border-radius:.25rem\">Hex</span>"),
             "{html}"
         );
         assert!(
-            html.contains("style=\"background-color:rgb(1 2 3 / 50%);color:white\">Alpha</span>"),
+            html.contains("style=\"background-color:rgb(1 2 3 / 50%);color:white;padding:0 .25rem;border-radius:.25rem\">Alpha</span>"),
             "{html}"
         );
         assert_eq!(html.matches("with-bg-color").count(), 4, "{html}");
