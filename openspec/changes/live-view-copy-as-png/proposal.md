@@ -1,6 +1,6 @@
 ## Why
 
-In Logseq 0.10.15, the export dialog that Copy / Export as.. opens from a block's right-click menu has a fourth format, PNG: a picture of the block as the page draws it, which a person pastes into a chat, a slide or an email. The live view's export dialog ([PR #2405](https://github.com/codekiln/logseq-gardener/pull/2405)) has Text, OPML and HTML only. [Issue #2408](https://github.com/codekiln/logseq-gardener/issues/2408) asks for PNG, as part of [Issue #2350](https://github.com/codekiln/logseq-gardener/issues/2350).
+In Logseq 0.10.15, the export dialog that Copy / Export as.. opens from a block's right-click menu has another format, PNG: a picture of the block as the page draws it, which a person pastes into a chat, a slide or an email. The live view's export dialog ([PR #2405](https://github.com/codekiln/logseq-gardener/pull/2405)) has Text, OPML and HTML only. [Issue #2408](https://github.com/codekiln/logseq-gardener/issues/2408) asks for PNG, as part of [Issue #2350](https://github.com/codekiln/logseq-gardener/issues/2350).
 
 ## What Changes
 

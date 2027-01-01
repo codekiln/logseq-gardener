@@ -1931,10 +1931,13 @@
   // draws it: a copy of the block, with each element's computed style written onto it, goes
   // inside an SVG `foreignObject`, which a canvas draws and saves as PNG. An SVG image loads
   // nothing, so each picture and font the block uses is written in as a `data:` address, and a
-  // picture the browser can't read, such as one from a site that doesn't allow it, is left out. The selection's highlight is left out of the copy.
+  // picture the browser can't read, such as one from a site that doesn't allow it, is left out. The live view's highlights are left out of the copy.
   const blockImage = async (block, transparent) => {
-    const selected = block.classList.contains('selected');
-    block.classList.remove('selected');
+    // The live view's marks, the selection and the block under Neovim's cursor, come off the
+    // page while its styles are read, and go back before anything waits.
+    const marked = [block, ...block.querySelectorAll('*')]
+      .flatMap(node => ['selected', 'block-highlight'].filter(name => node.classList.contains(name)).map(name => [node, name]));
+    for (const [node, name] of marked) node.classList.remove(name);
     const rect = block.getBoundingClientRect();
     const width = Math.max(1, Math.ceil(rect.width));
     const height = Math.max(1, Math.ceil(rect.height));
@@ -1952,7 +1955,7 @@
         const style = getComputedStyle(node);
         target.style.cssText = declarations(style);
         for (const family of style.fontFamily.split(',')) families.add(family.trim().replace(/^["']|["']$/g, '').toLowerCase());
-        if (node instanceof HTMLInputElement && node.checked) target.setAttribute('checked', '');
+        if (node instanceof HTMLInputElement) target.toggleAttribute('checked', node.checked);
         for (const pseudo of ['::before', '::after']) {
           const style = getComputedStyle(node, pseudo);
           if (['none', 'normal', ''].includes(style.getPropertyValue('content'))) continue;
@@ -1961,11 +1964,12 @@
         }
       });
     } finally {
-      if (selected) block.classList.add('selected');
+      for (const [node, name] of marked) node.classList.add(name);
     }
     copy.style.margin = '0';
     await Promise.all(Array.from(copy.querySelectorAll('img'), async image => {
       try {
+        if (!image.getAttribute('src')) throw new Error('no picture');
         image.src = await dataAddress(image.src);
         image.removeAttribute('srcset');
       } catch { image.remove(); }
@@ -2109,15 +2113,20 @@
       if (image) {
         result = null;
         actions.hidden = true;
-        status.textContent = '';
-        const blob = items[0].isConnected ? await blockImage(items[0], clear.checked).catch(() => null) : null;
+        // Logseq hides the preview and shows that it is drawing until the image is ready.
+        preview.style.visibility = 'hidden';
+        status.textContent = 'Drawing…';
+        const gone = !items[0].isConnected || state.version !== at.version;
+        const blob = gone ? null : await blockImage(items[0], clear.checked).catch(() => null);
         if (mine !== asked || !box.isConnected) return;
         copy.textContent = 'Copy to clipboard';
         if (preview.src) URL.revokeObjectURL(preview.src);
         preview.removeAttribute('src');
-        if (!blob) { status.textContent = reasons.image; return; }
+        if (!blob) { status.textContent = gone ? 'The blocks changed in Neovim. Open Copy / Export as.. again.' : reasons.image; return; }
         result = { blob, format };
         preview.src = URL.createObjectURL(blob);
+        preview.style.visibility = '';
+        status.textContent = '';
         actions.hidden = false;
         return;
       }
@@ -2150,7 +2159,8 @@
     for (const [format, label] of kinds) {
       const button = element('button', { type: 'button', textContent: label });
       button.dataset.format = format;
-      button.addEventListener('click', () => { exportChoices.format = format; update(); });
+      // PNG starts on the page's background each time it is chosen, as Logseq's does.
+      button.addEventListener('click', () => { if (format === 'png') clear.checked = false; exportChoices.format = format; update(); });
       formats.append(button);
     }
     // Logseq's `copy-to-clipboard!` puts HTML on the clipboard as HTML as well as text.

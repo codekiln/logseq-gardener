@@ -4,7 +4,7 @@
 
 When Copy / Export as.. opens from a block's bullet menu, the export dialog SHALL show a PNG button after HTML, as `export-blocks` in Logseq 0.10.15's [`export.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/export.cljs) does for one block. When it opens from the selection menu, the dialog SHALL leave PNG out, as Logseq does for a selection.
 
-PNG SHALL show, in place of the text box, a preview of the block and its children as the page draws them, at the page's scale, on the page's background color, with a Transparent background checkbox that starts unchecked each time the dialog opens. Checking it SHALL draw the image again with a transparent background. The image SHALL leave out the live view's selection highlight. The text options SHALL be hidden while PNG is chosen.
+PNG SHALL show, in place of the text box, a preview of the block and its children as the page draws them, at one image pixel for each CSS pixel, on the page's background color, with a Transparent background checkbox that starts unchecked each time PNG is chosen. While the image is drawn, the dialog SHALL hide the preview and say so. Checking it SHALL draw the image again with a transparent background. The image SHALL leave out the live view's selection highlight. The text options SHALL be hidden while PNG is chosen.
 
 Copy to clipboard SHALL put the image on the clipboard as `image/png`, and Save to file SHALL save it as a `.png` file named as the other formats' files are. When the browser can't draw the image, the dialog SHALL say so.
 

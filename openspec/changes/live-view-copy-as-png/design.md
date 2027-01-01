@@ -30,7 +30,7 @@ Fonts need the same care. A garden's `custom.css` can load a theme with web font
 
 ### Draw the block as the page shows it
 
-The copy keeps what the page shows: a collapsed block's children stay hidden. The live view's own marks, the selection's highlight and an open block editor, are removed from the copy, so the picture shows the block, not the live view's state.
+The copy keeps what the page shows: a collapsed block's children stay hidden. The live view's own highlights, of the selection and of the block under Neovim's cursor, come off while the drawing reads the page's styles, so the picture shows the block, not the live view's state. An open block editor closes when the bullet menu opens, so it never reaches the picture.
 
 ### Only from the bullet menu
 
@@ -38,7 +38,7 @@ Logseq hides PNG when the dialog exports a selection, even a selection of one bl
 
 ### Transparent background starts unchecked
 
-Logseq resets the checkbox each time the dialog opens and doesn't store it. The live view does the same. Without it, the background is the page's `--lsg-background`, the live view's name for Logseq's `--ls-primary-background-color`.
+Logseq resets the checkbox each time PNG is chosen and doesn't store it. The live view does the same. While the image is drawn, the preview is hidden and the dialog says Drawing…, as Logseq shows its loading mark. Without it, the background is the page's `--lsg-background`, the live view's name for Logseq's `--ls-primary-background-color`.
 
 ### Logseq parity rule
 
@@ -46,6 +46,7 @@ The image draws a block the view already shows, and decides no page that `lsg` k
 
 ## Risks / Trade-offs
 
-- [A browser may refuse to save a canvas that drew a `foreignObject`.] → Chromium, Firefox and Safari allow it for an SVG with no outside resources, which is why the drawing inlines images. If saving fails, the dialog says the image could not be drawn, and the other formats still work.
+- [A browser may refuse to save a canvas that drew a `foreignObject`.] → Chromium allows it for an SVG with no outside resources, which is why the drawing writes in pictures and fonts; the browser check runs in Chromium, and Firefox and Safari are untested. If saving fails, the dialog says the image could not be drawn, and the other formats still work.
+- [A CSS background picture, such as one a theme sets with `background-image`, draws blank.] → Blocks rarely carry one; it can be written in the way pictures are if a garden needs it.
 - [A web font whose site refuses the fetch.] → The text falls back to the next font in the family's list, and the export still works.
 - [Large web fonts make the image slow to draw.] → Only the families the block uses are written in, and the drawing runs once per format or checkbox change.
