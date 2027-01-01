@@ -149,3 +149,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** A property's key names a page, as does a `[[link]]` or `#tag` in its value. When the garden has no file for `status`, the change adds a page name the prepared site depends on, so the live view keeps its last drawing, and its version, until a save, as it does for a typed new `[[link]]`. Separately, `--fresh` copies the garden again and drops any plugin you wrote into the copy.
 - **Paved way:** In a try that makes several property edits, use a key and value that already have pages in the garden, such as `type:: book` in logseq-encode-garden, or give a test garden files for them. Add your try plugin and its `:lsg/live-plugins` line after the last `--fresh` run.
 - **Link:** [Issue #2333 · Let a live view plugin read, set and remove a block's property, as Logseq's upsertBlockProperty does](https://github.com/codekiln/logseq-gardener/issues/2333)
+
+## 2027-01-01 An edit that removed every block settled as stale although it landed
+
+- **Symptom:** In a `--lua` try, selecting every block in the live view and pressing `Backspace` emptied the buffer, but the browser reported that the page changed in Neovim before the change arrived. The end-to-end test in `tests/lsp_live_view.rs` passed.
+- **Cause:** Neovim keeps one empty line in a buffer an edit empties, so the buffer's text is `"\n"`, while the planned text is `""`. The test's stand-in applies the edit's range exactly and gets `""`.
+- **Paved way:** For an edit that can empty a page, try it in real Neovim. `blocks::holds` now counts Neovim's one empty line as an empty page.
+- **Link:** [Issue #2341 · Show an empty page in the live view after every block is deleted, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2341)

@@ -11,9 +11,9 @@
 ## 3. Tests and trial
 
 - [x] 3.1 Test an edit, an Enter and the render of an empty buffer
-- [ ] 3.2 Try it with `mise run nvim:try` on a copy of a garden: delete every block from the browser, empty the buffer with `ggdG`, and write a block again
+- [x] 3.2 Try it with `mise run nvim:try` on a copy of a garden: delete every block from the browser, empty the buffer with `ggdG`, and write a block again
 
 ## 4. Docs
 
-- [ ] 4.1 Update the live view How-To and the audit row for deleting blocks
-- [ ] 4.2 Write the journal entry file and the pull request's Changelog bullet
+- [x] 4.1 Update the live view How-To and the audit row for deleting blocks
+- [x] 4.2 Write the journal entry file and the pull request's Changelog bullet

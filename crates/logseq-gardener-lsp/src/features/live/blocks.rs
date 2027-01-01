@@ -713,12 +713,13 @@ pub(crate) fn change(old: &str, new: &str) -> Change {
 
 /// Whether `text` holds `written` from the start of `line`, counted from 0, and with `end`,
 /// nothing after it.
+/// An edit that empties the page is held by a buffer with one empty line, which Neovim keeps.
 pub(crate) fn holds(text: &str, line: usize, written: &str, end: bool) -> bool {
     let start: usize = text.split_inclusive('\n').take(line).map(str::len).sum();
     let rest = &text[start..];
     text.split_inclusive('\n').count() >= line
         && if end {
-            rest == written
+            rest == written || (written.is_empty() && start == 0 && rest == "\n")
         } else {
             rest.starts_with(written)
         }
@@ -1296,6 +1297,17 @@ mod tests {
             assert_eq!(shown_text(text), shown, "{text:?}");
         }
         assert_eq!(own_lines(&shown_text(""), 1).unwrap().text, "");
+    }
+
+    #[test]
+    fn neovim_s_one_empty_line_holds_an_emptied_page() {
+        let (line, written, end) = confirmation("", 0, "");
+        assert!(holds("", line, &written, end));
+        assert!(
+            holds("\n", line, &written, end),
+            "Neovim keeps one empty line"
+        );
+        assert!(!holds("- a\n", line, &written, end));
     }
 
     #[test]

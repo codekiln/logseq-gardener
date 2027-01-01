@@ -36,6 +36,10 @@ Alternatives:
 
 The empty block's text is empty, so a person would see a bare bullet with nothing to click. The live view marks the outline of a page drawn this way, and `live.css` shows "Click here to edit..." in the block, dimmed, as Logseq's `opacity-70` does. The hint is not text of the page, so it never reaches the buffer or the block editor.
 
+### Count Neovim's one empty line as an empty page when an edit settles
+
+Removing every block plans the text `""`, but Neovim keeps one empty line, so the buffer reads `"\n"` and the edit settled as `stale` although it landed. The settle check now counts a buffer of one empty line as holding an edit that empties the page.
+
 ## Risks / Trade-offs
 
 - [A page whose only block held page properties, such as `title::`] → Emptying it changes the page's properties, which `render_text` refuses with its own reason, so the notice still asks for a save. That is the existing rule for a change to page properties.
