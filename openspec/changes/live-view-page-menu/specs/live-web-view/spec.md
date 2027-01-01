@@ -6,6 +6,7 @@ In the live view, More on a page that a Neovim buffer holds SHALL show Logseq 0.
 
 - Each time More opens, the browser SHALL ask `lsg lsp` for the page's title, whether `:favorites` in `logseq/config.edn` holds the page without regard to letter case, whether the page's leading properties set `public:: true`, and the name of the garden's folder, and SHALL label the items from the answer.
 - The page items SHALL be absent while the view is zoomed into a block, as Logseq shows no page menu for a block's page, and on a page the view shows with no file.
+- Make public and Make private SHALL be absent while the view shows the page's file instead of its buffer, such as a page that waits for a save because another page embeds its blocks, since the view edits only what it draws from the buffer.
 - The published site's More SHALL stay as it is.
 
 This decides no page `lsg` knows, so the page cases of Logseq parity don't apply: the items act on the page the view already shows.

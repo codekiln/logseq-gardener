@@ -14,6 +14,6 @@
 ## 3. Docs and try
 
 - [x] 3.1 Update the live view's How-To and the audit rows for favorites and the page menu
-- [ ] 3.2 Try it with `mise run nvim:try --garden` on a copy of logseq-encode-garden
+- [x] 3.2 Try it with `mise run nvim:try --garden` on a copy of logseq-encode-garden
 - [x] 3.3 Open a follow-up issue for the page menu on a right-click of the page title
-- [ ] 3.4 Write the journal entry file and the pull request's Changelog bullet
+- [x] 3.4 Write the journal entry file and the pull request's Changelog bullet

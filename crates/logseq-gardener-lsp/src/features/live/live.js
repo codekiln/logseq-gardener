@@ -2919,8 +2919,10 @@
     more.prepend(favorite, copyUrl);
     (more.querySelector('[data-lsg-slides]') ?? copyUrl).after(...items.slice(2));
     const label = () => {
-      const shown = page != null && zoomed == null && state.version != null;
+      const shown = page != null && zoomed == null;
       for (const item of items) item.hidden = !shown;
+      // Make public edits the buffer, which the view does only while it draws the page from it.
+      publish.hidden ||= state.version == null;
       if (!page) return;
       favorite.textContent = page.favorite ? 'Unfavorite' : 'Add to favorites';
       publish.textContent = page.public ? 'Make private' : 'Make public';
