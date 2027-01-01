@@ -1,1 +1,0 @@
-- Today the live view learned to draw a new block reference at once: after you pick a block with `((`, the browser shows the block's text before you save, even when the block's page is unsaved in another Neovim buffer. See [Issue #2263 · Draw a new block reference in the live view before the page is saved](https://github.com/codekiln/logseq-gardener/issues/2263).

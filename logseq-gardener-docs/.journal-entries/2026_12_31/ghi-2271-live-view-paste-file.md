@@ -1,1 +1,0 @@
-- Today we made the live view's block editor take a pasted screenshot or a dropped file, as Logseq does: the file goes into `assets/` and its link goes in at the cursor. See [Issue #2271 · Paste or drop a file into the live view's block editor to add it to assets/, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2271).

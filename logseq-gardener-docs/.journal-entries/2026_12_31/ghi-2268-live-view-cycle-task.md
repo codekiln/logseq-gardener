@@ -1,1 +1,0 @@
-- Today `Cmd+Enter` (`Ctrl+Enter` off macOS) in the live view's editing box started moving a block to its next task state, as in Logseq, with the text you typed landing in Neovim's buffer in the same undo step. See [Issue #2268 · Cycle a task's marker with Mod+Enter in the live view's block editor, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2268).

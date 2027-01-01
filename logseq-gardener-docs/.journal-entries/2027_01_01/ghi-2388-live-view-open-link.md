@@ -1,1 +1,0 @@
-- In the live view's block editor, `Mod+O` now follows the link nearest the cursor, and `Mod+Shift+O` opens it in the right sidebar, as in Logseq. See [Issue #2388 · Follow a link with Mod+O, or open it in the sidebar with Mod+Shift+O, from the live view's block editor](https://github.com/codekiln/logseq-gardener/issues/2388).
