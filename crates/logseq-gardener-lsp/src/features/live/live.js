@@ -181,6 +181,9 @@
   // the selection; a selected block carries Logseq's class `selected`.
   // The command palette, once `Mod+Shift+P` opens it. `open` is true while it has the focus.
   const palette = { open: false };
+  // Each open block editor's save for a plugin's palette command: it saves the text as leaving
+  // the block does, closes the editor, and gives the saved block's element to its argument.
+  const savers = new WeakMap();
   let selection = [];
   let grew = null;
   const drawSelection = () => {
@@ -900,6 +903,7 @@
       send('text', content, undefined, null, {},
         found => window.logseqGardenerLiveHost?.runCommand(item.plugin, item.label, found));
     });
+    savers.set(editor, after => send('text', editor.value, undefined, null, {}, after));
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       menu.close();
@@ -1598,13 +1602,33 @@
     { id: 'editor/redo', name: 'Redo', keys: ['mod+shift+z', 'mod+y'], where: [EDITOR, SELECTION, PAGE] },
   ];
   // Logseq lists the commands no one has run in the reverse order of their ids.
-  commands.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  const byId = (a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+  commands.sort(byId);
+  // The keys the live view uses, which a plugin's palette command can't take: the commands'
+  // keys, the block editor's formatting, paste and text keys, the palette's and the site's search.
+  state.ownKeys = [...new Set([...commands.flatMap(command => command.keys),
+    'mod+b', 'mod+i', 'mod+shift+h', 'mod+shift+s', 'mod+a', 'mod+v', 'mod+shift+v', 'mod+shift+p', 'mod+k'])];
+  // A key event in the form the plugin host writes a plugin's keys, such as `mod+shift+e`.
+  // A letter or digit comes from the key's place, since Alt changes the character on macOS.
+  const eventKey = event => {
+    const code = /^Key([A-Z])$|^Digit(\d)$/.exec(event.code ?? '');
+    const key = code ? (code[1] ?? code[2]).toLowerCase()
+      : { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ' ': 'space' }[event.key] ?? event.key.toLowerCase();
+    const mod = mac ? event.metaKey : event.ctrlKey;
+    return [mod && 'mod', mac && event.ctrlKey && 'ctrl', !mac && event.metaKey && 'meta', event.altKey && 'alt', event.shiftKey && 'shift', key]
+      .filter(Boolean).join('+');
+  };
+  // The plugins' palette commands, each acting where its mode lets its key work in Logseq.
+  const pluginCommands = () => (window.logseqGardenerLiveHost?.palette?.() ?? []).map(command => ({
+    id: command.id, name: command.label, keys: command.keys, plugin: command,
+    where: command.mode === 'editing' ? [EDITOR] : command.mode === 'non-editing' ? [SELECTION, PAGE] : [EDITOR, SELECTION, PAGE],
+  }));
   const keyNames = { up: 'ArrowUp', down: 'ArrowDown', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
   const shownNames = { up: 'Up', down: 'Down', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
   // A key as the How To writes it, such as `Cmd+Shift+Up`, and a sequence such as `t o` as typed.
   const shownKey = binding => {
     if (binding.includes(' ')) return binding;
-    return binding.split('+').map(part => ({ mod: mac ? 'Cmd' : 'Ctrl', shift: 'Shift', alt: mac ? 'Opt' : 'Alt' })[part]
+    return binding.split('+').map(part => ({ mod: mac ? 'Cmd' : 'Ctrl', ctrl: 'Ctrl', meta: 'Meta', shift: 'Shift', alt: mac ? 'Opt' : 'Alt' })[part]
       ?? shownNames[part] ?? part.toUpperCase()).join('+');
   };
   // The key events of a binding, one for each key of a sequence.
@@ -1623,7 +1647,7 @@
   // The commands that act where the palette opened, filtered by Logseq's fuzzy score on the
   // lowercased query and name, at most twenty, best first, as Logseq's `fuzzy-search` keeps them.
   const paletteItems = (where, query) => {
-    const here = commands.filter(command => command.where.includes(where));
+    const here = [...commands, ...pluginCommands()].sort(byId).filter(command => command.where.includes(where));
     const text = query.trim().toLowerCase();
     if (!text) return here;
     return here.map(command => ({ command, score: fuzzyScore(text, command.name.toLowerCase()) }))
@@ -1643,9 +1667,16 @@
     if (restore) editor.focus(); else editor.dispatchEvent(new FocusEvent('blur'));
     return editor;
   };
+  // Run a plugin's command in the block editor, which saves and closes first, on the
+  // selection, or on the page.
+  const runPlugin = (command, editor) => {
+    if (editor) savers.get(editor)?.(saved => command.run({ element: saved ?? null }));
+    else command.run({ elements: selection });
+  };
   const runCommand = command => {
     const opened = palette.editor;
     const editor = closePalette();
+    if (command.plugin) { if (!opened || editor) runPlugin(command.plugin, editor); return; }
     // A redraw that replaced the block editor leaves its command nothing to act on.
     if (opened && !editor) return;
     const target = editor ?? document.body;
@@ -1715,6 +1746,23 @@
     event.preventDefault();
     event.stopPropagation();
     if (palette.box) closePalette(); else openPalette();
+  }, true);
+  // A plugin's palette command runs from its key where the palette would list it. The host
+  // gave it only keys that no key of the view uses, so it runs before the editor's own keys.
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.defaultPrevented || state.version == null || !state.source) return;
+    if (!(event.ctrlKey || event.metaKey || event.altKey)) return;
+    const active = document.activeElement;
+    const editor = active?.classList?.contains('lsg-live-editor') ? active : null;
+    if (editor?.readOnly) return;
+    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    const where = editor ? EDITOR : selection.length ? SELECTION : PAGE;
+    const key = eventKey(event);
+    const command = pluginCommands().find(entry => entry.keys.includes(key) && entry.where.includes(where));
+    if (!command) return;
+    event.preventDefault();
+    event.stopPropagation();
+    runPlugin(command.plugin, editor);
   }, true);
 
   notice(state.wait);

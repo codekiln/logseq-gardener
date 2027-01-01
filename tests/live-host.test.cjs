@@ -1,4 +1,5 @@
-// The live host module's property calls: the text they write and the results they settle with.
+// The live host module's property calls, the text they write and the results they settle with,
+// and the plugins' palette commands with the keys they may take.
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const test = require('node:test');
@@ -121,4 +122,66 @@ test('removing a property the block lacks sends nothing and lands', async () => 
   const result = await host.removeBlockProperty({ uuid: null, line: 3, version: 4 }, 'status');
   assert.deepEqual(result, { landed: true, block: { uuid: null, line: 3, version: 4 } });
   assert.deepEqual(sent, []);
+});
+
+test('a key takes one form, with mod for Command on macOS and Control elsewhere', async () => {
+  const { keyForm } = await load();
+  assert.equal(keyForm('Mod+Shift+E', true), 'mod+shift+e');
+  assert.equal(keyForm('shift+cmd+e', true), 'mod+shift+e');
+  assert.equal(keyForm('ctrl+e', true), 'ctrl+e');
+  assert.equal(keyForm('ctrl+e', false), 'mod+e');
+  assert.equal(keyForm('alt+ArrowUp', false), 'alt+up');
+  assert.equal(keyForm('g n', false), 'g n');
+  assert.equal(keyForm('', false), null);
+});
+
+test('a plugin key is refused when it is a sequence, plain, the view\'s or taken', async () => {
+  const { keyRefusal } = await load();
+  const own = new Set(['mod+enter']);
+  const taken = new Set(['mod+shift+e']);
+  assert.equal(keyRefusal('g n', own, taken), 'a key sequence');
+  assert.equal(keyRefusal('e', own, taken), 'a key without Mod, Ctrl or Alt');
+  assert.equal(keyRefusal('shift+e', own, taken), 'a key without Mod, Ctrl or Alt');
+  assert.equal(keyRefusal('mod+enter', own, taken), 'a key the live view uses');
+  assert.equal(keyRefusal('mod+shift+e', own, taken), 'a key another plugin command has');
+  assert.equal(keyRefusal('alt+e', own, taken), null);
+});
+
+test('palette commands keep the keys they may take and run with the block names', async () => {
+  // Sets up the page's globals; the module below gets a host that names blocks.
+  await live('Plants');
+  window.logseqGardenerLive.ownKeys = ['mod+enter'];
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  const calls = [];
+  const names = new Map([['a', { uuid: null, line: 3, version: 4 }], ['b', { uuid: null, line: 5, version: 4 }]]);
+  const core = { block: (element) => names.get(element) ?? null, call: (state, run, value) => run(value), active: [] };
+  const { default: setup } = await load();
+  const mod = setup(core);
+  const first = { plugin: { id: 'one' } };
+  const second = { plugin: { id: 'two' } };
+  try {
+    mod.palette(first, { key: 'count', label: 'Count words', keybinding: { binding: ['mod+shift+e', 'mod+enter'] } }, (value) => calls.push(value));
+    const remove = mod.palette(second, { key: 'other', label: 'Other', keybinding: { binding: 'mod+shift+e', mode: 'editing' } }, () => {});
+    assert.equal(mod.palette(first, { label: 'No key' }, () => {})(), undefined);
+    const listed = window.logseqGardenerLiveHost.palette();
+    assert.deepEqual(listed.map(({ id, keys, mode }) => ({ id, keys, mode })), [
+      { id: 'plugin.one/count', keys: ['mod+shift+e'], mode: 'global' },
+      { id: 'plugin.two/other', keys: [], mode: 'editing' },
+    ]);
+    assert.equal(warnings.length, 2);
+    listed[0].run({ element: 'a' });
+    listed[0].run({ elements: ['a', 'b'] });
+    listed[0].run();
+    assert.deepEqual(calls, [
+      { key: 'count', label: 'Count words', block: names.get('a'), blocks: [] },
+      { key: 'count', label: 'Count words', block: null, blocks: [names.get('a'), names.get('b')] },
+      { key: 'count', label: 'Count words', block: null, blocks: [] },
+    ]);
+    remove();
+    assert.deepEqual(window.logseqGardenerLiveHost.palette().map((command) => command.id), ['plugin.one/count']);
+  } finally {
+    console.warn = warn;
+  }
 });
