@@ -884,6 +884,39 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
         self.add_entries(document);
     }
 
+    /// Add `page`, titled `title`, which the index was built without, such as a page with no
+    /// file that new text names, with the blocks whose text mentions the title, as building
+    /// the index with the page finds them. An index built without mentions gets the title
+    /// alone.
+    pub fn add_page(&mut self, page: K, title: &str) {
+        self.titles.insert(page.clone(), title.to_owned());
+        let name = normalize(title.trim());
+        if self.matcher.is_none() || name.is_empty() {
+            return;
+        }
+        let mut found = Vec::new();
+        for (document, contribution) in self.contributions.iter().enumerate() {
+            if contribution.page == page {
+                continue;
+            }
+            for (block, text) in contribution.text.iter().enumerate() {
+                // Every occurrence counts, overlapping ones too, as the matcher finds them.
+                let mut from = 0;
+                while let Some(at) = text[from..].find(name.as_str()) {
+                    let start = from + at;
+                    if is_mention(text, start, start + name.len()) {
+                        found.push(BlockId { document, block });
+                        break;
+                    }
+                    from = start + text[start..].chars().next().map_or(1, char::len_utf8);
+                }
+            }
+        }
+        if !found.is_empty() {
+            self.unlinked.insert(page, found);
+        }
+    }
+
     /// Bullets already name their namespace parents, from the names their author wrote.
     /// Leading properties may carry resolved pages instead, so their parents come from the
     /// page titles. An alias is a name of its own: `[[mise File Tasks]]` names no namespace.

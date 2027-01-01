@@ -314,6 +314,25 @@ impl<'a> References<'a> {
         }
     }
 
+    /// These references with the titles of `new`, pages with no file that an edited page's
+    /// new text names, by route, and with the unlinked mentions of the one at `route`, which
+    /// list one fragment file, as every page with no file's do.
+    pub fn with_new_pages<'t>(
+        mut self,
+        new: impl IntoIterator<Item = (&'t str, &'t str)>,
+        route: &str,
+    ) -> Self {
+        let titles = Rc::make_mut(&mut self.titles);
+        for (at, title) in new {
+            titles.insert(at.to_owned(), title.to_owned());
+            if at == route {
+                self.index.add_page(route.to_owned(), title);
+            }
+        }
+        Rc::make_mut(&mut self.one_unlinked_file).insert(route.to_owned());
+        self
+    }
+
     /// The reference index, to use again in [`Self::with_page`].
     pub fn into_index(self) -> ReferenceIndex<String> {
         self.index

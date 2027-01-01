@@ -574,12 +574,15 @@ enum Ask<'r> {
     Route(&'r str),
     /// The page of a source file, from new text, with other pages' unsaved text.
     Text(&'r Path, &'r str, &'r [(&'r Path, &'r str)]),
+    /// The page with no file that a source file's new text gives a route.
+    NewPage(&'r Path, &'r str, &'r [(&'r Path, &'r str)], &'r str),
 }
 
 /// The answer to an [`Ask`] of the same kind.
 enum Reply {
     Route(Option<Answer>),
     Text(Result<Vec<u8>, PrepareAgain>),
+    NewPage(Option<(String, Vec<u8>)>),
 }
 
 /// Why [`PreviewSite::render_text`] cannot render a page from new text: the text changes
@@ -702,7 +705,7 @@ impl PreviewSite<'_> {
     pub fn answer(&mut self, route: &str) -> Option<Answer> {
         match (self.render)(Ask::Route(route)) {
             Reply::Route(answer) => answer,
-            Reply::Text(_) => None,
+            Reply::Text(_) | Reply::NewPage(_) => None,
         }
     }
 
@@ -734,7 +737,28 @@ impl PreviewSite<'_> {
     ) -> Result<Vec<u8>, PrepareAgain> {
         match (self.render)(Ask::Text(source, text, unsaved)) {
             Reply::Text(answer) => answer,
-            Reply::Route(_) => Err(PrepareAgain::NotPrepared),
+            Reply::Route(_) | Reply::NewPage(_) => Err(PrepareAgain::NotPrepared),
+        }
+    }
+
+    /// The page with no file that `text`, the new text of `source`, gives `route`: its title
+    /// and the bytes [`get`](Self::get) would answer at the route had the garden been prepared
+    /// with `text` in the file, as Logseq opens a page as soon as a block names it. The files
+    /// the page names, such as its reference fragments, become available from `get`.
+    ///
+    /// `None` when [`render_text_with`](Self::render_text_with) can't render the text, when
+    /// the text gives no new page that route, or when the text holds a query or a deck, which
+    /// the new page's references would show with the old text's results.
+    pub fn render_new_page(
+        &mut self,
+        source: &Path,
+        text: &str,
+        unsaved: &[(&Path, &str)],
+        route: &str,
+    ) -> Option<(String, Vec<u8>)> {
+        match (self.render)(Ask::NewPage(source, text, unsaved, route)) {
+            Reply::NewPage(answer) => answer,
+            Reply::Route(_) | Reply::Text(_) => None,
         }
     }
 }
@@ -798,7 +822,13 @@ struct EditedPage {
     files: Vec<(String, String)>,
     /// The assets the render copied, by route: their garden-relative path and contents.
     copied: BTreeMap<String, (PathBuf, Vec<u8>)>,
+    /// The page with no file the new text gives the route a render asked for: its title, its
+    /// HTML and the files it loads.
+    new_page: Option<NewPage>,
 }
+
+/// A page with no file that new text names: its title, its HTML and the files it loads.
+type NewPage = (String, String, Vec<(String, String)>);
 
 /// Which pages show blocks of which other pages: a block reference `((…))` shows the first
 /// line of a block, and an embed `{{embed …}}` shows a page or a block with its children.
@@ -1605,16 +1635,23 @@ fn build_site(
     // The content of a page with no file that published blocks name, and the files it loads:
     // the sections around the blocks, as Logseq shows a page with no blocks, without the
     // Namespace notice.
-    let reference_body =
+    // `refs` and `names` are the prepared ones, or, for a page new text names, copies that
+    // hold the new text and the new page (issue #2452).
+    let reference_body_with =
         |page: &crate::reference_only::ReferenceOnlyPage,
+         refs: &references::References<'_>,
+         names: &crate::page_names::PageNameIndex<String>,
+         targets: &crate::transclusion::ReferenceTargets<String>,
+         documents: &BTreeMap<String, crate::transclusion::EmbedPage<'_>>,
+         hierarchy: &hierarchy::Hierarchy,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
-            let sections = reference_index.render(
+            let sections = refs.render(
                 &page.route,
                 &references::Context {
                     config: &reference_config,
-                    names: &names,
-                    targets: &targets,
-                    documents: &selected_documents,
+                    names,
+                    targets,
+                    documents,
                     boxes: Some(&boxes),
                     results: None,
                 },
@@ -1641,6 +1678,19 @@ fn build_site(
             files.extend(queries.take_files());
             files.extend(hierarchy_section.files);
             (body, files)
+        };
+    let reference_body =
+        |page: &crate::reference_only::ReferenceOnlyPage,
+         asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
+            reference_body_with(
+                page,
+                &reference_index,
+                &names,
+                &targets,
+                &selected_documents,
+                &hierarchy,
+                asset,
+            )
         };
     // The hierarchy's pages by title, and the All pages list made from them and the pages
     // with no file.
@@ -1767,67 +1817,76 @@ fn build_site(
         }
         // What publishing adds to a page's head once every page is rendered, in its order.
         // An edited page brings its visible properties and the metadata plugins give it.
-        let finish =
-            |route: &str, mut html: String, edited: Option<EditedMetadata<'_>>| -> String {
-                if let (Some(live), Some(host_route), Some((title, _))) =
-                    (live_host, &host_route, pages.get(route))
+        // `new_page` marks a page with no file that new text names, which the prepared site
+        // lacks (issue #2452).
+        let finish_as = |route: &str,
+                         mut html: String,
+                         edited: Option<EditedMetadata<'_>>,
+                         new_page: bool|
+         -> String {
+            if let (Some(live), Some(host_route), Some((title, _))) =
+                (live_host, &host_route, pages.get(route))
+            {
+                let none = Vec::new();
+                let entries = match edited {
+                    Some((visible, metadata)) => {
+                        plugins::page_plugins(&plugin_manifests, visible, Some(metadata))
+                    }
+                    None => plugins::page_plugins(
+                        &plugin_manifests,
+                        property_views
+                            .get(route)
+                            .map_or(&none, |view| &view.visible),
+                        contributions.metadata.get(route),
+                    ),
+                };
+                let page = plugins::SitePage {
+                    id: Some(lookup_key(title)),
+                    title: (*title).to_owned(),
+                    url: route.to_owned(),
+                    kind: "page",
+                    properties: Some(route.to_owned()),
+                };
+                let head = plugins::page_head(&page, "live", entries, host_route, Some(live));
+                html = html.replacen("</head>", &(head + "</head>"), 1);
+            }
+            if searched && loads_search(route) {
+                html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
+            }
+            if html.contains(queries::MARKER) {
+                html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
+            }
+            if !contributions.rows.is_empty() && html.contains(derived::MARKER) {
+                html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
+            }
+            if let Some(script) = &readable_script
+                && (is_readable(route) || route.ends_with(".html") && !route.contains('/'))
+            {
+                let canonical = if homepage_route.as_deref() == Some(route)
+                    || route == "index.html" && has_homepage
                 {
-                    let none = Vec::new();
-                    let entries = match edited {
-                        Some((visible, metadata)) => {
-                            plugins::page_plugins(&plugin_manifests, visible, Some(metadata))
-                        }
-                        None => plugins::page_plugins(
-                            &plugin_manifests,
-                            property_views
-                                .get(route)
-                                .map_or(&none, |view| &view.visible),
-                            contributions.metadata.get(route),
-                        ),
-                    };
-                    let page = plugins::SitePage {
-                        id: Some(lookup_key(title)),
-                        title: (*title).to_owned(),
-                        url: route.to_owned(),
-                        kind: "page",
-                        properties: Some(route.to_owned()),
-                    };
-                    let head = plugins::page_head(&page, "live", entries, host_route, Some(live));
-                    html = html.replacen("</head>", &(head + "</head>"), 1);
-                }
-                if searched && loads_search(route) {
-                    html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
-                }
-                if html.contains(queries::MARKER) {
-                    html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
-                }
-                if !contributions.rows.is_empty() && html.contains(derived::MARKER) {
-                    html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
-                }
-                if let Some(script) = &readable_script
-                    && (is_readable(route) || route.ends_with(".html") && !route.contains('/'))
-                {
-                    let canonical = if homepage_route.as_deref() == Some(route)
-                        || route == "index.html" && has_homepage
-                    {
-                        Some("./")
-                    } else {
-                        (pages.contains_key(route)
-                            || namespace_pages.contains_key(route)
-                            || reference_only.contains_key(route))
-                        .then_some(route)
-                    };
-                    html = html.replacen(
-                        "<meta charset=\"utf-8\">",
-                        &format!(
-                            "<meta charset=\"utf-8\">{}",
-                            readable::head(route, canonical, script)
-                        ),
-                        1,
-                    );
-                }
-                html
-            };
+                    Some("./")
+                } else {
+                    (new_page
+                        || pages.contains_key(route)
+                        || namespace_pages.contains_key(route)
+                        || reference_only.contains_key(route))
+                    .then_some(route)
+                };
+                html = html.replacen(
+                    "<meta charset=\"utf-8\">",
+                    &format!(
+                        "<meta charset=\"utf-8\">{}",
+                        readable::head(route, canonical, script)
+                    ),
+                    1,
+                );
+            }
+            html
+        };
+        let finish = |route: &str, html: String, edited: Option<EditedMetadata<'_>>| {
+            finish_as(route, html, edited, false)
+        };
         // Publishing writes a `.gz` route compressed, and the page's scripts decompress it.
         let stored = |(route, text): (String, String)| {
             let bytes = if route.ends_with(".gz") {
@@ -1986,9 +2045,11 @@ fn build_site(
         // Render a prepared page from new text, or say why the garden must be prepared again.
         // Each check guards a part of the page that preparation computed from the old text;
         // a new input to `page_body` that depends on the page's text needs a check here.
+        // With `new_route`, also draw the page with no file the new text gives that route.
         let render_edited = |source: &Path,
                              text: &str,
-                             unsaved: &[(&Path, &str)]|
+                             unsaved: &[(&Path, &str)],
+                             new_route: Option<&str>|
          -> Result<EditedPage, PrepareAgain> {
             let route = *page_sources.get(source).ok_or(PrepareAgain::NotPrepared)?;
             let (title, old) = pages[route];
@@ -2191,6 +2252,16 @@ fn build_site(
                     Some(new_pages(&edited, route, &own_keys, &fresh)?)
                 }
             };
+            // A render for a new page stops here when the text gives no new page that route.
+            if let Some(wanted) = new_route
+                && !with_new.as_ref().is_some_and(|(new_names, new_titles)| {
+                    new_names.generated().any(|(at, _, title)| {
+                        at.as_str() == wanted && new_titles.iter().any(|new| new == title)
+                    })
+                })
+            {
+                return Err(PrepareAgain::NotPrepared);
+            }
             let names = with_new.as_ref().map_or(&names, |(names, _)| names);
             let lower = text.to_lowercase();
             let view = properties::view(
@@ -2469,6 +2540,99 @@ fn build_site(
             if holds(flashcards::MARKER) {
                 return Err(PrepareAgain::Flashcards);
             }
+            // The page with no file at `new_route`, drawn as preparation draws one, with the
+            // references as they stand with the new text (issue #2452). Only this page names
+            // it, or the render would have waited, so its references come from this text.
+            let new_page = match (new_route, &with_new) {
+                (Some(wanted), Some((new_names, new_titles))) => {
+                    let Some(new_title) = new_names
+                        .generated()
+                        .find(|(at, _, title)| {
+                            at.as_str() == wanted && new_titles.iter().any(|new| new == title)
+                        })
+                        .map(|(_, _, title)| title.to_owned())
+                    else {
+                        return Err(PrepareAgain::NotPrepared);
+                    };
+                    // A block of the new text listed in the references would show a query or
+                    // deck with the results of the old text.
+                    if lower.contains("{{query")
+                        || lower.contains("#+begin_query")
+                        || lower.contains("{{cards")
+                    {
+                        return Err(PrepareAgain::Queries);
+                    }
+                    let page = crate::reference_only::ReferenceOnlyPage {
+                        journal: parse_journal_reference(&new_title, &journal_formats),
+                        title: new_title,
+                        route: wanted.to_owned(),
+                        source: edited.relative_path.clone(),
+                    };
+                    let added = || {
+                        new_names
+                            .generated()
+                            .filter(|(_, _, title)| new_titles.iter().any(|new| new == title))
+                            .map(|(at, _, title)| (at.as_str(), title))
+                    };
+                    // A new namespace name joins the hierarchy, which is built again with the
+                    // new pages; a name with no `/` has none, as no page sits under a new one.
+                    let with_new_rows;
+                    let page_hierarchy = if new_titles.iter().any(|title| title.contains('/')) {
+                        let mut linked = reference_only.clone();
+                        for (at, title) in added() {
+                            linked.insert(
+                                at.to_owned(),
+                                crate::reference_only::ReferenceOnlyPage {
+                                    title: title.to_owned(),
+                                    route: at.to_owned(),
+                                    journal: parse_journal_reference(title, &journal_formats),
+                                    source: edited.relative_path.clone(),
+                                },
+                            );
+                        }
+                        with_new_rows = hierarchy::Hierarchy::new(
+                            &routes,
+                            &withheld_titles,
+                            &generated,
+                            &alias_spellings,
+                            &linked,
+                            settings.hierarchy_rows,
+                        );
+                        &with_new_rows
+                    } else {
+                        &hierarchy
+                    };
+                    let refs = reference_index
+                        .with_page(
+                            reference_index.index().clone(),
+                            route,
+                            &edited,
+                            new_names,
+                            &settings,
+                        )
+                        .with_new_pages(added(), wanted);
+                    let mut asset =
+                        |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
+                    let (body, files) = reference_body_with(
+                        &page,
+                        &refs,
+                        new_names,
+                        page_targets,
+                        documents,
+                        page_hierarchy,
+                        &mut asset,
+                    );
+                    let html =
+                        html_document(&page.title, &body, stylesheet_route, &shell, wanted, false);
+                    Some((
+                        page.title.clone(),
+                        finish_as(wanted, html, None, true),
+                        files,
+                    ))
+                }
+                (Some(_), None) => return Err(PrepareAgain::NotPrepared),
+                (None, _) => None,
+            };
             if let Some((index, titles)) = with_new {
                 live_names.set(Some((route.to_owned(), index, titles)));
             }
@@ -2476,13 +2640,28 @@ fn build_site(
                 html: finish(route, html, Some((&view.visible, &plugin_metadata))),
                 files: page.files,
                 copied,
+                new_page,
             })
         };
         let mut render_route = |ask: Ask<'_>| -> Reply {
             let route = match ask {
                 Ask::Route(route) => route,
+                Ask::NewPage(source, text, unsaved, wanted) => {
+                    let page = render_edited(source, text, unsaved, Some(wanted)).ok();
+                    return Reply::NewPage(page.and_then(|page| {
+                        let (title, html, new_files) = page.new_page?;
+                        files.extend(page.files.into_iter().map(stored));
+                        files.extend(new_files.into_iter().map(stored));
+                        files.extend(
+                            page.copied
+                                .into_iter()
+                                .map(|(route, (_, contents))| (route, contents)),
+                        );
+                        Some((title, html.into_bytes()))
+                    }));
+                }
                 Ask::Text(source, text, unsaved) => {
-                    return Reply::Text(render_edited(source, text, unsaved).map(|page| {
+                    return Reply::Text(render_edited(source, text, unsaved, None).map(|page| {
                         files.extend(page.files.into_iter().map(stored));
                         files.extend(
                             page.copied

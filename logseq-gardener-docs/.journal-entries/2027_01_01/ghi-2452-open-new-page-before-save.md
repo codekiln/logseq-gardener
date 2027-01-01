@@ -1,0 +1,1 @@
+- Today we let a new link in the live view open its page before you save: the browser shows the new page with the block that names it, and Neovim opens the file Logseq would create for it. See [Issue #2452 · Open a new page from its link in the live view before you save, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2452).

@@ -366,6 +366,65 @@ fn a_link_to_a_new_page_draws_before_the_save() {
 }
 
 #[test]
+fn a_new_links_page_opens_before_the_save() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // Logseq opens the page `Plum` as soon as a block names it (issue #2452).
+    let text = client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    let drawn = next(&updates).to_string();
+    let link = &drawn[..drawn.find(">Plum</a>").unwrap()];
+    let href = link.rsplit_once("href=\\\"").unwrap().1;
+    let plum = format!(
+        "/{}",
+        href[..href.find('\\').unwrap()].trim_start_matches("../")
+    );
+    let page = get(&host, &plum);
+    assert_eq!(page.status, 200, "{plum}: {}", page.body);
+    assert!(page.body.contains("<h1>Plum</h1>"), "{}", page.body);
+    assert!(page.body.contains("1 Linked Reference<"), "{}", page.body);
+    assert!(page.body.contains("data-lsg-live"), "{}", page.body);
+
+    // A click opens the file Logseq would create, unwritten.
+    assert_eq!(visit(&host, Some(&token), &plum).status, 204);
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client), [garden.uri("pages/Plum.md")]);
+    assert!(!garden.path("pages/Plum.md").exists());
+
+    // The page's references follow the buffer's text.
+    let serial = self::settings(&page.body)["serial"].as_u64().unwrap();
+    let plum_updates = self::updates(&host, plum.trim_start_matches('/'), serial);
+    let text = client.replace(&uri, 3, &text, "second", "second [[Plum]]");
+    let update = next(&plum_updates).to_string();
+    assert!(update.contains("2 Linked References"), "{update}");
+
+    // Once no buffer links to the page, the browser keeps it and says why.
+    let text = client.replace(&uri, 4, &text, "[[Plum]]", "plum");
+    let text = client.replace(&uri, 5, &text, "[[Plum]]", "plum");
+    assert!(!text.contains("[[Plum]]"));
+    let update = loop {
+        let update = next(&plum_updates);
+        if update.get("wait").is_some_and(Value::is_string) {
+            break update;
+        }
+    };
+    assert!(
+        update["wait"].as_str().unwrap().contains("until you save"),
+        "{update}"
+    );
+
+    // A route no buffer names stays missing.
+    assert_eq!(get(&host, "/Quince/").status, 404);
+    client.shutdown();
+}
+
+#[test]
 fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
     let garden = garden();
     let mut client = Client::start(&garden, Options::default());
