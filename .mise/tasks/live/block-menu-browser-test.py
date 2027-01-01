@@ -10,10 +10,10 @@
 
 The script plays Neovim with the stand-in from `plugin-browser-test.py`. The checks follow the
 scenarios of the requirements `Open Logseq's block menu with a right-click`, `Pick a block's
-heading from the block menu` and `Copy blocks as text, OPML or HTML from the block menu`: a right-click on a
+heading from the block menu`, `Pick a block's background color from the block menu` and `Copy blocks as text, OPML or HTML from the block menu`: a right-click on a
 bullet selects the block alone and opens the block menu, a right-click on the selection opens
 the selection menu, `Escape` closes the menu, and each item writes to Neovim in one edit or
-copies what Logseq copies, the heading row sets a heading, and Copy / Export as.. shows and
+copies what Logseq copies, the heading row sets a heading, the color row colors the blocks, and Copy / Export as.. shows and
 copies the blocks as text, OPML or HTML. Prints one JSON line of results.
 """
 import argparse
@@ -257,6 +257,20 @@ def main():
             assert '- f\n' in neovim.text and '- g\n' in neovim.text, neovim.text
             results['heading_row'] = True
 
+            # The color row: a swatch colors the selected blocks in one edit, the page draws the
+            # color, and Remove background takes it away.
+            page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
+            page.get_by_role('menuitem', name='Yellow').click()
+            wait_edits(page, neovim, 11)
+            assert neovim.text.count('  background-color:: yellow\n') == 2, neovim.text
+            page.wait_for_selector('main .with-bg-color')
+            assert 'ls-highlight-color-yellow' in page.locator('main .with-bg-color').first.get_attribute('style')
+            page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
+            page.get_by_role('menuitem', name='Remove background').click()
+            wait_edits(page, neovim, 12)
+            assert 'background-color::' not in neovim.text, neovim.text
+            results['color_row'] = True
+
             # Make a Flashcard adds #card to each selected block. A page with cards shows its next
             # change after a save, so this edit comes last.
             page.keyboard.press('Escape')
@@ -264,7 +278,7 @@ def main():
             page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
             choose(page, 'Make a Flashcard')
             deadline = time.monotonic() + 10
-            while neovim.edits < 11 and time.monotonic() < deadline:
+            while neovim.edits < 13 and time.monotonic() < deadline:
                 page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
             assert '- f #card\n' in neovim.text and '- g #card\n' in neovim.text, neovim.text
             results['selection_menu_makes_cards'] = True

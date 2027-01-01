@@ -24,3 +24,4 @@ main[data-lsg-live-zoom]>:not(ul.outline,.lsg-live-crumb,.lsg-live-notice){displ
 main[data-lsg-live-zoom] ul.outline li:not(.lsg-zoom-root,.lsg-zoom-above,.lsg-zoom-root li){display:none}
 main[data-lsg-live-zoom] li.lsg-zoom-above>:not(ul,details),main[data-lsg-live-zoom] li.lsg-zoom-above>details>:not(ul){display:none}
 main[data-lsg-live-zoom] li.lsg-zoom-above,main[data-lsg-live-zoom] li.lsg-zoom-above>ul,main[data-lsg-live-zoom] li.lsg-zoom-above>details>ul{margin:0;padding:0;border:0}
+.lsg-live-swatch{display:inline-block;width:1rem;height:1rem;border-radius:.2rem;line-height:1rem;text-align:center;vertical-align:middle}.lsg-live-color-row button{min-width:1.6rem}

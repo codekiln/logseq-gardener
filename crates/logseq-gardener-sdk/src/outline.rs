@@ -119,6 +119,9 @@ pub struct OutlineBlock {
     pub priority: Option<String>,
     /// `h1`–`h6` from leading `#` or the `heading::` property.
     pub heading: Option<u8>,
+    /// The value of `background-color::`, as written, which Logseq 0.10.15 draws behind the
+    /// block's first line.
+    pub background_color: Option<String>,
     /// `collapsed:: true` on a block that has children.
     pub collapsed: bool,
     /// The block has no text, as Logseq's `block-content-empty?` decides: an empty first
@@ -205,6 +208,10 @@ impl Outline {
                 marker: marker.as_deref().and_then(TaskMarker::parse),
                 priority: priority.clone(),
                 heading,
+                background_color: property("background-color")
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_owned),
                 collapsed: property("collapsed").is_some_and(|v| v.eq_ignore_ascii_case("true")),
                 empty: false,
                 id,
@@ -384,6 +391,17 @@ mod tests {
         assert_eq!(outline.blocks[2].marker, Some(TaskMarker::Done));
         assert_eq!(outline.blocks[2].parent, Some(1));
         assert!(outline.blocks[0].has_children && !outline.blocks[2].has_children);
+    }
+
+    #[test]
+    fn background_color_property() {
+        let outline = outline("- a\n  background-color:: yellow\n- b\n  background-color::\n- c\n");
+        let colors: Vec<_> = outline
+            .blocks
+            .iter()
+            .map(|b| b.background_color.as_deref())
+            .collect();
+        assert_eq!(colors, [Some("yellow"), None, None]);
     }
 
     #[test]

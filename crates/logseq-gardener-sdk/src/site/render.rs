@@ -84,6 +84,25 @@ pub(super) fn escape(text: &str) -> String {
 }
 
 /// A depth-limit violation withholds the document rather than assuming visibility.
+/// The style Logseq 0.10.15 gives a block with `background-color:: <value>`: one of Logseq's
+/// built-in colors by its highlight color, any other value as written with white text.
+/// `None` for a value with a character no CSS color holds, so it can't add other properties.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1967-L1974
+fn background_style(value: &str) -> Option<String> {
+    const BUILT_IN: [&str; 7] = ["yellow", "red", "pink", "green", "blue", "purple", "gray"];
+    let value = value.trim();
+    if BUILT_IN.contains(&value) {
+        return Some(format!(
+            "background-color:var(--ls-highlight-color-{value})"
+        ));
+    }
+    (!value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || " #(),.%-".contains(c)))
+    .then(|| format!("background-color:{value};color:white"))
+}
+
 #[cfg(test)]
 use crate::publication::has_private_properties;
 
@@ -624,6 +643,7 @@ impl Renderer<'_> {
                     || item.collapsed)
                     && item.has_children;
                 let size = item.heading.map(u32::from);
+                let color = item.background_color.as_deref();
                 let task = Task {
                     marker: item.marker,
                     word: marker.as_deref(),
@@ -726,13 +746,13 @@ impl Renderer<'_> {
                     self.html.push_str(BULLET);
                 }
                 if !flow_label {
-                    self.heading_content(size, inline, &task, htags, depth);
+                    self.heading_content(size, inline, &task, htags, depth, color);
                 }
                 if collapsed {
                     self.html.push_str("</summary>");
                 }
                 if flow_label {
-                    self.heading_content(size, inline, &task, htags, depth);
+                    self.heading_content(size, inline, &task, htags, depth, color);
                 }
                 continue;
             }
@@ -764,7 +784,14 @@ impl Renderer<'_> {
                         word: marker.as_deref(),
                         priority: priority.as_deref(),
                     };
-                    self.heading_content(Some(size.unwrap_or(*level)), inline, &task, htags, depth);
+                    self.heading_content(
+                        Some(size.unwrap_or(*level)),
+                        inline,
+                        &task,
+                        htags,
+                        depth,
+                        None,
+                    );
                 }
                 Block::List { items, .. } => self.list(items, depth + 1),
                 Block::Quote { children, .. } => {
@@ -941,18 +968,40 @@ impl Renderer<'_> {
         task: &Task,
         tags: &[String],
         depth: usize,
+        color: Option<&str>,
     ) {
         let dialogue = size.is_none();
         let size = size
             .filter(|_| !contains_embed(inline, 0))
             .map(|size| size.clamp(1, 6));
+        // Logseq 0.10.15 draws `background-color::` on the element that holds the first line.
+        let colored = color
+            .and_then(background_style)
+            .map(|style| format!(" class=\"with-bg-color\" style=\"{}\"", escape(&style)));
+        // A line that is no heading gets an element of its own for the color: a `<div>` when
+        // an embed draws block content in it.
+        let wrapper = colored
+            .as_ref()
+            .filter(|_| size.is_none())
+            .map(|attributes| {
+                let tag = if contains_embed(inline, 0) {
+                    "div"
+                } else {
+                    "span"
+                };
+                self.html.push_str(&format!(
+                    "<{tag}{}>",
+                    attributes.replacen("class=\"", "class=\"inline ", 1)
+                ));
+                tag
+            });
         // Inside a reference's link a heading stays phrasing content.
         let heading = |size: u32, close: bool, reference: bool| match (reference, close) {
             (true, false) => {
                 format!("<span class=\"block-ref-heading\" role=\"heading\" aria-level=\"{size}\">")
             }
             (true, true) => "</span>".to_owned(),
-            (false, false) => format!("<h{size}>"),
+            (false, false) => format!("<h{size}{}>", colored.as_deref().unwrap_or_default()),
             (false, true) => format!("</h{size}>"),
         };
         if let Some(size) = size {
@@ -1024,6 +1073,9 @@ impl Renderer<'_> {
         }
         if let Some(size) = size {
             self.html.push_str(&heading(size, true, self.in_reference));
+        }
+        if let Some(tag) = wrapper {
+            self.html.push_str(&format!("</{tag}>"));
         }
     }
     fn list(&mut self, items: &[ListItem], depth: usize) {
@@ -1795,6 +1847,7 @@ impl Renderer<'_> {
                             &task,
                             &[],
                             depth,
+                            None,
                         );
                         if !content.body.is_empty()
                             && let Some(owner) = self.documents.get(&target.page)
@@ -2151,6 +2204,27 @@ mod tests {
         assert!(!rendered.html.contains("<p>"), "{}", rendered.html);
         assert!(rendered.html.contains("<h2>top</h2>"), "{}", rendered.html);
         assert!(rendered.html.contains("<h1>one</h1>"), "{}", rendered.html);
+    }
+
+    #[test]
+    fn background_colors_as_logseq_draws_them() {
+        let rendered = render(
+            "- Buy milk\n  Background-Color:: yellow\n- ## Plan\n  background-color:: blue\n- Hex\n  background-color:: #533e7d\n- Bad\n  background-color:: red;position:fixed\n- Snake\n  background_color:: red\n",
+        );
+        let html = &rendered.html;
+        assert!(
+            html.contains("<span class=\"inline with-bg-color\" style=\"background-color:var(--ls-highlight-color-yellow)\">Buy milk</span>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<h2 class=\"with-bg-color\" style=\"background-color:var(--ls-highlight-color-blue)\">Plan</h2>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("style=\"background-color:#533e7d;color:white\">Hex</span>"),
+            "{html}"
+        );
+        assert_eq!(html.matches("with-bg-color").count(), 3, "{html}");
     }
 
     #[test]
