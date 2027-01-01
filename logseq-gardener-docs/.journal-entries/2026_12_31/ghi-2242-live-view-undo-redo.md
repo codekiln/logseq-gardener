@@ -1,1 +1,0 @@
-- Today we let the live view undo and redo with Logseq's keys, `Cmd+z` and `Cmd+Shift+z`, by asking Neovim to undo, so the browser and Neovim share one history. See [Issue #2242 · Undo and redo with Mod+Z in the live view, through Neovim's undo](https://github.com/codekiln/logseq-gardener/issues/2242).

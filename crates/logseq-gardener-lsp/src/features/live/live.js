@@ -2091,6 +2091,41 @@
     return [...sidebar, copyRefs, copyEmbeds, copyAs, cut, remove, null, template, card, numbers, null, expand, collapse, ...plugins];
   };
 
+  // Logseq 0.10.15's color row, `ui/menu-background-color`, above the heading row in both
+  // menus: one swatch for each built-in color, in Tailwind's 500 shade as Logseq draws it,
+  // and Remove background. Each button writes or removes `background-color::` on the
+  // selected blocks.
+  const swatchColors = {
+    yellow: '#eab308', red: '#ef4444', pink: '#ec4899', green: '#22c55e', blue: '#3b82f6', purple: '#a855f7', gray: '#6b7280',
+  };
+  const colorRow = () => {
+    const row = Object.assign(document.createElement('li'), { className: 'lsg-live-menu-row lsg-live-color-row' });
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Background color');
+    const choices = [
+      ...Object.entries(swatchColors).map(([color, shade]) => ({ color, shade, title: color[0].toUpperCase() + color.slice(1) })),
+      { color: 'none', title: 'Remove background' },
+    ];
+    for (const choice of choices) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', tabIndex: -1, title: choice.title });
+      button.setAttribute('role', 'menuitem');
+      button.setAttribute('aria-label', choice.title);
+      button.dataset.lsgColor = choice.color;
+      const swatch = Object.assign(document.createElement('span'), { className: 'lsg-live-swatch' });
+      if (choice.shade) swatch.style.background = choice.shade;
+      else swatch.textContent = '-';
+      button.append(swatch);
+      button.addEventListener('click', event => {
+        event.preventDefault();
+        closeBlockMenu();
+        editSelected('background-color', { color: choice.color });
+      });
+      button.addEventListener('mouseenter', () => button.focus());
+      row.append(button);
+    }
+    return row;
+  };
+
   // Logseq 0.10.15's heading row, `ui/menu-heading`, at the top of both menus: each button's
   // word for the edit request, its text and Logseq's title for it.
   const headingButtons = [
@@ -2231,12 +2266,12 @@
     const menu = Object.assign(document.createElement('ul'), { className: 'lsg-live-menu lsg-live-block-menu' });
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', kind === 'selection' ? 'Selected blocks' : 'Block');
-    const row = headingRow(kind);
+    const rows = [colorRow(), headingRow(kind)];
     const separator = Object.assign(document.createElement('li'), { className: 'lsg-live-menu-separator' });
     separator.setAttribute('role', 'separator');
-    menu.append(row, separator);
-    // The row is one stop for `Up` and `Down`.
-    const choices = [row];
+    menu.append(...rows, separator);
+    // Each row is one stop for `Up` and `Down`.
+    const choices = [...rows];
     for (const item of menuItems(kind)) {
       const entry = document.createElement('li');
       if (!item) {
@@ -2266,8 +2301,8 @@
       choices.push(entry);
       menu.append(entry);
     }
-    // Focus a stop: the row's first button that works, an item, or the field of an item's form.
-    const focusChoice = choice => (choice === row ? row.querySelector('button:not(:disabled)')
+    // Focus a stop: a row's first button that works, an item, or the field of an item's form.
+    const focusChoice = choice => (rows.includes(choice) ? choice.querySelector('button:not(:disabled)')
       : choice?.classList.contains('lsg-live-menu-form') ? choice.querySelector('input') : choice)?.focus();
     menu.addEventListener('keydown', event => {
       // The page's own keys, such as the selection's, wait while the menu is open.
@@ -2283,11 +2318,11 @@
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const step = event.key === 'ArrowDown' ? 1 : -1;
         focusChoice(choices[(at + step + choices.length) % choices.length]);
-      } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && choices[at] === row) {
-        const buttons = [...row.querySelectorAll('button:not(:disabled)')];
+      } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && rows.includes(choices[at])) {
+        const buttons = [...choices[at].querySelectorAll('button:not(:disabled)')];
         const step = event.key === 'ArrowRight' ? 1 : -1;
         buttons[(buttons.indexOf(active) + step + buttons.length) % buttons.length]?.focus();
-      } else if (event.key === 'Enter' || event.key === ' ') (choices[at] === row ? active : choices[at])?.click();
+      } else if (event.key === 'Enter' || event.key === ' ') (rows.includes(choices[at]) ? active : choices[at])?.click();
       else if (event.key === 'Escape' || event.key === 'Tab') closeBlockMenu();
       else return;
       event.preventDefault();
@@ -2303,8 +2338,8 @@
       top: Math.max(window.scrollY, Math.min(y, bottom - menu.offsetHeight)) + 'px',
     });
     blockMenu = menu;
-    // The first item, as before the row, so `Enter` at once never changes a heading.
-    focusChoice(choices[1] ?? row);
+    // The first item, as before the rows, so `Enter` at once never changes a color or heading.
+    focusChoice(choices[rows.length] ?? rows[0]);
   };
   document.addEventListener('mousedown', event => {
     if (blockMenu && !(event.target instanceof Element && blockMenu.contains(event.target))) closeBlockMenu();

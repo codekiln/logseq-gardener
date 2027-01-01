@@ -3701,5 +3701,72 @@ fn today_s_journal_is_a_page_before_anything_names_it() {
         page_answer(&host, &token, "1999-01-01", false, FRUIT)["page"],
         Value::Null
     );
+||||||| 1ca0db0e
+
+#[test]
+fn the_block_menu_sets_background_colors_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- first\n- second\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let (answer, yellow) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "background-color", "color": "yellow"}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(yellow, "- first\n- second\n  background-color:: yellow\n");
+
+    // A color the block has already changes nothing, and answers at once.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 2, "content": "", "action": "background-color", "color": "yellow"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(answer["version"], 2, "{answer}");
+
+    // A color on the selection replaces one block's value and adds the other's, and Remove
+    // background then takes both away, each in one edit.
+    let (_, blue) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &yellow,
+        json!({"source": FRUIT, "line": 1, "lines": [2], "version": 2, "content": "", "action": "background-color", "color": "blue"}),
+    );
+    assert_eq!(
+        blue,
+        "- first\n  background-color:: blue\n- second\n  background-color:: blue\n"
+    );
+    let (_, removed) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &blue,
+        json!({"source": FRUIT, "line": 1, "lines": [3], "version": 3, "content": "", "action": "background-color", "color": "none"}),
+    );
+    assert_eq!(removed, "- first\n- second\n");
+
+    // A color the menu doesn't offer is a bad request.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 4, "content": "", "action": "background-color", "color": "#000"}),
+    );
+    assert_eq!(reply.status, 400);
     client.shutdown();
 }

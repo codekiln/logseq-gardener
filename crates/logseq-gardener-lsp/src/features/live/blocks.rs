@@ -195,6 +195,50 @@ pub(crate) fn fold_all(text: &str, starts: &[usize], collapsed: bool) -> Option<
     Some(new)
 }
 
+/// A block's own text, as [`own_lines`] gives it, with its `background-color::` set as
+/// Logseq's `set-block-property!` writes it: the value replaced in place, or a new line after
+/// the block's last property line, and no such line when `color` is `None`.
+pub(crate) fn with_background_color(text: &str, color: Option<&str>) -> String {
+    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+    let properties = 1 + lines[1..].iter().take_while(|line| property(line)).count();
+    let found = (1..properties).find(|&at| {
+        lines[at]
+            .split_once("::")
+            .is_some_and(|(key, _)| key.eq_ignore_ascii_case("background-color"))
+    });
+    match (found, color) {
+        (Some(at), Some(color)) => {
+            let key = lines[at]
+                .split_once("::")
+                .map_or("", |(key, _)| key)
+                .to_owned();
+            lines[at] = format!("{key}:: {color}");
+        }
+        (None, Some(color)) => lines.insert(properties, format!("background-color:: {color}")),
+        (Some(at), None) => {
+            lines.remove(at);
+        }
+        (None, None) => {}
+    }
+    lines.join("\n")
+}
+
+/// The page `text` with the background color of each block whose bullet is on one of
+/// `starts`, counted from 1, set as [`with_background_color`] sets it, as Logseq's
+/// `batch-add-block-property!` colors the selected blocks. `None` when a line starts no block.
+pub(crate) fn color_all(text: &str, starts: &[usize], color: Option<&str>) -> Option<String> {
+    let mut starts = starts.to_vec();
+    starts.sort_unstable();
+    starts.dedup();
+    let mut new = text.to_owned();
+    for &line in starts.iter().rev() {
+        let block = own_lines(&new, line)?;
+        let content = with_background_color(&block.text, color);
+        new = plan(&new, line, &content, &Action::Text)?.0;
+    }
+    Some(new)
+}
+
 /// Whether a block's own text names the `card` page, as Logseq's `card-block?` reads the
 /// block's references: by `#card`, `#[[card]]`, `[[card]]` or a `tags::` value, in any letter
 /// case.
@@ -1597,6 +1641,37 @@ mod tests {
             &block.replacement(text, &with_collapsed(&block.text, true)),
         );
         assert_eq!(edited, "- first\n  collapsed:: true\n\t- child\n");
+    }
+
+    #[test]
+    fn sets_a_block_s_background_color_as_logseq_writes_it() {
+        assert_eq!(
+            with_background_color("first", Some("yellow")),
+            "first\nbackground-color:: yellow"
+        );
+        assert_eq!(
+            with_background_color("first\nid:: 1234\nmore text", Some("red")),
+            "first\nid:: 1234\nbackground-color:: red\nmore text"
+        );
+        assert_eq!(
+            with_background_color("first\nbackground-color:: red\nid:: 1234", Some("blue")),
+            "first\nbackground-color:: blue\nid:: 1234"
+        );
+        assert_eq!(
+            with_background_color("first\nbackground-color:: red\nid:: 1234", None),
+            "first\nid:: 1234"
+        );
+        assert_eq!(with_background_color("first", None), "first");
+        let text = "- a\n  background-color:: red\n- b\n\t- child\n";
+        assert_eq!(
+            color_all(text, &[3, 1], Some("green")).unwrap(),
+            "- a\n  background-color:: green\n- b\n  background-color:: green\n\t- child\n"
+        );
+        assert_eq!(
+            color_all(text, &[1], None).unwrap(),
+            "- a\n- b\n\t- child\n"
+        );
+        assert_eq!(color_all(text, &[9], None), None);
     }
 
     fn change(start: (u32, u32), end: (u32, u32), text: &str) -> TextDocumentContentChangeEvent {
