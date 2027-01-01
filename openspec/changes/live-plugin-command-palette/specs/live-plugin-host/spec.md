@@ -8,7 +8,8 @@ In the live web view, the host SHALL provide `host.registerCommandPalette({ key,
 - Run from the block editor, the command SHALL save the block's text as leaving the editor does and close the editor, and once the page shows the saved text, the host SHALL call the callback once with `{ key, label, block, blocks }`, where `block` is the name `host.block` gives the edited block in that version and `blocks` is empty. When the save does not land, the host SHALL show the reason as the editor does for any save and SHALL NOT call the callback.
 - Run on a selection, the host SHALL call the callback with `block` `null` and `blocks` holding the names of the selected blocks in page order, and the selection SHALL stay. Run on the page with neither, `block` SHALL be `null` and `blocks` empty.
 - `keybinding.binding`, a key or a list of keys, or `keybinding.mac` on macOS, SHALL bind the command to each key, written with `mod` for Command on macOS and Control elsewhere, as Logseq writes keys. A bound key SHALL run the command where the palette would list it, and SHALL do nothing while the focus is in a text field other than the block editor. The palette SHALL show the command's key beside its name.
-- The host SHALL leave a key unbound and log a warning under the plugin's id when the key is a sequence, has none of Mod, Ctrl and Alt, is a key the live view already uses, or is a key an earlier plugin command took, and SHALL still register the command without that key.
+- The host SHALL leave a key unbound and log a warning under the plugin's id when the key is a sequence, has neither Mod nor Ctrl, has an arrow, Home, End, Page Up, Page Down, Backspace or Delete as its key, is a key the live view or the browser uses, or is a key an earlier palette command took, and SHALL still register the command without that key. A second command with the same `key` from one plugin SHALL register nothing and log a warning.
+- A held key SHALL run the command once, and a key event with AltGr SHALL run nothing.
 - An error the callback throws SHALL be logged under the plugin's id and SHALL leave the view and other plugins working. The host SHALL remove a plugin's commands when the reader leaves the page, and when the plugin's `setup` throws.
 
 The commands decide no page that `lsg` knows, so the page cases of Logseq parity don't apply.
@@ -43,10 +44,10 @@ The commands decide no page that `lsg` knows, so the page cases of Logseq parity
 - **WHEN** two plugins each register a command with `mod+shift+e`
 - **THEN** the first plugin's command has the key, and the host logs a warning for the second and lists it with no key
 
-#### Scenario: A key without a modifier
+#### Scenario: A key that types
 
-- **WHEN** a plugin registers a command with `keybinding: { binding: 'e' }`
-- **THEN** the host logs a warning, registers the command with no key, and typing `e` in the block editor types the letter
+- **WHEN** a plugin registers a command with `keybinding: { binding: 'alt+e' }`
+- **THEN** the host logs a warning, registers the command with no key, and `Alt+E` in the block editor types as before
 
 #### Scenario: A command for editing only
 

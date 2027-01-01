@@ -76,7 +76,7 @@ def open_editor(page, line):
 PLUGIN_COMMANDS = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
   window.__host = host;
   window.__calls = [];
-  host.registerCommandPalette({ key: 'stamp', label: 'Stamp the block', keybinding: { binding: 'mod+alt+e' } }, async (event) => {
+  host.registerCommandPalette({ key: 'stamp', label: 'Stamp the block', keybinding: { binding: 'mod+shift+e' } }, async (event) => {
     window.__calls.push(event);
     if (!event.block) return;
     const read = await host.text(event.block);
@@ -89,7 +89,7 @@ PLUGIN_COMMANDS = '''export default { id: 'sequence-header', apiVersion: 1, setu
 # It registers once sequence-header has, since the two plugins load in either order.
 SECOND = '''export default { id: 'page-maturity', apiVersion: 1, setup(host) {
   const register = () => window.__host
-    ? host.registerCommandPalette({ key: 'edit-only', label: 'Only while editing', keybinding: { mode: 'editing', binding: 'mod+alt+e' } }, () => window.__calls.push('second'))
+    ? host.registerCommandPalette({ key: 'edit-only', label: 'Only while editing', keybinding: { mode: 'editing', binding: 'mod+shift+e' } }, () => window.__calls.push('second'))
     : setTimeout(register, 10);
   register();
 } };'''
@@ -127,14 +127,14 @@ def plugin_commands(lsg, results, cache):
             page.wait_for_function('window.__host')
             page.wait_for_function('window.logseqGardenerLiveHost.palette().length === 4')
             mac = page.evaluate('() => /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? "")')
-            mod, alt = ('Cmd', 'Opt') if mac else ('Ctrl', 'Alt')
+            mod = 'Cmd' if mac else 'Ctrl'
 
             # On the page, the plugin's commands come first, as Logseq sorts `plugin.` ids, with
             # their keys; a removed command and one for editing only stay out.
             open_palette(page)
             names, keys = page.evaluate(NAMES), page.evaluate(KEYS)
             assert names[:3] == ['Takes a view key', 'Stamp the block', 'Broken palette command'], names
-            assert keys[:3] == ['', f'{mod}+{alt}+E', ''], keys
+            assert keys[:3] == ['', f'{mod}+Shift+E', ''], keys
             assert 'Gone command' not in names and 'Only while editing' not in names, names
             page.keyboard.type('stamp')
             assert page.evaluate(NAMES)[0] == 'Stamp the block', page.evaluate(NAMES)
@@ -165,14 +165,18 @@ def plugin_commands(lsg, results, cache):
             page.wait_for_function('() => document.querySelector("main").textContent.includes("now stamped")')
             page.evaluate('window.__edit = null')
             open_editor(page, 1)
-            page.keyboard.press('ControlOrMeta+Alt+KeyE')
+            page.keyboard.press('ControlOrMeta+Shift+KeyE')
             page.wait_for_function('() => window.__edit')
             assert neovim.text == '- first stamped\n- second now stamped\n- third\n', neovim.text
+            calls_before = len(page.evaluate('window.__calls'))
             page.wait_for_function('() => document.querySelector("main").textContent.includes("first stamped")')
             open_editor(page, 3)
             page.keyboard.press('ControlOrMeta+Enter')
             page.wait_for_function('() => /^(LATER|TODO) third/.test(document.activeElement?.value ?? "")')
-            assert 'taken' not in page.evaluate('window.__calls'), page.evaluate('window.__calls')
+            assert len(page.evaluate('window.__calls')) == calls_before, page.evaluate('window.__calls')
+            # A letter without Mod or Ctrl types in the editor, though a plugin may ask for it.
+            page.keyboard.type('e')
+            page.wait_for_function('() => (document.activeElement?.value ?? "").endsWith("e")')
             page.keyboard.press('Escape')
             page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
             results['plugin_key_runs_and_view_keys_stay'] = True

@@ -182,7 +182,8 @@
   // The command palette, once `Mod+Shift+P` opens it. `open` is true while it has the focus.
   const palette = { open: false };
   // Each open block editor's save for a plugin's palette command: it saves the text as leaving
-  // the block does, closes the editor, and gives the saved block's element to its argument.
+  // the block does, closes the editor, then calls the function it's given with the saved
+  // block's element.
   const savers = new WeakMap();
   let selection = [];
   let grew = null;
@@ -1795,16 +1796,23 @@
   // Logseq lists the commands no one has run in the reverse order of their ids.
   const byId = (a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
   commands.sort(byId);
-  // The keys the live view uses, which a plugin's palette command can't take: the commands'
-  // keys, the block editor's formatting, paste and text keys, the palette's and the site's search.
+  // The keys a plugin's palette command can't take: the commands' keys, the block editor's
+  // formatting, paste and text keys, the palette's and the site's search, the text field's own
+  // Control keys on macOS, and the browser's window, tab, find, print and save keys.
   state.ownKeys = [...new Set([...commands.flatMap(command => command.keys),
-    'mod+b', 'mod+i', 'mod+shift+h', 'mod+shift+s', 'mod+a', 'mod+v', 'mod+shift+v', 'mod+shift+p', 'mod+k'])];
-  // A key event in the form the plugin host writes a plugin's keys, such as `mod+shift+e`.
-  // A letter or digit comes from the key's place, since Alt changes the character on macOS.
+    'mod+b', 'mod+i', 'mod+shift+h', 'mod+shift+s', 'mod+a', 'mod+v', 'mod+shift+v', 'mod+shift+p', 'mod+k', mac ? 'ctrl+k' : 'meta+k',
+    ...(mac ? [...'abdefhknoptv'].map(letter => 'ctrl+' + letter) : []),
+    ...['r', 'w', 't', 'n', 'f', 'g', 'p', 's', 'q', 'h', 'm', 'o', 'd', 'j', 'u', 'shift+r', 'shift+t', 'shift+n', 'shift+w', 'shift+j', 'shift+delete'].map(key => 'mod+' + key)])];
+  // The character of each punctuation key without Shift, which changes `event.key`.
+  const punctuation = { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`', Comma: ',', Period: '.', Slash: '/' };
+  // A key event in the form the plugin host writes a plugin's keys, such as `mod+shift+e`. A
+  // letter or digit follows the layout, and comes from the key's place only when Option or
+  // Shift changed the character.
   const eventKey = event => {
     const code = /^Key([A-Z])$|^Digit(\d)$/.exec(event.code ?? '');
-    const key = code ? (code[1] ?? code[2]).toLowerCase()
-      : { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ' ': 'space' }[event.key] ?? event.key.toLowerCase();
+    const key = /^[a-z0-9]$/i.test(event.key) ? event.key.toLowerCase()
+      : code ? (code[1] ?? code[2]).toLowerCase()
+      : punctuation[event.code] ?? { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', ' ': 'space' }[event.key] ?? event.key.toLowerCase();
     const mod = mac ? event.metaKey : event.ctrlKey;
     return [mod && 'mod', mac && event.ctrlKey && 'ctrl', !mac && event.metaKey && 'meta', event.altKey && 'alt', event.shiftKey && 'shift', key]
       .filter(Boolean).join('+');
@@ -1861,7 +1869,10 @@
   // Run a plugin's command in the block editor, which saves and closes first, on the
   // selection, or on the page.
   const runPlugin = (command, editor) => {
-    if (editor) savers.get(editor)?.(saved => command.run({ element: saved ?? null }));
+    if (editor) {
+      savers.get(editor)?.(saved => (saved ? command.run({ element: saved })
+        : console.warn(`lsg: no block to run "${command.label}" on`)));
+    }
     else command.run({ elements: selection });
   };
   const runCommand = command => {
@@ -1939,14 +1950,15 @@
     if (palette.box) closePalette(); else openPalette();
   }, true);
   // A plugin's palette command runs from its key where the palette would list it. The host
-  // gave it only keys that no key of the view uses, so it runs before the editor's own keys.
+  // gives plugins only keys the view doesn't use, so this listener can run before the editor's
+  // own key handling. A held key runs it once, and AltGr, which types, runs nothing.
   document.addEventListener('keydown', event => {
-    if (event.isComposing || event.defaultPrevented || state.version == null || !state.source) return;
-    if (!(event.ctrlKey || event.metaKey || event.altKey)) return;
+    if (!event.isTrusted || event.repeat || event.isComposing || event.defaultPrevented || state.version == null || !state.source) return;
+    if (!(event.ctrlKey || event.metaKey) || event.getModifierState?.('AltGraph')) return;
     const active = document.activeElement;
     const editor = active?.classList?.contains('lsg-live-editor') ? active : null;
     if (editor?.readOnly) return;
-    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),.lsg-live-block-menu')) return;
     const where = editor ? EDITOR : selection.length ? SELECTION : PAGE;
     const key = eventKey(event);
     const command = pluginCommands().find(entry => entry.keys.includes(key) && entry.where.includes(where));

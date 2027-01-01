@@ -1,4 +1,4 @@
-**Decision:** A live plugin adds a command with `host.registerCommandPalette({ key, label, keybinding }, callback)`. The live host module keeps the plugins' commands, and `live.js` merges them into the palette's one commands list each time the palette opens, with the id `plugin.<plugin id>/<key>` Logseq gives them, so they sort and filter as the view's own commands do. Run from the block editor, a command saves and closes the editor as a plugin's `/` command does, then calls the callback with `{ key, label, block, blocks }`: `block` names the edited block, and `blocks` names the selected blocks. A `keybinding` binds the command to its key only when the key is a combination with Mod, Ctrl or Alt that neither the view nor an earlier plugin command uses; otherwise the host logs a warning and registers the command without the key.
+**Decision:** A live plugin adds a command with `host.registerCommandPalette({ key, label, keybinding }, callback)`. The live host module keeps the plugins' commands, and `live.js` merges them into the palette's one commands list each time the palette opens, with the id `plugin.<plugin id>/<key>` Logseq gives them, so they sort and filter as the view's own commands do. Run from the block editor, a command saves and closes the editor as a plugin's `/` command does, then calls the callback with `{ key, label, block, blocks }`: `block` names the edited block, and `blocks` names the selected blocks. A `keybinding` binds the command to its key only when the key is a combination with Mod or Ctrl that types nothing, edits nothing, and that neither the view, the browser nor an earlier plugin command uses; otherwise the host logs a warning and registers the command without the key.
 
 ## Context
 
@@ -46,13 +46,17 @@ Alternative considered: pass only `block`, as Logseq passes only the edited bloc
 The host reads `keybinding.binding`, a string or a list of strings, or `keybinding.mac` on macOS, and writes each key in one form: modifiers in the order `mod`, `ctrl`, `meta`, `alt`, `shift`, then the key in lower case, where `mod` is Command on macOS and Control elsewhere, as Logseq's `mod` is. A key stays unbound, with a warning logged under the plugin's id, when it:
 
 - is a sequence, such as `g n`;
-- has no Mod, Ctrl or Alt, because the editor reads those keys as typing and the site reads `t` and `g` as the start of its sequences;
-- is a key the live view already uses: its palette commands' keys, its formatting and paste keys, `Mod+Shift+P` and the site's `Mod+K`; `live.js` keeps that list on `window.logseqGardenerLive`, where the host module reads it;
-- is a key an earlier plugin command took.
+- has neither Mod nor Ctrl, because the editor reads those keys as typing, Option on macOS and AltGr elsewhere included, and the site reads `t` and `g` as the start of its sequences;
+- has an arrow, Home, End, Page Up, Page Down, Backspace or Delete as its key, because the text field moves the caret or deletes text with those keys and any modifier;
+- is a key the live view already uses: its palette commands' keys, its formatting and paste keys, `Mod+Shift+P`, the site's search key, and on macOS the text field's own Control keys such as `Ctrl+E`;
+- is a browser key a person expects to keep, such as `Mod+S`, `Mod+W` or `Mod+F`;
+- is a key an earlier palette command took, from the same plugin or another.
+
+`live.js` keeps the view's and the browser's keys on `window.logseqGardenerLive`, where the host module reads them. A second command with the same `key` from one plugin would give two entries one id, so it is not registered.
 
 The command itself is still registered, so the person finds it in the palette.
 
-A bound key runs the command where its `where` allows, from a listener on the document in the capture phase, so it reaches the command before the editor's own key handling. The key does nothing while the focus is in a text field other than the block editor, such as the palette's input or a plugin's own field.
+A bound key runs the command where its `where` allows, from a listener on the document in the capture phase, so it reaches the command before the editor's own key handling. The key does nothing while the focus is in a text field other than the block editor, such as the palette's input or a plugin's own field, or in the block menu. A held key runs the command once, a key event a script sends runs nothing, and a key with AltGr, which types, runs nothing.
 
 Alternative considered: let the plugin's key win, as Logseq does. Rejected: the issue asks that a plugin never replace a key the live view has, and a reader who learned the view's keys would lose one to a plugin without warning.
 
@@ -63,7 +67,7 @@ The commands decide no page that `lsg` knows, so the page cases of [`.claude/rul
 ## Risks / Trade-offs
 
 - [A plugin removes its command while the palette lists it.] → The palette reads the commands each time it opens, and running a removed command does nothing.
-- [Sibling changes in the same `live.js`, such as [Issue #2331](https://github.com/codekiln/logseq-gardener/issues/2331) and [Issue #2341](https://github.com/codekiln/logseq-gardener/issues/2341).] → The change stays in the palette's code, one new key listener, and one line in the editor's setup, so merges stay small.
+- [Sibling changes in the same `live.js`, such as [Issue #2331](https://github.com/codekiln/logseq-gardener/issues/2331) and [Issue #2341](https://github.com/codekiln/logseq-gardener/issues/2341).] → The change stays in the palette's code, a key listener and the editor's setup, so merges with sibling changes stay small.
 
 - [A command that changes several selected blocks gets `stale` after its first edit, because a name without a `uuid` holds for one page version.] → The reference says so; [Issue #2364](https://github.com/codekiln/logseq-gardener/issues/2364) tracks changing several blocks in one command.
 

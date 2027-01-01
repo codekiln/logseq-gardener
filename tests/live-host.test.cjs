@@ -132,19 +132,22 @@ test('a key takes one form, with mod for Command on macOS and Control elsewhere'
   assert.equal(keyForm('ctrl+e', false), 'mod+e');
   assert.equal(keyForm('alt+ArrowUp', false), 'alt+up');
   assert.equal(keyForm('g n', false), 'g n');
+  assert.equal(keyForm('mod++', true), 'mod++');
+  assert.equal(keyForm('mod+shift+/', true), 'mod+shift+/');
   assert.equal(keyForm('', false), null);
 });
 
-test('a plugin key is refused when it is a sequence, plain, the view\'s or taken', async () => {
+test('a plugin key is refused when it types, edits, is a sequence, the view\'s or taken', async () => {
   const { keyRefusal } = await load();
   const own = new Set(['mod+enter']);
   const taken = new Set(['mod+shift+e']);
   assert.equal(keyRefusal('g n', own, taken), 'a key sequence');
-  assert.equal(keyRefusal('e', own, taken), 'a key without Mod, Ctrl or Alt');
-  assert.equal(keyRefusal('shift+e', own, taken), 'a key without Mod, Ctrl or Alt');
-  assert.equal(keyRefusal('mod+enter', own, taken), 'a key the live view uses');
-  assert.equal(keyRefusal('mod+shift+e', own, taken), 'a key another plugin command has');
-  assert.equal(keyRefusal('alt+e', own, taken), null);
+  for (const key of ['e', 'shift+e', 'alt+e', 'alt+shift+e']) assert.equal(keyRefusal(key, own, taken), 'a key without Mod or Ctrl');
+  assert.equal(keyRefusal('mod+left', own, taken), 'a key that moves the caret or deletes text');
+  assert.equal(keyRefusal('mod+enter', own, taken), 'a key the live view or the browser uses');
+  assert.equal(keyRefusal('mod+shift+e', own, taken), 'a key an earlier command has');
+  assert.equal(keyRefusal('mod+alt+e', own, taken), null);
+  assert.equal(keyRefusal('ctrl+shift+e', own, taken), null);
 });
 
 test('palette commands keep the keys they may take and run with the block names', async () => {
@@ -165,12 +168,13 @@ test('palette commands keep the keys they may take and run with the block names'
     mod.palette(first, { key: 'count', label: 'Count words', keybinding: { binding: ['mod+shift+e', 'mod+enter'] } }, (value) => calls.push(value));
     const remove = mod.palette(second, { key: 'other', label: 'Other', keybinding: { binding: 'mod+shift+e', mode: 'editing' } }, () => {});
     assert.equal(mod.palette(first, { label: 'No key' }, () => {})(), undefined);
+    assert.equal(mod.palette(first, { key: 'count', label: 'Same key' }, () => {})(), undefined);
     const listed = window.logseqGardenerLiveHost.palette();
     assert.deepEqual(listed.map(({ id, keys, mode }) => ({ id, keys, mode })), [
       { id: 'plugin.one/count', keys: ['mod+shift+e'], mode: 'global' },
       { id: 'plugin.two/other', keys: [], mode: 'editing' },
     ]);
-    assert.equal(warnings.length, 2);
+    assert.equal(warnings.length, 3);
     listed[0].run({ element: 'a' });
     listed[0].run({ elements: ['a', 'b'] });
     listed[0].run();

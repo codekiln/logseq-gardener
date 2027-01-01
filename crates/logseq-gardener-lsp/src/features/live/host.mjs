@@ -56,21 +56,26 @@ const onMac = () => typeof navigator !== 'undefined' && /mac/i.test(navigator.us
 export const keyForm = (text, mac = onMac()) => {
   if (typeof text !== 'string' || !text.trim()) return null;
   return text.trim().toLowerCase().split(/\s+/).map((combo) => {
-    const parts = combo.split('+').filter(Boolean);
+    // A last `+`, as in `mod++`, is the key itself.
+    const parts = combo.split(/\+(?!$)/).filter(Boolean);
     const key = parts.pop();
     const has = new Set(parts.map((part) => ({ command: 'meta', cmd: 'meta', option: 'alt', opt: 'alt', control: 'ctrl' })[part] ?? part)
       .map((part) => (part === 'meta' && mac) || (part === 'ctrl' && !mac) ? 'mod' : part));
     return [...['mod', 'ctrl', 'meta', 'alt', 'shift'].filter((part) => has.has(part)), { arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', esc: 'escape', return: 'enter' }[key] ?? key].join('+');
   }).join(' ');
 };
-// Why a plugin can't have `key`, or null when it can: the editor and the site read a key
-// without Mod, Ctrl or Alt as typing or as the start of a sequence, `own` holds the live
-// view's keys, and `taken` the keys earlier plugin commands have.
+// The keys that move the caret or delete text in the block editor with any modifier.
+const EDITING_KEYS = new Set(['up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown', 'backspace', 'delete']);
+// Why a plugin can't have `key`, or null when it can. The editor types a key without Mod or
+// Ctrl, Option and AltGr included, and the site reads `t` and `g` as the start of its own
+// sequences; `own` holds the live view's and the browser's keys, and `taken` the keys
+// earlier palette commands have.
 export const keyRefusal = (key, own, taken) => {
   if (key.includes(' ')) return 'a key sequence';
-  if (!/(^|\+)(mod|ctrl|alt)\+/.test(key)) return 'a key without Mod, Ctrl or Alt';
-  if (own.has(key)) return 'a key the live view uses';
-  if (taken.has(key)) return 'a key another plugin command has';
+  if (!/^(mod|ctrl)\+/.test(key)) return 'a key without Mod or Ctrl';
+  if (EDITING_KEYS.has(key.split('+').pop())) return 'a key that moves the caret or deletes text';
+  if (own.has(key)) return 'a key the live view or the browser uses';
+  if (taken.has(key)) return 'a key an earlier command has';
   return null;
 };
 
@@ -265,6 +270,10 @@ export default (host) => {
     }
     const mode = ['editing', 'non-editing'].includes(keybinding?.mode) ? keybinding.mode : 'global';
     const entry = { id: `plugin.${id}/${key}`, label, keys, mode };
+    if (paletteCommands.some((command) => command.id === entry.id)) {
+      warn(`a palette command with the key "${key}" exists; "${label}" not registered`);
+      return () => {};
+    }
     entry.run = ({ element = null, elements = [] } = {}) => {
       if (!paletteCommands.includes(entry)) return;
       const block = element ? host.block(element) : null;
