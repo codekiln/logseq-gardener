@@ -20,6 +20,7 @@ use complete::IdWrite;
 mod history;
 mod http;
 mod page;
+mod pages;
 mod site;
 
 use std::collections::{HashMap, VecDeque};
@@ -606,6 +607,14 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             });
             let _ = reply.send(read);
         }
+        ToMain::Page {
+            name,
+            blocks,
+            source,
+            reply,
+        } => {
+            let _ = reply.send(page(hub, &name, blocks, source.as_deref()));
+        }
         ToMain::Export {
             path,
             line,
@@ -952,6 +961,45 @@ fn block_text(
     blocks::own_lines(text, line)
         .map(|own| own.text)
         .ok_or_else(|| "stale".to_owned())
+}
+
+/// The page `name` finds and, with `blocks`, its blocks as a tree, as `host.getPage` and
+/// `host.getPageBlocksTree` return them. The page the live view shows, `source`, is read from
+/// the buffer of the editor that made its latest version, so each block's name carries a line
+/// of that version; any other page is read from the index, which holds each open buffer's
+/// unsaved text.
+fn page(hub: &Hub, name: &str, blocks: bool, source: Option<&std::path::Path>) -> Value {
+    let index = &hub.shared.index;
+    let Some(found) = pages::find(index, name, crate::clock::today()) else {
+        return json!({ "page": null, "blocks": null });
+    };
+    if !blocks {
+        return json!({ "page": found.page });
+    }
+    let Some(file) = &found.file else {
+        return json!({ "page": found.page, "blocks": [] });
+    };
+    let shown = (source == Some(file.as_path()))
+        .then(|| {
+            let live = hub.shared.live.as_ref()?;
+            let page = live.pages.get(file)?;
+            let (session, uri, _) = page.from.as_ref()?;
+            let text = hub.sessions.get(session)?.buffers.get(uri)?;
+            Some((blocks::shown_text(text).into_owned(), page.number))
+        })
+        .flatten();
+    let (text, version) = match shown {
+        Some((text, version)) => (text, Some(version)),
+        None => match index.document(file) {
+            Some(document) => (document.source().to_owned(), None),
+            None => return json!({ "page": found.page, "blocks": [] }),
+        },
+    };
+    let tree: Vec<Value> = pages::tree(&text)
+        .iter()
+        .map(|block| block.value(version))
+        .collect();
+    json!({ "page": found.page, "blocks": tree })
 }
 
 /// The blocks the export dialog names: the block on `line` and those on `lines`, of page

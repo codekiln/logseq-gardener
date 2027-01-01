@@ -57,6 +57,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
 		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
+		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
+		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
 		  | `getBlockProperty(block, key)` | Only in the live web view: reads one property of a block, as Logseq's `getBlockProperty` does. A published site has no `getBlockProperty`. |
 		  | `upsertBlockProperty(block, key, value)` | Only in the live web view: asks Neovim to set one property of a block, as Logseq's `upsertBlockProperty` does. A published site has no `upsertBlockProperty`. |
 		  | `removeBlockProperty(block, key)` | Only in the live web view: asks Neovim to remove one property of a block, as Logseq's `removeBlockProperty` does. A published site has no `removeBlockProperty`. |
@@ -143,6 +145,36 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- `removeBlockProperty` removes the property's line.
 			- A property's key names a page, and so does a `[[link]]` or `#tag` in its value, as in Logseq. When the garden has no page for them yet, the view shows the new property after you save, as it does for a new link you type.
 			- Each call reads the block with `text` and writes with `edit`, so a change settles as `edit` does: with `{ landed: true, block }`, or with `{ landed: false, reason }` when someone changed the page after the read. A value with a line break, or a key that is empty or holds a space or a colon, settles as `refused` without asking Neovim. Setting a value the block already has, or removing a property it lacks, sends no edit and settles with `landed: true`. Logseq's calls return nothing.
+		- ### Other pages
+			- `getPage(name)` and `getPageBlocksTree(name)` read any page of the garden, as Logseq 0.10.15's [`getPage`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L542-L548) and [`getPageBlocksTree`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L770-L776) do. Both read the Neovim buffer of a page you have open, unsaved changes included, and the file otherwise:
+				- ```js
+				  host.onMacroRendererSlotted(async ({ element, arguments: [, page] }) => {
+				    const blocks = (await host.getPageBlocksTree?.(page)) ?? [];
+				    const open = [];
+				    const walk = (list) => list.forEach((block) => {
+				      if (/^(TODO|DOING|NOW|LATER) /.test(block.content)) open.push(block.content);
+				      walk(block.children);
+				    });
+				    walk(blocks);
+				    element.textContent = `${open.length} open tasks`;
+				  });
+				  ```
+			- A name finds a page as Logseq finds it: by the page's name in lower case, so `Project Alpha`, `project alpha` and `PROJECT ALPHA` find the same page. Every page Logseq has is found, including a page that only a link, a tag or a property value names, a namespace parent, a journal, today's journal before it has a file, a property key's page and the pages Logseq makes in every graph, such as `TODO`. A page in a folder that `:hidden` leaves out of the graph is not found, and neither is a name with a space at either end, which Logseq keeps as part of the name.
+			- An alias finds its own page, as in Logseq, not the page that lists it: `getPage("PA")` for `alias:: PA` settles with a page that has no file and no blocks, whose `alias` names the page that lists it. Call `getPage` again with that name to reach the page.
+			- `getPage` settles with `{ name, originalName, "journal?", journalDay, properties, alias, file }`, or with `null` when no page has the name:
+				- `name` is the name in lower case, and `originalName` is the title as the page spells it.
+				- `journalDay` is the date of a journal as a number, such as `20261231`, and `null` for any other page.
+				- `properties` holds the page's properties. Each key is in camel case, as Logseq gives it, such as `dueDate` for `due-date::`. Each value is text, as `getBlockProperty` returns it.
+				- `alias` lists the page's aliases as `{ name }`. Logseq lists them as `{ id }`, a database id, so a plugin written for Logseq that passes `alias[0].id` to `getPage` passes `alias[0].name` here.
+				- `file` is `{ path }`, the page's file relative to the garden, or `null` for a page with no file. Logseq gives the file's database id instead.
+			- `getPageBlocksTree` settles with the page's blocks in order, or with `null` when no page has the name. A page with no file has no blocks. Each block holds:
+				- `content`, the block's own text, as `text` returns it;
+				- `properties`, as for a page;
+				- `uuid`, the block's `id::` value, or `null` when the block has none. Logseq gives every block a uuid; `lsg` has one only where the file writes it;
+				- `children`, the blocks under it;
+				- `block`, a block name. On the page the view shows, while Neovim has that page open, the name carries the block's line and the page's version, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls. On any other page, and for the block before the first bullet, its `line` and `version` are `null`, because the host can change only the bulleted blocks of the page the view shows.
+			- The text before the page's first bullet, usually the page's properties, is a first block with `"preBlock?": true`, as in Logseq.
+			- Both settle with `null` when `name` is not a string, is a uuid, or the live view's server doesn't answer. Logseq also finds a page by its database id or uuid; `lsg` gives pages neither.
 		- ### registerSlashCommand
 			- `registerSlashCommand(label, callback)` adds a command named `label` to the `/` menu of the live web view's block editor, as Logseq 0.10.15's [`registerSlashCommand`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.user.ts#L286-L299) does with a callback. It returns a function that removes the command.
 			- The menu lists the plugins' commands after `lsg`'s own, and keeps only those that match the text you type after the `/`, the same way it matches `lsg`'s own commands.

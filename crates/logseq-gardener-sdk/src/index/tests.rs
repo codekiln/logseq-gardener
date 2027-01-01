@@ -4035,3 +4035,18 @@ fn a_journal_with_no_file_has_the_linked_references_of_its_date() {
         )
     );
 }
+
+#[test]
+fn knows_a_namespace_parent_of_a_file_s_title() {
+    let garden = Garden::new(&[
+        ("pages/Project___Beta.md", "- body\n"),
+        ("pages/notes.md", "- see [[Someday]]\n"),
+    ]);
+    let index = garden.load();
+    assert!(index.knows_page("project"));
+    assert!(index.knows_page("PROJECT"));
+    assert!(!index.knows_page("beta"));
+    assert_eq!(index.kept_page_name("project").as_deref(), Some("Project"));
+    assert_eq!(index.kept_page_name("someday").as_deref(), Some("Someday"));
+    assert_eq!(index.kept_page_name("nothing"), None);
+}
