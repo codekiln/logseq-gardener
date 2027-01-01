@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
+use logseq_gardener_sdk::block_export::{ExportFormat, ExportOptions, IndentStyle};
 use logseq_gardener_sdk::index::Heading;
 use logseq_gardener_sdk::site::Answer;
 use logseq_gardener_sdk::site::serving::{content_type, percent_decode};
@@ -33,6 +34,17 @@ pub(crate) enum ToMain {
         line: usize,
         version: i32,
         outline: Option<Vec<usize>>,
+        reply: Sender<Result<String, String>>,
+    },
+    /// The block on `line` and the blocks on `lines` of the buffer of `path` at `version`, with
+    /// their children, as Logseq's Copy / Export as.. writes them in `format`.
+    Export {
+        path: PathBuf,
+        line: usize,
+        version: i32,
+        lines: Vec<usize>,
+        format: ExportFormat,
+        options: ExportOptions,
         reply: Sender<Result<String, String>>,
     },
     /// The completion items at UTF-16 unit `caret` of `content`, the unsaved text of the block
@@ -232,6 +244,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("POST", "_lsg/live/complete") => complete(&mut stream, shared, &request),
         ("POST", "_lsg/live/asset") => asset(&mut stream, shared, &mut request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
+        ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
         ("GET" | "HEAD", "_lsg/live/host.mjs") => send(
@@ -845,6 +858,101 @@ fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std
         line,
         version,
         outline,
+        reply,
+    });
+    match asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+    {
+        Some(Ok(text)) => send(
+            stream,
+            "200 OK",
+            "application/json",
+            json!({ "text": text }).to_string().as_bytes(),
+            "GET",
+        ),
+        Some(Err(reason)) => send(
+            stream,
+            "409 Conflict",
+            "application/json",
+            json!({ "result": reason }).to_string().as_bytes(),
+            "GET",
+        ),
+        None => send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"busy\n",
+            "GET",
+        ),
+    }
+}
+
+/// The export options of a `/_lsg/live/export` request, or `None` when one is not a value the
+/// dialog sends: `indent` is `dashes`, `spaces` or `no-indent`; `remove` is a comma-separated
+/// list of `page-ref`, `emphasis`, `tag` and `property`; `newline` is `true` or `false`; and
+/// `level` is `all` or a number from 1.
+fn export_options(query: &str) -> Option<ExportOptions> {
+    let mut options = ExportOptions::default();
+    if let Some(indent) = query_value(query, "indent") {
+        options.indent_style = IndentStyle::parse(&indent)?;
+    }
+    for word in query_value(query, "remove").unwrap_or_default().split(',') {
+        match word {
+            "" => {}
+            "page-ref" => options.remove_page_refs = true,
+            "emphasis" => options.remove_emphasis = true,
+            "tag" => options.remove_tags = true,
+            "property" => options.remove_properties = true,
+            _ => return None,
+        }
+    }
+    options.newline_after_block = match query_value(query, "newline").as_deref() {
+        None | Some("false") => false,
+        Some("true") => true,
+        Some(_) => return None,
+    };
+    options.level = match query_value(query, "level").as_deref() {
+        None | Some("all") => None,
+        Some(level) => Some(level.parse::<u32>().ok().filter(|&n| n > 0)?),
+    };
+    Some(options)
+}
+
+fn export(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
+    }
+    let query = &request.query;
+    let path = query_value(query, "source").map(PathBuf::from);
+    let line = query_value(query, "line").and_then(|line| line.parse().ok());
+    let version = query_value(query, "version").and_then(|version| version.parse().ok());
+    let lines = query_value(query, "lines")
+        .unwrap_or_default()
+        .split(',')
+        .filter(|line| !line.is_empty())
+        .map(|line| line.trim().parse::<usize>())
+        .collect::<Result<Vec<usize>, _>>();
+    let format = query_value(query, "format").and_then(|format| ExportFormat::parse(&format));
+    let (Some(path), Some(line), Some(version), Ok(lines), Some(format), Some(options)) =
+        (path, line, version, lines, format, export_options(query))
+    else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad export\n",
+            "GET",
+        );
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Export {
+        path,
+        line,
+        version,
+        lines,
+        format,
+        options,
         reply,
     });
     match asked

@@ -27,6 +27,7 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use logseq_gardener_sdk::block_export::{ExportFormat, ExportOptions, export_blocks, tree_content};
 use logseq_gardener_sdk::index::{LineIndex, Target, TaskSteps, id_line_edit};
 use lsp_server::{RequestId, Response};
 use lsp_types::{MessageType, Range, TextDocumentContentChangeEvent, TextEdit};
@@ -524,6 +525,22 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         } => {
             let _ = reply.send(block_text(hub, &path, line, version, outline.as_deref()));
         }
+        ToMain::Export {
+            path,
+            line,
+            version,
+            lines,
+            format,
+            options,
+            reply,
+        } => {
+            let at = ExportAt {
+                line,
+                lines: &lines,
+                version,
+            };
+            let _ = reply.send(exported(hub, &path, &at, format, &options));
+        }
         ToMain::Complete {
             path,
             line,
@@ -781,6 +798,49 @@ fn block_text(
     blocks::own_lines(text, line)
         .map(|own| own.text)
         .ok_or_else(|| "stale".to_owned())
+}
+
+/// The blocks the export dialog names: the block on `line` and those on `lines`, of page
+/// version `version`.
+struct ExportAt<'a> {
+    line: usize,
+    lines: &'a [usize],
+    version: i32,
+}
+
+/// The selected blocks with their children, as Logseq's Copy / Export as.. writes them, from
+/// the text the browser shows. Block references and embeds read the garden index. The
+/// blocks keep their `id::` lines, as Logseq's block text does.
+fn exported(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    at: &ExportAt,
+    format: ExportFormat,
+    options: &ExportOptions,
+) -> Result<String, String> {
+    let (session, uri, _) = behind(hub, path, at.version).map_err(str::to_owned)?;
+    let text = hub
+        .sessions
+        .get(&session)
+        .and_then(|session| session.buffers.get(&uri))
+        .ok_or("closed")?;
+    let text = blocks::shown_text(text).into_owned();
+    let mut starts = Vec::new();
+    // Where each line starts; the browser counts lines from 1.
+    let line_starts: Vec<usize> = std::iter::once(0)
+        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
+        .collect();
+    for &line in std::iter::once(&at.line).chain(at.lines) {
+        let start = line
+            .checked_sub(1)
+            .and_then(|index| line_starts.get(index))
+            .ok_or("stale")?;
+        starts.push(*start);
+    }
+    let content = tree_content(&text, &starts).ok_or("stale")?;
+    Ok(hub.view(session, |server| {
+        export_blocks(&content, format, options, &server.shared.index)
+    }))
 }
 
 /// Where the browser's block editor asks for completion: the block on `line` of page version
