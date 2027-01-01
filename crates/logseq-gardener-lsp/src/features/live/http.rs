@@ -206,8 +206,11 @@ fn query_value(query: &str, name: &str) -> Option<String> {
 
 fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     let mut request = read_request(&stream)?;
-    let method = request.method.as_str();
     // Another host name means a page that resolved some other name to this address.
+    if request.host.as_deref() != Some(shared.host.as_str()) && request.rest.is_some() {
+        return refuse(&mut stream, &mut request, "403 Forbidden", b"wrong host\n");
+    }
+    let method = request.method.as_str();
     if request.host.as_deref() != Some(shared.host.as_str()) {
         return send(
             &mut stream,
@@ -415,9 +418,11 @@ fn asset(stream: &mut TcpStream, shared: &Shared, request: &mut Request) -> std:
         return refuse(stream, request, "403 Forbidden", b"no token\n");
     }
     let source = query_value(&request.query, "source").map(PathBuf::from);
+    // A `:` would make a Windows drive path or stream name, so a name with one is refused;
+    // a browser's file name never holds one.
     let name = query_value(&request.query, "name").filter(|name| {
         let base = name.rsplit(['/', '\\']).next().unwrap_or_default();
-        !base.is_empty()
+        !base.is_empty() && !base.contains(':') && !base.chars().any(char::is_control)
     });
     let (Some(source), Some(name), Some(length)) = (source, name, request.length) else {
         return refuse(stream, request, "400 Bad Request", b"bad asset\n");
@@ -468,7 +473,7 @@ fn asset(stream: &mut TcpStream, shared: &Shared, request: &mut Request) -> std:
 
 /// Answer a file the view won't copy with `status`. Reads and drops up to [`MAX_BODY`] of the
 /// body first, since closing a connection with its body unread resets it before the browser
-/// reads the answer.
+/// reads the answer; a longer body may still see the connection reset.
 fn refuse(
     stream: &mut TcpStream,
     request: &mut Request,

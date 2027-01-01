@@ -1086,7 +1086,14 @@
       menu.update();
     });
     // Leaving the block keeps its text, as Logseq saves a block when you leave it.
-    editor.addEventListener('blur', () => { menu.close(); send(); });
+    // A blur because the window lost focus, such as to start dragging a file from the file
+    // manager, keeps the box open, so the file can be dropped on it. The text waits for files
+    // still on their way to `assets/`, so their links go in with it.
+    editor.addEventListener('blur', () => {
+      if (!document.hasFocus()) return;
+      menu.close();
+      adding.then(() => send());
+    });
     // A pasted or dropped file goes into `assets/` and its link in at the caret, one file after
     // another, as Logseq's `upload-asset` writes them. The link reaches Neovim with the block's
     // text when the person leaves the block.
@@ -1102,7 +1109,7 @@
             body: file,
           }).then(response => (response.ok ? response.json() : null)).catch(() => null);
           if (!answer?.link) { report(item, 'asset'); return; }
-          if (!editor.isConnected || editor.readOnly) return;
+          if (!editor.isConnected || editor.readOnly) { report(item, 'asset'); return; }
           const next = withLink(editor.value, editor.selectionStart, answer.link);
           editor.value = next.value;
           editor.setSelectionRange(next.caret, next.caret);

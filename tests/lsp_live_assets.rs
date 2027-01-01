@@ -180,6 +180,16 @@ fn a_request_the_view_cannot_trust_copies_nothing() {
     assert_eq!(status, 400);
     let (status, _) = post_asset(&host, Some(&token), FRUIT, "", b"png", 3);
     assert_eq!(status, 400);
+    // On Windows, `C:x.png` would name a file outside the garden.
+    let (status, _) = post_asset(&host, Some(&token), FRUIT, "C:x.png", b"png", 3);
+    assert_eq!(status, 400);
+    let wrong_host = exchange(
+        &host,
+        "POST /_lsg/live/asset?source=pages/Fruit.md&name=a.png HTTP/1.1\r\nHost: evil.example\r\nContent-Length: 3\r\nConnection: close\r\n\r\n",
+        b"png",
+        false,
+    );
+    assert_eq!(wrong_host.0, 403);
     // A body that ends before its `Content-Length` leaves no partial file.
     let (status, _) = post_asset(&host, Some(&token), FRUIT, "cut.png", b"half", 100);
     assert_eq!(status, 500);

@@ -36,15 +36,16 @@ The copy touches no buffer, so it needs nothing from the main loop. `copy_to_ass
 
 ### Check the token before reading, and the page path before writing
 
-The route answers `403` without the token, as edits do, before it reads the body. The page path only sets where the link points from, but the route still refuses an absolute path or one with `..`, so the link can't count from outside the garden. It doesn't require an open page: the link is text in the editor until the person leaves the block, and that edit is checked against Neovim's buffer as every edit is.
+The route answers `403` without the token, as edits do, without copying any of the body. The page path only sets where the link points from, but the route still refuses an absolute path or one with `..`, so the link can't count from outside the garden. It doesn't require an open page: the link is text in the editor until the person leaves the block, and that edit is checked against Neovim's buffer as every edit is.
 
 ### The browser decides, in Logseq's order, and writes the link itself
 
-On a paste, the editor takes files only when `text/plain` and `text/html` are both blank, as Logseq does; otherwise the existing paste handlers run. On a drop with files, it always takes the files. It posts one request per file, in order, and inserts each answer's link at the caret with Logseq's spacing. The editor stays open, and the block's new text reaches Neovim when the person leaves the block, as after typing or a formatting key, so a paste is one undo step with what the person types around it. A refused request shows the live view's usual note beside the block, and the editor's text stays as it was.
+On a paste, the editor takes files only when `text/plain` and `text/html` are both blank, as Logseq does; otherwise the existing paste handlers run. On a drop with files, it always takes the files. It posts one request per file, in order, and inserts each answer's link at the caret with Logseq's spacing. The editor stays open, and the block's new text reaches Neovim when the person leaves the block, as after typing or a formatting key, so a paste is one undo step with what the person types around it. A refused request shows the live view's usual note beside the block; the links of files that landed before it stay, and the files after it aren't sent. When the person leaves the block while a file is on its way, the block's text waits for its link. A blur because the browser window lost focus, as when the person starts dragging a file in the file manager, keeps the editor open, so the file can be dropped on it.
 
 Alternative considered: have the server write the link into the buffer. It would race the text the person is typing in the editor, which Neovim hasn't seen yet.
 
 ## Risks / Trade-offs
 
 - [A garden's page shows the image only once Neovim has the link] → The live view draws the page from Neovim's buffer, so the image appears after the person leaves the block, as any typed text does. The How-To says so.
-- [Another file-paste handler in the same editor, such as HTML paste, could take the event first] → The file handler runs only when the clipboard has no text and no HTML, so it never overlaps a text or HTML paste.
+- [The editor's text and HTML paste handlers run on the same paste event] → The file handler acts only when the clipboard has neither text nor HTML, so it never overlaps them.
+- [The browser test sends drop events without a real drag from the file manager] → The editor stays open when the window loses focus, and a person tries a real drag before release.

@@ -4,7 +4,7 @@
 
 When the person pastes in the block editor and the clipboard holds files but no plain text and no HTML, or drops files on the block editor, the live view SHALL save each file in the garden's `assets/` folder and write its link at the caret, as Logseq 0.10.15's `editor-on-paste!` and `upload-asset` do ([`paste.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L219-L259), [`upload-asset`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1530-L1559)). A paste whose clipboard holds text SHALL keep the editor's text paste, as Logseq's does unless its `:editor/preferred-pasting-file?` setting is on.
 
-The browser SHALL send each file's bytes in its own request to `POST /_lsg/live/asset`, with the page's path and the file's name in the query and the token in the request header that edits use. The view SHALL name the copy as `lsg.addAsset` names it, `<stem>_<milliseconds>_<count><extension>`, raising the count past a name already taken, SHALL write it without replacing any file, and SHALL answer with the copy's path and the link `lsg.addAsset` gives: `![name](../assets/…)` for an image, audio, video or PDF file and `[name](../assets/…)` for any other file, relative to the page's folder. A request without the token, with a page path that is absolute or holds `..`, with no file name, or whose body ends before its `Content-Length`, SHALL copy nothing and leave no partial file.
+The browser SHALL send each file's bytes in its own request to `POST /_lsg/live/asset`, with the page's path and the file's name in the query and the token in the request header that edits use. The view SHALL name the copy as `lsg.addAsset` names it, `<stem>_<milliseconds>_<count><extension>`, raising the count past a name already taken, SHALL write it without replacing any file, and SHALL answer with the copy's path and the link `lsg.addAsset` gives: `![name](../assets/…)` for an image, audio, video or PDF file and `[name](../assets/…)` for any other file, relative to the page's folder. A request without the token, with a page path that is absolute or holds `..`, with no file name or one that holds `:`, or whose body ends before its `Content-Length`, SHALL copy nothing and leave no partial file.
 
 The editor SHALL put each link at the caret as Logseq's `commands/insert!` does: one space between the link and the text before it, unless the link starts the text or a line, one space before the text after it, and the caret after the link. The link SHALL reach Neovim as the block's text when the person leaves the block, as typed text does.
 
@@ -18,7 +18,7 @@ The editor SHALL put each link at the caret as Logseq's `commands/insert!` does:
 - **WHEN** the person drops `report.pdf` on the block editor of `pages/Fruit.md`
 - **THEN** `assets/` holds `report_<ms>_0.pdf`, and the editor writes `![report.pdf](../assets/report_<ms>_0.pdf)` at the caret
 
-#### Scenario: Drop a file Logseq doesn't show
+#### Scenario: Drop a file Logseq links without embedding
 
 - **WHEN** the person drops `notes.zip` on the block editor
 - **THEN** the editor writes `[notes.zip](../assets/notes_<ms>_0.zip)` at the caret, without `!`
