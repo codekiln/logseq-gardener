@@ -9,10 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.310](https://github.com/codekiln/logseq-gardener/compare/v0.0.309...v0.0.310) - 2027-01-01
 
-### Added
-
-- *(plugins)* let a plugin draw a {{renderer}} macro (#2403)
-- *(live)* zoom into a block and out again with Logseq's keys (#2387) (#2398)
+- Added `host.onMacroRendererSlotted` for site plugins, so a plugin can draw its own view where a block writes `{{renderer :name, …}}`, on the published site and in the live view (#2403)
+- Added `Cmd+.` and `Cmd+,` (`Alt+Right` and `Alt+Left` off macOS) to zoom into the edited block and out again in the live view, as in Logseq (#2398)
+- Fixed the live view showing old text after zooming into a block with its bullet and then changing the page in Neovim (#2398)
 
 ## [0.0.309](https://github.com/codekiln/logseq-gardener/compare/v0.0.308...v0.0.309) - 2027-01-01
 
