@@ -91,6 +91,20 @@ impl GardenIndex {
         templates
     }
 
+    /// Whether a block of the garden writes `template::` with `name`, compared in lower case,
+    /// as Logseq 0.10.15's
+    /// [`template-exists?`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L720-L726)
+    /// compares them before Make a Template writes a name.
+    pub fn has_template(&self, name: &str) -> bool {
+        let name = name.to_lowercase();
+        self.documents().any(|document| {
+            document
+                .properties
+                .iter()
+                .any(|line| line.key == "template" && line.value.to_lowercase() == name)
+        })
+    }
+
     /// The blocks Logseq writes into the journal of `date` when it creates the journal, from
     /// the template that `:default-templates {:journals "name"}` names, with `<% current page %>`
     /// naming the journal. `None` when the setting is missing or names no template, as in
@@ -285,6 +299,14 @@ mod tests {
         index.settings.journal_template = template.map(str::to_owned);
         assert!(index.set_buffer("pages/Templates.md".as_ref(), DAILY.to_owned()));
         index
+    }
+
+    #[test]
+    fn a_template_name_is_taken_in_any_letter_case() {
+        let index = index(None);
+        assert!(index.has_template("Daily"));
+        assert!(index.has_template("daily"));
+        assert!(!index.has_template("Weekly"));
     }
 
     #[test]

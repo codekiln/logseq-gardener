@@ -337,6 +337,12 @@ pub(crate) enum EditAction {
         to: Option<Heading>,
         others: Vec<usize>,
     },
+    /// Make a Template in the block menu: the template's name, trimmed, and whether the
+    /// template takes in the block itself.
+    Template {
+        name: String,
+        including_parent: bool,
+    },
 }
 
 /// What Copy block ref or Copy block embed copies, as Logseq 0.10.15 copies it.
@@ -387,6 +393,13 @@ struct EditBody {
     /// For `heading`, the heading to set: `1` to `6`, `auto` or `none`.
     #[serde(default)]
     heading: Option<String>,
+    /// For `template`, the template's name.
+    #[serde(default)]
+    template: Option<String>,
+    /// For `template`, `false` when the person turned off "Including the parent block in the
+    /// template?".
+    #[serde(default)]
+    including_parent: Option<bool>,
 }
 
 impl EditBody {
@@ -435,6 +448,16 @@ impl EditBody {
             },
             Some("number-list") => EditAction::NumberList(self.lines.clone().unwrap_or_default()),
             Some("card") => EditAction::Card(self.lines.clone().unwrap_or_default()),
+            Some("template") => {
+                let name = self.template.as_deref()?.trim();
+                if name.is_empty() || name.contains(['\n', '\r']) {
+                    return None;
+                }
+                EditAction::Template {
+                    name: name.to_owned(),
+                    including_parent: self.including_parent.unwrap_or(true),
+                }
+            }
             Some("heading") => EditAction::Heading {
                 to: match self.heading.as_deref()? {
                     "none" => None,

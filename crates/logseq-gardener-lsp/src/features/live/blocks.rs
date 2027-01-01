@@ -113,22 +113,69 @@ fn property(line: &str) -> bool {
     })
 }
 
+/// A block's own text, as [`own_lines`] gives it, with the property `key` set as Logseq's
+/// `set-block-property!` writes it in a Markdown page: the key's line replaced, or added after
+/// the block's last property line, when `value` is `Some`, and no line for the key otherwise.
+/// As Logseq's `insert-property` does, the properties start at the block's first line when
+/// that line is a property, and a new line goes before a block whose first line opens a code
+/// fence, which has no title.
+pub(crate) fn with_property(text: &str, key: &str, value: Option<&str>) -> String {
+    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+    let first = if property(&lines[0]) {
+        0
+    } else if fence(&lines[0]) {
+        if let Some(value) = value {
+            lines.insert(0, format!("{key}:: {value}"));
+        }
+        return lines.join("\n");
+    } else {
+        1
+    };
+    let properties = first
+        + lines[first..]
+            .iter()
+            .take_while(|line| property(line))
+            .count();
+    let found = (first..properties).find(|&at| {
+        lines[at]
+            .split_once("::")
+            .is_some_and(|(name, _)| name.eq_ignore_ascii_case(key))
+    });
+    match (found, value) {
+        (Some(at), Some(value)) => lines[at] = format!("{key}:: {value}"),
+        (None, Some(value)) => lines.insert(properties, format!("{key}:: {value}")),
+        (Some(at), None) => {
+            lines.remove(at);
+        }
+        (None, None) => {}
+    }
+    lines.join("\n")
+}
+
 /// A block's own text, as [`own_lines`] gives it, with its fold set as Logseq writes it:
 /// `collapsed:: true` after the block's last property line when `collapsed`, and no
 /// `collapsed::` line otherwise.
 pub(crate) fn with_collapsed(text: &str, collapsed: bool) -> String {
-    let mut lines: Vec<&str> = text.split('\n').collect();
-    let properties = 1 + lines[1..].iter().take_while(|line| property(line)).count();
-    let found = (1..properties).find(|&at| lines[at].starts_with("collapsed::"));
-    match (found, collapsed) {
-        (Some(at), true) => lines[at] = "collapsed:: true",
-        (None, true) => lines.insert(properties, "collapsed:: true"),
-        (Some(at), false) => {
-            lines.remove(at);
-        }
-        (None, false) => {}
+    with_property(text, "collapsed", collapsed.then_some("true"))
+}
+
+/// The page `text` with the block whose bullet is on `line`, counted from 1, made the
+/// template `name`, as Logseq 0.10.15's Make a Template writes it: `template:: name`, and
+/// `template-including-parent:: false` when `including_parent` is `false`. Logseq writes the
+/// second property only when its switch is off, so a `true` leaves the block's line as it is.
+/// `None` when the line starts no block.
+pub(crate) fn with_template(
+    text: &str,
+    line: usize,
+    name: &str,
+    including_parent: bool,
+) -> Option<String> {
+    let block = own_lines(text, line)?;
+    let mut content = with_property(&block.text, "template", Some(name));
+    if !including_parent {
+        content = with_property(&content, "template-including-parent", Some("false"));
     }
-    lines.join("\n")
+    Some(plan(text, line, &content, &Action::Text)?.0)
 }
 
 /// The page `text` with the fold of each block whose bullet is on one of `starts`, counted
@@ -1485,6 +1532,40 @@ mod tests {
         assert!(names_card("title\ntags:: math, card"));
         assert!(!names_card("#cards and cardboard"));
         assert!(!names_card("a#card"));
+    }
+
+    #[test]
+    fn make_a_template_writes_its_properties() {
+        assert_eq!(
+            with_template("- first\n- second\n", 2, "Daily", true).unwrap(),
+            "- first\n- second\n  template:: Daily\n"
+        );
+        assert_eq!(
+            with_template("- meeting\n  id:: 1234\n\t- agenda\n", 1, "Meeting", false).unwrap(),
+            "- meeting\n  id:: 1234\n  template:: Meeting\n  template-including-parent:: false\n\t- agenda\n"
+        );
+        // A name the block has is replaced, and the switch left on keeps the parent's line.
+        assert_eq!(
+            with_template(
+                "- a\n  template:: Old\n  template-including-parent:: false\n",
+                1,
+                "New",
+                true
+            )
+            .unwrap(),
+            "- a\n  template:: New\n  template-including-parent:: false\n"
+        );
+        assert_eq!(with_template("- a\n", 3, "X", true), None);
+        // A block of only properties keeps one line per key, and a code block gets the
+        // property before its fence, as Logseq's `insert-property` writes them.
+        assert_eq!(
+            with_template("- template:: Old\n", 1, "New", true).unwrap(),
+            "- template:: New\n"
+        );
+        assert_eq!(
+            with_template("- ```js\n  code\n  ```\n", 1, "Code", true).unwrap(),
+            "- template:: Code\n  ```js\n  code\n  ```\n"
+        );
     }
 
     #[test]
