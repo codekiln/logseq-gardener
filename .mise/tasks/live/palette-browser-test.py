@@ -13,7 +13,9 @@ scenarios of the requirement `Find and run commands in a palette with Mod+Shift+
 lists only the commands that act where it opened, in Logseq's order; typing finds a command by
 part of its name with its key; Enter and a click run the command on the page, the edited block
 or the selection; Escape returns to the editor with nothing sent; a click outside closes the palette and the editor; and `Mod+Shift+P` closes the
-palette again. Prints one JSON line of results.
+palette again. A second page checks the requirement `A plugin's commands in the command
+palette`: a plugin's command is found and run from the editor, the selection and its key, and a
+key the view or another plugin has stays unbound. Prints one JSON line of results.
 """
 import argparse
 import importlib.util
@@ -22,7 +24,7 @@ from pathlib import Path
 import tempfile
 import time
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('plugin_browser_test', HERE / 'plugin-browser-test.py')
@@ -67,6 +69,148 @@ def open_editor(page, line):
     page.locator(f'li[data-lsg-line="{line}"]').first.click(position={'x': 40, 'y': 10})
     page.wait_for_function(f'() => document.activeElement?.closest("li")?.dataset.lsgLine === "{line}"')
     page.evaluate('() => { const e = document.activeElement; e.setSelectionRange(e.value.length, e.value.length); }')
+
+
+# Stands in for sequence-header and page-maturity: each adds palette commands. page-maturity
+# asks for a key sequence-header already has, and sequence-header for a key the view uses.
+PLUGIN_COMMANDS = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
+  window.__host = host;
+  window.__calls = [];
+  host.registerCommandPalette({ key: 'stamp', label: 'Stamp the block', keybinding: { binding: 'mod+shift+e' } }, async (event) => {
+    window.__calls.push(event);
+    if (!event.block) return;
+    const read = await host.text(event.block);
+    window.__edit = await host.edit({ block: read.block, content: read.content + ' stamped' });
+  });
+  host.registerCommandPalette({ key: 'taken', label: 'Takes a view key', keybinding: { binding: 'mod+enter' } }, () => window.__calls.push('taken'));
+  host.registerCommandPalette({ key: 'broken', label: 'Broken palette command' }, () => { throw new Error('broken on purpose'); });
+  host.registerCommandPalette({ key: 'gone', label: 'Gone command' }, () => {})();
+} };'''
+# It registers once sequence-header has, since the two plugins load in either order.
+SECOND = '''export default { id: 'page-maturity', apiVersion: 1, setup(host) {
+  const register = () => window.__host
+    ? host.registerCommandPalette({ key: 'edit-only', label: 'Only while editing', keybinding: { mode: 'editing', binding: 'mod+shift+e' } }, () => window.__calls.push('second'))
+    : setTimeout(register, 10);
+  register();
+} };'''
+
+
+def plugin_commands(lsg, results, cache):
+    """A plugin's palette commands: listed, run from the editor, the selection and a key."""
+    text = '- first\n- second\n- third\n'
+    with sync_playwright() as playwright, tempfile.TemporaryDirectory(prefix='lsg-live-plugin-palette-', dir=cache) as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(shared.CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            browser = playwright.chromium.launch()
+            page = browser.new_page(viewport={'width': 800, 'height': 900})
+            errors, warnings = [], []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.on('console', lambda message: message.type == 'warning' and warnings.append(message.text))
+
+            def host_module(route):
+                body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                route.fulfill(body=body, content_type='text/javascript')
+            page.route('**/lsg-host-*.mjs', host_module)
+            page.route('**/plugins/sequence-header/sequence-header.mjs',
+                       lambda route: route.fulfill(body=PLUGIN_COMMANDS, content_type='text/javascript'))
+            page.route('**/plugins/page-maturity/page-maturity.mjs',
+                       lambda route: route.fulfill(body=SECOND, content_type='text/javascript'))
+            page.goto(answer['result']['url'], wait_until='load')
+            page.wait_for_function('window.__host')
+            page.wait_for_function('window.logseqGardenerLiveHost.palette().length === 4')
+            mac = page.evaluate('() => /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? "")')
+            mod = 'Cmd' if mac else 'Ctrl'
+
+            # On the page, the plugin's commands come first, as Logseq sorts `plugin.` ids, with
+            # their keys; a removed command and one for editing only stay out.
+            open_palette(page)
+            names, keys = page.evaluate(NAMES), page.evaluate(KEYS)
+            assert names[:3] == ['Takes a view key', 'Stamp the block', 'Broken palette command'], names
+            assert keys[:3] == ['', f'{mod}+Shift+E', ''], keys
+            assert 'Gone command' not in names and 'Only while editing' not in names, names
+            page.keyboard.type('stamp')
+            assert page.evaluate(NAMES)[0] == 'Stamp the block', page.evaluate(NAMES)
+            page.keyboard.press('Enter')
+            page.wait_for_function('() => window.__calls.length === 1')
+            assert page.evaluate('window.__calls') == [{'key': 'stamp', 'label': 'Stamp the block', 'block': None, 'blocks': []}]
+            results['plugin_command_runs_on_the_page'] = True
+
+            # A key the view uses and a key another plugin took stay unbound, with a warning.
+            assert any('sequence-header' in w and 'Takes a view key' in w for w in warnings), warnings
+            assert any('page-maturity' in w and 'Only while editing' in w for w in warnings), warnings
+            results['taken_keys_stay_unbound'] = True
+
+            # From the block editor, the command saves and closes the editor, then runs with the
+            # saved block's name, and the plugin's edit lands unsaved.
+            open_editor(page, 2)
+            page.keyboard.type(' now')
+            open_palette(page, 'stamp')
+            page.keyboard.press('Enter')
+            page.wait_for_function('() => window.__edit')
+            assert page.evaluate('window.__edit')['landed'], page.evaluate('window.__edit')
+            assert neovim.text == '- first\n- second now stamped\n- third\n', neovim.text
+            call = page.evaluate('window.__calls[1]')
+            assert call['block']['line'] == 2 and call['blocks'] == [], call
+            results['plugin_command_runs_from_the_editor'] = True
+
+            # Its key runs it from the editor too; Mod+Enter still rotates the task marker.
+            page.wait_for_function('() => document.querySelector("main").textContent.includes("now stamped")')
+            page.evaluate('window.__edit = null')
+            open_editor(page, 1)
+            page.keyboard.press('ControlOrMeta+Shift+KeyE')
+            page.wait_for_function('() => window.__edit')
+            assert neovim.text == '- first stamped\n- second now stamped\n- third\n', neovim.text
+            calls_before = len(page.evaluate('window.__calls'))
+            page.wait_for_function('() => document.querySelector("main").textContent.includes("first stamped")')
+            open_editor(page, 3)
+            page.keyboard.press('ControlOrMeta+Enter')
+            page.wait_for_function('() => /^(LATER|TODO) third/.test(document.activeElement?.value ?? "")')
+            assert len(page.evaluate('window.__calls')) == calls_before, page.evaluate('window.__calls')
+            # A letter without Mod or Ctrl types in the editor, though a plugin may ask for it.
+            page.keyboard.type('e')
+            page.wait_for_function('() => (document.activeElement?.value ?? "").endsWith("e")')
+            page.keyboard.press('Escape')
+            page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+            results['plugin_key_runs_and_view_keys_stay'] = True
+
+            # On a selection, the callback gets the selected blocks' names in page order, and
+            # the selection stays.
+            page.wait_for_selector('li.selected')
+            page.keyboard.press('Shift+ArrowUp')
+            page.wait_for_function('() => document.querySelectorAll("li.selected").length === 2')
+            before = len(page.evaluate('window.__calls'))
+            open_palette(page, 'stamp')
+            page.keyboard.press('Enter')
+            page.wait_for_function(f'() => window.__calls.length === {before + 1}')
+            call = page.evaluate('window.__calls.at(-1)')
+            assert call['block'] is None and [b['line'] for b in call['blocks']] == [2, 3], call
+            assert page.evaluate('document.querySelectorAll("li.selected").length') == 2
+            results['plugin_command_runs_on_the_selection'] = True
+
+            # A callback that throws is logged under the plugin's id, and the palette keeps working.
+            open_palette(page, 'broken')
+            page.keyboard.press('Enter')
+            page.wait_for_function('() => !document.querySelector(".lsg-live-palette")')
+            expect(page.locator('li.selected')).to_have_count(2)
+            page.wait_for_timeout(200)  # fixed-wait: the thrown error is logged after the callback's microtask
+            assert any('sequence-header' in w and 'broken on purpose' in w for w in warnings), warnings
+            open_palette(page)
+            page.keyboard.press('Escape')
+            results['plugin_command_error_contained'] = True
+
+            assert not errors, errors
+            assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+            browser.close()
+        finally:
+            neovim.stop()
 
 
 def main():
@@ -187,6 +331,7 @@ def main():
             browser.close()
         finally:
             neovim.stop()
+    plugin_commands(lsg, results, cache)
     print(json.dumps(results))
 
 
