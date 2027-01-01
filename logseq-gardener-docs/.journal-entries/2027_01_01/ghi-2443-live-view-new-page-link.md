@@ -1,0 +1,1 @@
+- Today the live view started drawing a link to a page that has no file yet as you type it, before you save, as Logseq makes the page the moment you write its name. See [Issue #2443 · Draw a link to a new page in the live view as you type, before you save, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2443).

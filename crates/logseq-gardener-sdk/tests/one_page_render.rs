@@ -187,6 +187,87 @@ fn links_to_existing_pages_in_any_case_and_to_namespace_pages_render() {
 }
 
 #[test]
+fn a_link_to_a_new_page_draws_as_a_fresh_preparation_draws_it() {
+    // Logseq makes a page for a name as soon as a block writes it (issue #2443).
+    let cases = [
+        "- Not yet a page: [[Cherry]]\n",
+        "- A tag: #Cherry\n",
+        "- A block\n  kind:: [[Cherry]]\n",
+        "- A block with a new property key\n  colour:: red\n",
+        "- Under a parent with no file: [[Stone/Cherry]]\n",
+        "- A journal with no file: [[Jan 2nd, 2027]]\n",
+        "- Two spellings: [[cherry]] and [[Cherry]]\n",
+        "- In a namespace that has a page: [[Fruit/Lime]]\n",
+        "- Two new pages: [[Cherry]] and [[Date]]\n",
+        "- A page other pages name: [[Fig]]\n",
+    ];
+    for added in cases {
+        let garden = Garden::new();
+        garden.write(
+            "pages/Banana.md",
+            "- Banana goes with [[Apple]] and [[Fig]]\n- Tasty\n",
+        );
+        let text = apple(|text| format!("{text}{added}"));
+        garden.assert_matches_fresh("pages/Apple.md", &text);
+    }
+}
+
+#[test]
+fn a_link_to_a_new_page_draws_from_each_keystroke_of_its_name() {
+    let garden = Garden::new();
+    let typed = ["Ch", "Che", "Cher", "Stone/Cherry", "Cherry"];
+    let fast = garden.prepare(|site| {
+        typed
+            .iter()
+            .map(|name| {
+                let text = apple(|text| format!("{text}- Typing [[{name}]]\n"));
+                site.render_text(Path::new("pages/Apple.md"), &text)
+                    .map(|bytes| String::from_utf8(bytes).unwrap())
+                    .unwrap()
+            })
+            .next_back()
+            .unwrap()
+    });
+    let text = apple(|text| format!("{text}- Typing [[Cherry]]\n"));
+    garden.write("pages/Apple.md", &text);
+    assert_eq!(fast, garden.served("pages/Apple.md"));
+}
+
+#[test]
+fn a_new_name_that_could_change_another_page_waits_for_a_save() {
+    let garden = Garden::new();
+    garden.write("pages/Board.md", "- {{query (task TODO)}}\n");
+    garden.write(
+        "pages/Banana.md",
+        "- Banana goes with [[Apple]] and [[Fig]]\n- Tasty\n",
+    );
+    let cases = [
+        // The page `Fig` has no file, and this spelling could retitle it.
+        ("pages/Apple.md", "- [[fig]]\n"),
+        // The build writes `assets/` at the output root.
+        ("pages/Apple.md", "- [[Assets]]\n"),
+        // The folder `Fruit` would take another spelling.
+        ("pages/Apple.md", "- [[fruit/Lime]]\n"),
+        // A new page joins the page's own hierarchy.
+        ("pages/Apple.md", "- [[Apple/Core]]\n"),
+        // A query's results may list the new page.
+        ("pages/Board.md", "- [[Elderberry]]\n"),
+    ];
+    for (source, added) in cases {
+        let text = if source == "pages/Apple.md" {
+            apple(|text| format!("{text}{added}"))
+        } else {
+            format!("- {{{{query (task TODO)}}}}\n{added}")
+        };
+        assert_eq!(
+            garden.render_text(source, &text),
+            Err(PrepareAgain::PageNames),
+            "{added}"
+        );
+    }
+}
+
+#[test]
 fn the_prepared_site_keeps_serving_the_file() {
     let garden = Garden::new();
     let before = garden.served("pages/Apple.md");
@@ -207,7 +288,7 @@ fn edits_that_change_what_other_pages_depend_on_need_a_new_preparation() {
     let garden = Garden::new();
     let cases = [
         (
-            apple(|text| format!("{text}- Not yet a page: [[Cherry]]\n")),
+            apple(|text| format!("{text}- Under its own title: [[Apple/Core]]\n")),
             PrepareAgain::PageNames,
         ),
         (

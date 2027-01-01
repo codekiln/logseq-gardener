@@ -579,6 +579,82 @@ fn route_for(title: &str, urls: PageUrls) -> (String, Option<PageUrlError>) {
     }
 }
 
+/// The routes a prepared site gives out, for placing a page that an unsaved edit names for
+/// the first time, as `PreviewSite::render_text` does.
+#[derive(Default)]
+pub(crate) struct TakenRoutes {
+    routes: BTreeSet<String>,
+    /// Each folder of a readable route, the route's own included, in its spelling, by folded
+    /// path.
+    folders: BTreeMap<String, String>,
+}
+
+impl TakenRoutes {
+    /// The routes of every page of a prepared site, with a file or without one.
+    pub(crate) fn new<'r>(routes: impl IntoIterator<Item = &'r str>) -> Self {
+        let mut taken = Self {
+            routes: BTreeSet::new(),
+            folders: BTreeMap::new(),
+        };
+        for route in routes {
+            taken.take(route);
+        }
+        taken
+    }
+
+    fn take(&mut self, route: &str) {
+        self.routes.insert(route.to_owned());
+        if is_readable(route) {
+            let title = crate::page_urls::readable_title(route);
+            for (end, _) in title.match_indices('/').chain([(title.len(), "")]) {
+                self.folders
+                    .entry(folded(&title[..end]))
+                    .or_insert_with(|| title[..end].to_owned());
+            }
+        }
+    }
+
+    /// The route a fresh preparation gives a new reference-only page titled `title`, or
+    /// `None` when placing the page could move another page or leave this one out. `placed`
+    /// holds the routes of the other new pages, and takes this one's. The page is left out or
+    /// moves another when its route is taken, or, with readable URLs, when its path is a
+    /// reserved root name, holds an `index.html` segment, is another page's path or folder in
+    /// any letter case, or sits in a folder that another page spells differently, as
+    /// [`place_reference_only`] and [`folder_spellings`] decide.
+    pub(crate) fn place(&self, title: &str, urls: PageUrls, placed: &mut Self) -> Option<String> {
+        let (route, _) = route_for(title, urls);
+        if self.conflicts(title, &route) || placed.conflicts(title, &route) {
+            return None;
+        }
+        placed.take(&route);
+        Some(route)
+    }
+
+    fn conflicts(&self, title: &str, route: &str) -> bool {
+        if self.routes.contains(route) {
+            return true;
+        }
+        if !is_readable(route) {
+            return false;
+        }
+        if reserved_root(title.split('/').next().unwrap_or(title)).is_some() {
+            return true;
+        }
+        title
+            .match_indices('/')
+            .chain([(title.len(), "")])
+            .any(|(end, _)| {
+                let folder = &title[..end];
+                let name = folder.rsplit('/').next().unwrap_or(folder);
+                folded(name) == "index.html"
+                    || self
+                        .folders
+                        .get(&folded(folder))
+                        .is_some_and(|spelling| end == title.len() || spelling != folder)
+            })
+    }
+}
+
 /// Give each reference-only name its page, leaving out a name whose route another page or
 /// namespace page has or, with readable URLs, whose path collides with another page's or with a
 /// file the build writes at the output root. A left-out name gets a notice on the first file
