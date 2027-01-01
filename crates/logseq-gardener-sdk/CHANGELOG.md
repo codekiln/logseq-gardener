@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.306](https://github.com/codekiln/logseq-gardener/compare/v0.0.305...v0.0.306) - 2027-01-01
+
+### Added
+
+- *(live)* let a live view plugin add an item to the block menu (#2332) (#2368)
+
+### Performance
+
+- *(lsp)* share one path among a page's entries in the index's maps (#2300) (#2306)
+
 ## [0.0.305](https://github.com/codekiln/logseq-gardener/compare/v0.0.304...v0.0.305) - 2027-01-01
 
 ### Added
