@@ -134,6 +134,16 @@
     return changes;
   });
 
+  // Open a collapsed block in the browser only; the page's `collapsed::` properties stay as
+  // they are, and the fold keys still read such a block as closed, as the file has it.
+  const openShown = item => {
+    const details = item.querySelector(':scope > details');
+    if ((details && !details.open) || item.classList.contains('folded')) item.dataset.lsgRevealed = 'true';
+    if (details && !details.open) details.open = true;
+    item.classList.remove('folded');
+    item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
+  };
+
   // Mark the block under Neovim's cursor with Logseq's `block-highlight`, open the collapsed
   // blocks around it, and scroll its first line to the middle of the window when it is off
   // screen. The block is the one of the page's own outline that starts last at or before the
@@ -156,14 +166,7 @@
     revealed = found.dataset.lsgLine;
     // Open the collapsed blocks around it, as the block Logseq edits always shows. Only the
     // browser changes; the page's `collapsed::` properties stay as they are.
-    for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
-      const details = item.querySelector(':scope > details');
-      // The fold keys still read such a block as closed, as the file has it.
-      if ((details && !details.open) || item.classList.contains('folded')) item.dataset.lsgRevealed = 'true';
-      if (details && !details.open) details.open = true;
-      item.classList.remove('folded');
-      item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
-    }
+    for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) openShown(item);
     const reveal = () => {
       if (!found.isConnected) return;
       const top = found.getBoundingClientRect().top;
@@ -174,6 +177,187 @@
     // back at the top when the load ends, so scroll after it.
     if (document.readyState === 'complete') reveal();
     else window.addEventListener('load', reveal, { once: true });
+  };
+
+  // Zoom into a block, as Logseq 0.10.15 shows a block's route: only the block and its
+  // children, below a breadcrumb of the page and the block's parents. Unlike the site's zoom,
+  // nothing moves: classes and CSS hide the rest, so patches, the editor and the selection
+  // still find every block in the page's one outline. The view keeps its own `#live-zoom/`
+  // address, which the site's outline script leaves alone, and takes over the `#zoom/` address
+  // a bullet click sets before that script sees it.
+  // A zoom names its block as the site does, by its `id::` or else by its path of positions,
+  // and follows the block through each redraw; Logseq writes no `id::` when it zooms.
+  const ZOOM = '#live-zoom/', SITE_ZOOM = '#zoom/';
+  let zoomed = null;
+  let zoomAddress = null;
+  const zoomKids = node => [...node.querySelectorAll(':scope > ul > li, :scope > details > ul > li')];
+  const zoomIdOf = item => {
+    const anchor = item.querySelector(':scope > span[id^="block-"]');
+    if (anchor) return anchor.id.slice('block-'.length);
+    const ids = [];
+    for (let node = item; node; ) {
+      const up = node.parentElement?.closest('li') ?? null;
+      const siblings = up ? zoomKids(up) : [...outline()?.children ?? []];
+      ids.unshift(siblings.indexOf(node) + 1);
+      node = up;
+    }
+    return ids.join('.');
+  };
+  const zoomFind = id => {
+    if (!id) return null;
+    if (!/^\d+(\.\d+)*$/.test(id)) {
+      const item = document.getElementById('block-' + id.toLowerCase())?.closest('li');
+      return item && outline()?.contains(item) ? item : null;
+    }
+    let items = [...outline()?.children ?? []], item = null;
+    for (const n of id.split('.')) {
+      item = items[Number(n) - 1];
+      if (!item) return null;
+      items = zoomKids(item);
+    }
+    return item;
+  };
+  // The text of a block's own row.
+  const rowText = item => {
+    const row = item.querySelector(':scope > details > summary') ?? item;
+    const copy = row.cloneNode(true);
+    copy.querySelectorAll('ul,details,.bullet,.lsg-arrow,.task-checkbox,.lsg-live-editor,[hidden]').forEach(node => node.remove());
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+  };
+  // A block's row, as the breadcrumb names it.
+  const zoomLabel = item => {
+    const text = rowText(item);
+    return text.length > 80 ? text.slice(0, 79) + '…' : text;
+  };
+  // A block's row and its parents' rows, which find the block again after a redraw that
+  // removed it and added it back, such as one that also adds a block above its parent.
+  const rowsOf = item => {
+    const rows = [];
+    for (let node = item; node; node = node.parentElement?.closest('li')) rows.push(rowText(node));
+    return rows.join('\n');
+  };
+  // The blocks a zoom opened, each with how the page had folded it, so leaving the zoom folds
+  // them again, as Logseq shows a folded block folded once the zoom leaves it.
+  let zoomOpened = [];
+  const openForZoom = item => {
+    const details = item.querySelector(':scope > details');
+    const fold = details && !details.open ? 'details' : item.classList.contains('folded') ? 'class' : null;
+    if (fold && !item.dataset.lsgRevealed) zoomOpened.push([item, fold]);
+    openShown(item);
+  };
+  // Draw the zoom on `item`, or the whole page for `null`.
+  const showZoom = item => {
+    const root = main();
+    const keep = new Set();
+    for (let node = item; node; node = node.parentElement?.closest('li')) keep.add(node);
+    zoomOpened = zoomOpened.filter(([node, fold]) => {
+      if (keep.has(node)) return true;
+      if (!node.isConnected || node.dataset.lsgRevealed !== 'true') return false;
+      delete node.dataset.lsgRevealed;
+      if (fold === 'details') node.querySelector(':scope > details').open = false;
+      else node.classList.add('folded');
+      node.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'false');
+      return false;
+    });
+    for (const node of root?.querySelectorAll('.lsg-zoom-root, .lsg-zoom-above') ?? []) {
+      node.classList.remove('lsg-zoom-root', 'lsg-zoom-above');
+    }
+    root?.querySelector(':scope > .lsg-live-crumb')?.remove();
+    zoomed = item?.isConnected && outline()?.contains(item) ? item : null;
+    zoomAddress = zoomed && zoomIdOf(zoomed);
+    if (!zoomed) { root?.removeAttribute('data-lsg-live-zoom'); return; }
+    // The zoomed block shows its children even when it is folded, as in Logseq.
+    zoomed.classList.add('lsg-zoom-root');
+    openForZoom(zoomed);
+    const ancestors = [];
+    for (let up = zoomed.parentElement.closest('li'); up; up = up.parentElement.closest('li')) {
+      up.classList.add('lsg-zoom-above');
+      openForZoom(up);
+      ancestors.push(up);
+    }
+    const crumb = Object.assign(document.createElement('nav'), { className: 'lsg-breadcrumb lsg-live-crumb' });
+    crumb.setAttribute('aria-label', 'Block parents');
+    const page = Object.assign(document.createElement('a'), { href: location.pathname + location.search });
+    page.textContent = root.querySelector(':scope > h1')?.textContent || 'Page';
+    // The page's link leaves the zoom without loading the page again.
+    page.addEventListener('click', event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      zoomTo(null);
+    });
+    crumb.append(page);
+    const sep = text => crumb.append(Object.assign(document.createElement('span'), { textContent: text }));
+    if (ancestors.length > 3) { sep('›'); crumb.append('⋯'); }
+    for (const up of ancestors.slice(0, 3).reverse()) {
+      sep('›');
+      crumb.append(Object.assign(document.createElement('a'), { href: ZOOM + zoomIdOf(up), textContent: zoomLabel(up) }));
+    }
+    outline().before(crumb);
+    root.setAttribute('data-lsg-live-zoom', '');
+  };
+  // Zoom from a key, with a history entry, as Logseq's route change adds one.
+  const zoomTo = item => {
+    const id = item ? zoomIdOf(item) : null;
+    if (id === zoomAddress) return;
+    history.pushState(history.state, '', id ? ZOOM + id : location.pathname + location.search);
+    showZoom(item);
+    window.scrollTo(0, 0);
+  };
+  // Zoom to the block the address names. An id this view wrote itself is already drawn.
+  const routeZoom = () => {
+    let id = null;
+    try {
+      if (location.hash.startsWith(SITE_ZOOM)) {
+        id = decodeURIComponent(location.hash.slice(SITE_ZOOM.length));
+        history.replaceState(history.state, '', ZOOM + encodeURIComponent(id));
+      } else if (location.hash.startsWith(ZOOM)) id = decodeURIComponent(location.hash.slice(ZOOM.length));
+    } catch { id = null; }
+    if (id != null && id === zoomAddress) return;
+    showZoom(id == null ? null : zoomFind(id));
+    if (zoomed) window.scrollTo(0, 0);
+  };
+  // A capture listener on the window runs before the outline script's, which would otherwise
+  // move the block out of the outline.
+  window.addEventListener('hashchange', event => {
+    if (!location.hash.startsWith(SITE_ZOOM) && !location.hash.startsWith(ZOOM) && !zoomed) return;
+    event.stopImmediatePropagation();
+    routeZoom();
+  }, true);
+  // A page opened at a zoom's address, such as a link from the published site, opens zoomed.
+  if (location.hash) routeZoom();
+  // After a redraw, keep the zoom on the same block: the element itself, the element that
+  // replaced it, or the block found again by its rows. The address names the
+  // block's new path without a new history entry.
+  const followZoom = (pairs, path, rows, line) => {
+    let item = zoomed?.isConnected ? zoomed : null;
+    for (const [from, to] of item ? [] : pairs ?? []) {
+      const old = own(from), now = own(to);
+      const at = old.indexOf(zoomed);
+      if (at >= 0) item = old.length === now.length ? now[at] : from === zoomed ? to : null;
+    }
+    // Otherwise the block whose row and parents' rows are the same, nearest its old line, or
+    // the block at its old path.
+    if (!item) {
+      const same = [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].filter(node => rowsOf(node) === rows);
+      const away = node => Math.abs(Number(node.dataset.lsgLine) - line);
+      item = same.sort((a, b) => away(a) - away(b))[0] ?? itemAt(main(), path);
+    }
+    const before = zoomAddress;
+    showZoom(item);
+    if (zoomAddress !== before) {
+      history.replaceState(history.state, '', zoomAddress ? ZOOM + zoomAddress : location.pathname + location.search);
+    }
+  };
+  // `'in'` for Mod+. and `'out'` for Mod+, on macOS, and Alt+Right and Alt+Left elsewhere, as
+  // Logseq 0.10.15 binds `:editor/zoom-in` and `:editor/zoom-out`, or `null`.
+  const zoomKey = event => {
+    if (event.shiftKey) return null;
+    if (mac) {
+      if (!event.metaKey || event.ctrlKey || event.altKey) return null;
+      return event.key === '.' || event.code === 'Period' ? 'in' : event.key === ',' || event.code === 'Comma' ? 'out' : null;
+    }
+    if (!event.altKey || event.ctrlKey || event.metaKey) return null;
+    return event.key === 'ArrowRight' ? 'in' : event.key === 'ArrowLeft' ? 'out' : null;
   };
 
   // The selected blocks of the page's own outline, in page order, and the way the selection
@@ -202,6 +386,8 @@
   const closed = item => item.classList.contains('folded') || item.querySelector(':scope > details')?.open === false;
   // The blocks a person can see, in page order: those inside no collapsed block.
   const shownBlocks = () => [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].filter(item => {
+    // A zoom shows only its block and the blocks inside it.
+    if (zoomed && !zoomed.contains(item)) return false;
     for (let above = item.parentElement?.closest('li'); above; above = above.parentElement?.closest('li')) {
       if (closed(above)) return false;
     }
@@ -297,6 +483,9 @@
     const old = state.version;
     // A whole redraw keeps no element, so the selection finds its blocks again by path.
     const selectedPaths = structural ? selection.map(pathOf) : [];
+    const zoomedPath = structural && zoomed ? pathOf(zoomed) : null;
+    const zoomedRows = zoomedPath && rowsOf(zoomed);
+    const zoomedLine = zoomedPath && Number(zoomed.dataset.lsgLine);
     let pairs = [];
     if (structural && pristine) {
       patch(pristine, update);
@@ -325,6 +514,7 @@
         : [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []].map(to => ({ change: 'changed', from: null, to }));
       host.changed({ old, version: state.version, all: !pairs, replaced: Boolean(whole), changes });
     }
+    if (structural && zoomed) followZoom(pairs, zoomedPath, zoomedRows, zoomedLine);
     // A redrawn block loses its mark, and a block Neovim just made may now be there to mark.
     if (structural) markCursor();
     if (structural && selection.length) {
@@ -864,7 +1054,7 @@
   // so that fold is checked by name. Blocks of an embed carry no line.
   const beside = (item, up) => {
     const items = [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []]
-      .filter(node => node === item || (!node.parentElement.closest('details:not([open])')
+      .filter(node => node === item || ((!zoomed || zoomed.contains(node)) && !node.parentElement.closest('details:not([open])')
         && (node.checkVisibility?.() ?? node.getClientRects().length > 0)));
     const at = items.indexOf(item);
     return at < 0 ? null : items[at + (up ? -1 : 1)] ?? null;
@@ -922,6 +1112,14 @@
     await busy;
     if (!item.isConnected) item = itemAt(main(), path);
     if (!item?.dataset.lsgLine || item.querySelector(':scope > .lsg-live-editor')) return;
+    // A block outside the zoom, such as one Enter made beside the zoomed block, zooms out to
+    // the nearest block that holds both, so the editor is never hidden.
+    if (zoomed && !zoomed.contains(item)) {
+      let up = zoomed.parentElement?.closest('li') ?? null;
+      while (up && !up.contains(item)) up = up.parentElement?.closest('li') ?? null;
+      showZoom(up);
+      history.replaceState(history.state, '', up ? ZOOM + zoomAddress : location.pathname + location.search);
+    }
     const line = Number(item.dataset.lsgLine);
     const version = state.version;
     const query = new URLSearchParams({ source: state.source, line: String(line), version: String(version) });
@@ -999,6 +1197,8 @@
         return Promise.resolve(true);
       }
       const thenPath = then && pathOf(then.item);
+      const wasZoomed = zoomed === item;
+      const moves = ['indent', 'outdent', 'move-up', 'move-down'];
       editor.readOnly = true;
       // A paste opens the last pasted block at its end, as Logseq does.
       const caretAt = action === 'split' ? 0 : action === 'paste' ? Infinity : editor.selectionStart;
@@ -1014,6 +1214,14 @@
         if (result.result !== 'landed') { report(item, result.result); return false; }
         // The next editor names the page version that holds this edit.
         await drawn(result.version);
+        // A zoomed block that moved or changed level stays zoomed, as Logseq follows it.
+        if (wasZoomed && moves.includes(action) && result.line != null) {
+          const moved = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`);
+          if (moved && moved !== zoomed) {
+            showZoom(moved);
+            history.replaceState(history.state, '', ZOOM + zoomAddress);
+          }
+        }
         if (after) {
           const saved = outline()?.querySelector(`li[data-lsg-line="${result.line ?? line}"]`);
           after(saved ?? null);
@@ -1087,6 +1295,22 @@
       // Mod+Up closes the block and Mod+Down opens it, with the text typed so far, as Logseq's
       // `collapse!` and `expand!` do while editing. The editor's text holds the block's
       // `collapsed::` line, so it tells the fold even where the view opened the block itself.
+      // Mod+. zooms into the block and keeps editing it where the caret is, as Logseq's
+      // `zoom-in!` does. Mod+, zooms out to the zoomed block's parent, or the page, and edits
+      // the block that was zoomed at its end, as `zoom-out!` does. Nothing moves, so the text
+      // is sent only when the editor moves to another block.
+      else if (zoomKey(event)) {
+        event.preventDefault();
+        if (zoomKey(event) === 'in') zoomTo(item);
+        else if (zoomed) {
+          const was = zoomed;
+          zoomTo(was.parentElement.closest('li'));
+          if (was === item) {
+            const end = shownText(editor.value).length;
+            editor.setSelectionRange(end, end);
+          } else send('text', editor.value, undefined, { item: was, caret: text => shownText(text).length });
+        }
+      }
       else if (foldKey(event) || toggleKey(event)) {
         event.preventDefault();
         // Mod+; opens a folded block and folds an open one, as Logseq's `toggle-collapse!` does.
@@ -1978,6 +2202,7 @@
   // formatting, paste, link and text keys, the palette's and the site's search, the text field's own
   // Control keys on macOS, and the browser's window, tab, find, print and save keys.
   state.ownKeys = [...new Set([...commands.flatMap(command => command.keys),
+    ...(mac ? ['mod+.', 'mod+,'] : ['alt+right', 'alt+left']),
     'mod+b', 'mod+i', 'mod+shift+h', 'mod+shift+s', 'mod+a', 'mod+v', 'mod+shift+v', 'mod+shift+o', 'mod+shift+p', 'mod+k', mac ? 'ctrl+k' : 'meta+k',
     ...(mac ? [...'abdefhknoptv'].map(letter => 'ctrl+' + letter) : []),
     ...['r', 'w', 't', 'n', 'f', 'g', 'p', 's', 'q', 'h', 'm', 'o', 'd', 'j', 'u', 'shift+r', 'shift+t', 'shift+n', 'shift+w', 'shift+j', 'shift+delete'].map(key => 'mod+' + key)])];
