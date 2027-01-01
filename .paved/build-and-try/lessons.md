@@ -163,3 +163,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** `:wait()` blocks Neovim's event loop, so the `workspace/applyEdit` requests that `lsg lsp` sent while the browser ran waited unanswered until the script had printed the buffer.
 - **Paved way:** Start the browser script with a callback, `vim.system(cmd, opts, function(result) done = result end)`, and wait with `vim.wait(timeout, function() return done ~= nil end)`, which keeps answering the language server.
 - **Link:** [Issue #2334 · Find and run the live view's commands in a palette with Mod+Shift+P, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2334)
+
+## 2027-01-01 An edit that removed every block settled as stale although it landed
+
+- **Symptom:** In a `--lua` try, selecting every block in the live view and pressing `Backspace` emptied the buffer, but the browser reported that the page changed in Neovim before the change arrived. The end-to-end test in `tests/lsp_live_view.rs` passed.
+- **Cause:** Neovim keeps one empty line in a buffer an edit empties, so the buffer's text is `"\n"`, while the planned text is `""`. The test's stand-in applies the edit's range exactly and gets `""`.
+- **Paved way:** For an edit that can empty a page, try it in real Neovim. `blocks::holds` now counts Neovim's one empty line as an empty page.
+- **Link:** [Issue #2341 · Show an empty page in the live view after every block is deleted, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2341)
