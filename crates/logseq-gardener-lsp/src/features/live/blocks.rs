@@ -148,6 +148,62 @@ pub(crate) fn fold_all(text: &str, starts: &[usize], collapsed: bool) -> Option<
     Some(new)
 }
 
+/// Whether a block's own text names the `card` page, as Logseq's `card-block?` reads the
+/// block's references: by `#card`, `#[[card]]`, `[[card]]` or a `tags::` value, in any letter
+/// case.
+pub(crate) fn names_card(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    if lower.contains("[[card]]") {
+        return true;
+    }
+    let tag = lower.match_indices("#card").any(|(at, _)| {
+        let before = lower[..at].chars().next_back();
+        let after = lower[at + "#card".len()..].chars().next();
+        before.is_none_or(char::is_whitespace)
+            && after.is_none_or(|next| next.is_whitespace() || ",.;:!?)".contains(next))
+    });
+    tag || lower.lines().any(|line| {
+        line.trim_start()
+            .strip_prefix("tags::")
+            .is_some_and(|value| value.split(',').any(|name| name.trim() == "card"))
+    })
+}
+
+/// The page `text` with ` #card` at the end of the first line of each block whose bullet is
+/// on one of `starts`, counted from 1, unless the block names the `card` page already, as
+/// Logseq's `batch-make-cards!` makes cards of the selected blocks. A block whose first line
+/// is empty becomes `- #card`. `None` when a line starts no block.
+pub(crate) fn card_all(text: &str, starts: &[usize]) -> Option<String> {
+    let mut starts = starts.to_vec();
+    starts.sort_unstable();
+    starts.dedup();
+    let mut new = text.to_owned();
+    for &line in starts.iter().rev() {
+        let block = own_lines(&new, line)?;
+        if names_card(&block.text) {
+            continue;
+        }
+        let (first, rest) = block
+            .text
+            .split_once('\n')
+            .map_or((block.text.as_str(), None), |(first, rest)| {
+                (first, Some(rest))
+            });
+        let first = first.trim_end();
+        let mut content = if first.is_empty() {
+            "#card".to_owned()
+        } else {
+            format!("{first} #card")
+        };
+        if let Some(rest) = rest {
+            content.push('\n');
+            content.push_str(rest);
+        }
+        new = plan(&new, line, &content, &Action::Text)?.0;
+    }
+    Some(new)
+}
+
 /// A block that holds `content`, with `indent` before its bullet and each continuation line
 /// indented two spaces past the bullet, as Logseq writes it, without a final newline.
 pub(crate) fn write_block(indent: &str, content: &str) -> String {
@@ -1407,6 +1463,28 @@ mod tests {
             None,
             "line 9 starts no block"
         );
+    }
+
+    #[test]
+    fn makes_cards_of_blocks_that_are_not_cards() {
+        let text =
+            "- question\n  id:: 1234\n\t- answer\n- old #card\n-\n- Tagged\n  tags:: card, math\n";
+        assert_eq!(
+            card_all(text, &[6, 1, 4, 5]).unwrap(),
+            "- question #card\n  id:: 1234\n\t- answer\n- old #card\n- #card\n- Tagged\n  tags:: card, math\n"
+        );
+        assert_eq!(card_all(text, &[2]), None, "line 2 starts no block");
+    }
+
+    #[test]
+    fn reads_a_card_as_logseq_does() {
+        assert!(names_card("old #card"));
+        assert!(names_card("#Card, then text"));
+        assert!(names_card("see [[Card]]"));
+        assert!(names_card("see #[[card]]"));
+        assert!(names_card("title\ntags:: math, card"));
+        assert!(!names_card("#cards and cardboard"));
+        assert!(!names_card("a#card"));
     }
 
     #[test]

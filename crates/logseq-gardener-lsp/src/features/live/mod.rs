@@ -33,7 +33,7 @@ use lsp_types::{MessageType, Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
 pub(crate) use http::ToMain;
-use http::{EditAction, VisitBlock, VisitPage};
+use http::{Copied, EditAction, VisitBlock, VisitPage};
 use site::ToSite;
 
 use crate::clock;
@@ -114,6 +114,8 @@ struct Pending {
     /// Whether this is an undo or a redo, which any next change settles, since it can change
     /// any part of the page.
     undo: bool,
+    /// The text the browser copies once the edit lands, such as a block reference.
+    clipboard: Option<String>,
 }
 
 impl Pending {
@@ -128,6 +130,9 @@ impl Pending {
             answer["version"] = json!(version);
             if let Some(caret) = self.caret {
                 answer["caret"] = json!(caret);
+            }
+            if let Some(text) = &self.clipboard {
+                answer["text"] = json!(text);
             }
         }
         let _ = self.reply.send(answer);
@@ -626,6 +631,7 @@ fn undo(
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,
             undo: true,
+            clipboard: None,
         });
         Ok(())
     })
@@ -888,7 +894,28 @@ fn send_edit(
             _ => blocks::Action::Text,
         };
         let mut label = String::new();
-        let (new, focus, caret) = if let EditAction::Selected { last, action } = action {
+        let mut clipboard = None;
+        let (new, focus, caret) = if let EditAction::References { copied, others } = action {
+            let (new, text) = with_references(server, path, &base, line, others, *copied)?;
+            clipboard = Some(text);
+            label = if *copied == Copied::Embeds {
+                "Copy block embed"
+            } else {
+                "Copy block ref"
+            }
+            .to_owned();
+            (new, None, None)
+        } else if let EditAction::NumberList(others) = action {
+            let (new, title) = number_listed(&base, line, others)?;
+            label = title;
+            (new, None, None)
+        } else if let EditAction::Card(others) = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            label = "Make a Flashcard".to_owned();
+            (blocks::card_all(&base, &starts).ok_or("stale")?, None, None)
+        } else if let EditAction::Selected { last, action } = action {
             let (new, focus) =
                 blocks::shift_run(&base, line, *last, &outline_action(action)).ok_or("stale")?;
             (new, Some(focus), None)
@@ -953,6 +980,9 @@ fn send_edit(
             if let Some(focus) = focus {
                 answer["line"] = json!(focus + 1);
             }
+            if let Some(text) = &clipboard {
+                answer["text"] = json!(text);
+            }
             let _ = reply.send(answer);
             return Ok(());
         }
@@ -986,6 +1016,7 @@ fn send_edit(
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,
             undo: false,
+            clipboard,
         });
         write_elsewhere(server, elsewhere);
         Ok(())
@@ -1061,6 +1092,76 @@ fn cycled_all(
     }
     let title = TaskSteps { steps }.title();
     Ok((new, title))
+}
+
+/// The byte offsets of the bullet lines of the blocks on `line` and on `others`, counted
+/// from 1, in that order without repeats. `stale` when a line starts no block.
+fn bullet_starts(text: &str, line: usize, others: &[usize]) -> Result<Vec<usize>, &'static str> {
+    let mut starts = Vec::new();
+    for &at in std::iter::once(&line).chain(others) {
+        let start = blocks::own_lines(text, at).ok_or("stale")?.start;
+        if !starts.contains(&start) {
+            starts.push(start);
+        }
+    }
+    Ok(starts)
+}
+
+/// `text` with an `id::` line on each of the blocks on `line` and on `others` that has none,
+/// and the text Logseq's menus copy for them, as `copied` says. The block menu's reference
+/// names the block on `line` alone. The ids come from the index, which holds the buffer's text when the browser names
+/// the page's latest version; other text in the index answers `stale`.
+fn with_references(
+    server: &Server,
+    path: &std::path::Path,
+    text: &str,
+    line: usize,
+    others: &[usize],
+    copied: Copied,
+) -> Result<(String, String), &'static str> {
+    let starts = bullet_starts(text, line, others)?;
+    let found = server
+        .shared
+        .index
+        .block_references_at(path, text, &starts)
+        .map_err(|_| "stale")?;
+    let mut writes: Vec<(usize, &str)> = found
+        .writes()
+        .map(|write| (write.insert_at, write.text.as_str()))
+        .collect();
+    // From the end, so each offset still counts in the text before it.
+    writes.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let mut new = text.to_owned();
+    for (at, written) in writes {
+        new.insert_str(at, written);
+    }
+    let text = match copied {
+        Copied::Reference => found
+            .blocks
+            .first()
+            .map(|(reference, _)| reference.reference())
+            .ok_or("stale")?,
+        Copied::References => found.references(),
+        Copied::Embeds => found.embeds(),
+    };
+    Ok((new, text))
+}
+
+/// `text` with the numbered list turned on or off for the blocks on `line` and on `others`,
+/// as `lsg.toggleNumberList` turns it for a range, and the edit's title.
+fn number_listed(
+    text: &str,
+    line: usize,
+    others: &[usize],
+) -> Result<(String, String), &'static str> {
+    let starts = bullet_starts(text, line, others)?;
+    let steps =
+        logseq_gardener_sdk::index::toggle_number_list_at(text, &starts).map_err(|_| "stale")?;
+    let mut new = text.to_owned();
+    for edit in steps.edits.iter().rev() {
+        new.replace_range(edit.range.start..edit.range.end, &edit.text);
+    }
+    Ok((new, steps.title()))
 }
 
 /// The writes with the first one for each block.

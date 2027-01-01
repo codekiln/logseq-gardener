@@ -3040,3 +3040,114 @@ fn a_page_that_embeds_another_open_page_redraws_when_it_changes() {
     assert!(update.to_string().contains("cherry pie recipe"), "{update}");
     client.shutdown();
 }
+
+#[test]
+fn the_block_menu_copies_references_and_writes_missing_ids_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- a\n\t- b\n\t  id:: 6745a1b2-0000-4000-8000-000000000002\n- c\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // A block with an id answers at once, with no edit.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "embeds"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "landed");
+    assert_eq!(
+        answer["text"],
+        "{{embed ((6745a1b2-0000-4000-8000-000000000002))}}"
+    );
+
+    // The block menu's reference names the one block.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "reference"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["text"], "((6745a1b2-0000-4000-8000-000000000002))");
+
+    // Blocks without one get an id line each, in one edit, and the answer copies
+    // the selection's references by level.
+    let (answer, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "lines": [2, 4], "version": 1, "content": "", "action": "references"}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    let ids: Vec<&str> = edited
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("id:: "))
+        .collect();
+    assert_eq!(ids.len(), 3, "{edited}");
+    assert!(
+        edited.starts_with(&format!("- a\n  id:: {}\n\t- b\n", ids[0])),
+        "{edited}"
+    );
+    assert!(
+        edited.ends_with(&format!("- c\n  id:: {}\n", ids[2])),
+        "{edited}"
+    );
+    assert_eq!(
+        answer["text"],
+        format!("- (({}))\n\n\t- (({}))\n\n- (({}))", ids[0], ids[1], ids[2])
+    );
+    client.shutdown();
+}
+
+#[test]
+fn the_block_menu_makes_cards_and_toggles_a_number_list() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- question\n- old #card\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let (answer, carded) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "lines": [2], "version": 1, "content": "", "action": "card"}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(carded, "- question #card\n- old #card\n");
+
+    let (_, numbered) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &carded,
+        json!({"source": FRUIT, "line": 1, "version": 2, "content": "", "action": "number-list"}),
+    );
+    assert_eq!(
+        numbered,
+        "- question #card\n  logseq.order-list-type:: number\n- old #card\n"
+    );
+
+    // A line that starts no block makes the item stale.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 3, "content": "", "action": "card"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "stale", "line 2 is a property line now");
+    client.shutdown();
+}
