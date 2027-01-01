@@ -78,11 +78,12 @@ pub(crate) enum ToMain {
         redo: bool,
         reply: Sender<Value>,
     },
-    /// Add `collapsed:: true` to that block, or remove its `collapsed::` line; the reply is
-    /// the edit's result.
+    /// Add `collapsed:: true` to that block and to the blocks on `lines`, or remove their
+    /// `collapsed::` lines, in one edit; the reply is the edit's result.
     Fold {
         path: PathBuf,
         line: usize,
+        lines: Vec<usize>,
         version: i32,
         collapsed: bool,
         reply: Sender<Value>,
@@ -294,6 +295,12 @@ pub(crate) enum EditAction {
     },
     /// `Mod+Enter` in the block editor: the block's next task state, after its new text.
     Cycle,
+    /// `Mod+Up` (`collapsed`) or `Mod+Down`, or a fold request: the block's new text, then
+    /// the fold of the block and of each block on `others`.
+    Fold {
+        collapsed: bool,
+        others: Vec<usize>,
+    },
     /// `Mod+Enter` on the selected blocks: the next task state of the request's block and of
     /// the block on each of these lines, each from the marker it has. No block's text changes
     /// otherwise.
@@ -370,6 +377,14 @@ impl EditBody {
             Some("cycle") => match &self.lines {
                 Some(lines) => EditAction::CycleSelected(lines.clone()),
                 None => EditAction::Cycle,
+            },
+            Some("collapse") => EditAction::Fold {
+                collapsed: true,
+                others: Vec::new(),
+            },
+            Some("expand") => EditAction::Fold {
+                collapsed: false,
+                others: Vec::new(),
             },
             Some(_) => return None,
         })
@@ -567,12 +582,14 @@ fn check(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io:
     )
 }
 
-/// The body of a fold request: the block, the page version the browser shows and the
-/// block's new fold.
+/// The body of a fold request: the block, more blocks with the same new fold, the page
+/// version the browser shows and the blocks' new fold.
 #[derive(Deserialize)]
 struct FoldBody {
     source: PathBuf,
     line: usize,
+    #[serde(default)]
+    lines: Vec<usize>,
     version: i32,
     collapsed: bool,
 }
@@ -594,6 +611,7 @@ fn fold(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
     let asked = shared.main.send(ToMain::Fold {
         path: body.source,
         line: body.line,
+        lines: body.lines,
         version: body.version,
         collapsed: body.collapsed,
         reply,

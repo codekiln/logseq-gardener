@@ -1140,6 +1140,72 @@ fn a_fold_from_the_browser_writes_collapsed_in_the_buffer() {
     client.shutdown();
 }
 
+#[test]
+fn a_fold_key_writes_every_fold_and_the_typed_text_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- a\n\t- b\n\t\t- c\n- d\n\t- e\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // `t o` folds every block with children in one request, so one edit.
+    let fold =
+        json!({"source": FRUIT, "line": 1, "lines": [2, 4], "version": 1, "collapsed": true});
+    let (folded, result) = fold_and_apply(&mut client, &host, &token, &uri, text, 2, fold);
+    assert_eq!(
+        folded,
+        "- a\n  collapsed:: true\n\t- b\n\t  collapsed:: true\n\t\t- c\n- d\n  collapsed:: true\n\t- e\n"
+    );
+    assert_eq!(result["result"], "landed");
+
+    // A line that starts no block makes the whole fold stale.
+    let wrong = json!({"source": FRUIT, "line": 1, "lines": [2], "version": 2, "collapsed": false});
+    let reply: Value =
+        serde_json::from_str(&post(&host, "fold", Some(&token), &wrong).body).unwrap();
+    assert_eq!(
+        reply["result"], "stale",
+        "line 2 is a's collapsed:: line now"
+    );
+
+    let unfold =
+        json!({"source": FRUIT, "line": 1, "lines": [3, 6], "version": 2, "collapsed": false});
+    let (unfolded, _) = fold_and_apply(&mut client, &host, &token, &uri, &folded, 3, unfold);
+    assert_eq!(unfolded, text);
+
+    // Mod+Up in the block editor sends the typed text with the fold, and the editor opens on
+    // the block's line.
+    let (result, collapsed) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &unfolded,
+        json!({"source": FRUIT, "line": 1, "version": 3, "content": "a one", "action": "collapse"}),
+    );
+    assert_eq!(
+        collapsed,
+        "- a one\n  collapsed:: true\n\t- b\n\t\t- c\n- d\n\t- e\n"
+    );
+    assert_eq!(result["result"], "landed");
+    assert_eq!(result["line"], 1);
+
+    // Mod+Down removes the fold, with the editor's text that holds the collapsed:: line.
+    let (_, expanded) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        5,
+        &collapsed,
+        json!({"source": FRUIT, "line": 1, "version": 4, "content": "a one\ncollapsed:: true", "action": "expand"}),
+    );
+    assert_eq!(expanded, "- a one\n\t- b\n\t\t- c\n- d\n\t- e\n");
+    client.shutdown();
+}
+
 /// Post `edit` from the browser, apply the `workspace/applyEdit` it makes to `text` as Neovim
 /// would, send the change as buffer version `version`, and return the edit's result and the
 /// new text.

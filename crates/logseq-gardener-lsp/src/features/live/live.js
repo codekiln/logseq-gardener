@@ -156,6 +156,8 @@
     // browser changes; the page's `collapsed::` properties stay as they are.
     for (let item = found.parentElement?.closest('li'); item; item = item.parentElement?.closest('li')) {
       const details = item.querySelector(':scope > details');
+      // The fold keys still read such a block as closed, as the file has it.
+      if ((details && !details.open) || item.classList.contains('folded')) item.dataset.lsgRevealed = 'true';
       if (details && !details.open) details.open = true;
       item.classList.remove('folded');
       item.querySelector(':scope > .lsg-arrow')?.setAttribute('aria-expanded', 'true');
@@ -408,6 +410,15 @@
   // Mod+Shift+A, which selects every shown block, as Logseq's `select-all-blocks!` does.
   const selectAllKey = event => event.key.toLowerCase() === 'a' && event.shiftKey && !event.altKey
     && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  // `'collapse'` for Mod+Up and `'expand'` for Mod+Down, as Logseq 0.10.15 binds
+  // `:editor/collapse-block-children` and `:editor/expand-block-children`, or `null`.
+  const foldKey = event => {
+    if (event.shiftKey || event.altKey || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return null;
+    return event.key === 'ArrowUp' ? 'collapse' : event.key === 'ArrowDown' ? 'expand' : null;
+  };
+  // Whether a block of the page's own outline has children, which Logseq's `collapsable?`
+  // asks before it closes a block.
+  const hasChildren = item => item.querySelector('li[data-lsg-line]') != null;
   // The task marker at the start of a block's text, after a heading's `#` marks, or ''.
   const markerOf = text => /^(?:#{1,6}[ \t]+)?(NOW|LATER|TODO|DOING|DONE|WAITING|WAIT|CANCELED|CANCELLED|IN-PROGRESS)(?=[ \t\n]|$)/
     .exec(text)?.[1] ?? '';
@@ -900,8 +911,9 @@
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
-    // `backspace`, `delete`, `cycle` for the next task state, `paste` with the pasted text as
-    // `rest`, or `command` with the menu's `caret` and `label` in `more`. After an outline
+    // `backspace`, `delete`, `cycle` for the next task state, `collapse` and `expand` for the
+    // block's fold, `paste` with the pasted text as `rest`, or `command` with the menu's
+    // `caret` and `label` in `more`. After an outline
     // change, the editor opens on the block the answer names, once the page shows it, at the
     // answer's `caret` after a join or a command, or at the end of the last block after a
     // paste. With `then`, a block and a caret, the editor opens on that block instead, found
@@ -1002,6 +1014,17 @@
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
       // Mod+Enter moves the block to its next task state, with the text typed so far.
       else if (cycleKey(event)) { event.preventDefault(); send('cycle'); }
+      // Mod+Up closes the block and Mod+Down opens it, with the text typed so far, as Logseq's
+      // `collapse!` and `expand!` do while editing. The editor's text holds the block's
+      // `collapsed::` line, so it tells the fold even where the view opened the block itself.
+      else if (foldKey(event)) {
+        event.preventDefault();
+        const which = foldKey(event);
+        const changes = which === 'collapse'
+          ? hasChildren(item) && !/^collapsed::[ \t]*true[ \t]*$/m.test(editor.value)
+          : /^collapsed::/m.test(editor.value);
+        if (changes && !editor.readOnly) send(which);
+      }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
         send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
@@ -1334,6 +1357,94 @@
     else if (event.key === 'Backspace' || event.key === 'Delete') removeSelection();
     else return;
     event.preventDefault();
+  });
+
+  // Fold or unfold the blocks `choose` gives, once the edit on its way has landed, in one
+  // request, so Neovim records one undo step, as Logseq's `set-blocks-collapsed!` saves the
+  // folds in one transaction.
+  const foldBlocks = (choose, collapsed) => {
+    busy = busy.then(async () => {
+      const items = choose().filter(item => item.isConnected && item.dataset.lsgLine);
+      if (!items.length || state.version == null || !state.source) return;
+      const lines = items.map(item => Number(item.dataset.lsgLine));
+      const body = JSON.stringify({ source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, collapsed });
+      const result = await ask('/_lsg/live/fold', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      // A page no editor has open changes nothing, as for a click on an arrow.
+      if (result.result === 'closed') return;
+      if (result.result !== 'landed') { report(items[0], result.result); return; }
+      await drawn(result.version);
+    }).catch(error => console.error(error));
+  };
+  // Whether the file closes a block: a block the view opened around Neovim's cursor is still
+  // closed there. The fold keys read the page as the file has it, as Logseq reads its database.
+  const closedInFile = item => closed(item) || item.dataset.lsgRevealed === 'true';
+  // The blocks inside no block the file closes, in page order.
+  const shownInFile = () => ownBlocks().filter(item => {
+    for (let above = item.parentElement?.closest('li'); above; above = above.parentElement?.closest('li')) {
+      if (closedInFile(above)) return false;
+    }
+    return true;
+  });
+  const depthOf = item => {
+    let count = 0;
+    for (let up = item.parentElement?.closest('li'); up; up = up.parentElement?.closest('li')) count++;
+    return count;
+  };
+  // The blocks at the deepest (`deepest`) or the shallowest level among `items`.
+  const atLevel = (items, deepest) => {
+    const depths = items.map(depthOf);
+    const level = deepest ? Math.max(...depths) : Math.min(...depths);
+    return items.filter((_, index) => depths[index] === level);
+  };
+  const ownBlocks = () => [...outline()?.querySelectorAll('li[data-lsg-line]') ?? []];
+  // Mod+Up and Mod+Down on the selected blocks, or with nothing selected one level of the
+  // page, as Logseq's `collapse!` and `expand!` do. Mod+Up closes the deepest open blocks
+  // with children that a person can see, so each press closes one more level; Logseq picks
+  // closed blocks too, and then stops closing.
+  const foldLevel = which => foldBlocks(() => {
+    if (which === 'collapse') {
+      const open = (selection.length ? selection : shownInFile()).filter(item => hasChildren(item) && !closedInFile(item));
+      return selection.length || !open.length ? open : atLevel(open, true);
+    }
+    const shut = (selection.length ? selection : ownBlocks()).filter(closedInFile);
+    return selection.length || !shut.length ? shut : atLevel(shut, false);
+  }, which === 'collapse');
+  // `t o` opens every closed block of the page when any is closed, and otherwise closes
+  // every block with children, as Logseq's `toggle-open!` does.
+  const toggleOpen = () => {
+    const shut = ownBlocks().filter(closedInFile);
+    if (shut.length) foldBlocks(() => ownBlocks().filter(closedInFile), false);
+    else foldBlocks(() => ownBlocks().filter(hasChildren), true);
+  };
+  // The fold keys, while the focus is outside every text field. `t` then `o` within a second
+  // is Logseq's `t o`, read as the site's own `t` keys are read.
+  let pressedT = 0;
+  document.addEventListener('keydown', event => {
+    // A key another script took ends the sequence too.
+    if (event.defaultPrevented || event.isComposing || state.version == null || !state.source) { pressedT = 0; return; }
+    const target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) {
+      pressedT = 0;
+      return;
+    }
+    const which = foldKey(event);
+    if (which) {
+      event.preventDefault();
+      foldLevel(which);
+      return;
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) { pressedT = 0; return; }
+    const key = event.key.toLowerCase();
+    if (key === 'o' && pressedT && Date.now() - pressedT <= 1000) {
+      pressedT = 0;
+      event.preventDefault();
+      toggleOpen();
+      return;
+    }
+    // A `t` right after a `t` is the site's `t t`, not the start of `t o`.
+    pressedT = key === 't' && !(pressedT && Date.now() - pressedT <= 1000) ? Date.now() : 0;
   });
 
   // A click on a block's text, away from its links and controls, edits the block, and moves
