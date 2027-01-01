@@ -490,6 +490,9 @@ impl State {
     ) -> Option<(String, Main, Option<i32>, Option<String>)> {
         if let Some(path) = self.source_of(site, route) {
             let (text, version) = self.snapshots[&path].clone();
+            // A page with no blocks draws as one empty block to click into, as in Logseq.
+            let empty = text.trim().is_empty();
+            let text = super::blocks::shown_text(&text).into_owned();
             // References and embeds show other buffers' blocks as they stand unsaved.
             let unsaved: Vec<(&Path, &str)> = self
                 .snapshots
@@ -499,7 +502,10 @@ impl State {
                 .collect();
             match site.render_text_with(&path, &text, &unsaved) {
                 Ok(bytes) => {
-                    let html = String::from_utf8_lossy(&bytes).into_owned();
+                    let mut html = String::from_utf8_lossy(&bytes).into_owned();
+                    if empty {
+                        html = with_empty_page_hint(&html);
+                    }
                     let main = Main::of_page(&html, Some(&text))?;
                     return Some((html, main, Some(version), None));
                 }
@@ -661,6 +667,19 @@ impl State {
     }
 }
 
+/// `html`, a page drawn from the one empty block of [`super::blocks::shown_text`], with that
+/// block marked `lsg-empty-page`, which `live.css` draws with Logseq's "Click here to edit..."
+/// hint, as Logseq 0.10.15's `dummy-block` shows it.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L113-L148
+fn with_empty_page_hint(html: &str) -> String {
+    const BLOCK: &str = "<li><span id=\"source-block-0\"></span>";
+    html.replacen(
+        BLOCK,
+        "<li class=\"lsg-empty-page\"><span id=\"source-block-0\"></span>",
+        1,
+    )
+}
+
 /// The ids of the blocks whose lines, with their children, differ between `old` and `new`, a
 /// buffer's text before and after a change: what a reference or an embed of them shows.
 fn changed_blocks(old: Option<&str>, new: Option<&str>) -> Vec<String> {
@@ -721,6 +740,15 @@ fn page_with_script(
 #[cfg(test)]
 mod tests {
     use super::custom_styles;
+
+    #[test]
+    fn marks_the_empty_block_of_an_empty_page() {
+        let page = "<main><ul class=\"outline\"><li><span id=\"source-block-0\"></span><a class=\"bullet\" href=\"#\"></a></li></ul></main>";
+        assert_eq!(
+            super::with_empty_page_hint(page),
+            "<main><ul class=\"outline\"><li class=\"lsg-empty-page\"><span id=\"source-block-0\"></span><a class=\"bullet\" href=\"#\"></a></li></ul></main>"
+        );
+    }
 
     #[test]
     fn finds_the_gardens_stylesheet_in_the_head() {
