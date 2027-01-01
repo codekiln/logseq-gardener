@@ -17,7 +17,9 @@ change while the other keeps its signal, change events name changed, added and r
 with signals that end with them, block names carry the id:: and the line, and host.edit lands,
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
 Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
-puts it and names it, and host.remove takes a block with its children. A command a plugin adds
+puts it and names it, and host.remove takes a block with its children. host.upsertBlockProperty,
+host.getBlockProperty and host.removeBlockProperty set, read and remove one property where
+Logseq writes it. A command a plugin adds
 with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
 picking it saves the block without the typed text and runs the plugin with the block's name. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
@@ -481,6 +483,7 @@ def main():
             neovim.stop()
     check_garden_plugin(lsg, results)
     insert_and_remove(lsg, results)
+    block_properties(lsg, results)
     slash_command(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
@@ -600,6 +603,83 @@ def insert_and_remove(lsg, results):
                 assert stale == [{'landed': False, 'reason': 'stale'}] * 2, stale
                 assert neovim.edits == asked
                 results['insert_remove_stale'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+def block_properties(lsg, results):
+    """A plugin sets, reads and removes a block's property in the unsaved buffer, by the
+    block's uuid and by its name."""
+    uuid = '6512a0f4-0000-4000-8000-000000000003'
+    text = f'- first\n- second\n  id:: {uuid}\n  collapsed:: true\n\t- child\n- third\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-property-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        # A property's key names a page; with a file for it, the view draws each change before a
+        # save.
+        for name in ('status',):
+            (garden / 'pages' / f'{name}.md').write_text('- \n')
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+                shown = '(version) => window.logseqGardenerLive.version >= version'
+                set_by_uuid = '([uuid, key, value]) => window.__host.upsertBlockProperty(uuid, key, value)'
+
+                # A new property goes after id:: and before collapsed::, found by the uuid string.
+                upserted = page.evaluate(set_by_uuid, [uuid, 'status', 'todo'])
+                assert upserted == {'landed': True, 'block': {'uuid': uuid, 'line': 2, 'version': 2}}, upserted
+                assert neovim.text == f'- first\n- second\n  id:: {uuid}\n  status:: todo\n  collapsed:: true\n\t- child\n- third\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                results['property_set'] = True
+
+                # Reading it back, and changing it in place by the block's name.
+                page.wait_for_function(shown, arg=2)
+                read = page.evaluate('([uuid]) => window.__host.getBlockProperty(uuid, "Status")', [uuid])
+                assert read == 'todo', read
+                changed = page.evaluate('''([uuid]) => window.__host.upsertBlockProperty(
+                  window.__host.block(document.getElementById('block-' + uuid)), 'status', 'done')''', [uuid])
+                assert changed['landed'], changed
+                assert f'  id:: {uuid}\n  status:: done\n  collapsed:: true\n' in neovim.text, neovim.text
+                results['property_read_and_changed'] = True
+
+                # Removing it gives the block back as it was.
+                page.wait_for_function(shown, arg=3)
+                removed = page.evaluate('([uuid]) => window.__host.removeBlockProperty(uuid, "status")', [uuid])
+                assert removed['landed'], removed
+                assert neovim.text == text, neovim.text
+                results['property_removed'] = True
+
+                # A value with a line break and a stale name ask Neovim nothing.
+                page.wait_for_function(shown, arg=4)
+                asked = neovim.edits
+                broken = page.evaluate(set_by_uuid, [uuid, 'status', 'a\nb'])
+                stale = page.evaluate('() => window.__host.upsertBlockProperty({ uuid: null, line: 2, version: 1 }, "status", "done")')
+                assert [broken, stale] == [{'landed': False, 'reason': 'refused'}, {'landed': False, 'reason': 'stale'}], [broken, stale]
+                assert neovim.edits == asked
+                results['property_refused_and_stale'] = True
                 assert not errors, errors
                 browser.close()
         finally:
