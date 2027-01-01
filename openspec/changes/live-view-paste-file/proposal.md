@@ -6,7 +6,7 @@ A person who pastes a screenshot into the live view's block editor, or drops a P
 
 - In the live view's block editor, pasting a file, such as a screenshot, when the clipboard holds no text, or dropping files on the editor, saves each file in the garden's `assets/` folder under the name Logseq gives it and writes its link at the caret, as Logseq 0.10.15 does.
 - The live view accepts a new request that carries a file's bytes, checked with the same token as its other requests, and writes the file under `assets/` without buffering it in memory.
-- The asset audit page, the live view's How-To, the book's live-view lesson and the Changelog say so.
+- The asset audit page, the live view's How-To and the Changelog say so.
 
 ## Capabilities
 
@@ -19,8 +19,8 @@ A person who pastes a screenshot into the live view's block editor, or drops a P
 ## Impact
 
 - `crates/logseq-gardener-lsp/src/features/live/` (`http.rs`, `live.js`) and the asset copy in `crates/logseq-gardener-lsp/src/features/commands.rs`, which both `lsg.addAsset` and the new request use.
-- `tests/lsp_live_view.rs` and a new browser check under `.mise/tasks/live/`.
-- Docs: the asset audit page under `lsg/Ref/Logseq-Desktop-in-Neovim`, the live view's How-To and the book's live-view lesson.
+- `tests/lsp_live_assets.rs` and a new browser check under `.mise/tasks/live/`.
+- Docs: the asset audit page under `lsg/Ref/Logseq-Desktop-in-Neovim` and the live view's How-To.
 
 ## Citations
 
