@@ -162,21 +162,25 @@ class Neovim:
         """Change the buffer as Neovim would: `range_` and its new text, or the whole text."""
         if range_ is None:
             self.text = text
-            change = {'text': text}
+            changes = [{'text': text}]
         else:
             lines = self.text.split('\n')
             offset = lambda position: sum(len(line) + 1 for line in lines[:position['line']]) + position['character']
             self.text = self.text[:offset(range_['start'])] + text + self.text[offset(range_['end']):]
-            change = {'range': range_, 'text': text}
-            # Neovim reports lines added after the buffer's last line as text that starts with
-            # a newline at the end of the line before.
+            changes = [{'range': range_, 'text': text}]
+            # Neovim applies an edit after the buffer's last line by adding an empty line,
+            # writing the edit over the newline before it, and removing the extra line again.
             after_last = range_['start'] == range_['end'] == {'line': len(lines) - 1, 'character': 0}
             if after_last and lines[-1] == '' and len(lines) > 1 and text.endswith('\n'):
                 end = {'line': len(lines) - 2, 'character': len(lines[-2])}
-                change = {'range': {'start': end, 'end': end}, 'text': '\n' + text[:-1]}
+                extra = len(lines) - 1 + text.count('\n')
+                changes = [{'range': {'start': end, 'end': {'line': len(lines) - 1, 'character': 0}},
+                            'text': '\n' + text + '\n'},
+                           {'range': {'start': {'line': extra, 'character': 0},
+                                      'end': {'line': extra + 1, 'character': 0}}, 'text': ''}]
         self.version += 1
         self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
-                                                'contentChanges': [change]})
+                                                'contentChanges': changes})
 
     def save(self, path):
         """Write the buffer to `path` and tell the server, as `:w` in Neovim does."""
