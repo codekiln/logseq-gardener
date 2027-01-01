@@ -34,7 +34,7 @@ The prepared garden keeps a withheld page's name out of reference-only pages, so
 
 **Non-Goals:**
 
-- Open the new page from its link before the save. The prepared site serves the new page's route after the save prepares the garden again.
+- Open the new page from its link before the save. The prepared site serves the new page's route after the save prepares the garden again; [Issue #2452 · Open a new page from its link in the live view before you save](https://github.com/codekiln/logseq-gardener/issues/2452) tracks it.
 - Draw a new name that waits today in a later change, such as one another file spells, once the view shares the language server's index (the epic's "sharing the language server's index" item).
 
 ## Decisions
@@ -57,4 +57,4 @@ Alternative: run `select_pages` again with the edited text. It gives the exact a
 
 - A garden with many pages copies its page names on the first new name of each edited page → the copy happens once per page, and later keystrokes reuse it.
 - A rule in preparation that decides routes could change without `TakenRoutes` → `TakenRoutes` sits beside `place_reference_only`, and the one-page-render tests compare each new-page case with a fresh preparation.
-- Clicking the new link before saving opens a route the prepared site doesn't serve yet → the save prepares the garden again, as today; opening the page earlier is a non-goal.
+- Clicking the new link before saving opens a route the prepared site doesn't serve yet → the save prepares the garden again, as today; [Issue #2452](https://github.com/codekiln/logseq-gardener/issues/2452) tracks opening the page earlier.

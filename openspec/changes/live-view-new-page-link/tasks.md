@@ -13,10 +13,10 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Update the How-To on seeing a page live in a browser and the book lesson that lists changes that wait for a save
-- [ ] 3.2 Update the live view's row in the Logseq Desktop in Neovim audit
-- [ ] 3.3 Write the journal entry file and the pull request's Changelog bullet
+- [x] 3.1 Update the How-To on seeing a page live in a browser and the book lesson that lists changes that wait for a save
+- [x] 3.2 Update the live view's row in the Logseq Desktop in Neovim audit
+- [x] 3.3 Write the journal entry file and the pull request's Changelog bullet
 
 ## 4. Try
 
-- [ ] 4.1 Try a new link with `mise run nvim:try --garden` on a copy of logseq-encode-garden, and record what it showed
+- [x] 4.1 Try a new link with `mise run nvim:try --garden` on a copy of logseq-encode-garden, and record what it showed
