@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.300](https://github.com/codekiln/logseq-gardener/compare/v0.0.299...v0.0.300) - 2027-01-01
 
-### Added
-
-- *(live)* give live view plugins Logseq's block property calls (#2333) (#2340)
+- Added `host.getBlockProperty`, `host.upsertBlockProperty` and `host.removeBlockProperty` to the live view's plugin host, so a plugin can set a property such as `status:: done` on a block without rewriting its text (#2340)
 
 ## [0.0.299](https://github.com/codekiln/logseq-gardener/compare/v0.0.298...v0.0.299) - 2027-01-01
 
