@@ -2411,6 +2411,12 @@ fn mod_z_in_the_browser_undoes_and_redoes_through_the_editor() {
     let (host, _, settings) = open_view(&mut client, &uri);
     let token = settings["token"].as_str().unwrap().to_owned();
     let text = client.replace(&uri, 2, TEXT, "first", "first!");
+    // The server answers requests in order, so once this answer arrives it has drawn version
+    // 2, which the browser's undo below names.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
 
     // The editor undoes the change and sends it: the undo lands in the page's next version.
     let applied = json!({"result": {"applied": true}});
