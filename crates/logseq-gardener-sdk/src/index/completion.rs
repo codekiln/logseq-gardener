@@ -1071,7 +1071,7 @@ impl GardenIndex {
                 }
             }
         }
-        let keys: BTreeSet<&String> = documents
+        let keys: BTreeSet<&str> = documents
             .iter()
             .flat_map(|document| document.page_spellings.keys())
             .collect();
