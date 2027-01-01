@@ -28,9 +28,14 @@ if cmp -s "$work/old.md" "$work/new.md"; then
   exit 0
 fi
 
-gh api --method PUT "repos/$repo/contents/CHANGELOG.md" \
-  -f message="📝 docs(changelog): write Changelog bullets from pull request descriptions" \
-  -f content="$(base64 -w0 < "$work/new.md")" \
-  -f sha="$(jq -r .sha "$work/file.json")" \
-  -f branch="$branch" > /dev/null
+# The request body goes through a file: the base64 of CHANGELOG.md is longer than Linux lets one
+# command argument be, which made `-f content=` fail with "Argument list too long".
+base64 < "$work/new.md" | tr -d '\n' > "$work/content.b64"
+jq -n \
+  --arg message "📝 docs(changelog): write Changelog bullets from pull request descriptions" \
+  --rawfile content "$work/content.b64" \
+  --arg sha "$(jq -r .sha "$work/file.json")" \
+  --arg branch "$branch" \
+  '{message: $message, content: $content, sha: $sha, branch: $branch}' > "$work/body.json"
+gh api --method PUT "repos/$repo/contents/CHANGELOG.md" --input "$work/body.json" > /dev/null
 echo "release:write-changelog: wrote the Changelog bullets into CHANGELOG.md on $branch" >&2
