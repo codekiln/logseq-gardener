@@ -50,8 +50,10 @@ pub(crate) const LIVE_FOLLOW: &str = "lsg.liveFollow";
 /// arguments, the view forgets the lines it remembered, as when following is turned off.
 pub(crate) const LIVE_CURSOR: &str = "lsg.liveCursor";
 
-/// The browser's script and styles, written into each page the view serves.
-const LIVE_JS: &str = include_str!("live.js");
+/// The browser's script and styles, written into each page the view serves. The script gets
+/// the site's fuzzy score, which its command palette uses.
+static LIVE_JS: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| logseq_gardener_sdk::site::with_fuzzy_score(include_str!("live.js")));
 const LIVE_CSS: &str = include_str!("live.css");
 /// The live view's part of the plugin host, which the host imports on a page the view serves.
 const LIVE_HOST: &str = include_str!("host.mjs");
