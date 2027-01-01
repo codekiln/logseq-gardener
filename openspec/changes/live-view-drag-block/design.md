@@ -38,5 +38,6 @@ The live view already moves blocks through `/_lsg/live/edit`: `Mod+Shift+Up` sen
 
 ## Risks / Trade-offs
 
-- [The page changes between drag start and drop] → The request names the page version, and the server refuses it as `stale`, reported beside the dragged block, like any edit.
+- [The page changes between drag start and drop] → The browser remembers the page version shown when the drag starts and refuses a drop after Neovim changed the page, reported as `stale` beside the dragged block. The request also names the version, so the server refuses an edit of an older one, like any edit.
+- [An embed or a query inside a block shows another page's blocks, which carry no line] → A drag over them shows no line and takes no drop, so the block that holds them doesn't take it as a child.
 - [Logseq's pixel thresholds assume Logseq's layout] → The live view's outline uses Logseq's bullet and indent sizes, so 16 and 50 pixels fall in the same places.

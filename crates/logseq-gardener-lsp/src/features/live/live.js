@@ -2579,6 +2579,9 @@
   // `sibling`, after the block and its children, otherwise. The drop sends one `drop` edit, so
   // Neovim records one undo step.
   let dragging = null;
+  // The page version shown when the drag started: a drop after Neovim changed the page is
+  // refused as stale, as an edit of an older version is.
+  let dragVersion = null;
   let dropAt = null;
   let dropLine = null;
   const hideDrop = () => {
@@ -2594,7 +2597,7 @@
   // pressed.
   document.addEventListener('mousedown', event => {
     const bullet = event.target instanceof Element ? event.target.closest('.bullet') : null;
-    if (bullet && bullet.tagName !== 'A' && outline()?.contains(bullet)) bullet.draggable = true;
+    if (bullet && bullet.tagName !== 'A' && bullet.closest('li')?.dataset.lsgLine && outline()?.contains(bullet)) bullet.draggable = true;
   }, true);
   document.addEventListener('dragstart', event => {
     const target = event.target;
@@ -2604,20 +2607,26 @@
     const selected = selection.includes(item);
     if (!selected) select([]);
     dragging = selected ? selection.filter(one => one.isConnected && one.dataset.lsgLine) : [item];
+    dragVersion = state.version;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('application/x-lsg-block', item.dataset.lsgLine);
   });
   document.addEventListener('dragover', event => {
     if (!dragging) return;
     const item = event.target instanceof Element ? event.target.closest('li[data-lsg-line]') : null;
-    if (!item || !outline()?.contains(item) || dragging.some(one => one.contains(item))) {
+    // An embed, a block reference or a query inside a block shows another page's blocks, which
+    // take no drop.
+    const foreign = event.target.closest('.block-ref,.embed-block,.embed-page,.custom-query,.query-fragment');
+    if (!item || !outline()?.contains(item) || (foreign && item.contains(foreign))
+        || dragging.some(one => one.contains(item))) {
       hideDrop();
       return;
     }
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     const rect = item.getBoundingClientRect();
-    const first = childItems(item.parentElement?.closest('li') ?? outline())[0] === item;
+    // The zoomed block shows alone in its list, as Logseq draws it.
+    const first = item === zoomed || childItems(item.parentElement?.closest('li') ?? outline())[0] === item;
     const to = first && Math.abs(event.clientY - rect.top) <= 16 ? 'top'
       : event.clientX - rect.left > 50 ? 'nested' : 'sibling';
     dropAt = { item, to };
@@ -2639,8 +2648,10 @@
       width: `${Math.max(rect.right - left, 24)}px`,
     });
   });
+  // Safari names no element a drag moves to, so only leaving the window hides the line.
   document.addEventListener('dragleave', event => {
-    if (dragging && event.relatedTarget == null) hideDrop();
+    if (dragging && (event.clientX <= 0 || event.clientY <= 0
+        || event.clientX >= window.innerWidth || event.clientY >= window.innerHeight)) hideDrop();
   });
   document.addEventListener('dragend', endDrag);
   document.addEventListener('drop', event => {
@@ -2648,8 +2659,10 @@
     event.preventDefault();
     const items = dragging;
     const at = dropAt;
+    const shown = dragVersion;
     endDrag();
     if (!at) return;
+    if (state.version !== shown) { report(items[0], 'stale'); return; }
     // An open editor saves its text first, as Logseq saves the block before it moves blocks.
     // The save can change lines, so the blocks are found again by their paths.
     const paths = items.map(pathOf);
