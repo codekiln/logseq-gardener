@@ -1,0 +1,1 @@
+- Today we stopped the live view browser tests from failing at random on a busy CI runner: each test now waits until the page shows Neovim's newest text before it presses the next key or reads the page. See [Issue #2465 · Stop the offline-browser CI job from failing at random on live view timing tests](https://github.com/codekiln/logseq-gardener/issues/2465).

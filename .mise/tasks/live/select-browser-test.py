@@ -37,6 +37,7 @@ spec = importlib.util.spec_from_file_location('plugin_browser_test', TASKS / 'li
 plugin_browser_test = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(plugin_browser_test)
 Neovim = plugin_browser_test.Neovim
+from browser_waits import wait_until  # noqa: E402  (on the path that plugin-browser-test.py sets)
 
 TEXT = '- a\n- b\n\t- b1\n- c\n- d\n'
 
@@ -150,17 +151,21 @@ def main():
                 click_block(page, 2, modifiers=['Shift'])
                 page.wait_for_function('() => document.querySelectorAll("main li.selected").length === 2')
                 assert lines() == [2, 3], lines()
-                assert neovim.text == '- new\n- a!\n- d?\n', neovim.text
+                wait_until(page, lambda: neovim.text == '- new\n- a!\n- d?\n', f'the saved text, in {neovim.text!r}')
+                neovim.wait_drawn(page)
                 results['shift_click_from_editor'] = True
 
                 # Mod+Shift+A in the editor saves its text and selects every block.
                 click_block(page, 1)
+                page.wait_for_function('() => document.activeElement?.closest("li")?.dataset.lsgLine === "1"'
+                                       ' && !document.activeElement.readOnly')
                 editor.press('End')
                 editor.type('!')
                 editor.press('ControlOrMeta+Shift+A')
+                wait_until(page, lambda: neovim.text == '- new!\n- a!\n- d?\n', f'the saved text, in {neovim.text!r}')
+                neovim.wait_drawn(page)
                 page.wait_for_function('() => document.querySelectorAll("main li.selected").length === 3')
                 assert editor.count() == 0
-                assert neovim.text == '- new!\n- a!\n- d?\n', neovim.text
                 assert lines() == [1, 2, 3], lines()
                 results['select_all_from_editor'] = True
 
@@ -178,11 +183,7 @@ def main():
                 # Backspace then removes the whole outline in one edit.
                 edits = neovim.edits
                 page.keyboard.press('Backspace')
-                for _ in range(100):
-                    if neovim.edits > edits:
-                        break
-                    page.wait_for_timeout(100)
-                assert neovim.edits == edits + 1, neovim.edits - edits
+                neovim.wait_edits(page, edits + 1)
                 assert neovim.text == '', neovim.text
                 results['select_all_then_delete'] = True
 

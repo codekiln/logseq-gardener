@@ -82,15 +82,8 @@ def main():
 
                 def moves(text):
                     """Wait until Neovim holds `text` and the page shows it, after one edit."""
-                    for _ in range(100):
-                        if neovim.text == text:
-                            break
-                        page.wait_for_timeout(50)
+                    neovim.wait_edits(page, edits + 1)
                     assert neovim.text == text, neovim.text
-                    assert neovim.edits == edits + 1, neovim.edits - edits
-                    page.wait_for_function('n => document.querySelectorAll("main li[data-lsg-line]").length === n',
-                                           arg=text.count('- '))
-                    page.wait_for_timeout(200)
 
                 # c dropped near a's left edge, below its top, goes after a and its child.
                 edits = neovim.edits
