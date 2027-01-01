@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.295](https://github.com/codekiln/logseq-gardener/compare/v0.0.294...v0.0.295) - 2027-01-01
+
+### Added
+
+- *(live)* draw a new block reference before the page is saved (#2263) (#2302)
+
 ## [0.0.294](https://github.com/codekiln/logseq-gardener/compare/v0.0.293...v0.0.294) - 2027-01-01
 
 ### Added
