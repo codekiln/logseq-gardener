@@ -33,7 +33,7 @@ use lsp_types::{MessageType, Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
 pub(crate) use http::ToMain;
-use http::{EditAction, VisitBlock, VisitPage};
+use http::{Copied, EditAction, VisitBlock, VisitPage};
 use site::ToSite;
 
 use crate::clock;
@@ -889,10 +889,10 @@ fn send_edit(
         };
         let mut label = String::new();
         let mut clipboard = None;
-        let (new, focus, caret) = if let EditAction::References { embed, others } = action {
-            let (new, text) = with_references(server, path, &base, line, others, *embed)?;
+        let (new, focus, caret) = if let EditAction::References { copied, others } = action {
+            let (new, text) = with_references(server, path, &base, line, others, *copied)?;
             clipboard = Some(text);
-            label = if *embed {
+            label = if *copied == Copied::Embeds {
                 "Copy block embed"
             } else {
                 "Copy block ref"
@@ -1102,8 +1102,8 @@ fn bullet_starts(text: &str, line: usize, others: &[usize]) -> Result<Vec<usize>
 }
 
 /// `text` with an `id::` line on each of the blocks on `line` and on `others` that has none,
-/// and the text Logseq's block menu copies for them: their references, or their embeds when
-/// `embed`. The ids come from the index, which holds the buffer's text when the browser names
+/// and the text Logseq's menus copy for them, as `copied` says. The block menu's reference
+/// names the block on `line` alone. The ids come from the index, which holds the buffer's text when the browser names
 /// the page's latest version; other text in the index answers `stale`.
 fn with_references(
     server: &Server,
@@ -1111,7 +1111,7 @@ fn with_references(
     text: &str,
     line: usize,
     others: &[usize],
-    embed: bool,
+    copied: Copied,
 ) -> Result<(String, String), &'static str> {
     let starts = bullet_starts(text, line, others)?;
     let found = server
@@ -1129,12 +1129,16 @@ fn with_references(
     for (at, written) in writes {
         new.insert_str(at, written);
     }
-    let copied = if embed {
-        found.embeds()
-    } else {
-        found.references()
+    let text = match copied {
+        Copied::Reference => found
+            .blocks
+            .first()
+            .map(|(reference, _)| reference.reference())
+            .ok_or("stale")?,
+        Copied::References => found.references(),
+        Copied::Embeds => found.embeds(),
     };
-    Ok((new, copied))
+    Ok((new, text))
 }
 
 /// `text` with the numbered list turned on or off for the blocks on `line` and on `others`,

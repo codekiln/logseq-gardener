@@ -305,17 +305,28 @@ pub(crate) enum EditAction {
     /// the block on each of these lines, each from the marker it has. No block's text changes
     /// otherwise.
     CycleSelected(Vec<usize>),
-    /// Copy block ref (`embed` false) or Copy block embed in the block menu: an `id::` line on
-    /// the request's block and on the block on each of these lines that has none, and the
-    /// text to copy in the answer.
+    /// Copy block ref or Copy block embed in the block menu or the selection's menu: an `id::`
+    /// line on the request's block and on the block on each of these lines that has none, and
+    /// the text to copy in the answer.
     References {
-        embed: bool,
+        copied: Copied,
         others: Vec<usize>,
     },
     /// Toggle number list in the block menu, on the request's block and these others.
     NumberList(Vec<usize>),
     /// Make a Flashcard in the block menu, on the request's block and these others.
     Card(Vec<usize>),
+}
+
+/// What Copy block ref or Copy block embed copies, as Logseq 0.10.15 copies it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Copied {
+    /// The block menu's Copy block ref, `copy-block-ref!`: `((id))` of one block.
+    Reference,
+    /// The selection menu's Copy block ref, `copy-block-refs`: a `- ((id))` line per block.
+    References,
+    /// Copy block embed in either menu: a `{{embed ((id))}}` per block.
+    Embeds,
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -390,8 +401,12 @@ impl EditBody {
                 Some(lines) => EditAction::CycleSelected(lines.clone()),
                 None => EditAction::Cycle,
             },
-            Some(item @ ("references" | "embeds")) => EditAction::References {
-                embed: item == "embeds",
+            Some(item @ ("reference" | "references" | "embeds")) => EditAction::References {
+                copied: match item {
+                    "reference" => Copied::Reference,
+                    "references" => Copied::References,
+                    _ => Copied::Embeds,
+                },
                 others: self.lines.clone().unwrap_or_default(),
             },
             Some("number-list") => EditAction::NumberList(self.lines.clone().unwrap_or_default()),

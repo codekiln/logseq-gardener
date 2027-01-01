@@ -66,6 +66,18 @@ def wait_edits(page, neovim, edits):
     page.wait_for_function(f'() => document.querySelectorAll("main li[data-lsg-line]").length === {neovim.text.count("- ")}')
 
 
+def wait_clipboard(page, text):
+    """Wait until the clipboard holds `text`."""
+    deadline = time.monotonic() + 10
+    held = None
+    while time.monotonic() < deadline:
+        held = page.evaluate('() => navigator.clipboard.readText()')
+        if held == text:
+            return
+        page.wait_for_timeout(50)  # fixed-wait: the clipboard sends no event when it changes
+    raise AssertionError((held, text))
+
+
 def choose(page, label):
     page.get_by_role('menuitem', name=re.compile('^' + re.escape(label))).first.click()
 
@@ -124,13 +136,13 @@ def main():
             choose(page, 'Copy block ref')
             wait_edits(page, neovim, 1)
             new_id = re.search(r'- g\n  id:: (\S+)\n', neovim.text).group(1)
-            page.wait_for_function(f'() => navigator.clipboard.readText().then(text => text === "(({new_id}))")')
+            wait_clipboard(page, f'(({new_id}))')
             results['copy_ref_writes_id'] = True
 
             # Copy block embed on a block with an id sends no edit.
             bullet(page, line_of(neovim.text, 'f')).click(button='right')
             choose(page, 'Copy block embed')
-            page.wait_for_function(f'() => navigator.clipboard.readText().then(text => text === "{{{{embed (({ID}))}}}}")')
+            wait_clipboard(page, f'{{{{embed (({ID}))}}}}')
             assert neovim.edits == 1
             results['copy_embed_of_block_with_id'] = True
 
@@ -145,8 +157,11 @@ def main():
             page.wait_for_selector('.lsg-live-block-menu')
             assert page.evaluate(LABELS) == SELECTION_MENU, page.evaluate(LABELS)
             assert len(page.evaluate(SELECTED)) == 2
-            page.keyboard.press('Escape')
-            page.wait_for_selector('.lsg-live-block-menu', state='detached')
+            # The selection's Copy block ref copies an outline of references, and sends no edit
+            # when every block has an id.
+            choose(page, 'Copy block ref')
+            wait_clipboard(page, f'- (({ID}))\n\n- (({new_id}))')
+            assert neovim.edits == 1
             results['selection_menu'] = True
 
             # Toggle number list turns the list on for a block, and off again.

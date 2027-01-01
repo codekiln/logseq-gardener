@@ -3002,6 +3002,15 @@ fn the_block_menu_copies_references_and_writes_missing_ids_in_one_edit() {
         "{{embed ((6745a1b2-0000-4000-8000-000000000002))}}"
     );
 
+    // The block menu's reference names the one block.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "reference"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["text"], "((6745a1b2-0000-4000-8000-000000000002))");
+
     // Blocks without one get an id line each, in one edit, and the answer copies
     // the selection's references by level.
     let (answer, edited) = outline_edit(

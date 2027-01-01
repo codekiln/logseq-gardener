@@ -7,7 +7,7 @@ A Logseq user right-clicks a block's bullet to copy a reference to the block, cu
 - A right-click on a block's bullet in the live view selects the block and opens Logseq 0.10.15's block menu: Open in sidebar, Copy block ref, Copy block embed, Cut, Delete, Make a Flashcard, Toggle number list, Expand all and Collapse all, in Logseq's order and with Logseq's labels.
 - A right-click while blocks are selected opens Logseq's menu for the selection: Cut, Delete, Copy, Copy block ref, Copy block embed, Make a Flashcard, Toggle number list, Rotate the TODO state, Expand all and Collapse all.
 - The menu shows each item's key where the view has one, such as `Mod+X` for Cut. `Up`, `Down` and `Enter` choose an item, and `Escape` or a click elsewhere closes the menu.
-- The edit request takes four new actions on the block and the other selected blocks: `references` and `embeds` write an `id::` line on each block that has none and answer with the text Logseq copies; `number-list` turns the numbered list on or off as `t n` does; `card` adds `#card` to each block that isn't a card yet.
+- The edit request takes new actions on the block and the other selected blocks: `reference`, `references` and `embeds` write an `id::` line on each block that has none and answer with the text Logseq copies; `number-list` turns the numbered list on or off as `t n` does; `card` adds `#card` to each block that isn't a card yet.
 - The browser's script keeps the menu's items in one list, so a plugin can add to it later.
 - The How To for the live view, the audit's rows for the block menu and the Changelog say so.
 

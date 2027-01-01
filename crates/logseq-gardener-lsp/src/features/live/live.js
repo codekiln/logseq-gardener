@@ -1440,11 +1440,13 @@
     pressedT = key === 't' && !(pressedT && Date.now() - pressedT <= 1000) ? Date.now() : 0;
   });
 
-  // The block menu's Copy block ref and Copy block embed: `lsg lsp` writes an `id::` line on
-  // each selected block that has none, in one edit, and answers with the text Logseq's
-  // `copy-block-refs` or `copy-block-embeds` copies. The ids are written before the copy, as
-  // Logseq writes them, so a refused clipboard leaves them written.
-  const copyReferences = embed => {
+  // Copy block ref and Copy block embed: `lsg lsp` writes an `id::` line on each selected block
+  // that has none, in one edit, and answers with the text Logseq copies: for `reference`, the
+  // block menu's `((id))`, as `copy-block-ref!` copies it; for `references`, the selection
+  // menu's outline of references, as `copy-block-refs` copies it; for `embeds`, one embed per
+  // block. The ids are written before the copy, as Logseq writes them, so a refused clipboard
+  // leaves them written.
+  const copyReferences = action => {
     const { settle, written } = clipboardLater();
     busy = busy.then(async () => {
       const found = selectedLines();
@@ -1452,8 +1454,7 @@
       const { items, lines } = found;
       const paths = items.map(pathOf);
       const body = JSON.stringify({
-        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '',
-        action: embed ? 'embeds' : 'references',
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action,
       });
       const result = await ask('/_lsg/live/edit', { method: 'POST', body })
         .then(response => response.json())
@@ -1493,8 +1494,8 @@
   // with its labels. `null` draws a line between groups. Each item acts on the selection. A
   // plugin's items go at the end of the block menu, where Logseq draws them.
   const menuItems = kind => {
-    const copyRefs = { label: 'Copy block ref', run: () => copyReferences(false) };
-    const copyEmbeds = { label: 'Copy block embed', run: () => copyReferences(true) };
+    const copyRefs = { label: 'Copy block ref', run: () => copyReferences(kind === 'selection' ? 'references' : 'reference') };
+    const copyEmbeds = { label: 'Copy block embed', run: () => copyReferences('embeds') };
     const cut = { label: 'Cut', key: 'Mod+X', run: () => copySelection(true) };
     const remove = { label: 'Delete selected blocks', key: 'Backspace', run: removeSelection };
     const card = { label: 'Make a Flashcard', run: () => editSelected('card') };

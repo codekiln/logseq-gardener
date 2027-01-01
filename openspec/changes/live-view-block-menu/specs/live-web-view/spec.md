@@ -9,15 +9,15 @@ The block menu SHALL list, in this order and with a line between the groups: Ope
 The items SHALL act on the selected blocks:
 
 - Open in sidebar SHALL show the block in the right sidebar, as a Shift-click on its bullet does.
-- Copy block ref and Copy block embed SHALL send the edit action `references` or `embeds`, and copy the answer's `text`.
+- Copy block ref SHALL send the edit action `reference` from the block menu and `references` from the selection menu, Copy block embed SHALL send `embeds`, and each SHALL copy the answer's `text`.
 - Cut, Delete selected blocks and Copy SHALL do what `Mod+X`, `Backspace` and `Mod+C` do on the selection.
 - Make a Flashcard SHALL send the edit action `card`, and Toggle number list the edit action `number-list`.
 - Rotate the TODO state SHALL do what `Mod+Enter` does on the selection.
 - Collapse all SHALL close each selected block and every open block with children under it, and Expand all SHALL open each selected block and every closed block under it, in one fold request, as Logseq's `collapse-all!` and `expand-all!` do ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3623-L3666)).
 
-The edit request SHALL take the actions `references`, `embeds`, `number-list` and `card` with `lines`, the first lines of the other selected blocks, and SHALL change every block in one `workspace/applyEdit`:
+The edit request SHALL take the actions `reference`, `references`, `embeds`, `number-list` and `card` with `lines`, the first lines of the other selected blocks, and SHALL change every block in one `workspace/applyEdit`:
 
-- `references` and `embeds` SHALL give each block without an `id::` line a new id, written where `lsg.writeBlockId` writes it, and the answer SHALL hold `text`: one `- ((id))` line per block, indented by level with a blank line between them, for `references`, and one `{{embed ((id))}}` per block for `embeds`, as Logseq's `copy-block-refs` and `copy-block-embeds` write them ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1016-L1064)). When every block has an id, the answer SHALL come without an edit.
+- `reference`, `references` and `embeds` SHALL give each block without an `id::` line a new id, written where `lsg.writeBlockId` writes it, and the answer SHALL hold `text`: `((id))` of the request's block for `reference`, as Logseq's `copy-block-ref!` copies it; one `- ((id))` line per block, indented by level with a blank line between them, for `references`, and one `{{embed ((id))}}` per block for `embeds`, as Logseq's `copy-block-refs` and `copy-block-embeds` write them ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1016-L1064)). When every block has an id, the answer SHALL come without an edit.
 - `number-list` SHALL remove `logseq.order-list-type:: number` from every block when any of them has it, and otherwise write it on every block, as `lsg.toggleNumberList` does.
 - `card` SHALL add ` #card` to the end of the first line of each block that doesn't name the `card` page, as Logseq's `batch-make-cards!` does ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L780-L807)), and SHALL leave the other blocks as they are.
 
