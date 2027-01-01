@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.299](https://github.com/codekiln/logseq-gardener/compare/v0.0.298...v0.0.299) - 2027-01-01
+
+### Added
+
+- *(live)* fold blocks with Logseq's keys in the live view (#2329) (#2336)
+
 ## [0.0.298](https://github.com/codekiln/logseq-gardener/compare/v0.0.297...v0.0.298) - 2027-01-01
 
 ### Added
