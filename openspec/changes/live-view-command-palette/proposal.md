@@ -20,7 +20,7 @@ The live view now has Logseq's keys for outlining, tasks, links, selection, fold
 
 ## Impact
 
-- `crates/logseq-gardener-lsp/src/features/live/`: `live.js` and `live.css` add the palette; `site.rs` puts the shared fuzzy score into the live view's script.
+- `crates/logseq-gardener-lsp/src/features/live/`: `live.js` and `live.css` add the palette; `mod.rs` puts the shared fuzzy score into the live view's script.
 - `crates/logseq-gardener-sdk/src/site/`: exposes `fuzzy.js` to the live view.
 - Tests: a browser check, `mise run live:palette-browser-test`, run in CI.
 - Docs: `lsg/How-To/See-a-Page-Live-in-a-Browser` and the Search page of the Logseq-Desktop-in-Neovim audit.

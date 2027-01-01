@@ -1127,8 +1127,9 @@
     // still on their way to `assets/`, so their links go in with it.
     // The command palette takes the focus without closing the block, so its command runs here.
     editor.addEventListener('blur', () => {
-      if (!document.hasFocus() || palette.open) return;
+      if (!document.hasFocus()) return;
       menu.close();
+      if (palette.open) return;
       adding.then(() => send());
     });
     // A pasted or dropped file goes into `assets/` and its link in at the caret, one file after
@@ -1631,17 +1632,22 @@
       .slice(0, 20)
       .map(entry => entry.command);
   };
-  // Close the palette and give the focus back to the block editor it opened from, if any.
-  const closePalette = () => {
+  // Close the palette. With `restore`, the block editor it opened from gets the focus back;
+  // without, the editor saves its text and closes, as when it loses the focus.
+  const closePalette = (restore = true) => {
     if (!palette.box) return null;
     const { box, editor } = palette;
     Object.assign(palette, { open: false, box: null });
     box.remove();
-    if (editor?.isConnected) { editor.focus(); return editor; }
-    return null;
+    if (!editor?.isConnected) return null;
+    if (restore) editor.focus(); else editor.dispatchEvent(new FocusEvent('blur'));
+    return editor;
   };
   const runCommand = command => {
+    const opened = palette.editor;
     const editor = closePalette();
+    // A redraw that replaced the block editor leaves its command nothing to act on.
+    if (opened && !editor) return;
     const target = editor ?? document.body;
     for (const init of keyEvents(command.keys[0])) target.dispatchEvent(new KeyboardEvent('keydown', init));
   };
@@ -1694,7 +1700,7 @@
       event.preventDefault();
     });
     // A click elsewhere closes the palette, and the click then acts as it would have.
-    input.addEventListener('blur', () => { if (document.hasFocus()) closePalette(); });
+    input.addEventListener('blur', () => { if (document.hasFocus()) closePalette(false); });
     Object.assign(palette, { open: true, box, editor });
     document.body.append(box);
     input.focus();
@@ -1705,7 +1711,7 @@
   document.addEventListener('keydown', event => {
     if (event.isComposing || event.altKey || !event.shiftKey || event.key.toLowerCase() !== 'p') return;
     if (!(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return;
-    if (state.version == null || !state.source) return;
+    if (!palette.box && (state.version == null || !state.source)) return;
     event.preventDefault();
     event.stopPropagation();
     if (palette.box) closePalette(); else openPalette();

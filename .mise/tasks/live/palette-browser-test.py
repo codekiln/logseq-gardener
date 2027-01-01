@@ -12,7 +12,7 @@ The script plays Neovim with the stand-in from `plugin-browser-test.py`. The che
 scenarios of the requirement `Find and run commands in a palette with Mod+Shift+P`: the palette
 lists only the commands that act where it opened, in Logseq's order; typing finds a command by
 part of its name with its key; Enter and a click run the command on the page, the edited block
-or the selection; Escape returns to the editor with nothing sent; and `Mod+Shift+P` closes the
+or the selection; Escape returns to the editor with nothing sent; a click outside closes the palette and the editor; and `Mod+Shift+P` closes the
 palette again. Prints one JSON line of results.
 """
 import argparse
@@ -152,8 +152,21 @@ def main():
             assert neovim.edits == 3, neovim.edits
             results['escape_returns_to_the_editor'] = True
 
+            # A click outside the palette closes it, and the editor saves its text and closes,
+            # as the click would have done without the palette.
+            page.evaluate('() => { const e = document.activeElement; e.setSelectionRange(e.value.length, e.value.length); }')
+            page.keyboard.type('!')
+            open_palette(page)
+            page.mouse.click(780, 880)
+            page.wait_for_selector('.lsg-live-palette', state='detached')
+            wait_edits(page, neovim, 4)
+            assert '\n- LATER buy milk now!\n' in neovim.text, neovim.text
+            page.wait_for_selector('.lsg-live-editor', state='detached')
+            results['click_outside_saves_and_closes'] = True
+
             # With blocks selected, the palette lists the selection's commands, and a command
             # runs on every selected block, which stay selected.
+            open_editor(page, line)
             page.keyboard.press('Escape')
             page.wait_for_selector('li.selected')
             page.keyboard.press('Shift+ArrowDown')
@@ -164,8 +177,8 @@ def main():
             page.keyboard.type('indent')
             assert page.evaluate(NAMES) == ['Indent block'], page.evaluate(NAMES)
             page.keyboard.press('Enter')
-            wait_edits(page, neovim, 4)
-            assert neovim.text == '- a\n\t- b\n\t- LATER buy milk now\n\t- c\n- d\n', neovim.text
+            wait_edits(page, neovim, 5)
+            assert neovim.text == '- a\n\t- b\n\t- LATER buy milk now!\n\t- c\n- d\n', neovim.text
             page.wait_for_function('() => document.querySelectorAll("li.selected").length === 2')
             results['selection_runs_and_stays'] = True
 

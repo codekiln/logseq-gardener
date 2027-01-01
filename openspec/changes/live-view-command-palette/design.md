@@ -2,7 +2,7 @@
 
 ## Context
 
-The live view's keys are handled in `live.js` by three kinds of `keydown` listener: the block editor's own, the selection's on `document`, and the page-wide fold and undo keys on `document`. Each decides from the event's key and modifiers, and calls functions that live inside the editor's closure, such as `send('cycle')`. The editor saves its text and closes on `blur`.
+The live view's keys are handled in `live.js` by the block editor's own `keydown` listener and by `document` listeners for the selection, select-all, folds and undo. Each decides from the event's key and modifiers, and calls functions that live inside the editor's closure, such as `send('cycle')`. The editor saves its text and closes on `blur`.
 
 Logseq 0.10.15 binds `mod+shift+p` to `:command-palette/toggle`, which opens its search dialog filtered to commands ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L366-L367)). The commands come from `command-palette/global-shortcut-commands`: the shortcuts of the handler groups `:shortcut.handler/editor-global`, `:shortcut.handler/global-prevent-default` and `:shortcut.handler/global-non-editing-only` ([`command_palette.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/command_palette.cljs), [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L649-L745)). Each is shown with its name from the `:commands` map of `en.edn` and its binding. `top-commands` sorts by id, then by how often the person ran each command, and reverses, so with no history the list is in reverse id order. A query keeps the commands with a fuzzy score above zero, at most twenty, best first ([`search.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/search.cljs#L79-L90)).
 
@@ -35,7 +35,7 @@ Logseq lists every command wherever the palette opens, and a command that has no
 
 ### Keep the editor open behind the palette
 
-The editor saves its text and closes when it loses the focus. While the palette is open, the editor's `blur` does nothing, and when the palette closes, the focus goes back to the editor with its caret and selection, before the command's key is sent. A click outside the palette closes it the same way, and the click then acts as it would have.
+The editor saves its text and closes when it loses the focus. While the palette is open, the editor's `blur` does nothing, and when the palette closes, the focus goes back to the editor with its caret and selection, before the command's key is sent. A click outside the palette closes it without giving the editor the focus back, so the editor saves its text and closes, and the click then acts as it would have.
 
 ### Share the fuzzy score
 
