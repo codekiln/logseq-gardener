@@ -660,13 +660,11 @@ impl Replace<'_> {
                     .block_content(&id.trim().to_ascii_lowercase())
                     .unwrap_or_default(),
             )
-        } else if let Some(name) = argument
-            .strip_prefix("[[")
-            .and_then(|rest| rest.strip_suffix("]]"))
-        {
-            Some(self.source.page_content(name).unwrap_or_default())
         } else {
-            None
+            argument
+                .strip_prefix("[[")
+                .and_then(|rest| rest.strip_suffix("]]"))
+                .map(|name| self.source.page_content(name).unwrap_or_default())
         }?;
         // `update-level-in-block-ast-coll`.
         Some(
