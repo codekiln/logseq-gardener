@@ -64,7 +64,7 @@ def wait_edits(page, neovim, edits, closed):
     `None` and only the edits count."""
     deadline = time.monotonic() + 10
     while neovim.edits < edits and time.monotonic() < deadline:
-        page.wait_for_timeout(50)
+        page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
     assert neovim.edits == edits, (neovim.edits, edits, neovim.text)
     if closed is not None:
         page.wait_for_function(f'() => ({CLOSED})().length === {closed}')
@@ -137,7 +137,7 @@ def main():
             # `t t` is the site's theme key, so an `o` after it folds nothing.
             for key in ['t', 't', 'o']:
                 page.keyboard.press(key)
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(300)  # fixed-wait: checks that the key sends nothing, which no event marks
             assert neovim.edits == 6, neovim.edits
             results['t_t_o_folds_nothing'] = True
 
@@ -166,7 +166,7 @@ def main():
             page.keyboard.press('Escape')
             open_editor(page, line_of(neovim.text, 'c'))
             page.keyboard.press('ControlOrMeta+ArrowUp')
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(300)  # fixed-wait: checks that the key sends nothing, which no event marks
             assert neovim.edits == 8, neovim.edits
             assert page.evaluate('() => document.activeElement?.classList.contains("lsg-live-editor")')
             results['leaf_sends_nothing'] = True
