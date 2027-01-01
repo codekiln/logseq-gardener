@@ -1,0 +1,1 @@
+- Today we steadied a preview test that sometimes failed on a busy CI runner: it now waits for the shared server's port to close after its socket goes, and gives a returning editor more time to reconnect. See [Issue #2467 · Fix the flaky preview test that checks the server's port right after its socket goes](https://github.com/codekiln/logseq-gardener/issues/2467).
