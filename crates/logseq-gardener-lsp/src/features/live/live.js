@@ -1,5 +1,7 @@
 /** The live view: redraw the page as Neovim changes it, edit a block's text, and check a task. */
 (() => {
+  // The site's fuzzy score, `fuzzyScore`, goes here when the server sends the script.
+  // __LSG_FUZZY__
   const settingsElement = document.querySelector('script[data-lsg-live]');
   if (!settingsElement || window.logseqGardenerLive) return;
   const state = JSON.parse(settingsElement.textContent);
@@ -177,6 +179,8 @@
   // The selected blocks of the page's own outline, in page order, and the way the selection
   // last grew, `'up'` or `'down'`, as Logseq keeps its block selection. Only the browser draws
   // the selection; a selected block carries Logseq's class `selected`.
+  // The command palette, once `Mod+Shift+P` opens it. `open` is true while it has the focus.
+  const palette = { open: false };
   let selection = [];
   let grew = null;
   const drawSelection = () => {
@@ -1121,9 +1125,11 @@
     // A blur because the window lost focus, such as to start dragging a file from the file
     // manager, keeps the box open, so the file can be dropped on it. The text waits for files
     // still on their way to `assets/`, so their links go in with it.
+    // The command palette takes the focus without closing the block, so its command runs here.
     editor.addEventListener('blur', () => {
       if (!document.hasFocus()) return;
       menu.close();
+      if (palette.open) return;
       adding.then(() => send());
     });
     // A pasted or dropped file goes into `assets/` and its link in at the caret, one file after
@@ -1323,10 +1329,10 @@
     const item = target.closest('li[data-lsg-line]');
     if (item && outline()?.contains(item)) event.preventDefault();
   }, true);
-  // Any other click clears the selection, as in Logseq, except a click in the block menu,
-  // whose items act on the selection.
+  // Any other click clears the selection, as in Logseq, except a click in the block menu or
+  // the command palette, whose items act on the selection.
   document.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu')) return;
+    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu,.lsg-live-palette')) return;
     if (!event.shiftKey && selection.length) select([]);
   }, true);
 
@@ -1753,6 +1759,154 @@
       body: JSON.stringify({ route: url.pathname }),
     }).catch(() => {});
   });
+
+
+  // The live view's commands, as Logseq 0.10.15's command palette lists them: each with
+  // Logseq's id, its English name from `en.edn`, its keys, and where it acts: in the block
+  // editor, on the selected blocks, or on the page with neither. Logseq's palette lists the
+  // shortcuts of its `editor-global`, `global-prevent-default` and `global-non-editing-only`
+  // groups, so bold and the other keys of `block-editing-only` stay out. A command runs by
+  // sending its first key to where the palette opened, so it does what the key does.
+  const EDITOR = 'editor', SELECTION = 'selection', PAGE = 'page';
+  const commands = [
+    { id: 'editor/cycle-todo', name: 'Rotate the TODO state', keys: ['mod+enter'], where: [EDITOR, SELECTION] },
+    { id: 'editor/move-block-up', name: 'Move block up', keys: [mac ? 'mod+shift+up' : 'alt+shift+up'], where: [EDITOR, SELECTION] },
+    { id: 'editor/move-block-down', name: 'Move block down', keys: [mac ? 'mod+shift+down' : 'alt+shift+down'], where: [EDITOR, SELECTION] },
+    { id: 'editor/indent', name: 'Indent block', keys: ['tab'], where: [EDITOR, SELECTION] },
+    { id: 'editor/outdent', name: 'Outdent block', keys: ['shift+tab'], where: [EDITOR, SELECTION] },
+    { id: 'editor/collapse-block-children', name: 'Collapse', keys: ['mod+up'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/expand-block-children', name: 'Expand', keys: ['mod+down'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/toggle-open-blocks', name: 'Toggle open blocks (collapse or expand all blocks)', keys: ['t o'], where: [SELECTION, PAGE] },
+    { id: 'editor/open-edit', name: 'Edit selected block', keys: ['enter'], where: [SELECTION] },
+    { id: 'editor/delete-selection', name: 'Delete selected blocks', keys: ['backspace', 'delete'], where: [SELECTION] },
+    { id: 'editor/copy', name: 'Copy (copies either selection, or block reference)', keys: ['mod+c'], where: [SELECTION] },
+    { id: 'editor/cut', name: 'Cut', keys: ['mod+x'], where: [SELECTION] },
+    { id: 'editor/select-up', name: 'Select content above', keys: ['shift+up'], where: [SELECTION] },
+    { id: 'editor/select-down', name: 'Select content below', keys: ['shift+down'], where: [SELECTION] },
+    { id: 'editor/select-all-blocks', name: 'Select all blocks', keys: ['mod+shift+a'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/insert-link', name: 'HTML Link', keys: ['mod+l'], where: [EDITOR] },
+    { id: 'editor/undo', name: 'Undo', keys: ['mod+z'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/redo', name: 'Redo', keys: ['mod+shift+z', 'mod+y'], where: [EDITOR, SELECTION, PAGE] },
+  ];
+  // Logseq lists the commands no one has run in the reverse order of their ids.
+  commands.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  const keyNames = { up: 'ArrowUp', down: 'ArrowDown', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
+  const shownNames = { up: 'Up', down: 'Down', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
+  // A key as the How To writes it, such as `Cmd+Shift+Up`, and a sequence such as `t o` as typed.
+  const shownKey = binding => {
+    if (binding.includes(' ')) return binding;
+    return binding.split('+').map(part => ({ mod: mac ? 'Cmd' : 'Ctrl', shift: 'Shift', alt: mac ? 'Opt' : 'Alt' })[part]
+      ?? shownNames[part] ?? part.toUpperCase()).join('+');
+  };
+  // The key events of a binding, one for each key of a sequence.
+  const keyEvents = binding => binding.split(' ').map(combo => {
+    const parts = combo.split('+');
+    const last = parts[parts.length - 1];
+    const has = name => parts.includes(name);
+    const shift = has('shift');
+    return {
+      key: keyNames[last] ?? (shift ? last.toUpperCase() : last),
+      shiftKey: shift, altKey: has('alt'),
+      metaKey: has('mod') && mac, ctrlKey: has('mod') && !mac,
+      bubbles: true, cancelable: true,
+    };
+  });
+  // The commands that act where the palette opened, filtered by Logseq's fuzzy score on the
+  // lowercased query and name, at most twenty, best first, as Logseq's `fuzzy-search` keeps them.
+  const paletteItems = (where, query) => {
+    const here = commands.filter(command => command.where.includes(where));
+    const text = query.trim().toLowerCase();
+    if (!text) return here;
+    return here.map(command => ({ command, score: fuzzyScore(text, command.name.toLowerCase()) }))
+      .filter(entry => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 20)
+      .map(entry => entry.command);
+  };
+  // Close the palette. With `restore`, the block editor it opened from gets the focus back;
+  // without, the editor saves its text and closes, as when it loses the focus.
+  const closePalette = (restore = true) => {
+    if (!palette.box) return null;
+    const { box, editor } = palette;
+    Object.assign(palette, { open: false, box: null });
+    box.remove();
+    if (!editor?.isConnected) return null;
+    if (restore) editor.focus(); else editor.dispatchEvent(new FocusEvent('blur'));
+    return editor;
+  };
+  const runCommand = command => {
+    const opened = palette.editor;
+    const editor = closePalette();
+    // A redraw that replaced the block editor leaves its command nothing to act on.
+    if (opened && !editor) return;
+    const target = editor ?? document.body;
+    for (const init of keyEvents(command.keys[0])) target.dispatchEvent(new KeyboardEvent('keydown', init));
+  };
+  const openPalette = () => {
+    const active = document.activeElement;
+    const editor = active?.classList?.contains('lsg-live-editor') && !active.readOnly ? active : null;
+    const where = editor ? EDITOR : selection.length ? SELECTION : PAGE;
+    const box = Object.assign(document.createElement('div'), { className: 'lsg-live-palette' });
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Commands');
+    const input = Object.assign(document.createElement('input'), { className: 'lsg-live-palette-input', type: 'text', placeholder: 'Search commands' });
+    const list = Object.assign(document.createElement('ul'), { id: 'lsg-live-palette-list', className: 'lsg-live-palette-list' });
+    list.setAttribute('role', 'listbox');
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-controls', list.id);
+    input.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-autocomplete', 'list');
+    box.append(input, list);
+    let items = [];
+    let chosen = 0;
+    const draw = () => {
+      list.replaceChildren(...items.map((command, index) => {
+        const option = Object.assign(document.createElement('li'), { id: 'lsg-live-palette-' + index });
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', String(index === chosen));
+        option.dataset.lsgCommand = command.id;
+        option.append(
+          Object.assign(document.createElement('span'), { className: 'lsg-live-palette-name', textContent: command.name }),
+          Object.assign(document.createElement('kbd'), { className: 'lsg-live-palette-key', textContent: command.keys.map(shownKey).join(' | ') }),
+        );
+        // The input keeps the focus, so the block editor stays open behind the palette.
+        option.addEventListener('mousedown', event => event.preventDefault());
+        option.addEventListener('click', () => runCommand(command));
+        return option;
+      }));
+      if (items.length) input.setAttribute('aria-activedescendant', 'lsg-live-palette-' + chosen);
+      else input.removeAttribute('aria-activedescendant');
+      list.children[chosen]?.scrollIntoView?.({ block: 'nearest' });
+    };
+    const filter = () => { items = paletteItems(where, input.value); chosen = 0; draw(); };
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && items.length) {
+        chosen = (chosen + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        draw();
+      } else if (event.key === 'Enter') { if (items[chosen]) runCommand(items[chosen]); }
+      else if (event.key === 'Escape') closePalette();
+      else return;
+      event.preventDefault();
+    });
+    // A click elsewhere closes the palette, and the click then acts as it would have.
+    input.addEventListener('blur', () => { if (document.hasFocus()) closePalette(false); });
+    Object.assign(palette, { open: true, box, editor });
+    document.body.append(box);
+    input.focus();
+    filter();
+  };
+  // `Mod+Shift+P` opens the command palette, and closes it again, as Logseq's
+  // `:command-palette/toggle` does.
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.altKey || !event.shiftKey || event.key.toLowerCase() !== 'p') return;
+    if (!(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return;
+    if (!palette.box && (state.version == null || !state.source)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (palette.box) closePalette(); else openPalette();
+  }, true);
 
   notice(state.wait);
   enableChecks();

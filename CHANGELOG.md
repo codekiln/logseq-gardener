@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.301](https://github.com/codekiln/logseq-gardener/compare/v0.0.300...v0.0.301) - 2027-01-01
+
+- Added `Cmd+Shift+A` (`Ctrl+Shift+A` off macOS) in the live view to select every block on the page, as Logseq does (#2342)
+
 ## [0.0.300](https://github.com/codekiln/logseq-gardener/compare/v0.0.299...v0.0.300) - 2027-01-01
 
 - Added `host.getBlockProperty`, `host.upsertBlockProperty` and `host.removeBlockProperty` to the live view's plugin host, so a plugin can set a property such as `status:: done` on a block without rewriting its text (#2340)
