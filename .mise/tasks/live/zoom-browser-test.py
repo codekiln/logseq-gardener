@@ -32,6 +32,7 @@ spec = importlib.util.spec_from_file_location('plugin_browser_test', HERE / 'plu
 shared = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shared)
 Neovim, parity = shared.Neovim, shared.parity
+from browser_waits import wait_until  # noqa: E402  (on the path that plugin-browser-test.py sets)
 
 UUID = '65a1b2c3-0000-4000-8000-000000000001'
 TEXT = '- a\n\t- b\n\t\t- c\n- d\n  collapsed:: true\n\t- e\n'
@@ -118,13 +119,9 @@ def main():
             # A bullet click asks Neovim to zoom into its block, and the breadcrumb's page link
             # to show the whole page.
             def asked_zooms(count):
-                page.wait_for_function('() => true')
-                for _ in range(100):
-                    zooms = [params for method, params in neovim.requests if method == 'lsg/zoom']
-                    if len(zooms) >= count:
-                        return zooms
-                    page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which no browser event marks
-                raise AssertionError(neovim.requests)
+                zooms = lambda: [params for method, params in neovim.requests if method == 'lsg/zoom']
+                wait_until(page, lambda: len(zooms()) >= count, f'{count} lsg/zoom requests')
+                return zooms()
             page.locator('li[data-lsg-line="2"] .bullet').first.click()
             wait_shown(page, '2,3', '1.1')
             assert asked_zooms(1)[0] == {'textDocument': {'uri': uri}, 'line': 2}, asked_zooms(1)
@@ -240,6 +237,9 @@ def main():
             page.keyboard.press('Meta+Shift+ArrowUp' if mac else 'Alt+Shift+ArrowUp')
             wait_shown(page, '5,7', UUID)
             assert neovim.text.startswith('- z\n- a\n\t- b\n\t\t- c changed\n- f\n'), neovim.text
+            # The editor opens again on the moved block only after the page is redrawn, so
+            # Escape waits for it.
+            page.wait_for_function(f'() => ({EDITING})() === "5"')
             results['id_block_zoom_follows_a_move'] = True
 
             # Enter at the end of the zoomed block adds its first child, inside the zoom, even

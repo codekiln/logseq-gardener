@@ -22,7 +22,6 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
-import time
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -50,10 +49,7 @@ def line_of(text, name):
 
 def wait_edits(page, neovim, edits):
     """Wait until the stand-in Neovim has applied `edits` edits."""
-    deadline = time.monotonic() + 10
-    while neovim.edits < edits and time.monotonic() < deadline:
-        page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
-    assert neovim.edits == edits, (neovim.edits, edits, neovim.text)
+    neovim.wait_edits(page, edits)
 
 
 def open_palette(page, query=''):

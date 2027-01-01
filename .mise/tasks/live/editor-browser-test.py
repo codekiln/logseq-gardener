@@ -217,6 +217,7 @@ def main():
                 page.keyboard.press('Escape')
                 wait_until(page, lambda: neovim.text.endswith('\t- q\n\t- r\n'),
                            f'the typed block after the last one, in {neovim.text!r}')
+                neovim.wait_drawn(page)
                 results['enter_on_last_block'] = True
                 edits += neovim.edits - before
 
