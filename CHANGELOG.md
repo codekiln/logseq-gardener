@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.314](https://github.com/codekiln/logseq-gardener/compare/v0.0.313...v0.0.314) - 2027-01-01
+
+- Added a block's `background-color::` to the published site and the live view, drawn in Logseq's colors (#2416)
+- Added Logseq's row of color swatches to the live view's block menu, to color a block or the selected blocks, or remove the color (#2416)
+
 ## [0.0.313](https://github.com/codekiln/logseq-gardener/compare/v0.0.312...v0.0.313) - 2027-01-01
 
 - Added Make a Template to the live view's block menu, which asks for a name and refuses one another template already has, as Logseq does (#2414)
