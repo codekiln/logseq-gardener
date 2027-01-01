@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `loadSettings`, and `settingsOn`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `settingsOn`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -138,6 +138,8 @@ export default (host) => {
   const paletteCommands = [];
   // The items plugins added to the block menu, in the order they were added.
   const menuItems = [];
+  // The items plugins added to the page items in More, in the order they were added.
+  const pageMenuItems = [];
   addEventListener('pagehide', (event) => {
     if (event.persisted) return;
     for (const controller of signals.values()) controller.abort();
@@ -146,6 +148,7 @@ export default (host) => {
     commands.length = 0;
     paletteCommands.length = 0;
     menuItems.length = 0;
+    pageMenuItems.length = 0;
   });
   // A plugin that listens for adoption and not for changes needs a new <main> after a change.
   const adoptsOnly = (state) => state.listeners.size > 0 && state.changes.size === 0;
@@ -176,6 +179,15 @@ export default (host) => {
       const block = host.block(element);
       if (!block) return console.warn(`lsg plugin ${item.state.plugin.id}: no block to run "${label}" on`);
       host.call(item.state, item.run, freeze({ block }));
+    },
+    // The labels of the plugins' page menu items, which live.js reads when More opens.
+    pageMenuItems: () => pageMenuItems.map((item) => item.label),
+    // Run the page menu item at `index`, if it still has `label`, with `page`, the shown
+    // page's name in lower case, as Logseq's page menu passes it.
+    runPageMenuItem(index, label, page) {
+      const item = pageMenuItems[index];
+      if (item?.label !== label || typeof page !== 'string' || !page) return;
+      host.call(item.state, item.run, freeze({ page }));
     },
     // The page metadata a change altered, which plugins read from their next adoption on.
     page: (meta) => host.page(meta),
@@ -490,6 +502,8 @@ export default (host) => {
   const command = (state, label, callback) => register(commands, state, label, callback);
   // Add an item to the block menu, as Logseq's registerBlockContextMenuItem does.
   const menuItem = (state, label, callback) => register(menuItems, state, label, callback);
+  // Add an item to the page items in More, as Logseq's registerPageMenuItem does.
+  const pageMenuItem = (state, label, callback) => register(pageMenuItems, state, label, callback);
 
   // Add a command to the command palette, as Logseq's registerCommandPalette does, with its
   // `keybinding` as its keys, less any key `keyRefusal` refuses.
@@ -528,5 +542,5 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, settingsOn, version: () => view.version };
+  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, pageMenuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, settingsOn, version: () => view.version };
 };

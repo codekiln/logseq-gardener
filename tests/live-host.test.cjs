@@ -193,6 +193,67 @@ test('a block menu item that rejects is logged under the plugin id', async () =>
   assert.ok(warnings.some((text) => text.includes('lsg plugin reviewer:') && text.includes('broken on purpose')), warnings);
 });
 
+test('a page menu item is listed in order and runs with the page name', async () => {
+  const calls = [];
+  const { host: plugins } = await live('', [], hostOf(calls));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const state = { plugin: { id: 'counter' } };
+  const ran = [];
+  plugins.pageMenuItem(state, 'Count words', ({ page }) => ran.push(['count', page]));
+  plugins.pageMenuItem(state, 'Export', ({ page }) => ran.push(['export', page]));
+  assert.deepEqual(view.pageMenuItems(), ['Count words', 'Export']);
+  // The block menu's list stays apart.
+  assert.deepEqual(view.menuItems(), []);
+  view.runPageMenuItem(1, 'Export', 'fruit');
+  await Promise.resolve();
+  assert.deepEqual(ran, [['export', 'fruit']]);
+  assert.deepEqual(calls, [{ page: 'fruit' }]);
+});
+
+test('a page menu item without a label or a callback adds nothing', async () => {
+  const { host: plugins } = await live('', [], hostOf([]));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const state = { plugin: { id: 'counter' } };
+  for (const [label, callback] of [['', () => {}], [3, () => {}], ['Steps', [['editor/insert', 'x']]], ['Nothing']]) {
+    const remove = plugins.pageMenuItem(state, label, callback);
+    assert.equal(typeof remove, 'function');
+    remove();
+  }
+  assert.deepEqual(view.pageMenuItems(), []);
+});
+
+test('a removed page menu item, a changed label at its index, or no page runs nothing', async () => {
+  const calls = [];
+  const { host: plugins } = await live('', [], hostOf(calls));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const state = { plugin: { id: 'counter' } };
+  const removeFirst = plugins.pageMenuItem(state, 'Count words', () => {});
+  plugins.pageMenuItem(state, 'Export', () => {});
+  removeFirst();
+  assert.deepEqual(view.pageMenuItems(), ['Export']);
+  view.runPageMenuItem(0, 'Count words', 'fruit');
+  view.runPageMenuItem(1, 'Export', 'fruit');
+  view.runPageMenuItem(0, 'Export', '');
+  view.runPageMenuItem(0, 'Export', null);
+  assert.deepEqual(calls, []);
+});
+
+test('a page menu item that rejects is logged under the plugin id', async () => {
+  const { host: plugins } = await live('', [], hostOf([]));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    plugins.pageMenuItem({ plugin: { id: 'counter' } }, 'Broken', async () => { throw new Error('broken on purpose'); });
+    view.runPageMenuItem(0, 'Broken', 'fruit');
+    await new Promise((resolve) => setTimeout(resolve));
+  } finally {
+    console.warn = warn;
+  }
+  assert.ok(warnings.some((text) => text.includes('lsg plugin counter:') && text.includes('broken on purpose')), warnings);
+});
+
 test('a key takes one form, with mod for Command on macOS and Control elsewhere', async () => {
   const { keyForm } = await load();
   assert.equal(keyForm('Mod+Shift+E', true), 'mod+shift+e');

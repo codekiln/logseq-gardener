@@ -68,6 +68,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `registerSlashCommand(label, callback)` | Only in the live web view: adds a command to the block editor's `/` menu, as Logseq's `registerSlashCommand` does. Returns a function that removes the command. A published site has no `registerSlashCommand`. |
 		  | `registerCommandPalette({ key, label, keybinding }, callback)` | Only in the live web view: adds a command to the command palette, optionally with a key, as Logseq's `registerCommandPalette` does. Returns a function that removes the command. A published site has no `registerCommandPalette`. |
 		  | `registerBlockContextMenuItem(label, callback)` | Only in the live web view: adds an item to the menu a right-click on a block's bullet opens, as Logseq's `registerBlockContextMenuItem` does. Returns a function that removes the item. A published site has no `registerBlockContextMenuItem`. |
+		  | `registerPageMenuItem(label, callback)` | Only in the live web view: adds an item to the page items in More, as Logseq's `registerPageMenuItem` adds one to the page menu. Returns a function that removes the item. A published site has no `registerPageMenuItem`. |
 		  | `settings` | Only in the live web view: the plugin's settings, read from `~/.logseq/settings/<plugin id>.json` before `setup` runs, as Logseq's `logseq.settings` is. A published site has no `settings`. |
 		  | `useSettingsSchema(schema)` | Only in the live web view: fills the keys your settings lack with the schema's defaults and saves them, as Logseq's `useSettingsSchema` does. Returns the host. A published site has no `useSettingsSchema`. |
 		  | `updateSettings(attrs)` | Only in the live web view: merges `attrs` into your settings and saves them to the file, as Logseq's `updateSettings` does. A published site has no `updateSettings`. |
@@ -239,6 +240,18 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  ```
 			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
 			- Logseq calls the action with `{ uuid }`, the block's uuid. `lsg` passes `{ block }` instead, because a block has a uuid only when its file holds `id::`; `block.uuid` holds it when it does. To port a Logseq plugin, take `block` in place of `uuid` and pass it where the plugin passed the uuid.
+		- ### registerPageMenuItem
+			- `registerPageMenuItem(label, callback)` adds an item named `label` to the page items in More, the `...` button of the live web view, as Logseq 0.10.15's [`registerPageMenuItem`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L492-L495) adds one to the page menu. It returns a function that removes the item.
+			- More lists the plugins' items right after Make public or Make private, in the order they were added, where [Logseq draws them](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L162-L166). They show when More's page items show, so they are absent while you are zoomed into a block.
+			- When you choose a plugin's item, More closes and the host calls `callback({ page })`, where `page` is the page's name in lower case, as Logseq passes it. `getPage` and `getPageBlocksTree` take that name:
+				- ```js
+				  host.registerPageMenuItem?.('Count words', async ({ page }) => {
+				    const blocks = await host.getPageBlocksTree(page);
+				    const count = (list) => list.reduce((sum, b) => sum + b.content.split(/\s+/).filter(Boolean).length + count(b.children), 0);
+				    console.log(page, count(blocks ?? []));
+				  });
+				  ```
+			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id. A Logseq plugin's `registerPageMenuItem` call works as it is.
 		- ### Settings
 			- A plugin in the live web view keeps its settings where Logseq 0.10.15 keeps them, in `~/.logseq/settings/<plugin id>.json` ([plugin.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/electron/electron/plugin.cljs#L260-L261)), where the id is your manifest's `id`. A plugin that has the same id as a Logseq plugin shares that plugin's settings, so a person moving from Logseq keeps the settings they chose.
 			- Only the garden's own plugins, the ones `:lsg/live-plugins` lists, keep settings. The plugins `:lsg/plugins` turns on read `{}`.

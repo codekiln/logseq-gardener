@@ -2,7 +2,7 @@
 // first paint. It loads plugins, owns same-document navigation and calls plugins in this order:
 // prepare the next page, abort the old page's signal, swap <main>, run lsg's page initializers,
 // notify plugins and fill their {{renderer}} slots, then reveal the fragment. In the live web view, whose page metadata names a
-// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, host.getPage, host.getPageBlocksTree, host.currentPage, host.currentBlock, host.selectedBlocks, the property calls, host.registerSlashCommand, host.registerCommandPalette, host.registerBlockContextMenuItem and the settings calls, reads each plugin's settings before its setup, and delivers page changes,
+// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, host.getPage, host.getPageBlocksTree, host.currentPage, host.currentBlock, host.selectedBlocks, the property calls, host.registerSlashCommand, host.registerCommandPalette, host.registerBlockContextMenuItem, host.registerPageMenuItem and the settings calls, reads each plugin's settings before its setup, and delivers page changes,
 // and leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
 // The build trims each line and drops comment lines, so end every statement with a semicolon.
@@ -168,6 +168,10 @@ function hostFor(plugin, state) {
       return remove;
     }, registerBlockContextMenuItem(label, callback) {
       const remove = live.menuItem(state, label, callback);
+      state.commands.add(remove);
+      return remove;
+    }, registerPageMenuItem(label, callback) {
+      const remove = live.pageMenuItem(state, label, callback);
       state.commands.add(remove);
       return remove;
     } },

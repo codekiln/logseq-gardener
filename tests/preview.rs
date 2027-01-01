@@ -874,23 +874,32 @@ fn a_worktree_has_its_own_server() {
 #[cfg(unix)]
 #[test]
 fn the_server_exits_after_its_last_editor_leaves_and_waits_for_one_that_returns() {
+    // The server waits this long for an editor to return. A loaded CI runner can take a few
+    // seconds to start the second editor, so the wait is longer than the other tests use.
+    let idle = "8";
     let mut fixture = Fixture::new();
-    let (first, address) = second_preview(&fixture, &fixture.garden(), &[], "3");
+    let (first, address) = second_preview(&fixture, &fixture.garden(), &[], idle);
     stop(first);
     // An editor that comes back within the wait finds the same server.
-    let (again, returned) = second_preview(&fixture, &fixture.garden(), &[], "3");
+    let (again, returned) = second_preview(&fixture, &fixture.garden(), &[], idle);
     assert_eq!(returned, address);
     stop(again);
+    // The server removes its socket and then exits, so its port closes a moment after the
+    // socket goes. Wait for both.
+    let host = address.trim_start_matches("http://").trim_end_matches('/');
     let started = Instant::now();
-    while !fixture.sockets().is_empty() {
+    loop {
+        let sockets = fixture.sockets();
+        let answers = TcpStream::connect(host).is_ok();
+        if sockets.is_empty() && !answers {
+            break;
+        }
         assert!(
-            started.elapsed() < Duration::from_secs(10),
-            "the server never exited"
+            started.elapsed() < Duration::from_secs(30),
+            "the server never exited: sockets {sockets:?}, port answers: {answers}"
         );
         std::thread::sleep(Duration::from_millis(50));
     }
-    let host = address.trim_start_matches("http://").trim_end_matches('/');
-    assert!(TcpStream::connect(host).is_err(), "{address} still answers");
     fixture.stop();
 }
 
