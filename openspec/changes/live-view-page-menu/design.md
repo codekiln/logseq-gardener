@@ -49,4 +49,5 @@ Logseq shows Version history, Copy page URL, the two opening items and Make publ
 
 - [The answer to the state request comes after More opens] → The items keep their last labels until the answer updates them, and the first open waits for the answer before it shows them.
 - [The page isn't open in Neovim any more] → The route answers `closed` and the view shows the reason it shows for an edit.
+- [Make public changes the page's properties, which the view redraws only after a save] → The view already says so above the page for any change to the page's properties, and Neovim's buffer holds the change at once.
 - [An editor opens the folder but can't select the file] → The label stays Logseq's, and the How-To says the folder opens.
