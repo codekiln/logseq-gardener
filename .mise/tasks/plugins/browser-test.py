@@ -23,7 +23,9 @@ sequence-header: the header shows a page's previous and next links, keyboard foc
 phone shows arrows alone, the links follow navigation and Back, and a page outside the sequence
 requests no plugin code. Another turns on page-maturity: a page's stage shows under its title with its
 description as accessible text, the label follows navigation and Back, and a page without a stage requests
-no plugin code. Another garden turns on ableton-set: a Set page shows one column per track with
+no plugin code. Another garden holds {{renderer}} macros and a plugin that fills them: the
+plugin draws into its slot with the macro's arguments and the block's name, a slot no plugin fills
+stays empty, and the next page's slot gets a new call while the old signals end. Another garden turns on ableton-set: a Set page shows one column per track with
 the group's track inside the group, each column links to its track page, keyboard focus reaches the
 links, the outline stays below, a phone scrolls the tracks and not the page, the dark theme applies,
 and a track page or a page that is not a Set requests no plugin code. A fourth garden checks that a video, View as slides, a flashcard review,
@@ -545,6 +547,94 @@ MATURITY_PAGES = {
     'Grow___Seed.md': 'maturity:: [[seedling]]\n\n- An early note.\n',
     'Grow___Plain.md': '- A page without a stage. [[Grow/Bud]]\n',
 }
+
+
+SLOT_BLOCK = '6730a1b2-0000-4000-8000-000000000002'
+SLOT_PAGES = {
+    'Slots___Board.md': (f'- Board, see [[Slots/Next]]\n- {{{{renderer :kanban, todo}}}}\n  id:: {SLOT_BLOCK}\n'
+                         '- {{renderer :other}}\n'),
+    'Slots___Next.md': '- {{renderer :kanban, later}}\n',
+}
+# Draws a button into each :kanban slot and keeps every call, signal included.
+SLOT_PLUGIN = '''export default { id: 'slots', apiVersion: 1, setup(host) {
+  window.__slots = [];
+  host.onMacroRendererSlotted(({ element, arguments: args, block, page, signal }) => {
+    window.__slots.push({ args, block, url: page.url, signal, element });
+    if (args[0] !== ':kanban') return;
+    const button = document.createElement('button');
+    button.className = 'kanban';
+    button.textContent = args.slice(1).join(' ');
+    element.append(button);
+  });
+  // A slot listener registered anew on each adoption runs once per slot, not twice.
+  window.__nested = 0;
+  host.onPageAdopted(({ signal }) => {
+    const remove = host.onMacroRendererSlotted(() => { window.__nested++; });
+    signal.addEventListener('abort', remove);
+  });
+} };
+'''
+
+
+def build_slots(binary, temp):
+    """A garden with {{renderer}} macros and a plugin that fills them, published to temp/site-slots."""
+    garden = temp / 'slots'
+    (garden / 'pages').mkdir(parents=True)
+    (garden / 'logseq').mkdir()
+    (garden / 'logseq' / 'config.edn').write_text('{:publishing/all-pages-public? true}\n', encoding='utf-8')
+    for name, text in SLOT_PAGES.items():
+        (garden / 'pages' / name).write_text(text, encoding='utf-8')
+    folder = temp / 'slot-plugin'
+    folder.mkdir()
+    (folder / 'slots.mjs').write_text(SLOT_PLUGIN, encoding='utf-8')
+    (folder / 'lsg-plugin.json').write_text(json.dumps({
+        'id': 'slots', 'apiVersion': 1, 'version': '1', 'module': 'slots.mjs', 'activation': 'after-load'}),
+        encoding='utf-8')
+    output = temp / 'site-slots'
+    subprocess.run([str(binary), 'publish', '--graph', str(garden), '--output', str(output),
+                    '--filename-format', 'triple-lowbar', '--include', 'Slots',
+                    '--plugin', str(folder / 'lsg-plugin.json')],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return output
+
+
+def check_slots(browser, prefix, results):
+    """host.onMacroRendererSlotted: a filled slot, an empty one, and a new call after navigation."""
+    board, following = route('Slots/Board'), route('Slots/Next')
+    context = browser.new_context()
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(prefix + board, wait_until='load')
+    page.wait_for_function('window.__slots?.length === 2')
+    calls = page.evaluate('() => window.__slots.map(({ args, block, url, signal }) => ({ args, block, url, aborted: signal.aborted }))')
+    assert calls == [
+        {'args': [':kanban', 'todo'], 'block': {'uuid': SLOT_BLOCK, 'line': None, 'version': None}, 'url': board, 'aborted': False},
+        {'args': [':other'], 'block': None, 'url': board, 'aborted': False},
+    ], calls
+    assert page.locator('main .lsg-renderer button.kanban').all_text_contents() == ['todo']
+    results['slot_filled'] = True
+    # A slot no plugin fills stays empty and takes no space.
+    empty = page.evaluate('''() => { const slot = window.__slots[1].element;
+      return { children: slot.childNodes.length, width: slot.getBoundingClientRect().width }; }''')
+    assert empty == {'children': 0, 'width': 0}, empty
+    results['slot_left_empty'] = True
+
+    # The next page's slot gets a call, and the first page's signals end.
+    follow(page, following)
+    page.wait_for_function('window.__slots.length === 3')
+    after = page.evaluate('() => window.__slots.map(({ args, url, signal }) => ({ args, url, aborted: signal.aborted }))')
+    assert after == [
+        {'args': [':kanban', 'todo'], 'url': board, 'aborted': True},
+        {'args': [':other'], 'url': board, 'aborted': True},
+        {'args': [':kanban', 'later'], 'url': following, 'aborted': False},
+    ], after
+    assert page.locator('main .lsg-renderer button.kanban').all_text_contents() == ['later']
+    nested = page.evaluate('window.__nested')
+    assert nested == 3, nested
+    assert not errors, errors
+    results['slot_after_navigation'] = True
+    context.close()
 
 
 def build_maturity(binary, temp):
@@ -1101,6 +1191,7 @@ def main():
         episodes = build_episodes(args.binary, temp)
         sequence = build_sequence(args.binary, temp)
         maturity = build_maturity(args.binary, temp)
+        slots = build_slots(args.binary, temp)
         live_set = build_set(args.binary, temp)
         features = build_features(args.binary, temp)
         installable = build_installable(args.binary, temp)
@@ -1320,6 +1411,7 @@ def main():
                 check_podcast_episode(browser, episodes, f'{base}/{episodes.name}/', args.screenshots, results)
                 check_sequence_header(browser, sequence, f'{base}/{sequence.name}/', args.screenshots, results)
                 check_page_maturity(browser, maturity, f'{base}/{maturity.name}/', args.screenshots, results)
+                check_slots(browser, f'{base}/{slots.name}/', results)
                 check_ableton_set(browser, live_set, f'{base}/{live_set.name}/', args.screenshots, results)
                 check_page_features(browser, f'{base}/{features.name}/', results)
                 check_installable(browser, installable, install_base, root_base, results)

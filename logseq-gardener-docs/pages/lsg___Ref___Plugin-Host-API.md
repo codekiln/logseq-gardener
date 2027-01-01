@@ -52,6 +52,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `onPageAdopted(listener)` | Calls `listener` now for the current page and after every later navigation. Returns a function that removes the listener. |
 		  | `onPageChanged(listener)` | Calls `listener` after the live web view changes blocks of the open page. On a published site it never calls `listener`. Returns a function that removes the listener. |
 		  | `block(element)` | The name of the block that holds `element`, or `null`. |
+		  | `onMacroRendererSlotted(listener)` | Calls `listener` for each `{{renderer …}}` slot on the page, now and after every later navigation, and in the live web view for the slots of each block that changes, as Logseq's `onMacroRendererSlotted` does. Returns a function that removes the listener. |
 		  | `edit({ block, content })` | Only in the live web view: asks Neovim to replace a block's text. A published site has no `edit`, so check `if (host.edit)` before you offer an edit. |
 		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
 		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
@@ -77,6 +78,17 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- On a published site `line` and `version` are `null`, and `block` returns `null` for a block without an `id::`.
 			- An element inside an embedded block or a block reference belongs to the block that shows the embed or the reference. An element outside every block, such as the page title, gives `null`.
 			- A name with a `uuid` stays good across changes. A name without one holds only for its `version`; after a change, read the new name from the change event or from `block`.
+		- ### onMacroRendererSlotted
+			- A block that writes `{{renderer :kanban, todo}}` asks for a plugin's view in its place, as in Logseq 0.10.15, whose [`logseq.App.onMacroRendererSlotted`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L520-L545) hands each plugin the macro's slot. `lsg` draws the macro as an empty `<span class="lsg-renderer">`, whose `data-lsg-renderer` holds the arguments as a JSON list. Inside a block reference's link or a breadcrumb it draws nothing.
+			- The listener receives `{ element, arguments, block, page, signal }`:
+				- `element` is the slot. Draw your view into it. It is a `<span>` inside the block's text, so set `display: block` on it, or add your own element to it, for a view that takes its own lines.
+				- `arguments` holds the macro's arguments, trimmed, the renderer's name first, such as `[":kanban", "todo"]`. Draw only for your own renderer's name. A module can't name a variable `arguments`, so rename it when you unpack it, as in `({ element, arguments: args }) => …`.
+				- `block` names the block that holds the slot, as `block(element)` does: in an embed, the block that shows the embed. `block(element)` on any element you draw into the slot names the same block.
+				- `page` is `{ id, title, url }`.
+				- `signal` aborts when the slot goes away: when the reader leaves the page, and in the live web view also when the slot's block changes again or is removed.
+			- The host calls the listener once for each slot already on the page when you register it, and after each navigation for the new page's slots, after your `onPageAdopted` listeners. A slot that no plugin fills stays empty and takes no space. Lists you draw in a slot keep the browser's own list styles, not the outline's bullets, and your stylesheet can style them.
+			- In the live web view, a change to a block draws its slot again, empty, and the host calls the listener for the new slot, with a `signal` that aborts when the block's `onPageChanged` signal does, before it calls `onPageChanged` listeners. A slot in a child block belongs to the child. A click inside a slot doesn't open the block editor, so your view can take clicks, as Logseq keeps a slot's clicks from its block.
+			- Logseq passes a slot id for `logseq.provideUI` and the block's `uuid`. `lsg` passes the element itself, so you draw into it directly, and the block's name, whose `uuid` holds the `id::` when the block has one.
 		- ### onPageChanged
 			- The listener receives `{ page: { id, title, url }, main, version, blocks }`. `version` is the page's new version, and each entry in `blocks` is `{ block, change, element, signal }`:
 				- `block` is the block's name. For a removed block, it is the name in the version before the change.

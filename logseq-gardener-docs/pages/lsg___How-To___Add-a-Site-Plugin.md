@@ -176,7 +176,27 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
-			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert` and `remove` and the results they settle with, and `registerSlashCommand`, `registerCommandPalette` and `registerBlockContextMenuItem`.
+			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert` and `remove` and the results they settle with, and `registerSlashCommand`, `registerCommandPalette` and `registerBlockContextMenuItem`. It also describes `onMacroRendererSlotted`.
+		- ### Draw a view where a block asks for one
+		  collapsed:: true
+			- Many Logseq plugins draw their own view inside a page: a block holds `{{renderer :kanban, todo}}`, and the plugin that handles `:kanban` draws there. `lsg` draws each such macro as an empty slot, and `host.onMacroRendererSlotted` calls your listener once for each slot, on the published site and in the live web view.
+			- This module draws a short list where a block writes `{{renderer :checklist, pack, book, charger}}`:
+			- ```js
+			  export default {
+			    id: 'checklist',
+			    apiVersion: 1,
+			    setup(host) {
+			      host.onMacroRendererSlotted?.(({ element, arguments: [name, ...items] }) => {
+			        if (name !== ':checklist') return;
+			        const list = host.document.createElement('ul');
+			        for (const item of items) list.append(Object.assign(host.document.createElement('li'), { textContent: item }));
+			        element.append(list);
+			      });
+			    },
+			  };
+			  ```
+			- `arguments` holds the macro's arguments, the renderer's name first, as Logseq passes them. Check the name and draw only for your own, so other plugins' slots stay theirs. A slot no plugin fills stays empty, as in Logseq.
+			- In the live view, a slot's block that changes comes back with a new, empty slot, and the listener runs again for it. Stop timers and listeners with the `signal` the listener receives.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.

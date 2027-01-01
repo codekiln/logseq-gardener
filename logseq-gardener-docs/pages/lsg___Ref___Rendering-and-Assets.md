@@ -8,7 +8,7 @@ see-also:: [[lsg/Ref/Published-Pages]], [[lsg/Ref/Selection-and-Visibility]], [[
 	- ## Blocks and inline syntax
 		- The publisher renders outlines, headings, paragraphs, emphasis, literal code, quotes and tables.
 		- Raw HTML and Hiccup appear as escaped literal content.
-		- Unsupported syntax gets a visible fallback in the page and a diagnostic in the report. A `{{renderer …}}` macro renders nothing and gets only the diagnostic.
+		- Unsupported syntax gets a visible fallback in the page and a diagnostic in the report. A `{{renderer …}}` macro renders as an empty slot with no diagnostic; a site plugin can draw its own view there, as [[lsg/Ref/Plugin-Host-API]] describes under `onMacroRendererSlotted`.
 	- ## Links
 		- Ordinary HTTP, HTTPS and mailto links stay links.
 		- An email autolink such as `<reader@example.org>` becomes a mailto link. An address in literal code stays literal, and an address inside another link's label stays plain label text.
