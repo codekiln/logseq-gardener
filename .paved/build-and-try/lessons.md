@@ -184,3 +184,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The stand-in sends each change as its own `didChange`, and the live view redraws each as a small splice. Real Neovim's client waits a moment and sends both in one, so the redraw removed the parent and added it back beside the new block, and the browser had no element that paired with the old one.
 - **Paved way:** For a change that follows a block through redraws, make two changes at once in the browser test, with `neovim.change(None, new_text)`, and try the same two changes back to back in a `--lua` try, with a `vim.wait` after them so the client sends them.
 - **Link:** [Issue #2387 · Zoom into a block with Mod+. and out with Mod+, in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2387)
+
+## 2027-01-01 CSS written through a shell variable lost characters after `$VAR:r`
+
+- **Symptom:** The site drew a block's light background color in the dark theme too, though the stylesheet's source seemed to hold a dark rule.
+- **Cause:** The rule was appended with `printf '%s' "$LIGHT:root[...]{...}"` in zsh, where `$LIGHT:r` is a modifier that drops the text after the last dot of the value, so part of the light rule and the start of the dark selector went missing.
+- **Paved way:** Write CSS and other text with `:` after a variable through Python or a quoted heredoc, or write `${LIGHT}:root`. Check a theme change in the published page with Playwright: `new_page(color_scheme='dark')` and `getComputedStyle` on the element, not only a screenshot.
+- **Link:** [Issue #2373 · Draw a block's background color, and pick one from the live view's block menu, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2373)
