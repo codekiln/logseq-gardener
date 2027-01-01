@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.294](https://github.com/codekiln/logseq-gardener/compare/v0.0.293...v0.0.294) - 2027-01-01
+
+### Added
+
+- *(live)* cycle a task's marker with Mod+Enter in the block editor (#2268) (#2276)
+- *(nvim)* format selected text with Logseq's letters (#2290) (#2305)
+
 ## [0.0.293](https://github.com/codekiln/logseq-gardener/compare/v0.0.292...v0.0.293) - 2027-01-01
 
 - Added pasting an outline or paragraphs in the live view's block editor as separate blocks, with their nesting kept, as in Logseq (#2274)
