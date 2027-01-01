@@ -1,7 +1,7 @@
 // The plugin host, API version 1. Pages of a site built with --plugin import this module after
 // first paint. It loads plugins, owns same-document navigation and calls plugins in this order:
 // prepare the next page, abort the old page's signal, swap <main>, run lsg's page initializers,
-// notify plugins, then reveal the fragment. In the live web view, whose page metadata names a
+// notify plugins and fill their {{renderer}} slots, then reveal the fragment. In the live web view, whose page metadata names a
 // live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, the property calls, host.registerSlashCommand, host.registerCommandPalette and host.registerBlockContextMenuItem and delivers page changes,
 // and leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -73,17 +73,40 @@ const call = (state, listener, value = adoption(state)) => {
     warn(state.plugin.id, error);
   }
 };
-// Abort a plugin's page signal and call its onPageAdopted listeners on the current page.
-const adopt = (state) => {
+// The {{renderer}} slots the renderer drew in `root`, and a slot's arguments.
+const slotsIn = (root) => [...root?.querySelectorAll('span.lsg-renderer') ?? []];
+const slotArguments = (element) => {
+  try {
+    const list = JSON.parse(element.dataset.lsgRenderer);
+    return Array.isArray(list) ? list.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+// Call a plugin's onMacroRendererSlotted listeners for each slot in `elements`. A slot's signal
+// ends with the plugin's page signal, and in the live view also when the slot's block changes.
+const fill = (state, elements, listeners = state.slots) => {
+  if (!listeners.size) return;
+  for (const element of elements) {
+    const signal = live ? AbortSignal.any([state.ac.signal, live.slotSignal(element)]) : state.ac.signal;
+    const value = hold({ element, arguments: hold(slotArguments(element)), block: block(element), page: current(), signal });
+    for (const listener of listeners) call(state, listener, value);
+  }
+};
+// Abort a plugin's page signal and call its onPageAdopted listeners on the current page, then
+// its slot listeners, unless the live view fills the slots from a change itself.
+const adopt = (state, slots = true) => {
   state.ac.abort();
   state.ac = new AbortController();
   for (const listener of state.listeners) call(state, listener);
+  if (slots) fill(state, slotsIn(main()));
 };
 // The name of the block that holds an element: its id:: from the block's #block-<uuid> anchor,
 // and in the live view its first line and the page version that line belongs to. An element in
-// an embed belongs to the block that shows the embed.
+// an embed belongs to the block that shows the embed, and one in a plugin's view in a
+// {{renderer}} slot to the block that holds the slot, even when the view has list items.
 const block = (element) => {
-  let item = element?.closest?.('li');
+  let item = (element?.closest?.('.lsg-renderer') ?? element)?.closest?.('li');
   for (let embed; item && (embed = item.closest('.embed-page,.embed-block'));) item = embed.closest('li');
   const uuid = item?.querySelector(':scope>span[id^="block-"]')?.id.slice(6) || null;
   const line = item?.dataset.lsgLine ? Number(item.dataset.lsgLine) : null;
@@ -92,6 +115,7 @@ const block = (element) => {
 const dispose = (state) => {
   state.listeners.clear();
   state.changes.clear();
+  state.slots.clear();
   for (const region of state.regions) region.remove();
   state.regions.clear();
   for (const remove of state.commands) remove();
@@ -114,6 +138,12 @@ function hostFor(plugin, state) {
       return () => state.changes.delete(entry);
     },
     block,
+    onMacroRendererSlotted(listener) {
+      const entry = (a) => listener(a);
+      state.slots.add(entry);
+      fill(state, slotsIn(main()), new Set([entry]));
+      return () => state.slots.delete(entry);
+    },
     persistentRegion(localId) {
       const element = doc.createElement('div');
       element.dataset.lsgPlugin = plugin.id;
@@ -150,7 +180,7 @@ async function activate(plugin) {
   if (module?.id !== plugin.id || module.apiVersion !== 1 || typeof module.setup !== 'function') {
     return warn(plugin.id, 'its default export must have this id, apiVersion 1 and setup(host); setup skipped');
   }
-  const state = { plugin, listeners: new Set(), changes: new Set(), regions: new Set(), commands: new Set(), cleanup: null, ac: new AbortController() };
+  const state = { plugin, listeners: new Set(), changes: new Set(), slots: new Set(), regions: new Set(), commands: new Set(), cleanup: null, ac: new AbortController() };
   try {
     const cleanup = module.setup(hostFor(plugin, state));
     state.cleanup = typeof cleanup === 'function' ? cleanup : null;
@@ -257,7 +287,7 @@ async function go(url, push) {
 async function start() {
   if (page.live) {
     try {
-      live = (await import(new URL(page.live, location.href).href)).default({ active, adopt, block, current, call, main, redraw: () => { controller.abort(); controller = new AbortController(); inits.forEach(run); }, page: (meta) => { page = meta; doc.querySelector('script[data-lsg-page]').textContent = JSON.stringify(meta); activateAll(); } });
+      live = (await import(new URL(page.live, location.href).href)).default({ active, adopt, block, current, call, main, fill: (elements) => { for (const state of active) fill(state, elements); }, redraw: () => { controller.abort(); controller = new AbortController(); inits.forEach(run); }, page: (meta) => { page = meta; doc.querySelector('script[data-lsg-page]').textContent = JSON.stringify(meta); activateAll(); } });
     } catch (error) {
       console.error(error);
     }

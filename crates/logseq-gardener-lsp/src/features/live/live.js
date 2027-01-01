@@ -1414,7 +1414,7 @@
   document.addEventListener('mousedown', event => {
     const target = event.target;
     if (!event.shiftKey || event.button !== 0 || !(target instanceof Element) || state.version == null) return;
-    if (target.closest('a,button,input,textarea,select,summary,.lsg-arrow')) return;
+    if (target.closest('a,button,input,textarea,select,summary,.lsg-arrow,.lsg-renderer')) return;
     const item = target.closest('li[data-lsg-line]');
     if (item && outline()?.contains(item)) event.preventDefault();
   }, true);
@@ -1832,7 +1832,9 @@
   document.addEventListener('click', event => {
     const target = event.target;
     if (!(target instanceof Element) || state.version == null || !state.source) return;
-    if (target.closest('a,button,input,textarea,select,summary,audio,video,iframe,label,.lsg-live-editor')) return;
+    // A plugin's view in a {{renderer}} slot takes its own clicks, as Logseq keeps a slot's
+    // mousedown from its block.
+    if (target.closest('a,button,input,textarea,select,summary,audio,video,iframe,label,.lsg-live-editor,.lsg-renderer')) return;
     const item = target.closest('li[data-lsg-line]');
     if (!item || !outline()?.contains(item)) return;
     if (event.shiftKey) { event.preventDefault(); selectTo(item); return; }

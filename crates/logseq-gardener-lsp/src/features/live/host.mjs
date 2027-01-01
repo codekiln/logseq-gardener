@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text` and the property calls for the host
-// object, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -92,6 +92,14 @@ export default (host) => {
     signals.set(element, controller);
     return controller.signal;
   };
+  // A {{renderer}} slot's signal: its block's, which ends when the block changes again or goes,
+  // or for a slot outside every block, one that ends when the whole <main> is replaced.
+  let outside = new AbortController();
+  const slotSignal = (slot) => {
+    const item = slot.closest('li[data-lsg-line]');
+    if (!item) return outside.signal;
+    return signals.get(item)?.signal ?? signalFor(item);
+  };
   // The `/` commands plugins added to the block editor's menu, in the order they were added.
   const commands = [];
   // The commands plugins added to the command palette, in the order they were added.
@@ -102,6 +110,7 @@ export default (host) => {
     if (event.persisted) return;
     for (const controller of signals.values()) controller.abort();
     signals.clear();
+    outside.abort();
     commands.length = 0;
     paletteCommands.length = 0;
     menuItems.length = 0;
@@ -142,10 +151,13 @@ export default (host) => {
       if (all) {
         for (const controller of signals.values()) controller.abort();
         signals.clear();
+        outside.abort();
+        outside = new AbortController();
       }
       if (replaced) {
         host.redraw();
-        for (const state of host.active) if (adoptsOnly(state)) host.adopt(state);
+        // The slots are filled below, once, from the change.
+        for (const state of host.active) if (adoptsOnly(state)) host.adopt(state, false);
       }
       const blocks = [];
       for (const { change, from, to } of changes) {
@@ -155,6 +167,12 @@ export default (host) => {
         if (!to) block = freeze({ ...block, version: block.line ? old : null });
         blocks.push(freeze({ block, change, element: to, signal: to ? signalFor(to) : AbortSignal.abort() }));
       }
+      // Fill the {{renderer}} slots of each changed or added block, or every slot when the
+      // whole <main> was replaced, before change listeners run. A slot in a child block
+      // belongs to the child, which the change names itself.
+      const slots = all ? [...host.main()?.querySelectorAll('span.lsg-renderer') ?? []]
+        : changes.filter(({ to }) => to).flatMap(({ to }) => [...to.querySelectorAll('span.lsg-renderer')].filter((slot) => slot.closest('li[data-lsg-line]') === to));
+      if (slots.length) host.fill(slots);
       const event = freeze({ page: host.current(), main: host.main(), version, blocks: freeze(blocks) });
       for (const state of host.active) for (const listener of state.changes) host.call(state, listener, event);
     },
@@ -307,5 +325,5 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, version: () => view.version };
+  return { edit, insert, remove, text, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, version: () => view.version };
 };

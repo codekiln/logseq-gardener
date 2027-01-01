@@ -1667,8 +1667,17 @@ impl Renderer<'_> {
             "embed" | "query" | "cards" | "namespace" | "tweet" => {
                 self.literal("macro (including embeds and queries)", &source)
             }
-            // Renderers need plugins, which a published site does not load.
-            "renderer" => self.diagnostic(format!("Renderer macro omitted: {source}")),
+            // An empty slot that a site plugin fills, as Logseq 0.10.15 draws one for its
+            // plugins. A view inside a block reference's link would turn clicks into navigation.
+            "renderer" if self.in_reference => {}
+            "renderer" => {
+                let arguments: Vec<&str> = args.iter().map(|a| a.trim()).collect();
+                let json = serde_json::to_string(&arguments).expect("strings serialize");
+                self.html.push_str(&format!(
+                    "<span class=\"lsg-renderer\" data-lsg-renderer=\"{}\"></span>",
+                    escape(&json)
+                ));
+            }
             _ => {
                 self.diagnostic(format!("Unsupported macro {name}; shown as a warning"));
                 self.html.push_str(&format!(
@@ -2690,6 +2699,23 @@ mod tests {
     }
 
     #[test]
+    fn renderer_macro_is_an_empty_slot_with_its_arguments() {
+        let rendered = render_with("- {{renderer :kanban,  todo \"x\" }} after\n", &[], true);
+        assert!(
+            rendered.html.contains(
+                "<span class=\"lsg-renderer\" data-lsg-renderer=\"[&quot;:kanban&quot;,&quot;todo \\&quot;x\\&quot;&quot;]\"></span> after"
+            ),
+            "{}",
+            rendered.html
+        );
+        assert!(
+            rendered.diagnostics.is_empty(),
+            "{:?}",
+            rendered.diagnostics
+        );
+    }
+
+    #[test]
     fn unknown_macros_show_warnings_and_owned_macros_keep_fallbacks() {
         let rendered = render_with(
             "- {{pdf x}}\n- {{Foo a, b}}\n- {{renderer :x}}\n- {{query (todo now)}}\n- {{vimeo https://vimeo.com/76979871}}\n- {{bilibili BV1GJ411x7h7}}\n",
@@ -2705,13 +2731,16 @@ mod tests {
             "<span class=\"warning\" title=\"Unsupported macro name: pdf\">{{pdf x}}</span>"
         ));
         assert!(html.contains("title=\"Unsupported macro name: Foo\">{{Foo a, b}}</span>"));
-        assert!(!html.contains("renderer"));
+        assert!(html.contains(
+            "<span class=\"lsg-renderer\" data-lsg-renderer=\"[&quot;:x&quot;]\"></span>"
+        ));
+        assert!(!html.contains("{{renderer"));
         assert!(html.contains("<code>{{query (todo now)}}</code>"));
         assert!(
-            rendered
+            !rendered
                 .diagnostics
                 .iter()
-                .any(|d| d.contains("Renderer macro omitted"))
+                .any(|d| d.to_ascii_lowercase().contains("renderer"))
         );
         assert!(
             rendered

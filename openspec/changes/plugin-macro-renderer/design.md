@@ -52,6 +52,10 @@ After a change, the live host calls each slot listener for the slots whose neare
 
 A slot filled when the listener registered, or on adoption, gets a signal that aborts when the plugin's page signal aborts or when its block changes, whichever comes first. When the live view replaces `<main>` for a version 1 plugin and calls its `onPageAdopted` listeners again, the host fills slots once, from the change, not a second time from the adoption.
 
+### Keep the outline's block styles and block names out of a plugin's view
+
+The outline styles every `li` under it as a block, with a bullet's space and indentation, and `host.block` takes the nearest `li` as the block. A plugin that draws a list into a slot would get a block's layout for each item, and `host.block` on an item would find no block. A try on a copy of logseq-encode-garden showed the first: a checklist drawn as a `<ul>` lost the look of a list and hid its block's bullet. The site's stylesheet therefore reverts `ul`, `ol` and `li` inside `.lsg-renderer` to the browser's own styles, and `host.block` starts its search from the slot, so an element in a plugin's view names the block that holds the slot. A plugin's own stylesheet, which loads after the site's, still styles its lists.
+
 ### Keep clicks inside a slot out of the block editor
 
 Logseq stops `mousedown` inside a slot from reaching the block, so a plugin's buttons work without editing the block. The live view's click that opens the block editor and its Shift-click selection leave clicks inside `.lsg-renderer` alone for the same reason.
