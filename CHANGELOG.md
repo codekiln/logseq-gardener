@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.311](https://github.com/codekiln/logseq-gardener/compare/v0.0.310...v0.0.311) - 2027-01-01
+
+- Added Copy / Export as.. to the live view's block menus, to copy blocks as text, OPML or HTML with Logseq's options (#2405)
+
 ## [0.0.310](https://github.com/codekiln/logseq-gardener/compare/v0.0.309...v0.0.310) - 2027-01-01
 
 - Added `host.onMacroRendererSlotted` for site plugins, so a plugin can draw its own view where a block writes `{{renderer :name, …}}`, on the published site and in the live view (#2403)
