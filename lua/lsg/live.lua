@@ -3,7 +3,8 @@
 -- browser back to the buffer. The buffer's `lsg lsp` starts the view the first time it is asked
 -- and stops it when it exits. Once this Neovim has opened the view, the view follows each page
 -- you enter, marks the block under the cursor and zooms as the current window zooms, and a link
--- you click or a zoom you make in the browser reaches this Neovim, unless `live_follow` in `setup()` or the `lsg_live_follow` switch is off.
+-- you click or a zoom you make in the browser reaches this Neovim, unless `live_follow` in
+-- `setup()` or the `lsg_live_follow` switch is off.
 local M = {}
 
 -- The ids of the clients this Neovim opened the live view through. Only these tell the view which
@@ -47,6 +48,9 @@ end
 
 -- The first line of the zoomed block last sent for each buffer, or false for the whole page.
 local sent_zoom = {}
+-- True while this Neovim zooms as the browser asked, so the window it switches to, still unzoomed,
+-- sends nothing.
+local applying = false
 
 -- The first line of the block the current window zooms into, or false for the whole page.
 local function zoom_line()
@@ -62,7 +66,7 @@ function M.zoom(bufnr)
   if next(M.opened) == nil or bufnr ~= vim.api.nvim_get_current_buf() then
     return
   end
-  local client = following_client(bufnr, "lsg.liveZoom")
+  local client = not applying and following_client(bufnr, "lsg.liveZoom")
   if not client then
     return
   end
@@ -196,14 +200,22 @@ function M.zoom_request(params)
       end
     end
   end
-  if not win then
-    win = vim.api.nvim_get_current_win()
-    vim.fn.bufload(bufnr)
-    vim.bo[bufnr].buflisted = true
-    vim.api.nvim_win_set_buf(win, bufnr)
+  applying = true
+  local ok, err = pcall(function()
+    if not win then
+      -- A window with `winfixbuf` refuses the page, and the zoom stays in the browser.
+      win = vim.api.nvim_get_current_win()
+      vim.fn.bufload(bufnr)
+      vim.bo[bufnr].buflisted = true
+      vim.api.nvim_win_set_buf(win, bufnr)
+    end
+    local line = params.line ~= vim.NIL and params.line or nil
+    require("lsg.zoom").zoom_to(win, line)
+  end)
+  applying = false
+  if not ok then
+    return { applied = false, message = tostring(err) }
   end
-  local line = params.line ~= vim.NIL and params.line or nil
-  require("lsg.zoom").zoom_to(win, line)
   if win == vim.api.nvim_get_current_win() then
     sent_zoom[bufnr] = zoom_line()
   end

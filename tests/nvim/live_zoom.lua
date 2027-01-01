@@ -100,4 +100,27 @@ vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
 vim.wait(200)
 expect({ "page", 2, 1, "page", 1 }, "a zoom the view asked for went back to the view")
 say("lsg/zoom zooms the window and moves the cursor into the zoom without sending it back")
+
+-- With no window of the tab on the page, the current window opens it and zooms, and the window it
+-- switched to sends nothing before the zoom.
+vim.cmd("only")
+vim.cmd("enew")
+local answer2 = require("lsg.live").zoom_request({ textDocument = { uri = uri }, line = 2 })
+local win = vim.api.nvim_get_current_win()
+if not answer2.applied or vim.api.nvim_win_get_buf(win) ~= buf or zoom.range(win) ~= 2 then
+  fail("lsg/zoom did not open the page zoomed into line 2: " .. vim.inspect(answer2))
+end
+vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+vim.wait(200)
+expect({ "page", 2, 1, "page", 1 }, "opening the page for the view's zoom sent a zoom back")
+say("lsg/zoom opens the page in the current window when no window shows it, and sends nothing back")
+
+-- A window with winfixbuf refuses the page, and the request says so.
+vim.cmd("enew")
+vim.wo.winfixbuf = true
+local refused = require("lsg.live").zoom_request({ textDocument = { uri = uri }, line = 2 })
+if refused.applied or vim.api.nvim_win_get_buf(0) == buf then
+  fail("lsg/zoom replaced a window with winfixbuf")
+end
+say("lsg/zoom leaves a window with winfixbuf alone")
 vim.cmd("qall!")

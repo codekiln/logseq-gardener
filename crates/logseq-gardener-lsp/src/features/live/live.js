@@ -298,11 +298,15 @@
     outline().before(crumb);
     root.setAttribute('data-lsg-live-zoom', '');
   };
+  // A zoom Neovim sent while the block editor was open, which waits for the editor to close.
+  let neovimZoom;
   // Tell Neovim the person zoomed here, so the window that shows the page zooms the same way,
   // while Neovim's following switch is on: a visit with `zoom` and the zoomed block's line, or
   // no line for the whole page. A zoom on a block with no line, such as on a page no editor has
   // open, tells nothing.
   const tellZoom = () => {
+    // A zoom Neovim sent while the editor was open is older than this one.
+    neovimZoom = undefined;
     const line = zoomed ? Number(zoomed.dataset.lsgLine) : null;
     if (zoomed && !line) return;
     const body = { route: location.pathname, zoom: true, version: state.version };
@@ -321,7 +325,6 @@
   };
   // Neovim's window zoomed into the block that starts on this line, or shows the whole page
   // for `null`: zoom the same way, once the block editor closes.
-  let neovimZoom;
   const zoomAsNeovim = () => {
     if (neovimZoom === undefined || document.querySelector('.lsg-live-editor')) return;
     const line = neovimZoom;
@@ -498,9 +501,6 @@
       if (!document.querySelector('.lsg-live-editor')) location.assign(update.follow);
       return;
     }
-    // Neovim's cursor moved to another block of this page. A block being edited here keeps the
-    // page still. A null cursor says Neovim stopped following: the mark goes, and the block
-    // Neovim marks next scrolls into view, even when it is the block marked before.
     // Neovim's window zoomed, or zoomed out to the whole page.
     if ('zoom' in update) {
       if (update.remembered && openedZoomed) return;
@@ -508,6 +508,9 @@
       zoomAsNeovim();
       return;
     }
+    // Neovim's cursor moved to another block of this page. A block being edited here keeps the
+    // page still. A null cursor says Neovim stopped following: the mark goes, and the block
+    // Neovim marks next scrolls into view, even when it is the block marked before.
     if ('cursor' in update) {
       state.cursor = update.cursor;
       if (update.cursor == null) {
