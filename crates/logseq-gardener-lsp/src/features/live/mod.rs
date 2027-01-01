@@ -773,6 +773,7 @@ fn block_text(
         .get(&session)
         .and_then(|session| session.buffers.get(&uri))
         .ok_or("closed")?;
+    let text = &*blocks::shown_text(text);
     if let Some(lines) = outline {
         let starts: Vec<usize> = std::iter::once(line).chain(lines.iter().copied()).collect();
         return blocks::outline_text(text, &starts).ok_or_else(|| "stale".to_owned());
@@ -808,6 +809,7 @@ fn completion(hub: &mut Hub, path: &std::path::Path, at: &Caret) -> Result<Value
     }
     hub.view(session, |server| {
         let text = server.session.buffers.get(&uri).cloned().ok_or("closed")?;
+        let text = blocks::shown_text(&text);
         complete::items(server, &uri, &text, line, content, caret, plugins)
             .ok_or_else(|| "stale".to_owned())
     })
@@ -865,7 +867,8 @@ fn send_edit(
         if server.session.versions.get(&uri) != Some(&buffer_version) {
             return Err("stale");
         }
-        let (base, line, refused) = with_ids(&text, line, &here);
+        // An empty page is planned as one empty block, and sent as its difference from `text`.
+        let (base, line, refused) = with_ids(&blocks::shown_text(&text), line, &here);
         if refused > 0 {
             server.show(
                 MessageType::WARNING,

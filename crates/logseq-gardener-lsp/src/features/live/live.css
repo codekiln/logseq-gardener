@@ -16,3 +16,4 @@ main ul.outline li.block-highlight{background:var(--ls-block-highlight-color,var
 .lsg-live-palette-list li{display:flex;gap:1rem;justify-content:space-between;align-items:baseline;padding:.3rem .8rem;cursor:pointer}
 .lsg-live-palette-list li[aria-selected="true"]{background:var(--lsg-panel)}
 .lsg-live-palette-key{font:inherit;font-size:.8em;color:var(--lsg-muted);white-space:nowrap}
+main ul.outline li.lsg-empty-page:not(:has(>.lsg-live-editor))::after{content:"Click here to edit...";opacity:.7}
