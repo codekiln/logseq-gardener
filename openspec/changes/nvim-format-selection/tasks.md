@@ -7,6 +7,6 @@
 
 ## 2. Document the keys
 
-- [x] 2.1 Mark the Bold, italics, highlight and strikethrough row of the Outline editing audit page Works, with its Learn it link, and remove its row from Gaps and plans; update the area's status on the audit index if the page no longer has a gap.
+- [x] 2.1 Mark the Bold, italics, highlight and strikethrough row of the Outline editing audit page Works, with its Learn it link, and remove its row from Gaps and plans. The area stays Partly on the audit index while the page has other gaps.
 - [x] 2.2 Add the keys to the Neovim Cheat Sheet, give each its page under `lsg/Keymap`, and place each key and subcommand on the book plan.
 - [x] 2.3 Add a journal entry file under `logseq-gardener-docs/.journal-entries/2026_12_31/`.

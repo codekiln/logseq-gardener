@@ -6,7 +6,7 @@ In Logseq, `Mod+B`, `Mod+I`, `Mod+Shift+H` and `Mod+Shift+S` wrap selected text 
 
 - In visual mode, `<localleader>f` opens a which-key group named `format`, with `b` for bold, `i` for italics, `h` for highlight and `s` for strikethrough, the letters of Logseq's keys. Each key wraps the selection in `**`, `*`, `==` or `~~`, or takes the markers off when they sit just outside the selection, as Logseq's `format-text!` does.
 - `:Lsg bold`, `:Lsg italic`, `:Lsg highlight` and `:Lsg strike` do the same on the last visual selection when given a range. With no range they write the pair of markers after the cursor and start Insert mode between them, as Logseq does with nothing selected.
-- The Outline editing audit row becomes Works, and the keys reach the Neovim Cheat Sheet, their pages under `lsg/Keymap` and the book plan.
+- The formatting row of the Outline editing audit becomes Works, and the keys reach the Neovim Cheat Sheet, their pages under `lsg/Keymap` and the book plan.
 
 ## Capabilities
 
