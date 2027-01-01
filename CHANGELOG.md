@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.323](https://github.com/codekiln/logseq-gardener/compare/v0.0.322...v0.0.323) - 2027-01-01
+
+### Added
+
+- *(live)* open a new page from its link before you save (#2452) (#2479)
+- *(live)* keep live plugin settings where Logseq does (#2447) (#2472)
+
+### Fixed
+
+- *(release)* write a large CHANGELOG.md into the release PR (#2486) (#2487)
+
 ## [0.0.322](https://github.com/codekiln/logseq-gardener/compare/v0.0.321...v0.0.322) - 2027-01-01
 
 - Added `host.registerPageMenuItem` for live view plugins, so a plugin can add an item to the page items in More, as Logseq's `registerPageMenuItem` does (#2473)
