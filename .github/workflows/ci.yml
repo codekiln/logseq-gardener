@@ -221,6 +221,10 @@ jobs:
       - run: mise run live:selection-edits-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium that the live view moves a block dragged by its bullet.
+      - run: mise run live:drag-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium a site published with --readable-urls.
       - run: mise run readable:browser-test
         env:

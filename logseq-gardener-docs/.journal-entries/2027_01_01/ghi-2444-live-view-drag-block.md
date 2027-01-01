@@ -1,0 +1,1 @@
+- Today the live view learned to move a block by dragging its bullet, as Logseq does: drop it before, after or under another block, and Neovim gets the move as one change. See [Issue #2444 · Drag a block by its bullet to another place on the page in the live view](https://github.com/codekiln/logseq-gardener/issues/2444).

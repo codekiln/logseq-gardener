@@ -2571,6 +2571,129 @@
     }
   });
 
+  // Drag a block of the page's own outline by its bullet and drop it on another shown block,
+  // as Logseq 0.10.15's `block-drag-over` and `block-drop` do. Dragging a selected block drags
+  // the selection. While dragging, a line shows where the blocks will land: `top`, before the
+  // first block of a list, when the pointer is within 16 pixels of its top; `nested`, as the
+  // first child, when the pointer is more than 50 pixels right of the block's left edge; and
+  // `sibling`, after the block and its children, otherwise. The drop sends one `drop` edit, so
+  // Neovim records one undo step.
+  let dragging = null;
+  // The page version shown when the drag started: a drop after Neovim changed the page is
+  // refused as stale, as an edit of an older version is.
+  let dragVersion = null;
+  let dropAt = null;
+  let dropLine = null;
+  const hideDrop = () => {
+    dropAt = null;
+    dropLine?.remove();
+    dropLine = null;
+  };
+  const endDrag = () => {
+    dragging = null;
+    hideDrop();
+  };
+  // A bullet without a link, which the browser doesn't drag by itself, becomes draggable once
+  // pressed.
+  document.addEventListener('mousedown', event => {
+    const bullet = event.target instanceof Element ? event.target.closest('.bullet') : null;
+    if (bullet && bullet.tagName !== 'A' && bullet.closest('li')?.dataset.lsgLine && outline()?.contains(bullet)) bullet.draggable = true;
+  }, true);
+  document.addEventListener('dragstart', event => {
+    const target = event.target;
+    if (!(target instanceof Element) || state.version == null || !state.source) return;
+    const item = target.closest('.bullet')?.closest('li');
+    if (!item?.dataset.lsgLine || !outline()?.contains(item)) return;
+    const selected = selection.includes(item);
+    if (!selected) select([]);
+    dragging = selected ? selection.filter(one => one.isConnected && one.dataset.lsgLine) : [item];
+    dragVersion = state.version;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('application/x-lsg-block', item.dataset.lsgLine);
+  });
+  document.addEventListener('dragover', event => {
+    if (!dragging) return;
+    const item = event.target instanceof Element ? event.target.closest('li[data-lsg-line]') : null;
+    // An embed, a block reference or a query inside a block shows another page's blocks, which
+    // take no drop.
+    const foreign = event.target.closest('.block-ref,.embed-block,.embed-page,.custom-query,.query-fragment');
+    if (!item || !outline()?.contains(item) || (foreign && item.contains(foreign))
+        || dragging.some(one => one.contains(item))) {
+      hideDrop();
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const rect = item.getBoundingClientRect();
+    // The zoomed block shows alone in its list, as Logseq draws it.
+    const first = item === zoomed || childItems(item.parentElement?.closest('li') ?? outline())[0] === item;
+    const to = first && Math.abs(event.clientY - rect.top) <= 16 ? 'top'
+      : event.clientX - rect.left > 50 ? 'nested' : 'sibling';
+    dropAt = { item, to };
+    // The line goes above the block, below its children, or below its own text for a first
+    // child when its children show.
+    const children = item.querySelector(':scope > ul, :scope > details > ul');
+    const shown = children?.getBoundingClientRect();
+    const y = to === 'top' ? rect.top
+      : to === 'nested' && shown?.height ? shown.top : rect.bottom;
+    const left = rect.left + (to === 'nested' ? 42 : 19);
+    if (!dropLine) {
+      dropLine = Object.assign(document.createElement('div'), { className: 'lsg-live-drop' });
+      document.body.append(dropLine);
+    }
+    dropLine.dataset.to = to;
+    Object.assign(dropLine.style, {
+      top: `${y + window.scrollY - 1}px`,
+      left: `${left + window.scrollX}px`,
+      width: `${Math.max(rect.right - left, 24)}px`,
+    });
+  });
+  // Safari names no element a drag moves to, so only leaving the window hides the line.
+  document.addEventListener('dragleave', event => {
+    if (dragging && (event.clientX <= 0 || event.clientY <= 0
+        || event.clientX >= window.innerWidth || event.clientY >= window.innerHeight)) hideDrop();
+  });
+  document.addEventListener('dragend', endDrag);
+  document.addEventListener('drop', event => {
+    if (!dragging) return;
+    event.preventDefault();
+    const items = dragging;
+    const at = dropAt;
+    const shown = dragVersion;
+    endDrag();
+    if (!at) return;
+    if (state.version !== shown) { report(items[0], 'stale'); return; }
+    // An open editor saves its text first, as Logseq saves the block before it moves blocks.
+    // The save can change lines, so the blocks are found again by their paths.
+    const paths = items.map(pathOf);
+    const targetPath = pathOf(at.item);
+    const editor = document.querySelector('.lsg-live-editor');
+    (async () => {
+      if (editor) {
+        editor.blur();
+        await new Promise(resolve => setTimeout(resolve));
+      }
+      await busy;
+      busy = (async () => {
+        const found = paths.map(path => itemAt(main(), path)).filter(item => item?.dataset.lsgLine);
+        const over = itemAt(main(), targetPath);
+        if (!found.length || !over?.dataset.lsgLine || state.version == null) return;
+        const lines = found.map(item => Number(item.dataset.lsgLine)).sort((a, b) => a - b);
+        const body = JSON.stringify({
+          source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '',
+          action: 'drop', target: Number(over.dataset.lsgLine), to: at.to,
+        });
+        const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+          .then(response => response.json())
+          .catch(() => ({ result: 'refused' }));
+        if (result.result !== 'landed') { report(found[0], result.result); return; }
+        select([]);
+        await drawn(result.version);
+      })();
+      await busy;
+    })().catch(error => console.error(error));
+  });
+
   // A click on a block's text, away from its links and controls, edits the block, and moves
   // Neovim's cursor to it while Neovim's following switch is on. The block counts as the one
   // the browser last scrolled to, so Neovim's report of its cursor there scrolls nothing.

@@ -591,8 +591,11 @@ pub enum PrepareAgain {
     NotPrepared,
     /// The page's leading properties change, or whether it holds `public:: false`.
     PageProperties,
-    /// The text adds or removes a page name that is not another page with a file or a
-    /// namespace page, or changes how the page spells its own name.
+    /// The text removes a page name that is not another page with a file or a namespace page;
+    /// adds a name whose page could change another page or take its title from another file,
+    /// that sits under the page's own title or an alias, or that a query of the page listing
+    /// pages could list; or changes how the page spells its own name. A name that makes a new
+    /// page with no file otherwise renders.
     PageNames,
     /// The page's block ids change, or the prepared page lost an id an earlier file holds.
     BlockIds,
@@ -743,8 +746,18 @@ type EditedMetadata<'e> = (
     &'e BTreeMap<String, serde_json::Map<String, serde_json::Value>>,
 );
 
+/// A copy of the page names that holds the new pages a page rendered from new text names:
+/// the page's route, the copy and the new pages' titles.
+type LiveNames = (
+    String,
+    crate::page_names::PageNameIndex<String>,
+    Vec<String>,
+);
+
 /// What an edited page's render reads in place of the prepared page's parts.
 struct EditedParts<'e, 'a> {
+    /// The page names, with a page with no file for each name the new text adds.
+    names: &'e crate::page_names::PageNameIndex<String>,
     properties: &'e properties::PropertyView,
     targets: &'e crate::transclusion::ReferenceTargets<String>,
     documents: &'e BTreeMap<String, crate::transclusion::EmbedPage<'a>>,
@@ -1434,6 +1447,7 @@ fn build_site(
          search_anchors: Option<&BTreeSet<usize>>,
          edited: Option<&EditedParts<'_, '_>>,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
+            let names = edited.map_or(&names, |parts| parts.names);
             let properties = edited.map_or(&property_views[route], |parts| parts.properties);
             // An edited page's own queries run against the garden with its new text.
             let own_boxes: &dyn PageQueries =
@@ -1443,7 +1457,7 @@ fn build_site(
             let mut omitted = properties.sequence_keys.clone();
             omitted.extend(reference_config.hidden_properties.iter().cloned());
             let sequence = if reference_config.sequence {
-                sequence::navigation(document, route, &names, &routes, &omitted)
+                sequence::navigation(document, route, names, &routes, &omitted)
             } else {
                 String::new()
             };
@@ -1480,7 +1494,7 @@ fn build_site(
             }
             let mut rendered = render::render_document_with_source_anchors(
                 document,
-                &names,
+                names,
                 page_targets,
                 route,
                 documents,
@@ -1511,7 +1525,7 @@ fn build_site(
                 route,
                 &references::Context {
                     config: &reference_config,
-                    names: &names,
+                    names,
                     targets: page_targets,
                     documents,
                     boxes: Some(&boxes),
@@ -1847,6 +1861,128 @@ fn build_site(
         let live_index: std::cell::Cell<
             Option<(String, crate::references::ReferenceIndex<String>)>,
         > = std::cell::Cell::new(None);
+        // The routes of every prepared page, found the first time an edit names a new page.
+        let taken_routes: std::cell::OnceCell<crate::publication::TakenRoutes> =
+            std::cell::OnceCell::new();
+        // The files of the garden that write each name, or are the journal it names, by the key
+        // of the page it makes, found the first time an edit names a new page.
+        let written_names: std::cell::OnceCell<BTreeMap<String, Vec<&Path>>> =
+            std::cell::OnceCell::new();
+        // A copy of the page names that holds the new pages the page last rendered from new
+        // text names, with their titles, kept for the next render of the same page.
+        let live_names: std::cell::Cell<Option<LiveNames>> = std::cell::Cell::new(None);
+        // The key of the page a name makes: a journal's by its title, as Logseq names it.
+        let page_key = |name: &str| match parse_journal_reference(name, &journal_formats) {
+            Some(date) => lookup_key(&journal_formats.title.format(date)),
+            None => crate::page_names::reference_key(name),
+        };
+        // The page names with a page with no file for each name in `fresh`, the names an
+        // edited page adds that no page answers to, as a fresh preparation of the new text
+        // makes them (issue #2443); or `PageNames` when the new page could change another page
+        // or takes its title from another file.
+        let new_pages = |edited: &crate::garden::GardenDocument,
+                         route: &str,
+                         own_keys: &[String],
+                         fresh: &[&str]|
+         -> Result<
+            (crate::page_names::PageNameIndex<String>, Vec<String>),
+            PrepareAgain,
+        > {
+            let written = written_names.get_or_init(|| {
+                let mut written: BTreeMap<String, Vec<&Path>> = BTreeMap::new();
+                for document in &garden.documents {
+                    let mut add = |key: String| {
+                        let paths = written.entry(key).or_default();
+                        if paths.last() != Some(&document.relative_path.as_path()) {
+                            paths.push(&document.relative_path);
+                        }
+                    };
+                    crate::title_spellings::for_each_written_name(document, false, &mut |name| {
+                        add(page_key(name));
+                    });
+                    crate::title_spellings::for_each_property_key(document, &mut |key| {
+                        if let Some(name) = settings.property_key_page(key) {
+                            add(page_key(&name));
+                        }
+                    });
+                    if document.kind == crate::garden::DocumentKind::Journal
+                        && let Ok(identity) =
+                            crate::journals::journal_identity(document, &journal_formats)
+                    {
+                        add(lookup_key(&journal_formats.title.format(identity.date)));
+                    }
+                }
+                written
+            });
+            let mut keys = BTreeSet::new();
+            for name in fresh {
+                let key = page_key(name);
+                // The garden makes no page for a name a withheld page answers to. Another file
+                // that writes the name, or is its journal, may spell the new page's title.
+                if garden_names.contains(&crate::page_names::reference_key(name))
+                    || written
+                        .get(&key)
+                        .is_some_and(|paths| paths.iter().any(|path| *path != edited.relative_path))
+                {
+                    return Err(PrepareAgain::PageNames);
+                }
+                // A page under the page's own title or an alias joins the page's hierarchy,
+                // which shows the pages under an alias when none is under the title.
+                let key = lookup_key(name);
+                if own_keys.iter().any(|own| {
+                    key.strip_prefix(own.as_str())
+                        .is_some_and(|rest| rest.starts_with('/'))
+                }) {
+                    return Err(PrepareAgain::PageNames);
+                }
+                keys.insert(key);
+            }
+            // The page's own text spells each new page's title, as preparation does.
+            let found = crate::reference_only::find(
+                &[edited],
+                &[edited],
+                &crate::first_load::FirstLoad::default(),
+                &|name| !keys.contains(&page_key(name)),
+                &journal_formats,
+                &settings.hidden_properties,
+                &|key| settings.property_key_page(key),
+            );
+            // A name written only in hidden property values makes no page.
+            if found.len() != keys.len() {
+                return Err(PrepareAgain::PageNames);
+            }
+            let taken = taken_routes.get_or_init(|| {
+                crate::publication::TakenRoutes::new(
+                    pages
+                        .keys()
+                        .copied()
+                        .chain(namespace_pages.keys().copied())
+                        .chain(reference_only.keys().map(String::as_str)),
+                )
+            });
+            let mut placed = crate::publication::TakenRoutes::default();
+            let (mut index, earlier) = match live_names.take() {
+                Some((page, index, titles)) if page == route => (index, titles),
+                _ => (names.clone(), Vec::new()),
+            };
+            for title in &earlier {
+                index.remove_generated(title);
+            }
+            let mut titles = Vec::with_capacity(found.len());
+            for name in found {
+                let new_route = taken
+                    .place(&name.title, options.page_urls, &mut placed)
+                    .ok_or(PrepareAgain::PageNames)?;
+                index.insert_generated(
+                    new_route,
+                    &name.title,
+                    crate::page_names::Generated::Reference,
+                    name.journal,
+                );
+                titles.push(name.title);
+            }
+            Ok((index, titles))
+        };
         // Render a prepared page from new text, or say why the garden must be prepared again.
         // Each check guards a part of the page that preparation computed from the old text;
         // a new input to `page_body` that depends on the page's text needs a check here.
@@ -2006,6 +2142,9 @@ fn build_site(
             {
                 return Err(PrepareAgain::Flashcards);
             }
+            // Names the new text adds that no page answers to, which a fresh preparation
+            // makes pages with no file for.
+            let mut fresh: Vec<&str> = Vec::new();
             for name in old_names.symmetric_difference(&new_names) {
                 if crate::graph::uuid_or_asset(name) {
                     continue;
@@ -2027,14 +2166,37 @@ fn build_site(
                         if target != route
                             && (pages.contains_key(target.as_str())
                                 || namespace_pages.contains_key(target.as_str())) => {}
+                    // A page with no file that other pages name keeps its title when the
+                    // new text spells it the same way in every place.
+                    Some(target)
+                        if target != route
+                            && !old_names.contains(name)
+                            && reference_only.get(target.as_str()).is_some_and(|page| {
+                                new_names.iter().all(|other| {
+                                    other == &page.title
+                                        || crate::page_names::reference_key(other)
+                                            != crate::page_names::reference_key(name)
+                                })
+                            }) => {}
+                    None if !old_names.contains(name) => fresh.push(name),
                     _ => return Err(PrepareAgain::PageNames),
                 }
             }
+            let with_new = if fresh.is_empty() {
+                None
+            } else {
+                {
+                    let mut own_keys = crate::page_names::page_aliases(&edited, title);
+                    own_keys.push(own_key.clone());
+                    Some(new_pages(&edited, route, &own_keys, &fresh)?)
+                }
+            };
+            let names = with_new.as_ref().map_or(&names, |(names, _)| names);
             let lower = text.to_lowercase();
             let view = properties::view(
                 &edited,
                 route,
-                &names,
+                names,
                 &alias_groups,
                 &garden_names,
                 &routes,
@@ -2065,7 +2227,7 @@ fn build_site(
                 let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
                     pages: &page_alone,
                     document: &document,
-                    names: &names,
+                    names,
                     routes: &routes,
                     hidden_properties: &reference_config.hidden_properties,
                     resolve: &resolve_plugin,
@@ -2095,7 +2257,7 @@ fn build_site(
                 plugin_metadata.insert(manifest.id.clone(), values);
             }
             let source_anchors = references::References::document_source_anchors(
-                &names,
+                names,
                 route,
                 &edited,
                 reference_config.properties.then_some(&view.targets),
@@ -2183,7 +2345,7 @@ fn build_site(
                 &selected_documents
             };
             let search_anchors = options.search.as_ref().map(|search| {
-                search::Search::page_anchors((title, route, &edited), &names, page_targets, search)
+                search::Search::page_anchors((title, route, &edited), names, page_targets, search)
             });
             // A query's results depend on the whole garden, so the page's own queries run
             // against the references with this page's new text in place of its file's.
@@ -2225,6 +2387,9 @@ fn build_site(
                     return Err(PrepareAgain::Queries);
                 }
             }
+            // A query names pages as the new text does, new pages included.
+            let live_resolve = |name: &str| reference_index.resolve(names, name);
+            let mut queried: Option<&queries::Queries<'_, '_>> = None;
             let boxes = if shows_queries {
                 // Copying the garden's index takes longer than a keystroke's render, so the
                 // copy stays for the next render of the same page.
@@ -2233,15 +2398,15 @@ fn build_site(
                     _ => reference_index.index().clone(),
                 };
                 let refs: &references::References<'_> = live_refs
-                    .insert(reference_index.with_page(index, route, &edited, &names, &settings));
+                    .insert(reference_index.with_page(index, route, &edited, names, &settings));
                 live_queries = queries::Queries::new(
                     refs,
-                    &resolve,
+                    &live_resolve,
                     &journal_formats,
                     build_date,
                     references::Context {
                         config: &reference_config,
-                        names: &names,
+                        names,
                         targets: page_targets,
                         documents,
                         boxes: None,
@@ -2254,11 +2419,13 @@ fn build_site(
                     flashcards: flashcards.as_ref(),
                 };
                 live_queries.render_decks_in_results(&live_boxes);
+                queried = Some(&live_queries);
                 Some(&live_boxes as &dyn PageQueries)
             } else {
                 None
             };
             let parts = EditedParts {
+                names,
                 properties: &view,
                 targets: page_targets,
                 documents,
@@ -2288,14 +2455,22 @@ fn build_site(
                 Some(boxes) => boxes.pages_shown().iter().any(|page| page != route),
                 None => holds(queries::MARKER),
             };
+            let listed_pages = queried.is_some_and(|queries| queries.listed_pages());
             if let Some(refs) = live_refs.take() {
                 live_index.set(Some((route.to_owned(), refs.into_index())));
             }
             if page.sections_show_queries || other_queries {
                 return Err(PrepareAgain::Queries);
             }
+            // A query that lists pages may list a new page, which the reference index lacks.
+            if with_new.is_some() && listed_pages {
+                return Err(PrepareAgain::PageNames);
+            }
             if holds(flashcards::MARKER) {
                 return Err(PrepareAgain::Flashcards);
+            }
+            if let Some((index, titles)) = with_new {
+                live_names.set(Some((route.to_owned(), index, titles)));
             }
             Ok(EditedPage {
                 html: finish(route, html, Some((&view.visible, &plugin_metadata))),

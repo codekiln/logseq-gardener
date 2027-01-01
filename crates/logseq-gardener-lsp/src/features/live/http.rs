@@ -380,6 +380,13 @@ pub(crate) enum EditAction {
     /// Make public or Make private of the page menu: `public::` in the page's leading
     /// properties set to `true` or `false`.
     Public(bool),
+    /// A drag of a block's bullet, dropped on the block on `target`: move the request's block
+    /// and the block on each of `others`, with their children, to `to` of the target.
+    Drop {
+        others: Vec<usize>,
+        target: usize,
+        to: blocks::Drop,
+    },
 }
 
 /// Logseq 0.10.15's built-in block colors, which its color row offers, as `ui/built-in-colors`
@@ -420,7 +427,7 @@ struct EditBody {
     sibling: bool,
     #[serde(default)]
     before: bool,
-    /// For `remove`, `cycle`, `references`, `embeds`, `number-list` and `card`, the lines of
+    /// For `remove`, `cycle`, `references`, `embeds`, `number-list`, `card` and `drop`, the lines of
     /// the other selected blocks. A `cycle` with `lines`, even an empty list, acts on the
     /// selected blocks instead of the edited one.
     #[serde(default)]
@@ -453,6 +460,12 @@ struct EditBody {
     /// For `public`, whether to make the page public.
     #[serde(default)]
     public: Option<bool>,
+    /// For `drop`, the line of the block the dragged blocks were dropped on, and where they go
+    /// next to it: `top`, `sibling` or `nested`.
+    #[serde(default)]
+    target: Option<usize>,
+    #[serde(default)]
+    to: Option<String>,
     /// Whether to follow a block named in an older version to the latest one, as a plugin's
     /// block names follow their blocks.
     #[serde(default)]
@@ -544,6 +557,16 @@ impl EditBody {
             Some("expand") => EditAction::Fold {
                 collapsed: false,
                 others: Vec::new(),
+            },
+            Some("drop") => EditAction::Drop {
+                others: self.lines.clone().unwrap_or_default(),
+                target: self.target?,
+                to: match self.to.as_deref()? {
+                    "top" => blocks::Drop::Top,
+                    "sibling" => blocks::Drop::Sibling,
+                    "nested" => blocks::Drop::Nested,
+                    _ => return None,
+                },
             },
             Some(_) => return None,
         })

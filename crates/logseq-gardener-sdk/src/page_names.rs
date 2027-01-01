@@ -496,6 +496,15 @@ impl<T: Ord + Clone> PageNameIndex<T> {
             .or_insert_with(|| (id, kind, title.to_owned()));
     }
 
+    /// Take out the page with no file that [`Self::insert_generated`] added for `title`, and
+    /// its date.
+    pub fn remove_generated(&mut self, title: &str) {
+        let key = reference_key(title);
+        if self.generated.remove(&key).is_some() {
+            self.generated_journals.retain(|_, journal| *journal != key);
+        }
+    }
+
     /// Forget every page with no file that `keep` rejects.
     pub fn retain_generated(&mut self, mut keep: impl FnMut(&T) -> bool) {
         self.generated.retain(|_, (id, _, _)| keep(id));

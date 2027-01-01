@@ -346,6 +346,26 @@ fn other_sites_cannot_edit() {
 }
 
 #[test]
+fn a_link_to_a_new_page_draws_before_the_save() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // Logseq makes the page `Plum` as soon as a block names it (issue #2443).
+    client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    let update = next(&updates);
+    assert!(update.get("wait").is_none_or(Value::is_null), "{update}");
+    let drawn = update.to_string();
+    assert!(drawn.contains("Plum</a>"), "{drawn}");
+    assert!(!drawn.contains("unresolved"), "{drawn}");
+    client.shutdown();
+}
+
+#[test]
 fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
     let garden = garden();
     let mut client = Client::start(&garden, Options::default());
@@ -355,7 +375,9 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
     let route = settings["route"].as_str().unwrap().to_owned();
     let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
 
-    let text = client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    // A new page under the page's own title joins the page's hierarchy, which the prepared
+    // site drew from the saved file.
+    let text = client.replace(&uri, 2, TEXT, "third", "third [[Fruit/Plum]]");
     let update = next(&updates);
     assert!(
         update["wait"].as_str().unwrap().contains("after you save"),
@@ -365,7 +387,7 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
 
     // Another keystroke that still waits keeps the drawing of the buffer, rather than
     // drawing the saved file in its place.
-    let text = client.replace(&uri, 3, &text, "[[Plum]]", "[[Plum]]!");
+    let text = client.replace(&uri, 3, &text, "[[Fruit/Plum]]", "[[Fruit/Plum]]!");
     if let Ok(update) = updates.recv_timeout(Duration::from_millis(500)) {
         panic!("a second change that waits sent {update}");
     }
@@ -504,7 +526,7 @@ fn a_browser_that_subscribes_after_a_change_hears_of_it() {
 
     // The change reaches the view before the browser subscribes: the server sends the
     // view each change before it answers a later request.
-    let text = client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    let text = client.replace(&uri, 2, TEXT, "third", "third [[Fruit/Plum]]");
     client.request(
         "workspace/executeCommand",
         json!({"command": "lsg.liveView", "arguments": [uri]}),
@@ -517,7 +539,7 @@ fn a_browser_that_subscribes_after_a_change_hears_of_it() {
     );
 
     // A change that draws reaches a browser that subscribes late as its page whole.
-    client.replace(&uri, 3, &text, "third [[Plum]]", "third!");
+    client.replace(&uri, 3, &text, "third [[Fruit/Plum]]", "third!");
     client.request(
         "workspace/executeCommand",
         json!({"command": "lsg.liveView", "arguments": [uri]}),
@@ -555,7 +577,7 @@ fn a_browser_that_subscribes_while_the_page_waits_hears_the_new_stylesheet() {
     let first = updates(&host, &route, serial);
 
     // The newest text waits for a save, so the saved stylesheet keeps the page's serial.
-    client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    client.replace(&uri, 2, TEXT, "third", "third [[Fruit/Plum]]");
     assert!(next(&first)["wait"].is_string());
     garden.write("logseq/custom.css", ".done { opacity: 1 }\n");
     client.files_changed(&[(&garden.uri("logseq/custom.css"), 2)]);
@@ -630,7 +652,7 @@ fn a_browser_that_subscribes_while_the_garden_cannot_be_prepared_hears_why() {
     };
 
     // The newest text waits for a save, and Neovim's cursor is on the page.
-    client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    client.replace(&uri, 2, TEXT, "third", "third [[Fruit/Plum]]");
     let unsaved = waits(&first);
     assert!(unsaved.contains("after you save"), "{unsaved}");
     cursor(&mut client, &uri, 3);

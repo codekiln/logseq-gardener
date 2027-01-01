@@ -100,6 +100,8 @@ pub(super) struct Queries<'r, 'a> {
     /// once, its diagnostics are reported once, and its number on its own page doesn't
     /// depend on which pages embed it.
     boxes: RefCell<BTreeMap<BoxKey, String>>,
+    /// Whether a simple query has answered with pages.
+    listed_pages: std::cell::Cell<bool>,
 }
 
 /// A query box: whether it is advanced, its page, its block and its text.
@@ -146,6 +148,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             dates,
             files: RefCell::new(Vec::new()),
             numbers: RefCell::new(BTreeMap::new()),
+            listed_pages: std::cell::Cell::new(false),
             boxes: RefCell::new(BTreeMap::new()),
         }
     }
@@ -275,7 +278,28 @@ impl<'r, 'a> Queries<'r, 'a> {
             .unwrap_or_default()
     }
 
+    /// Whether a simple query has answered with pages, which a page with no file that the
+    /// prepared garden lacks could join.
+    pub fn listed_pages(&self) -> bool {
+        self.listed_pages.get()
+    }
+
     fn evaluate(
+        &self,
+        query: &SimpleQuery,
+        id: Option<BlockId>,
+        page: &str,
+        block: Option<usize>,
+        keep_children: bool,
+    ) -> QueryResults<String> {
+        let results = self.evaluate_any(query, id, page, block, keep_children);
+        if matches!(results, QueryResults::Pages(_)) {
+            self.listed_pages.set(true);
+        }
+        results
+    }
+
+    fn evaluate_any(
         &self,
         query: &SimpleQuery,
         id: Option<BlockId>,
