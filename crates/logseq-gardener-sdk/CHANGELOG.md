@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.310](https://github.com/codekiln/logseq-gardener/compare/v0.0.309...v0.0.310) - 2027-01-01
+
+### Added
+
+- *(plugins)* let a plugin draw a {{renderer}} macro (#2403)
+
 ## [0.0.307](https://github.com/codekiln/logseq-gardener/compare/v0.0.306...v0.0.307) - 2027-01-01
 
 ### Added

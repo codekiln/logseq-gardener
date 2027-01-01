@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.310](https://github.com/codekiln/logseq-gardener/compare/v0.0.309...v0.0.310) - 2027-01-01
+
+### Added
+
+- *(plugins)* let a plugin draw a {{renderer}} macro (#2403)
+- *(live)* zoom into a block and out again with Logseq's keys (#2387) (#2398)
+
 ## [0.0.309](https://github.com/codekiln/logseq-gardener/compare/v0.0.308...v0.0.309) - 2027-01-01
 
 - Added `Mod+O` to follow the link nearest the caret, and `Mod+Shift+O` to open it in the right sidebar, from the live view's block editor (#2394)
