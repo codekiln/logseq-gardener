@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that Mod+Up, Mod+Down and t o fold and unfold blocks in the live web view, as Logseq does"
+#MISE description="Verify in Chromium that Mod+Up, Mod+Down, Mod+; and t o fold and unfold blocks in the live web view, as Logseq does"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -12,7 +12,8 @@ The script plays Neovim with the stand-in from `plugin-browser-test.py`. The che
 scenarios of the requirement `Fold and unfold blocks with Logseq's keys`: with nothing selected
 each press closes or opens one level, `t o` closes and opens every block, the block editor sends
 its typed text with the fold and stays open, a block without children sends nothing, and the
-selection's blocks fold and stay selected. Each press is one edit. Prints one JSON line of
+selection's blocks fold and stay selected. `Mod+;` folds or opens the edited block, and on a
+selection follows the first block's fold. Each press is one edit. Prints one JSON line of
 results.
 """
 import argparse
@@ -187,6 +188,42 @@ def main():
             wait_edits(page, neovim, 10, 0)
             assert folded(neovim.text) == [], neovim.text
             results['selection_folds_and_stays'] = True
+
+            # Mod+; in the editor folds an open block and opens a folded one, with the typed text.
+            page.keyboard.press('Escape')
+            open_editor(page, 1)
+            page.keyboard.type(' two')
+            page.keyboard.press('ControlOrMeta+Semicolon')
+            wait_edits(page, neovim, 11, None)
+            page.wait_for_function(reopened.replace('COLLAPSED', 'true'))
+            assert neovim.text.startswith('- a one two\n  collapsed:: true\n'), neovim.text
+            page.keyboard.press('ControlOrMeta+Semicolon')
+            wait_edits(page, neovim, 12, None)
+            page.wait_for_function(reopened.replace('COLLAPSED', 'false'))
+            assert folded(neovim.text) == [], neovim.text
+            results['editor_toggles'] = True
+
+            # On a selection, the first block's fold decides: `a` folds, then with `a` folded
+            # and open `d` selected, both open, and the blocks stay selected.
+            page.keyboard.press('Escape')
+            page.wait_for_selector('li.selected')
+            page.keyboard.press('ControlOrMeta+Semicolon')
+            wait_edits(page, neovim, 13, 1)
+            assert folded(neovim.text) == ['a'], neovim.text
+            page.keyboard.press('Shift+ArrowDown')
+            page.wait_for_function('() => document.querySelectorAll("li.selected").length === 2')
+            page.keyboard.press('ControlOrMeta+Semicolon')
+            wait_edits(page, neovim, 14, 0)
+            assert folded(neovim.text) == [], neovim.text
+            page.wait_for_function('() => document.querySelectorAll("li.selected").length === 2')
+            results['selection_toggles_from_first'] = True
+
+            # With nothing edited or selected, Mod+; does nothing, as in Logseq.
+            page.keyboard.press('Escape')
+            page.keyboard.press('ControlOrMeta+Semicolon')
+            page.wait_for_timeout(300)  # fixed-wait: checks that the key sends nothing, which no event marks
+            assert neovim.edits == 14, neovim.edits
+            results['page_toggle_does_nothing'] = True
 
             assert not errors, errors
             assert (garden / 'pages' / 'Outline.md').read_text() == TEXT, 'the file stays unsaved'

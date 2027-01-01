@@ -424,6 +424,14 @@
     if (event.shiftKey || event.altKey || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return null;
     return event.key === 'ArrowUp' ? 'collapse' : event.key === 'ArrowDown' ? 'expand' : null;
   };
+  // Mod+;, Logseq 0.10.15's `:editor/toggle-block-children`. `;` is read from the key's place
+  // too, for a layout that types another character there.
+  const toggleKey = event => (event.key === ';' || event.code === 'Semicolon') && !event.shiftKey && !event.altKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  // `true` for Alt+Up and `false` for Alt+Down, Logseq's `:editor/select-block-up` and
+  // `:editor/select-block-down`, Option on macOS, or `null`.
+  const selectBlockKey = event => !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey ? null
+    : event.key === 'ArrowUp' ? true : event.key === 'ArrowDown' ? false : null;
   // Whether a block of the page's own outline has children, which Logseq's `collapsable?`
   // asks before it closes a block.
   const hasChildren = item => item.querySelector('li[data-lsg-line]') != null;
@@ -986,8 +994,9 @@
       const marker = formatKey(event);
       // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
       // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do. The
-      // moving end of a text selection is the caret Logseq measures. Mod+Shift+A leaves every
-      // shown block selected instead.
+      // moving end of a text selection is the caret Logseq measures. Alt+Up and Alt+Down leave
+      // the block selected from any row, as Logseq's `select-block-up-down` does. Mod+Shift+A
+      // leaves every shown block selected instead.
       const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
       const edge = arrow && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && (() => {
         const caretAt = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
@@ -996,7 +1005,7 @@
         return caretAt > end || sameRow(editor, caretAt, end);
       })();
       const all = selectAllKey(event);
-      if (event.key === 'Escape' || edge || all) {
+      if (event.key === 'Escape' || edge || all || selectBlockKey(event) != null) {
         event.preventDefault();
         const path = pathOf(item);
         send().then(() => {
@@ -1026,9 +1035,10 @@
       // Mod+Up closes the block and Mod+Down opens it, with the text typed so far, as Logseq's
       // `collapse!` and `expand!` do while editing. The editor's text holds the block's
       // `collapsed::` line, so it tells the fold even where the view opened the block itself.
-      else if (foldKey(event)) {
+      else if (foldKey(event) || toggleKey(event)) {
         event.preventDefault();
-        const which = foldKey(event);
+        // Mod+; opens a folded block and folds an open one, as Logseq's `toggle-collapse!` does.
+        const which = foldKey(event) ?? (/^collapsed::[ \t]*true[ \t]*$/m.test(editor.value) ? 'expand' : 'collapse');
         const changes = which === 'collapse'
           ? hasChildren(item) && !/^collapsed::[ \t]*true[ \t]*$/m.test(editor.value)
           : /^collapsed::/m.test(editor.value);
@@ -1367,6 +1377,7 @@
     else if (modLetter(event, 'c')) copySelection(false);
     else if (modLetter(event, 'x')) copySelection(true);
     else if (cycleKey(event)) cycleSelection();
+    else if (selectBlockKey(event) != null) extend(selectBlockKey(event));
     else if (event.ctrlKey || event.altKey || event.metaKey) return;
     else if (event.key === 'Tab') shiftSelection(event.shiftKey ? 'outdent' : 'indent');
     else if (event.shiftKey && arrow) extend(event.key === 'ArrowUp');
@@ -1435,6 +1446,14 @@
     const shut = (selection.length ? selection : ownBlocks()).filter(closedInFile);
     return selection.length || !shut.length ? shut : atLevel(shut, false);
   }, which === 'collapse');
+  // Mod+; on the selected blocks: the first one's fold in the file decides, so a folded first
+  // block opens them all and an open one folds each that has children, as Logseq's
+  // `toggle-collapse!` does. With nothing selected it does nothing, as in Logseq.
+  const toggleSelection = () => {
+    if (!selection.length) return;
+    if (closedInFile(selection[0])) foldBlocks(() => selection.filter(closedInFile), false);
+    else foldBlocks(() => selection.filter(item => hasChildren(item) && !closedInFile(item)), true);
+  };
   // `t o` opens every closed block of the page when any is closed, and otherwise closes
   // every block with children, as Logseq's `toggle-open!` does.
   const toggleOpen = () => {
@@ -1457,6 +1476,11 @@
     if (which) {
       event.preventDefault();
       foldLevel(which);
+      return;
+    }
+    if (toggleKey(event)) {
+      event.preventDefault();
+      toggleSelection();
       return;
     }
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) { pressedT = 0; return; }
@@ -1859,6 +1883,7 @@
     { id: 'editor/outdent', name: 'Outdent block', keys: ['shift+tab'], where: [EDITOR, SELECTION] },
     { id: 'editor/collapse-block-children', name: 'Collapse', keys: ['mod+up'], where: [EDITOR, SELECTION, PAGE] },
     { id: 'editor/expand-block-children', name: 'Expand', keys: ['mod+down'], where: [EDITOR, SELECTION, PAGE] },
+    { id: 'editor/toggle-block-children', name: 'Toggle expand/collapse', keys: ['mod+;'], where: [EDITOR, SELECTION] },
     { id: 'editor/toggle-open-blocks', name: 'Toggle open blocks (collapse or expand all blocks)', keys: ['t o'], where: [SELECTION, PAGE] },
     { id: 'editor/open-edit', name: 'Edit selected block', keys: ['enter'], where: [SELECTION] },
     { id: 'editor/delete-selection', name: 'Delete selected blocks', keys: ['backspace', 'delete'], where: [SELECTION] },
@@ -1866,6 +1891,8 @@
     { id: 'editor/cut', name: 'Cut', keys: ['mod+x'], where: [SELECTION] },
     { id: 'editor/select-up', name: 'Select content above', keys: ['shift+up'], where: [SELECTION] },
     { id: 'editor/select-down', name: 'Select content below', keys: ['shift+down'], where: [SELECTION] },
+    { id: 'editor/select-block-up', name: 'Select block above', keys: ['alt+up'], where: [EDITOR, SELECTION] },
+    { id: 'editor/select-block-down', name: 'Select block below', keys: ['alt+down'], where: [EDITOR, SELECTION] },
     { id: 'editor/select-all-blocks', name: 'Select all blocks', keys: ['mod+shift+a'], where: [EDITOR, SELECTION, PAGE] },
     { id: 'editor/insert-link', name: 'HTML Link', keys: ['mod+l'], where: [EDITOR] },
     { id: 'editor/undo', name: 'Undo', keys: ['mod+z'], where: [EDITOR, SELECTION, PAGE] },
