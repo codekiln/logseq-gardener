@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that the live view selects blocks with Escape, Shift+arrows and Shift+click, and deletes them in one edit"
+#MISE description="Verify in Chromium that the live view selects blocks with Escape, Shift+arrows, Shift+click and Mod+Shift+A, and deletes them in one edit"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -9,12 +9,14 @@
 """Check block selection in the live web view, with `lsg lsp` and Chromium.
 
 The script plays Neovim with the stand-in from `live:plugin-browser-test`. It follows the
-scenarios of the live-web-view requirements "Select blocks in the browser" and "Delete the
-selected blocks": Escape in the block editor saves the text and selects the block, Shift+Down and
+scenarios of the live-web-view requirements "Select blocks in the browser", "Select every block
+on the page" and "Delete the selected blocks": Escape in the block editor saves the text and selects the block, Shift+Down and
 Shift+Up grow and shrink the selection, the selection keeps its blocks when Neovim adds a block
 above them, Shift+click selects a range, Backspace removes the selection in one
 `workspace/applyEdit` and edits the block above at its end, Enter edits a selected block, and
-Shift+click from an open editor saves its text and selects from that block.
+Shift+click from an open editor saves its text and selects from that block. Mod+Shift+A selects
+every shown block from a selection and from the editor, and leaves a collapsed block's children
+unselected.
 Prints one JSON line of results.
 """
 import argparse
@@ -106,6 +108,11 @@ def main():
                 page.wait_for_function('() => [...document.querySelectorAll("main li.selected")].map(li => li.dataset.lsgLine).join() === "2,3"')
                 results['follows_redraw'] = True
 
+                # Mod+Shift+A selects every block, children included.
+                page.keyboard.press('ControlOrMeta+Shift+A')
+                assert lines() == [1, 2, 3, 4, 5, 6], lines()
+                results['select_all'] = True
+
                 # Escape clears; Shift+click selects one block and then a range.
                 page.keyboard.press('Escape')
                 assert lines() == [], lines()
@@ -144,6 +151,39 @@ def main():
                 assert lines() == [2, 3], lines()
                 assert neovim.text == '- new\n- a!\n- d?\n', neovim.text
                 results['shift_click_from_editor'] = True
+
+                # Mod+Shift+A in the editor saves its text and selects every block.
+                click_block(page, 1)
+                editor.press('End')
+                editor.type('!')
+                editor.press('ControlOrMeta+Shift+A')
+                page.wait_for_function('() => document.querySelectorAll("main li.selected").length === 3')
+                assert editor.count() == 0
+                assert neovim.text == '- new!\n- a!\n- d?\n', neovim.text
+                assert lines() == [1, 2, 3], lines()
+                results['select_all_from_editor'] = True
+
+                # A collapsed block is selected and the child it hides is not; with nothing
+                # selected, the key still selects.
+                neovim.change({'start': {'line': 0, 'character': 0}, 'end': {'line': 3, 'character': 0}},
+                              '- a\n- b\n  collapsed:: true\n\t- b1\n- c\n')
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("b1")')
+                page.keyboard.press('Escape')
+                assert lines() == [], lines()
+                page.keyboard.press('ControlOrMeta+Shift+A')
+                assert lines() == [1, 2, 5], lines()
+                results['select_all_skips_hidden'] = True
+
+                # Backspace then removes the whole outline in one edit.
+                edits = neovim.edits
+                page.keyboard.press('Backspace')
+                for _ in range(100):
+                    if neovim.edits > edits:
+                        break
+                    page.wait_for_timeout(100)
+                assert neovim.edits == edits + 1, neovim.edits - edits
+                assert neovim.text == '', neovim.text
+                results['select_all_then_delete'] = True
                 assert not errors, errors
                 browser.close()
         finally:
