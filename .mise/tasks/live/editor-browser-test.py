@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that Up and Down move the live web view's block editor between blocks, and a pasted outline becomes blocks, as Logseq does"
+#MISE description="Verify in Chromium that Up and Down move the live web view's block editor between blocks, and a pasted outline or web page HTML becomes blocks, as Logseq does"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -16,7 +16,10 @@ opens the block below, Neovim's cursor follows, a folded block's children are sk
 collapsed:: line, a row inside a wrapped line
 moves the caret, the first and last blocks keep the editor, and a selection collapses. It also
 checks the requirement `Paste blocks in the block editor`: a pasted outline lands as nested
-blocks in one edit, and a pasted line sends nothing. Prints one JSON line of results.
+blocks in one edit, and a pasted line sends nothing; and the requirement `Paste a web page's
+HTML in the block editor`: a pasted HTML list and HTML headings become blocks, formatted text
+goes in at the caret as Markdown, and a refused tag or a code fence keeps the plain text.
+Prints one JSON line of results.
 """
 import argparse
 import importlib.util
@@ -184,14 +187,15 @@ def main():
                 # A pasted outline goes in after the block, with its nesting, in one edit, and
                 # the editor opens at the end of the last pasted block. A pasted line sends
                 # nothing.
-                def paste(text):
+                def paste(text, html=None):
                     # Whether the browser keeps its own paste, which sends nothing.
-                    return page.evaluate('''(text) => {
+                    return page.evaluate('''([text, html]) => {
                       const data = new DataTransfer();
                       data.setData('text/plain', text);
+                      if (html != null) data.setData('text/html', html);
                       return document.activeElement.dispatchEvent(new ClipboardEvent('paste',
                         { clipboardData: data, bubbles: true, cancelable: true }));
-                    }''', text)
+                    }''', [text, html])
                 edits = neovim.edits
                 open_editor(page, 10, 0)
                 assert paste('plain'), 'a pasted line keeps the browser paste'
@@ -201,6 +205,76 @@ def main():
                 assert neovim.text.endswith('-0000000000bb\n- p\n\t- q\n'), neovim.text
                 assert neovim.edits == edits + 1, neovim.edits
                 results['paste_outline_as_blocks'] = True
+                page.keyboard.press('Escape')
+
+                # HTML from a web page is converted to Markdown, as Logseq's
+                # `html-parser/convert` writes it, and a nested list becomes nested blocks.
+                # The source's whitespace between the tags gives the same blocks.
+                open_editor(page, 13, None)
+                html = ('<meta charset="utf-8"><ul>\n  <li>a\n    <ul>\n      <li>b</li>\n    </ul>\n'
+                        '  </li>\n  <li>c</li>\n</ul>')
+                assert not paste('a\nb\nc', html), 'a pasted HTML list is sent'
+                where = wait_editor(page, 16)
+                assert where['value'] == 'c' and where['start'] == 1, where
+                assert neovim.text.endswith('\t- q\n\t- a\n\t\t- b\n\t- c\n'), neovim.text
+                assert neovim.edits == edits + 2, neovim.edits
+                results['paste_html_list_as_blocks'] = True
+                page.keyboard.press('Escape')
+
+                # HTML headings become blocks that keep their `#` signs, and a paragraph goes
+                # under the heading above it.
+                open_editor(page, 16, None)
+                assert not paste('Title\nText\nSub', '<h2>Title</h2><p>Text</p><h3>Sub</h3>')
+                where = wait_editor(page, 20)
+                assert where['value'] == '### Sub', where
+                assert neovim.text.endswith('\t- c\n\t- ## Title\n\n\t  Text\n\t- ### Sub\n'), neovim.text
+                results['paste_html_headings_as_blocks'] = True
+                page.keyboard.press('Escape')
+
+                # Formatted text that makes no blocks goes in at the caret as Markdown, and
+                # sends nothing. A tag Logseq's converter refuses keeps the plain text.
+                edits = neovim.edits
+                open_editor(page, 20, 2)
+                html = '<b>bold</b> and <a href="https://example.com">link</a>'
+                assert not paste('bold and link', html), 'formatted HTML is inserted'
+                where = page.evaluate(WHERE)
+                assert where['value'] == '##**bold** and [link](https://example.com)# Sub', where
+                assert where['start'] == len('##**bold** and [link](https://example.com)'), where
+                assert paste('one', '<figure>one</figure>'), 'a refused tag keeps the plain paste'
+                assert paste('pic', '<img data-src="x.png" alt="pic">'), 'an image with no src keeps the plain paste'
+                # HTML copied from this view, whose links lead back to it, keeps the plain paste.
+                own = page.evaluate('() => location.origin')
+                assert paste('a\nb', f'<ul><li><a class="bullet" href="{own}/#"></a>a</li><li>b</li></ul>'), \
+                    'HTML copied from the view keeps the plain paste'
+                # Mod+Shift+V pastes the plain text, as Logseq's raw paste does. The key and the
+                # paste it starts run in one task, as in the browser.
+                assert page.evaluate('''() => {
+                  const editor = document.activeElement;
+                  const mac = /mac/i.test(navigator.platform);
+                  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'V', shiftKey: true,
+                    metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }));
+                  const data = new DataTransfer();
+                  data.setData('text/plain', 'a\\n\\nb');
+                  data.setData('text/html', '<ul><li>a</li><li>b</li></ul>');
+                  return editor.dispatchEvent(new ClipboardEvent('paste',
+                    { clipboardData: data, bubbles: true, cancelable: true }));
+                }'''), 'Mod+Shift+V keeps the plain paste'
+                # Whitespace between a table's rows is left out, so the table stays one block.
+                page.evaluate('() => document.activeElement.setSelectionRange(0, 0)')
+                table = ('<table>\n  <thead>\n    <tr>\n      <th>A</th>\n      <th>B</th>\n    </tr>\n  </thead>\n'
+                         '  <tbody>\n    <tr>\n      <td>1</td>\n      <td>2</td>\n    </tr>\n  </tbody>\n</table>')
+                assert not paste('A B 1 2', table)
+                where = page.evaluate(WHERE)
+                assert where['value'].startswith('| A | B |\n| ---- | ---- |\n| 1 | 2 |'), where
+                # Inside a code fence, the plain text goes in at the caret.
+                page.evaluate('''() => {
+                  const editor = document.activeElement;
+                  editor.value = '```\\nx\\n';
+                  editor.setSelectionRange(editor.value.length, editor.value.length);
+                }''')
+                assert paste('a', '<ul><li>a</li></ul>'), 'HTML in a code fence keeps the plain paste'
+                assert neovim.edits == edits, neovim.edits
+                results['paste_html_inline_at_caret'] = True
                 page.keyboard.press('Escape')
 
                 assert not errors, errors
