@@ -173,6 +173,11 @@ jobs:
       - run: mise run live:fold-keys-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that Mod+Shift+P opens the live web view's command palette
+      # and runs its commands on the page, the edited block and the selected blocks.
+      - run: mise run live:palette-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium, with lsg lsp, that a file pasted or dropped in the live web view's
       # block editor lands in assets/ with its link at the caret.
       - run: mise run live:asset-browser-test

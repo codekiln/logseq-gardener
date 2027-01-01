@@ -419,6 +419,12 @@ fn html_page(
     )
 }
 
+/// Logseq's fuzzy score, `fuzzyScore`, as the site's search and All pages use it, for a
+/// script that puts it in place of a `// __LSG_FUZZY__` line, such as the live view's.
+pub fn with_fuzzy_score(script: &str) -> String {
+    script.replacen(search::FUZZY_MARKER, include_str!("fuzzy.js"), 1)
+}
+
 /// The search styles, linked by every page when search is published.
 pub(crate) const SEARCH_STYLES_ROUTE: &str = "lsg-search.css";
 /// The search start-up, loaded with `defer` by every page when search is published.

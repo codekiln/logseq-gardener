@@ -150,6 +150,13 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Paved way:** In a try that makes several property edits, use a key and value that already have pages in the garden, such as `type:: book` in logseq-encode-garden, or give a test garden files for them. Add your try plugin and its `:lsg/live-plugins` line after the last `--fresh` run.
 - **Link:** [Issue #2333 · Let a live view plugin read, set and remove a block's property, as Logseq's upsertBlockProperty does](https://github.com/codekiln/logseq-gardener/issues/2333)
 
+## 2027-01-01 A --lua try's browser edits never reached the buffer
+
+- **Symptom:** A `mise run nvim:try --lua` script that ran a Playwright script with `vim.system(...):wait()` saw the live view's keys do nothing: the buffer it printed afterwards was unchanged, though `mise run live:palette-browser-test` passed with the stand-in Neovim.
+- **Cause:** `:wait()` blocks Neovim's event loop, so the `workspace/applyEdit` requests that `lsg lsp` sent while the browser ran waited unanswered until the script had printed the buffer.
+- **Paved way:** Start the browser script with a callback, `vim.system(cmd, opts, function(result) done = result end)`, and wait with `vim.wait(timeout, function() return done ~= nil end)`, which keeps answering the language server.
+- **Link:** [Issue #2334 · Find and run the live view's commands in a palette with Mod+Shift+P, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2334)
+
 ## 2027-01-01 An edit that removed every block settled as stale although it landed
 
 - **Symptom:** In a `--lua` try, selecting every block in the live view and pressing `Backspace` emptied the buffer, but the browser reported that the page changed in Neovim before the change arrived. The end-to-end test in `tests/lsp_live_view.rs` passed.
