@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.311](https://github.com/codekiln/logseq-gardener/compare/v0.0.310...v0.0.311) - 2027-01-01
+
+### Added
+
+- *(live)* copy blocks in Logseq's export formats from the block menu (#2375) (#2405)
+
 ## [0.0.310](https://github.com/codekiln/logseq-gardener/compare/v0.0.309...v0.0.310) - 2027-01-01
 
 ### Added
