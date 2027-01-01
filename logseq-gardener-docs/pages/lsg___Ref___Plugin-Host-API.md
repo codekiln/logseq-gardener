@@ -77,7 +77,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				- `line` is the number of the block's first line in the page's file, counted from 1 as Neovim shows it, and `version` is the page version that line belongs to. The live web view counts page versions itself, adding one for each change any editor sharing the server makes to the page.
 			- On a published site `line` and `version` are `null`, and `block` returns `null` for a block without an `id::`.
 			- An element inside an embedded block or a block reference belongs to the block that shows the embed or the reference. An element outside every block, such as the page title, gives `null`.
-			- A name with a `uuid` stays good across changes. A name without one holds only for its `version`; after a change, read the new name from the change event or from `block`.
+			- A name with a `uuid` stays good across changes. A name without one stays good until someone changes the block's own text: the live view's server moves it past lines added or removed elsewhere on the page, as Logseq's uuids survive edits. A change to the block's children leaves the name good. Once the block's own text changes, the name settles as `stale`; read the new name from the change event or from `block`.
 		- ### onMacroRendererSlotted
 			- A block that writes `{{renderer :kanban, todo}}` asks for a plugin's view in its place, as in Logseq 0.10.15, whose [`logseq.App.onMacroRendererSlotted`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L520-L545) hands each plugin the macro's slot. `lsg` draws the macro as an empty `<span class="lsg-renderer">`, whose `data-lsg-renderer` holds the arguments as a JSON list. Inside a block reference's link or a breadcrumb it draws nothing.
 			- The listener receives `{ element, arguments, block, page, signal }`:
@@ -101,7 +101,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- `content` is the block's own text without its bullet or indentation: its continuation lines and property lines, without its children. Keep the `id::` line in `content` to keep the block's id.
 			- `edit` returns a promise that settles with `{ landed: true, block }`, where `block` is the block's new name, or `{ landed: false, reason }`:
 				- `stale`, when one of these happened:
-					- The name has no `uuid` and is from an older version, so nothing was sent.
+					- The name has no `uuid`, and since its version someone changed the block's own text, or another editor sharing the server drew the page. Nothing was sent.
 					- Neovim's next change does not hold the new text, because Neovim dropped the edit or the person typed in the block first.
 					- Neovim no longer has the page open.
 				- `refused`: Neovim refused the edit.
@@ -111,9 +111,9 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		- ### text
 			- `text(block)` returns a promise that settles with `{ found: true, content, block }` or `{ found: false, reason }`:
 				- `content` is the block's own text as the Neovim buffer holds it, unsaved changes included: the text `edit` replaces, without the bullet or indentation, with continuation lines and property lines, and without children.
-				- `block` is `{ uuid: null, line, version }`: the block's line in the version the text came from, without its `uuid` even when the block has an `id::`. Pass it to `edit`. If anyone changed the page after the read, the edit settles as `stale` instead of overwriting their typing, and you read again.
+				- `block` is `{ uuid: null, line, version }`: the block's line in the version the text came from, without its `uuid` even when the block has an `id::`. Pass it to `edit`. If anyone changed the block's own text after the read, the edit settles as `stale` instead of overwriting their typing, and you read again. Changes elsewhere on the page leave the name good.
 				- `reason` is one of these:
-					- `stale`: the name is out of date, the block isn't on the page, the page changed, the line holds no block, or Neovim no longer has the page open.
+					- `stale`: the name is out of date, as for `edit`, the block isn't on the page, the line holds no block, or Neovim no longer has the page open.
 					- `refused`: the live view's server refused the request or didn't answer.
 			- Logseq 0.10.15's [`logseq.Editor.getBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28) returns a whole block entity, whose `content` is the text [`updateBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L676-L684) replaces. `text` returns only that text, under the same name, `content`. To read a child, call `text` with the child's name.
 		- ### insert
@@ -168,7 +168,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				    console.log(`${words} words`);
 				  });
 				  ```
-			- A name without a `uuid` holds only for the page version it comes from. Once one edit from your command lands, the other names in `blocks` settle as `stale`, unless their blocks have an `id::` property. [Issue #2364 · Let a live view plugin change several blocks from names of one page version](https://github.com/codekiln/logseq-gardener/issues/2364) tracks changing several blocks in one command.
+			- You can change each block in `blocks` in turn, awaiting each call, as a Logseq plugin does with its blocks' uuids: an edit to one block moves the names of the others with it. For example, `for (const name of blocks) await host.upsertBlockProperty(name, 'type', 'book')` sets `type:: book` on each selected block.
 			- `keybinding.binding` is a key, such as `mod+shift+e`, or a list of keys; `keybinding.mac` replaces it on macOS. `mod` is `Cmd` on macOS and `Ctrl` elsewhere. The palette shows the key beside the label, and pressing it runs the command as the palette does. `keybinding.mode` limits where the command works: `editing` only in the block editor, `non-editing` only outside it, and `global`, the default, everywhere; the palette lists the command only where it works.
 			- The host leaves a key unbound, logs a warning under your plugin's id and still registers the command, so the palette lists it without the key, when the key:
 				- has neither `mod` nor `ctrl`. The editor types those keys, `alt` and `Option` ones included, and the site reads `t` and `g` as the start of its own key sequences.

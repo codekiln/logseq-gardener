@@ -1,6 +1,6 @@
 ## Decision
 
-The live view's server follows a block name without a `uuid` from an older page version to the current one, through the line ranges of the changes since, and answers `stale` only when a change touched the named block's own lines. Plugins keep calling `host.edit`, `host.text` and the property calls one block at a time, as in Logseq.
+The live view's server follows a block name without a `uuid` from an older page version to the current one, through the lines each change since touched, and answers `stale` only when a change touched the named block's own lines. Plugins keep calling `host.edit`, `host.text` and the property calls one block at a time, as in Logseq.
 
 ## Context
 
@@ -15,9 +15,9 @@ The issue offered two ways:
 | Plugin code | The same loop as a Logseq plugin | A new call shape that Logseq plugins don't use |
 | Other work between calls | Works, such as reading another page between edits | Only edits sent together in one request |
 | Safety | Stale when the block's own lines changed | Stale when anything changed, as today |
-| Size | Server keeps recent change ranges per page | New request shape for edit, text and each property call |
+| Size | Server keeps which lines recent changes touched, per page | New request shape for edit, text and each property call |
 
-Following wins on parity and on the plugin's code. Its cost is a small history in the server and a rule for when a change touches a block, which the server already half has: it follows an edit's first line through Neovim's next change to confirm the edit landed.
+Following wins on parity and on the plugin's code. Its cost is a small history in the server and a rule for when a change touches a block.
 
 ## Goals / Non-Goals
 
@@ -38,18 +38,18 @@ The server sees every change to the page before the browser does. A landed edit 
 
 ### When a change touches a block
 
-For each change Neovim sends, in the form the server already uses to follow an edit's line (`blocks::line_start_form`), the server records a step against the text before the change:
+For each change Neovim sends, the server compares the page's text before and after the change, line by line, as it already does to plan an edit (`blocks::change`), and records a step:
 
-- The touched lines run from the change's first line to its last. The last line is left out when the change ends at the start of a line and the new text ends with a newline, or is empty and starts at the start of a line, since that line's text only moves.
-- A change that starts at the start of a line also touches the line above, whose block gains or loses its end when text is added or removed there. This marks a block as changed when a sibling is added right after it, which is safe: it only means a plugin uses the name the insert returned.
+- The touched lines are the whole lines the change replaced. Comparing the texts matters: a try in real Neovim showed it reports a property line added after a block as a change that replaces the next block's first line with the property line and that same first line, which a step read from the range would mark as touched.
+- When the change adds or removes lines right after a block, that block counts as touched too, unless its own text is the same after the change, as when a child is added under it. A continuation line typed there extends the block above.
 - The step marks as touched every block whose own lines include a touched line: from the first line of the block that holds the first touched line, to the last touched line.
-- Lines after the change move by the lines it adds less the lines it removes.
+- Lines after the change move by the lines it writes less the lines it replaced.
 
-A name is stale after a step when its line falls in the touched range, and moves otherwise. Only the named block's own lines count, so a child changed under it leaves the name usable, as the block's own text is what `host.edit` replaces. A change with no range, which replaces the whole buffer, ends the history.
+A name is stale after a step when its line falls in the touched range, and moves otherwise. Only the named block's own lines count, so a child changed under it leaves the name usable, as the block's own text is what `host.edit` replaces. Since the step compares texts, a change that replaces the whole buffer also leaves the unchanged blocks' names usable.
 
 ### Keep a short history, per page
 
-`PageVersion` gains the steps of its most recent versions, up to 64. The server computes a change's steps when Neovim's change arrives, and files them under the new version when it draws that version. A version drawn from another editor, from a newly opened buffer, or after the page was closed starts the history over, because its text did not come from the previous version by those changes. A name older than the history answers `stale`.
+`PageVersion` gains the steps of its most recent versions, up to 64. The server computes a change's steps when Neovim's change arrives, before it applies the change,, and files them under the new version when it draws that version. A version drawn from another editor, from a newly opened buffer, or after the page was closed starts the history over, because its text did not come from the previous version by those changes. A name older than the history answers `stale`.
 
 ### Ask the server to follow with a flag
 
@@ -57,6 +57,7 @@ The edit request and the block text request take `follow: true`. Only the plugin
 
 ## Risks / Trade-offs
 
-- [A change the rule misjudges could let an edit overwrite text] → The rule marks more as touched than it needs to, never less: the line above every line-start change, and whole blocks from the first touched line. Unit tests cover typing in the block, appending a continuation line, adding a child, and adding blocks above and below.
+- [A change the rule misjudges could let an edit overwrite text] → The rule marks whole blocks from the first touched line, and the block above a change unless its own text stayed the same. Unit tests cover typing in the block, appending a continuation line, adding a child, adding blocks above and below, a code fence, and a page without a final newline.
 - [Memory for the history] → Steps are a few numbers each, at most 64 versions per page, dropped when the page is drawn from another editor.
+- [Time for each keystroke] → Each change compares the page's text before and after, once per change Neovim sends. The server already indexes the whole buffer after each change, so this adds work of the same size.
 - [The browser test can't drive Neovim typing] → The Rust unit tests cover the touch rule; the browser test covers the two-block command.

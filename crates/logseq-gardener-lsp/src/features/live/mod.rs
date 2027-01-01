@@ -90,8 +90,8 @@ pub(crate) struct Live {
     /// The latest version of each page an editor has changed, by path in the garden.
     pages: HashMap<std::path::PathBuf, PageVersion>,
     /// The steps of the change Neovim just sent, from its session and for its buffer's URI,
-    /// which the page's next version keeps: `None` for a change that replaced the whole text.
-    incoming: Option<(u32, String, Option<Vec<history::Step>>)>,
+    /// which the page's next version keeps.
+    incoming: Option<(u32, String, Vec<history::Step>)>,
     /// The editor session that last sent `lsg.liveView`, the only one the browser follows.
     leader: u32,
     /// Whether the leader follows the browser too: a link clicked in the browser opens its
@@ -379,7 +379,7 @@ pub(crate) fn snapshot(server: &mut Server, uri: &str) {
         .as_ref()
         .is_some_and(|(session, from, _)| *session == id && from == uri);
     let steps = match live.incoming.take() {
-        Some((session, from, steps)) if same && session == id && from == uri => steps,
+        Some((session, from, steps)) if same && session == id && from == uri => Some(steps),
         _ => None,
     };
     page.number += 1;
@@ -463,7 +463,7 @@ pub(crate) fn follow_changes(
     };
     let mine = |pending: &Pending| pending.session == id && pending.uri == uri;
     let mut text = server.session.buffers.get(uri).cloned().unwrap_or_default();
-    let mut steps = Some(Vec::with_capacity(changes.len()));
+    let mut steps = Vec::with_capacity(changes.len());
     for change in changes {
         let at_line_end = change.range.is_some_and(|range| {
             let start = encoding.offset(&text, &LineIndex::new(&text), range.start);
@@ -473,12 +473,9 @@ pub(crate) fn follow_changes(
         for pending in live.pending.iter_mut().filter(|pending| mine(pending)) {
             pending.line = blocks::follow(pending.line, &change_here);
         }
-        let step = history::step(&blocks::shown_text(&text), &change_here);
-        steps = steps.zip(step).map(|(mut steps, step)| {
-            steps.push(step);
-            steps
-        });
+        let old = blocks::shown_text(&text).into_owned();
         crate::features::sync::apply_change(&mut text, encoding, change);
+        steps.push(history::step(&old, &blocks::shown_text(&text)));
     }
     live.incoming = Some((id, uri.to_owned(), steps));
 }
@@ -911,13 +908,13 @@ fn followed(
     if version > page.number || version + 1 < first {
         return Err("stale");
     }
-    let mut at = u32::try_from(line.checked_sub(1).ok_or("stale")?).map_err(|_| "stale")?;
+    let mut at = line.checked_sub(1).ok_or("stale")?;
     for (_, steps) in page.history.iter().filter(|(number, _)| *number > version) {
         for step in steps {
             at = history::follow(at, step).ok_or("stale")?;
         }
     }
-    Ok((at as usize + 1, page.number))
+    Ok((at + 1, page.number))
 }
 
 fn block_text(

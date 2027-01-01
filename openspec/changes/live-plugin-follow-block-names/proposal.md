@@ -4,7 +4,7 @@ A live view plugin names a block by its first line and the page version that lin
 
 ## What Changes
 
-- The live view's server keeps, for each page, the line ranges of its recent changes, and follows a block name from an older version to the page's current version when no change since touched the named block's own lines.
+- The live view's server keeps, for each page, which lines its recent changes touched, and follows a block name from an older version to the page's current version when no change since touched the named block's own lines.
 - `host.edit`, `host.insert`, `host.remove`, `host.text` and the property calls send a name from an older version to the server instead of settling it as `stale` in the browser. `host.text` returns the name at the version it read.
 - A name still settles as `stale` when a change touched its block, when the server no longer holds every change since the name's version, or when another editor drew the page since.
 - Docs: `lsg/Ref/Plugin-Host-API`.
