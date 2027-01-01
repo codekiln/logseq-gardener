@@ -1,9 +1,7 @@
 ## Purpose
 
 The person publishing a garden can add plugins that run in the reader's browser, such as a player that keeps a recording playing while the reader clicks from page to page. `lsg publish --plugin` checks each plugin's manifest before it writes any file. On the published site, a script fetches the page the reader clicks and swaps in its main content, so the plugin keeps running. Without `--plugin`, `lsg publish` adds nothing to the pages.
-
 ## Requirements
-
 ### Requirement: Plugin manifest
 
 A plugin SHALL be described by a JSON manifest file with `id` (lower-case letters, digits and hyphens), `apiVersion` (the host API major version, currently `1`), `version` (the plugin's own version string), `module` (a path to an ES module relative to the manifest), optional `styles` (paths to CSS files relative to the manifest), `activation` (`after-load` or `on-demand`), optional `pageProperties` (names of page properties the plugin may read) and optional `build` (an object with `command`, a non-empty array of strings; optional `blocks`, a boolean; and optional `timeoutSeconds`, an integer from 1 to 600). `module` SHALL be required when `build` is absent and optional when it is present; `activation` SHALL be present exactly when `module` is; `styles` SHALL require `module`. The SDK SHALL parse and validate manifests through one operation shared by the CLI and other callers.
@@ -134,7 +132,7 @@ When a fetched page's `revision` differs from the current page's, the host SHALL
 
 ### Requirement: Host API
 
-The host passed to `setup` SHALL provide `apiVersion` (`1`), `document`, `baseURL`, `onPageAdopted(listener)`, `onPageChanged(listener)`, `block(element)` and `persistentRegion(localId)`, and on a published site SHALL NOT provide `edit`, `text`, `insert`, `remove` or `registerSlashCommand`. `onPageAdopted` SHALL call the listener synchronously for the current page and after every later adoption, with `page` (`id`, `title`, `url`), `main`, `revision`, the plugin's own `metadata` entry and the page's `signal`, and SHALL return a function that removes the listener. On a published site, `onPageChanged` SHALL never call its listener and SHALL return a function that removes it, and `block` SHALL return `{ uuid, line: null, version: null }` for the block that holds an element when that block carries a `#block-<uuid>` anchor, with `uuid` taken from the anchor, and SHALL return `null` for any other element. `persistentRegion` SHALL return an element outside `<main>` scoped to the calling plugin, kept across navigations, and a `dispose` function. On page unload the host SHALL abort the page signal, call every plugin's cleanup once and remove its regions.
+The host passed to `setup` SHALL provide `apiVersion` (`1`), `document`, `baseURL`, `onPageAdopted(listener)`, `onPageChanged(listener)`, `block(element)` and `persistentRegion(localId)`, and on a published site SHALL NOT provide `edit`, `text`, `insert`, `remove`, `getBlockProperty`, `upsertBlockProperty`, `removeBlockProperty` or `registerSlashCommand`. `onPageAdopted` SHALL call the listener synchronously for the current page and after every later adoption, with `page` (`id`, `title`, `url`), `main`, `revision`, the plugin's own `metadata` entry and the page's `signal`, and SHALL return a function that removes the listener. On a published site, `onPageChanged` SHALL never call its listener and SHALL return a function that removes it, and `block` SHALL return `{ uuid, line: null, version: null }` for the block that holds an element when that block carries a `#block-<uuid>` anchor, with `uuid` taken from the anchor, and SHALL return `null` for any other element. `persistentRegion` SHALL return an element outside `<main>` scoped to the calling plugin, kept across navigations, and a `dispose` function. On page unload the host SHALL abort the page signal, call every plugin's cleanup once and remove its regions.
 
 #### Scenario: Listener count stays flat
 
@@ -149,7 +147,7 @@ The host passed to `setup` SHALL provide `apiVersion` (`1`), `document`, `baseUR
 #### Scenario: Published host offers no edit
 
 - **WHEN** a plugin's `setup` runs on a published page
-- **THEN** `host.edit`, `host.text`, `host.insert`, `host.remove` and `host.registerSlashCommand` are undefined, `host.onPageChanged` returns a remover and never calls its listener, and a plugin with `apiVersion` `1` that uses none of these members works as before
+- **THEN** `host.edit`, `host.text`, `host.insert`, `host.remove`, `host.getBlockProperty`, `host.upsertBlockProperty`, `host.removeBlockProperty` and `host.registerSlashCommand` are undefined, `host.onPageChanged` returns a remover and never calls its listener, and a plugin with `apiVersion` `1` that uses none of these members works as before
 
 #### Scenario: Block name on a published page
 
@@ -188,3 +186,4 @@ A publication with one fixture plugin SHALL keep the host module at or under 4 K
 
 - **WHEN** `mise run ci` runs the parity budget checks
 - **THEN** the `[plugins]` rows pass for host size, first-paint bytes and navigation time, and a build without plugins shows zero added bytes per page
+
