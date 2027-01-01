@@ -15,9 +15,9 @@ The dialog SHALL ask `lsg lsp` for the result with `/_lsg/live/export`, naming t
 - OPML SHALL write an OPML 2.0 document titled `untitled`, with one `<outline text="…">` per block;
 - HTML SHALL write one `<ul>` with an `<li>` per block;
 - a block reference SHALL be replaced by the referenced block's first line, and an embed of a block or a page by its blocks, to a depth of five embeds, as `replace-block&page-reference&embed` does;
-- `level <= N` SHALL keep only the blocks at level `N` or above, counting the first selected block as level 1.
+- `level <= N` SHALL keep only the blocks whose level is `N` or less, counting a selected top-level block as level 1 and its children as level 2.
 
-A line that starts no block, or a page version the editor has moved past, SHALL make the answer `stale`, and the dialog SHALL show why.
+A line that starts no block, or a page version the editor has moved past, SHALL make the answer `stale`. The dialog SHALL ask about the version the view shows now, and SHALL say when the blocks it opened on are gone. Tab SHALL stay inside the dialog while it is open.
 
 The dialog exports blocks of a page the view already shows. It follows a block reference or an embed as Logseq's exporter does, through the index's block ids and the page names Logseq's `db/get-page` resolves, and decides no page that `lsg` knows, so the page cases of Logseq parity don't apply beyond that: an embed of a page with no file SHALL give nothing, as Logseq's `get-page-content` gives nothing for it.
 

@@ -36,7 +36,7 @@ The exporters walk mldoc's parse, and `lsg` has that parse only in Rust. Writing
 
 `crates/logseq-gardener-sdk/src/block_export.rs` keeps the names and order of Logseq's functions (`block-heading`, `merge-adjacent-spaces&newlines`, `keep-only-level<=n` and so on) so a reader can check it against Logseq. A text result goes through the same merging of spaces and newlines, twice, as `simple-asts->string` does. OPML and HTML build a small element tree and print it as Chromium's XSLT pretty-printer does: an element whose children are all elements puts each on its own line, indented two spaces; an element with text stays on one line.
 
-One difference is kept on purpose: the port escapes `&`, `<` and `>` in text. Logseq's `hiccups` writes text unescaped, so a block with `<` makes Logseq's XML fail to parse and its result unindented. Escaping gives valid XML in every case.
+Some differences are kept on purpose. The port escapes `&`, `<` and `>` in text: Logseq's `hiccups` writes text unescaped, so a block with `<` makes Logseq's XML fail to parse and its result unindented, where escaping gives valid XML in every case. And a Markdown list inside a block becomes a nested `<ul>` in HTML, where Logseq's zipper fails on it.
 
 ### Resolve references and embeds through the index
 

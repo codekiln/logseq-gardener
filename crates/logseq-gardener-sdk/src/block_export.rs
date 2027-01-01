@@ -7,7 +7,7 @@
 //! module does the same over lsdoc's parse, which has mldoc's shapes, and keeps the names of
 //! Logseq's functions in its comments so a reader can check one against the other.
 //!
-//! Two differences are on purpose. The OPML and HTML exporters escape `&`, `<` and `>` in
+//! Some differences are on purpose. The OPML and HTML exporters escape `&`, `<` and `>` in
 //! text, where Logseq's `hiccups` leaves text as it is and so writes XML that fails to parse
 //! when a block holds `<`. And a Markdown list inside a block becomes a nested `<ul>` in HTML,
 //! where Logseq's zipper fails on it.

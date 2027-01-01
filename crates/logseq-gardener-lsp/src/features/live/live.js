@@ -996,6 +996,11 @@
       const before = value.slice(value.lastIndexOf('\n', at - 1) + 1, at);
       if (at !== end || !/\[\[|#|::|\(\(|\/|^</.test(before)) { close(); return; }
       const mine = ++asked;
+      // Ask about the page Neovim has now, so an edit while the dialog is open changes the
+      // result instead of refusing it.
+      if (items.every(item => item.isConnected) && state.version != null) {
+        Object.assign(at, { version: state.version, lines: items.map(item => Number(item.dataset.lsgLine)) });
+      }
       const plugins = window.logseqGardenerLiveHost?.commands() ?? [];
       const body = JSON.stringify({ ...where(), content: value, caret: at, plugins });
       const answer = await ask('/_lsg/live/complete', { method: 'POST', body })
@@ -1831,14 +1836,20 @@
   const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this page only */ } };
   let exportDialog = null;
+  let exportReturn = null;
+  // Close the dialog and give the focus back to where it was when the dialog opened.
   const closeExport = () => {
-    exportDialog?.remove();
+    if (!exportDialog) return;
+    exportDialog.remove();
     exportDialog = null;
+    if (exportReturn?.isConnected) exportReturn.focus?.();
+    exportReturn = null;
   };
   const openExport = () => {
     const found = selectedLines();
     if (!found) return;
     closeExport();
+    exportReturn = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const { items, lines } = found;
     const at = { source: state.source, version: state.version, lines };
     // The dialog opens on Text, as Logseq's `export-blocks` does.
@@ -1921,7 +1932,9 @@
       } else {
         result = null;
         output.value = '';
-        status.textContent = reasons[answer?.result] ?? 'lsg could not write the blocks: ' + (answer?.result ?? 'no answer');
+        status.textContent = answer?.result === 'stale'
+          ? 'The blocks changed in Neovim. Open Copy / Export as.. again.'
+          : reasons[answer?.result] ?? 'lsg could not write the blocks: ' + (answer?.result ?? 'no answer');
         actions.hidden = true;
       }
     };
@@ -1948,7 +1961,7 @@
     save.addEventListener('click', () => {
       if (!result) return;
       const extension = result.format === 'text' ? 'txt' : result.format;
-      const link = element('a', { href: URL.createObjectURL(new Blob([result.text])), download: `logseq_${new Date().toISOString()}.${extension}` });
+      const link = element('a', { href: URL.createObjectURL(new Blob([result.text])), download: `logseq_${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}.${extension}` });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     });
@@ -1956,7 +1969,18 @@
     box.addEventListener('keydown', event => {
       // The page's own keys, such as the selection's, wait while the dialog is open.
       event.stopPropagation();
-      if (event.key === 'Escape') { event.preventDefault(); closeExport(); items[0]?.isConnected && bulletOf(items[0])?.focus?.(); }
+      if (event.key === 'Escape') { event.preventDefault(); closeExport(); }
+      // Tab stays inside the dialog, so the page's keys can't act on the selection behind it.
+      else if (event.key === 'Tab') {
+        const stops = [...box.querySelectorAll('button,select,input,textarea')].filter(node => !node.closest('[hidden]') && getComputedStyle(node).visibility !== 'hidden');
+        const at = stops.indexOf(document.activeElement);
+        const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at + 1) % stops.length;
+        event.preventDefault();
+        stops[next]?.focus();
+      }
+    });
+    box.addEventListener('focusout', event => {
+      if (event.relatedTarget instanceof Node && !box.contains(event.relatedTarget)) closeExport();
     });
     document.body.append(box);
     exportDialog = box;
