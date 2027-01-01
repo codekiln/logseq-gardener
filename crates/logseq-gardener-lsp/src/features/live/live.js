@@ -608,6 +608,7 @@
     asset: 'lsg could not add the file to assets/, so no link was written.',
     'no-link': 'The site has no page to open for this link.',
     exists: 'Template already exists!',
+    image: 'The browser could not draw the block as an image.',
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
@@ -1872,10 +1873,149 @@
     }).catch(error => console.error(error));
   };
 
+  // A file at `address` as a `data:` address, for an SVG image, which loads nothing itself.
+  const dataAddress = async address => {
+    const response = await fetch(address);
+    if (!response.ok) throw new Error(String(response.status));
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  };
+  // The page's `@font-face` rules for the font families in `families`, with each font file
+  // written in, so the image draws the page's fonts, such as a garden theme's web font. A
+  // style sheet from another site hides its rules from the page's script, so its text is
+  // fetched and read instead. A font that can't be read is left for the next font in the list.
+  const fontFaces = async families => {
+    const found = [];
+    const visit = async (sheet, depth = 0) => {
+      if (depth > 4) return;
+      let rules = null;
+      try { rules = sheet.cssRules; } catch { /* from another site */ }
+      if (rules) {
+        for (const rule of rules) {
+          if (rule instanceof CSSImportRule && rule.styleSheet) await visit(rule.styleSheet, depth + 1);
+          else if (rule instanceof CSSFontFaceRule) found.push([rule.cssText, sheet.href || location.href]);
+        }
+        return;
+      }
+      if (!sheet.href) return;
+      const text = await fetch(sheet.href).then(response => (response.ok ? response.text() : '')).catch(() => '');
+      for (const [rule] of text.matchAll(/@font-face\s*{[^}]*}/g)) found.push([rule, sheet.href]);
+      for (const [, address] of text.matchAll(/@import\s+(?:url\()?["']?([^"')\s;]+)/g)) {
+        const css = await fetch(new URL(address, sheet.href)).then(response => (response.ok ? response.text() : '')).catch(() => '');
+        for (const [rule] of css.matchAll(/@font-face\s*{[^}]*}/g)) found.push([rule, new URL(address, sheet.href).href]);
+      }
+    };
+    for (const sheet of document.styleSheets) await visit(sheet);
+    const wanted = found.filter(([rule]) => {
+      const family = /font-family\s*:\s*["']?([^"';]+?)["']?\s*(;|})/.exec(rule)?.[1]?.toLowerCase();
+      return family && families.has(family);
+    });
+    return Promise.all(wanted.map(async ([rule, base]) => {
+      let written = rule;
+      for (const [whole, address] of rule.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+        if (address.startsWith('data:')) continue;
+        const inlined = await dataAddress(new URL(address, base)).catch(() => null);
+        written = written.replace(whole, inlined ? `url("${inlined}")` : 'url("")');
+      }
+      return written;
+    }));
+  };
+
+  // A picture of a block and its children as the page draws them, for the export dialog's
+  // PNG, as Logseq's `get-image-blob` draws one with `html2canvas` at scale 1. The browser
+  // draws it: a copy of the block, with each element's computed style written onto it, goes
+  // inside an SVG `foreignObject`, which a canvas draws and saves as PNG. An SVG image loads
+  // nothing, so each picture and font the block uses is written in as a `data:` address, and a
+  // picture the browser can't read, such as one from a site that doesn't allow it, is left out. The live view's highlights are left out of the copy.
+  const blockImage = async (block, transparent) => {
+    // The live view's marks, the selection and the block under Neovim's cursor, come off the
+    // page while its styles are read, and go back before anything waits.
+    const marked = [block, ...block.querySelectorAll('*')]
+      .flatMap(node => ['selected', 'block-highlight'].filter(name => node.classList.contains(name)).map(name => [node, name]));
+    for (const [node, name] of marked) node.classList.remove(name);
+    const rect = block.getBoundingClientRect();
+    const width = Math.max(1, Math.ceil(rect.width));
+    const height = Math.max(1, Math.ceil(rect.height));
+    const copy = block.cloneNode(true);
+    const rules = [];
+    const declarations = style => Array.from(style, name => `${name}:${style.getPropertyValue(name)}`).join(';');
+    const families = new Set();
+    try {
+      const from = [block, ...block.querySelectorAll('*')];
+      const to = [copy, ...copy.querySelectorAll('*')];
+      from.forEach((node, index) => {
+        const target = to[index];
+        target.removeAttribute('class');
+        target.removeAttribute('id');
+        const style = getComputedStyle(node);
+        target.style.cssText = declarations(style);
+        for (const family of style.fontFamily.split(',')) families.add(family.trim().replace(/^["']|["']$/g, '').toLowerCase());
+        if (node instanceof HTMLInputElement) target.toggleAttribute('checked', node.checked);
+        for (const pseudo of ['::before', '::after']) {
+          const style = getComputedStyle(node, pseudo);
+          if (['none', 'normal', ''].includes(style.getPropertyValue('content'))) continue;
+          target.classList.add(`lsg-png-${index}`);
+          rules.push(`.lsg-png-${index}${pseudo}{${declarations(style)}}`);
+        }
+      });
+    } finally {
+      for (const [node, name] of marked) node.classList.add(name);
+    }
+    copy.style.margin = '0';
+    await Promise.all(Array.from(copy.querySelectorAll('img'), async image => {
+      try {
+        if (!image.getAttribute('src')) throw new Error('no picture');
+        image.src = await dataAddress(image.src);
+        image.removeAttribute('srcset');
+      } catch { image.remove(); }
+    }));
+    const faces = await fontFaces(families);
+    rules.unshift(...faces);
+    const holder = document.createElement('div');
+    holder.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    holder.append(Object.assign(document.createElement('style'), { textContent: rules.join('') }), copy);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject x="0" y="0" width="100%" height="100%">${new XMLSerializer().serializeToString(holder)}</foreignObject></svg>`;
+    const picture = new Image(width, height);
+    picture.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await picture.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const context = canvas.getContext('2d');
+    const background = getComputedStyle(document.documentElement).getPropertyValue('--lsg-background').trim() || '#fff';
+    const draw = () => {
+      context.clearRect(0, 0, width, height);
+      if (!transparent) {
+        context.fillStyle = background;
+        context.fillRect(0, 0, width, height);
+      }
+      context.drawImage(picture, 0, 0, width, height);
+      return canvas.toDataURL();
+    };
+    // The browser loads an SVG image's fonts after the image itself, and draws its text blank
+    // until they load, so the canvas draws the image again until three drawings in a row match,
+    // and for at least half a second when the image carries fonts.
+    let last = draw();
+    for (let same = 0, tries = 0; (same < 2 || (faces.length && tries < 5)) && tries < 30; tries++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const now = draw();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('no image'))), 'image/png');
+    });
+  };
+
   // Copy / Export as..: Logseq 0.10.15's export dialog, `export-blocks`, for the selected
   // blocks. `lsg lsp` writes each result, as Logseq's exporters write it, from the version the
   // dialog opened on. The indentation style and the remove options are kept for next time, as
   // Logseq keeps them in its storage; the newline and level options last as long as the page.
+  // From a block's bullet menu, the dialog also draws the block as a PNG image, which Logseq
+  // offers for one block and not for a selection.
   const exportChoices = { format: 'text', newline: false, level: 'all' };
   const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this page only */ } };
@@ -1884,12 +2024,14 @@
   // Close the dialog and give the focus back to where it was when the dialog opened.
   const closeExport = () => {
     if (!exportDialog) return;
+    const preview = exportDialog.querySelector('.lsg-live-export-preview');
+    if (preview?.src) URL.revokeObjectURL(preview.src);
     exportDialog.remove();
     exportDialog = null;
     if (exportReturn?.isConnected) exportReturn.focus?.();
     exportReturn = null;
   };
-  const openExport = () => {
+  const openExport = kind => {
     const found = selectedLines();
     if (!found) return;
     closeExport();
@@ -1914,6 +2056,11 @@
     const formats = element('div', { className: 'lsg-live-export-formats' });
     const output = element('textarea', { className: 'lsg-live-export-output', readOnly: true });
     output.setAttribute('aria-label', 'Result');
+    const preview = element('img', { className: 'lsg-live-export-preview', alt: 'export preview', hidden: true });
+    // Transparent background starts unchecked each time, as Logseq's does.
+    const clear = element('input', { type: 'checkbox' });
+    const png = element('label', { className: 'lsg-live-export-option', hidden: true }, 'Transparent background ', clear);
+    clear.addEventListener('change', () => update());
     const status = element('p', { className: 'lsg-live-result' });
     status.setAttribute('role', 'status');
     // An option, shown only for the formats Logseq shows it for.
@@ -1958,6 +2105,31 @@
       for (const button of formats.children) button.setAttribute('aria-pressed', String(button.dataset.format === format));
       for (const [node, formatsShown] of shown) node.style.visibility = formatsShown.includes(format) ? 'visible' : 'hidden';
       const mine = ++asked;
+      const image = format === 'png';
+      output.hidden = image;
+      options.hidden = image;
+      preview.hidden = !image;
+      png.hidden = !image;
+      if (image) {
+        result = null;
+        actions.hidden = true;
+        // Logseq hides the preview and shows that it is drawing until the image is ready.
+        preview.style.visibility = 'hidden';
+        status.textContent = 'Drawing…';
+        const gone = !items[0].isConnected || state.version !== at.version;
+        const blob = gone ? null : await blockImage(items[0], clear.checked).catch(() => null);
+        if (mine !== asked || !box.isConnected) return;
+        copy.textContent = 'Copy to clipboard';
+        if (preview.src) URL.revokeObjectURL(preview.src);
+        preview.removeAttribute('src');
+        if (!blob) { status.textContent = gone ? 'The blocks changed in Neovim. Open Copy / Export as.. again.' : reasons.image; return; }
+        result = { blob, format };
+        preview.src = URL.createObjectURL(blob);
+        preview.style.visibility = '';
+        status.textContent = '';
+        actions.hidden = false;
+        return;
+      }
       const remove = [...removed].filter(key => key !== 'property' || format === 'text');
       const query = new URLSearchParams({
         source: at.source, line: String(at.lines[0]), version: String(at.version), lines: at.lines.slice(1).join(','),
@@ -1982,10 +2154,13 @@
         actions.hidden = true;
       }
     };
-    for (const [format, label] of [['text', 'Text'], ['opml', 'OPML'], ['html', 'HTML']]) {
+    const kinds = [['text', 'Text'], ['opml', 'OPML'], ['html', 'HTML']];
+    if (kind === 'block') kinds.push(['png', 'PNG']);
+    for (const [format, label] of kinds) {
       const button = element('button', { type: 'button', textContent: label });
       button.dataset.format = format;
-      button.addEventListener('click', () => { exportChoices.format = format; update(); });
+      // PNG starts on the page's background each time it is chosen, as Logseq's does.
+      button.addEventListener('click', () => { if (format === 'png') clear.checked = false; exportChoices.format = format; update(); });
       formats.append(button);
     }
     // Logseq's `copy-to-clipboard!` puts HTML on the clipboard as HTML as well as text.
@@ -1993,7 +2168,8 @@
       if (!result) return;
       const { text, format } = result;
       try {
-        if (format === 'html' && typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+        if (format === 'png') await navigator.clipboard.write([new ClipboardItem({ 'image/png': result.blob })]);
+        else if (format === 'html' && typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
           await navigator.clipboard.write([new ClipboardItem({
             'text/plain': new Blob([text], { type: 'text/plain' }),
             'text/html': new Blob([text], { type: 'text/html' }),
@@ -2005,11 +2181,11 @@
     save.addEventListener('click', () => {
       if (!result) return;
       const extension = result.format === 'text' ? 'txt' : result.format;
-      const link = element('a', { href: URL.createObjectURL(new Blob([result.text])), download: `logseq_${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}.${extension}` });
+      const link = element('a', { href: URL.createObjectURL(result.blob ?? new Blob([result.text])), download: `logseq_${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}.${extension}` });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     });
-    box.append(close, formats, output, options, status, actions);
+    box.append(close, formats, output, preview, options, png, status, actions);
     box.addEventListener('keydown', event => {
       // The page's own keys, such as the selection's, wait while the dialog is open.
       event.stopPropagation();
@@ -2060,7 +2236,7 @@
   const menuItems = kind => {
     const copyRefs = { label: 'Copy block ref', run: () => copyReferences(kind === 'selection' ? 'references' : 'reference') };
     const copyEmbeds = { label: 'Copy block embed', run: () => copyReferences('embeds') };
-    const copyAs = { label: 'Copy / Export as..', run: openExport };
+    const copyAs = { label: 'Copy / Export as..', run: () => openExport(kind) };
     const cut = { label: 'Cut', key: 'Mod+X', run: () => copySelection(true) };
     const remove = { label: 'Delete selected blocks', key: 'Backspace', run: removeSelection };
     const card = { label: 'Make a Flashcard', run: () => editSelected('card') };

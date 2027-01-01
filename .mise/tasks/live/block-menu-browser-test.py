@@ -11,11 +11,11 @@
 The script plays Neovim with the stand-in from `plugin-browser-test.py`. The checks follow the
 scenarios of the requirements `Open Logseq's block menu with a right-click`, `Pick a block's
 heading from the block menu`, `Pick a block's background color from the block menu`, `Copy blocks as text, OPML or HTML
-from the block menu` and `Make a template from the block menu`: a right-click on a
+from the block menu`, `Copy a block as a PNG image from the export dialog` and `Make a template from the block menu`: a right-click on a
 bullet selects the block alone and opens the block menu, a right-click on the selection opens
 the selection menu, `Escape` closes the menu, and each item writes to Neovim in one edit or
 copies what Logseq copies, the heading row sets a heading, the color row colors the blocks, Copy /
-Export as.. shows and copies the blocks as text, OPML or HTML, and Make a Template writes a
+Export as.. shows and copies the blocks as text, OPML, HTML or, from a bullet, PNG, and Make a Template writes a
 template's name. Prints one JSON line of results.
 """
 import argparse
@@ -46,6 +46,26 @@ SELECTION_MENU = ['Cut', 'Delete selected blocks', 'Copy', 'Copy / Export as..',
 LABELS = '''() => [...document.querySelectorAll('.lsg-live-block-menu [role=menuitem] .lsg-live-menu-label')]
   .map(label => label.textContent)'''
 SELECTED = '''() => [...document.querySelectorAll('main li.selected')].map(li => Number(li.dataset.lsgLine))'''
+
+
+# The export preview has drawn a PNG.
+PREVIEW_DRAWN = '() => { const image = document.querySelector(".lsg-live-export-preview"); return !!image && !image.hidden && image.complete && image.naturalWidth > 0; }'
+# The preview's size, the alpha of its bottom-right pixel, and whether any pixel differs from that
+# corner, which shows the block's text was drawn.
+PREVIEW_CORNER = """async () => {
+  const image = document.querySelector('.lsg-live-export-preview');
+  await image.decode();
+  const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0);
+  const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const last = data.length - 4;
+  let inked = false;
+  for (let at = 0; at < data.length && !inked; at += 4) {
+    for (let channel = 0; channel < 4; channel++) if (data[at + channel] !== data[last + channel]) inked = true;
+  }
+  return { width: canvas.width, height: canvas.height, alpha: data[last + 3], inked };
+}"""
 
 
 def line_of(text, name):
@@ -157,10 +177,26 @@ def main():
             dialog.get_by_role('button', name='Copy to clipboard').click()
             dialog.get_by_role('button', name='Copied to clipboard!').wait_for()
             wait_clipboard(page, html)
+            results['copy_as'] = True
+
+            # From the bullet menu, PNG draws the block and its children on the page's
+            # background, or on a transparent one, and copies the image.
+            dialog.get_by_role('button', name='PNG').click()
+            page.wait_for_function(PREVIEW_DRAWN)
+            assert not page.locator(output).is_visible()
+            corner = page.evaluate(PREVIEW_CORNER)
+            assert corner['alpha'] == 255 and corner['height'] > 40, corner
+            assert corner['inked'], corner
+            dialog.get_by_role('checkbox', name='Transparent background').check()
+            page.wait_for_function(f'async () => (await ({PREVIEW_CORNER})()).alpha === 0')
+            dialog.get_by_role('button', name='Copy to clipboard').click()
+            dialog.get_by_role('button', name='Copied to clipboard!').wait_for()
+            types = page.evaluate('async () => (await navigator.clipboard.read()).flatMap(item => item.types)')
+            assert 'image/png' in types, types
             page.keyboard.press('Escape')
             page.wait_for_selector('.lsg-live-export', state='detached')
             assert neovim.edits == 0
-            results['copy_as'] = True
+            results['copy_as_png'] = True
 
             # Copy block ref writes the block's new id in one edit and copies its reference.
             bullet(page, line_of(TEXT, 'g')).click(button='right')
@@ -194,6 +230,17 @@ def main():
             wait_clipboard(page, f'- (({ID}))\n\n- (({new_id}))')
             assert neovim.edits == 1
             results['selection_menu'] = True
+
+            # The selection menu's export dialog has no PNG, as Logseq's has none for a selection.
+            page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
+            page.wait_for_selector('.lsg-live-block-menu')
+            assert page.evaluate(LABELS) == SELECTION_MENU, page.evaluate(LABELS)
+            choose(page, 'Copy / Export as..')
+            formats = page.evaluate('() => [...document.querySelectorAll(".lsg-live-export-formats button")].map(b => b.textContent)')
+            assert formats == ['Text', 'OPML', 'HTML'], formats
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.lsg-live-export', state='detached')
+            results['no_png_for_selection'] = True
 
             # Toggle number list turns the list on for a block, and off again.
             page.keyboard.press('Escape')
