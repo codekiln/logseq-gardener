@@ -305,6 +305,17 @@ pub(crate) enum EditAction {
     /// the block on each of these lines, each from the marker it has. No block's text changes
     /// otherwise.
     CycleSelected(Vec<usize>),
+    /// Copy block ref (`embed` false) or Copy block embed in the block menu: an `id::` line on
+    /// the request's block and on the block on each of these lines that has none, and the
+    /// text to copy in the answer.
+    References {
+        embed: bool,
+        others: Vec<usize>,
+    },
+    /// Toggle number list in the block menu, on the request's block and these others.
+    NumberList(Vec<usize>),
+    /// Make a Flashcard in the block menu, on the request's block and these others.
+    Card(Vec<usize>),
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -324,8 +335,9 @@ struct EditBody {
     sibling: bool,
     #[serde(default)]
     before: bool,
-    /// For `remove` and `cycle`, the lines of the other selected blocks. A `cycle` with
-    /// `lines`, even an empty list, acts on the selected blocks instead of the edited one.
+    /// For `remove`, `cycle`, `references`, `embeds`, `number-list` and `card`, the lines of
+    /// the other selected blocks. A `cycle` with `lines`, even an empty list, acts on the
+    /// selected blocks instead of the edited one.
     #[serde(default)]
     lines: Option<Vec<usize>>,
     /// For `indent`, `outdent`, `move-up` and `move-down`, the line of the last selected
@@ -378,6 +390,12 @@ impl EditBody {
                 Some(lines) => EditAction::CycleSelected(lines.clone()),
                 None => EditAction::Cycle,
             },
+            Some(item @ ("references" | "embeds")) => EditAction::References {
+                embed: item == "embeds",
+                others: self.lines.clone().unwrap_or_default(),
+            },
+            Some("number-list") => EditAction::NumberList(self.lines.clone().unwrap_or_default()),
+            Some("card") => EditAction::Card(self.lines.clone().unwrap_or_default()),
             Some("collapse") => EditAction::Fold {
                 collapsed: true,
                 others: Vec::new(),
