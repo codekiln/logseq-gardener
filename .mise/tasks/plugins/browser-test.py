@@ -1215,7 +1215,7 @@ def main():
                 assert page.evaluate(f"!document.getElementById('block-{BLOCK}').closest('details:not([open])')")
                 results['fragment_after_adoption'] = True
 
-                # A published host names a block by its id:: and offers no edit, text, slash or palette command.
+                # A published host names a block by its id:: and offers no edit, text, slash or palette command, or menu item.
                 published = page.evaluate(f'''() => {{
                   const anchor = document.getElementById('block-{BLOCK}');
                   return {{
@@ -1226,12 +1226,13 @@ def main():
                     text: 'text' in window.__host,
                     slash: 'registerSlashCommand' in window.__host,
                     palette: 'registerCommandPalette' in window.__host,
+                    menu: 'registerBlockContextMenuItem' in window.__host,
                     remover: typeof window.__removeChanged,
                     changed: Boolean(window.__changed),
                   }};
                 }}''')
                 assert published == {'named': {'uuid': BLOCK, 'line': None, 'version': None}, 'unnamed': None,
-                                      'title': None, 'edit': False, 'text': False, 'slash': False, 'palette': False, 'remover': 'function', 'changed': False}, published
+                                      'title': None, 'edit': False, 'text': False, 'slash': False, 'palette': False, 'menu': False, 'remover': 'function', 'changed': False}, published
                 results['published_block_names'] = True
                 now = playing(page)
                 assert now['kept'] and now['recording'] == 'three' and not now['paused'], now
