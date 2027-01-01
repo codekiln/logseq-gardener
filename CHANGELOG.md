@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.298](https://github.com/codekiln/logseq-gardener/compare/v0.0.297...v0.0.298) - 2027-01-01
 
-### Added
-
-- *(live)* cycle the task markers of the selected blocks with Mod+Enter (#2292) (#2326)
+- Added `Mod+Enter` on selected blocks in the live view, to move each of them to its next task state in one change, as in Logseq (#2326)
 
 ## [0.0.297](https://github.com/codekiln/logseq-gardener/compare/v0.0.296...v0.0.297) - 2027-01-01
 
