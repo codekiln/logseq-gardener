@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use logseq_gardener_sdk::index::GardenIndex;
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
-use logseq_gardener_sdk::page_names::{built_in_page_title, lookup_key};
+use logseq_gardener_sdk::page_names::{built_in_page_title, has_outer_space, lookup_key};
 use serde_json::{Map, Value, json};
 
 use super::blocks;
@@ -24,10 +24,12 @@ pub(crate) struct Found {
 }
 
 /// The page `name` finds, or `None` when Logseq would know no page by that name. A name that
-/// parses as a uuid finds nothing, since `lsg` gives pages no uuids.
-pub(crate) fn find(index: &GardenIndex, name: &str) -> Option<Found> {
+/// parses as a uuid finds nothing, since `lsg` gives pages no uuids, and neither does one with
+/// a space at either end, which Logseq keeps in the name. `today` is the date whose journal
+/// Logseq creates when it starts, with or without a file.
+pub(crate) fn find(index: &GardenIndex, name: &str, today: JournalDate) -> Option<Found> {
     let key = lookup_key(name);
-    if key.is_empty() || is_uuid(&key) {
+    if key.is_empty() || is_uuid(&key) || has_outer_space(name) {
         return None;
     }
     // Each file whose title or alias is the name. Logseq's `get-page` reads the name alone,
@@ -109,7 +111,7 @@ pub(crate) fn find(index: &GardenIndex, name: &str) -> Option<Found> {
     if date.is_some_and(|date| lookup_key(&index.journal_title(date)) != key) {
         return None;
     }
-    if !index.knows_page(name) {
+    if date != Some(today) && !index.knows_page(name) {
         return None;
     }
     // A page with no file: a link, tag or property value names it, or it is a namespace
@@ -206,7 +208,7 @@ pub(crate) fn tree(text: &str) -> Vec<TreeBlock> {
     let mut roots: Vec<TreeBlock> = Vec::new();
     let first = starts.first().map_or(lines.len(), |(line, _)| *line);
     let before = lines[..first].join("\n");
-    let before = before.trim_end();
+    let before = before.trim_matches('\n').trim_end();
     if !before.trim().is_empty() {
         let mut block = leaf(None, before.to_owned());
         block.pre_block = true;
@@ -344,8 +346,13 @@ mod tests {
 
     #[test]
     fn text_before_the_first_bullet_is_a_pre_block() {
-        let roots = tree("status:: active\nalias:: PA\n\n- first\n");
+        let roots = tree("\nstatus:: active\nalias:: PA\n\n- first\n");
         assert!(roots[0].pre_block);
+        assert!(
+            roots[0].content.starts_with("status::"),
+            "{:?}",
+            roots[0].content
+        );
         assert_eq!(roots[0].line, None);
         assert_eq!(roots[0].properties["status"], "active");
         assert_eq!(roots[1].content, "first");

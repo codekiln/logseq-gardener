@@ -6,7 +6,7 @@ Add `host.getPage(name)` and `host.getPageBlocksTree(name)` to the live view's p
 
 Logseq 0.10.15's `get_page` and `get_page_blocks_tree` ([api.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L542-L548), [api.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L770-L776)) both call `db-model/get-page`, which looks up `[:block/name (page-name-sanity-lc name)]` ([model.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/model.cljs#L1040-L1044)), or a page uuid when the name parses as one. A name is found when Logseq's database has a page entity with that lower-case name. That covers every page the [Logical Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md) rule lists: a file, a link, a tag, a page-valued property, an alias, a namespace parent, a property key and the pages Logseq creates in every graph.
 
-An alias is its own page entity. The graph parser writes `{:block/name "b", :block/original-name "B", :block/alias [source …]}` for each name in a page's `alias::` ([extract.cljc](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L65-L94)). `getPage("B")` returns that entity, and `getPageBlocksTree("B")` returns its blocks, which are none. The issue asked for names to resolve "by alias". Following Logseq here means a plugin written for Logseq gets the same answer in `lsg`, which is what [Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md) asks for; the plugin reads `alias` to reach the source page, as it would in Logseq.
+An alias is its own page entity. The graph parser writes `{:block/name "b", :block/original-name "B", :block/alias [source …]}` for each name in a page's `alias::` ([extract.cljc](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L65-L94)). `getPage("B")` returns that entity, and `getPageBlocksTree("B")` returns its blocks, which are none. The issue asked for names to resolve "by alias". Following Logseq here means a plugin written for Logseq gets the same answer in `lsg`, which is what [Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md) asks for; the plugin reads `alias` to reach the source page, as it would in Logseq. Logseq's `alias` holds database ids, `{ id }`; `lsg` gives pages no ids, so it holds `{ name }`, and the reference says how to port a plugin.
 
 The results pass through `normalize-keyword-for-json` ([utils.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/sdk/utils.cljs#L6-L18)), which turns every key into camel case: `originalName`, `journalDay`, `preBlock?`, and property keys such as `dueDate` for `due-date::`.
 
@@ -35,12 +35,14 @@ Alternative: two routes. Rejected, since both need the same lookup and only diff
 
 ### Finding the page
 
-The server takes the index's answer for the name (`page_id`) and decides:
+The server reads the names of the index's documents, and then the index's list of pages with no file (`knows_page`), and decides:
 
 - The name is a document's own title, letter case ignored: that document's page, with its file.
 - The name is an alias of a document: the alias's page, with no file and no blocks, and `alias` listing the source page and the source's other aliases, as the graph parser writes them.
 - Otherwise, when the index knows the name (`knows_page`: a link, a tag, a page-valued property, a namespace parent, a property key or a built-in page): a page with no file and no blocks.
 - A name that spells a date in a form other than the garden's journal title format, such as `Dec 31st, 2026` where journals are titled `2026-12-31 Thu`: `null`. The index leads a link written that way to the journal, but Logseq's database has no page with that name.
+- Today's journal, which Logseq creates when it starts: a page with no file when no file holds it.
+- A name with a space at either end: `null`, since Logseq keeps the space and no page has such a name.
 - Otherwise, and for a name that parses as a uuid: `null`.
 
 When two files share a title, the first by path answers, as the index orders them. A journal's `journalDay` is its date as `yyyymmdd`, and `journal?` is `true` for a journal found by the title its date format gives.

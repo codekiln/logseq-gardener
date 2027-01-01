@@ -159,20 +159,20 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				    element.textContent = `${open.length} open tasks`;
 				  });
 				  ```
-			- A name finds a page as Logseq finds it: by the page's name in lower case, so `Project Alpha`, `project alpha` and `PROJECT ALPHA` find the same page. Every page Logseq has is found, including a page that only a link, a tag or a property value names, a namespace parent, a journal, a property key's page and the pages Logseq makes in every graph, such as `TODO`. A page in a folder that `:hidden` leaves out of the graph is not found.
+			- A name finds a page as Logseq finds it: by the page's name in lower case, so `Project Alpha`, `project alpha` and `PROJECT ALPHA` find the same page. Every page Logseq has is found, including a page that only a link, a tag or a property value names, a namespace parent, a journal, today's journal before it has a file, a property key's page and the pages Logseq makes in every graph, such as `TODO`. A page in a folder that `:hidden` leaves out of the graph is not found, and neither is a name with a space at either end, which Logseq keeps as part of the name.
 			- An alias finds its own page, as in Logseq, not the page that lists it: `getPage("PA")` for `alias:: PA` settles with a page that has no file and no blocks, whose `alias` names the page that lists it. Call `getPage` again with that name to reach the page.
 			- `getPage` settles with `{ name, originalName, "journal?", journalDay, properties, alias, file }`, or with `null` when no page has the name:
 				- `name` is the name in lower case, and `originalName` is the title as the page spells it.
 				- `journalDay` is the date of a journal as a number, such as `20261231`, and `null` for any other page.
-				- `properties` holds the page's properties, each key in camel case as Logseq gives it, such as `dueDate` for `due-date::`, and each value as text, as `getBlockProperty` returns it.
-				- `alias` lists the page's aliases as `{ name }`.
+				- `properties` holds the page's properties. Each key is in camel case, as Logseq gives it, such as `dueDate` for `due-date::`. Each value is text, as `getBlockProperty` returns it.
+				- `alias` lists the page's aliases as `{ name }`. Logseq lists them as `{ id }`, a database id, so a plugin written for Logseq that passes `alias[0].id` to `getPage` passes `alias[0].name` here.
 				- `file` is `{ path }`, the page's file relative to the garden, or `null` for a page with no file. Logseq gives the file's database id instead.
 			- `getPageBlocksTree` settles with the page's blocks in order, or with `null` when no page has the name. A page with no file has no blocks. Each block holds:
 				- `content`, the block's own text, as `text` returns it;
 				- `properties`, as for a page;
 				- `uuid`, the block's `id::` value, or `null` when the block has none. Logseq gives every block a uuid; `lsg` has one only where the file writes it;
 				- `children`, the blocks under it;
-				- `block`, a block name. On the page the view shows, the name carries the block's line and the page's version, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls. On any other page its `line` and `version` are `null`, because the host can only change the page the view shows.
+				- `block`, a block name. On the page the view shows, while Neovim has that page open, the name carries the block's line and the page's version, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls. On any other page, and for the block before the first bullet, its `line` and `version` are `null`, because the host can change only the bulleted blocks of the page the view shows.
 			- The text before the page's first bullet, usually the page's properties, is a first block with `"preBlock?": true`, as in Logseq.
 			- Both settle with `null` when `name` is not a string, is a uuid, or the live view's server doesn't answer. Logseq also finds a page by its database id or uuid; `lsg` gives pages neither.
 		- ### registerSlashCommand

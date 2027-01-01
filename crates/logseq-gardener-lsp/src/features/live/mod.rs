@@ -874,7 +874,7 @@ fn block_text(
 /// unsaved text.
 fn page(hub: &Hub, name: &str, blocks: bool, source: Option<&std::path::Path>) -> Value {
     let index = &hub.shared.index;
-    let Some(found) = pages::find(index, name) else {
+    let Some(found) = pages::find(index, name, crate::clock::today()) else {
         return json!({ "page": null, "blocks": null });
     };
     if !blocks {

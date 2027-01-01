@@ -3529,7 +3529,7 @@ fn a_plugin_reads_another_page_as_logseq_finds_it() {
     let garden = garden();
     garden.write(
         "logseq/config.edn",
-        "{:file/name-format :triple-lowbar :hidden [\"drafts\"]}\n",
+        "{:file/name-format :triple-lowbar :hidden [\"pages/drafts\"]}\n",
     );
     let alpha = "status:: active\nalias:: PA\n\n- Tasks\n\t- TODO Write the plan\n\t  id:: 6512A0F4-0000-4000-8000-000000000009\n\t- DONE Pick a name\n\t  due_date:: [[Jan 2nd, 2027]]\n";
     garden.write("pages/Project Alpha.md", alpha);
@@ -3538,7 +3538,8 @@ fn a_plugin_reads_another_page_as_logseq_finds_it() {
         "- [[Someday]] #reading\n- type:: [[Book]]\n- status:: done\n",
     );
     garden.write("pages/Private.md", "public:: false\n\n- secret\n");
-    garden.write("drafts/Draft.md", "- hidden\n");
+    garden.write("pages/drafts/Draft.md", "- hidden\n");
+    garden.write("pages/Visible.md", "- shown\n");
     garden.write("journals/2026_12_31.md", "- [[Jan 2nd, 2027]]\n");
     let mut client = Client::start(&garden, Options::default());
     let uri = garden.uri(FRUIT);
@@ -3596,6 +3597,12 @@ fn a_plugin_reads_another_page_as_logseq_finds_it() {
         json!({ "path": "pages/Private.md" })
     );
     assert_eq!(page("draft"), Value::Null);
+    assert_eq!(
+        page("visible")["file"],
+        json!({ "path": "pages/Visible.md" })
+    );
+    // Logseq keeps a space at either end of a name, so such a name finds no page.
+    assert_eq!(page(" Project Alpha"), Value::Null);
     assert_eq!(page("nothing names this"), Value::Null);
     assert_eq!(page("6512a0f4-0000-4000-8000-000000000009"), Value::Null);
 
@@ -3667,5 +3674,32 @@ fn reading_a_page_needs_the_token() {
     let (host, _, _) = open_view(&mut client, &uri);
     let reply = get(&host, "/_lsg/live/page?name=fruit");
     assert_eq!(reply.status, 403, "{}", reply.body);
+    client.shutdown();
+}
+
+#[test]
+fn today_s_journal_is_a_page_before_anything_names_it() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :journal/page-title-format \"yyyy-MM-dd\"}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let today = std::process::Command::new("date")
+        .arg("+%Y-%m-%d")
+        .output()
+        .unwrap();
+    let today = String::from_utf8(today.stdout).unwrap().trim().to_owned();
+    let found = &page_answer(&host, &token, &today, false, FRUIT)["page"];
+    assert_eq!(found["journal?"], true, "{found}");
+    assert_eq!(found["file"], Value::Null);
+    assert_eq!(
+        page_answer(&host, &token, "1999-01-01", false, FRUIT)["page"],
+        Value::Null
+    );
     client.shutdown();
 }
