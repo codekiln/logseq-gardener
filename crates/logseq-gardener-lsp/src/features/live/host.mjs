@@ -212,14 +212,14 @@ export default (host) => {
   // landed, or after its time limit. The server knows the latest version, which can be newer
   // than the one the browser shows, such as after a landed edit whose page update hasn't
   // arrived.
-  const send = async (block, fields) => {
+  const send = async (block, fields, follow = true) => {
     const { uuid, line, version } = resolve(block);
     if (!line || version == null) return { uuid, result: 'stale' };
     const answer = await fetch('/_lsg/live/edit', {
       method: 'POST',
       cache: 'no-store',
       headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: view.source, line, version, follow: true, ...fields }),
+      body: JSON.stringify({ source: view.source, line, version, follow, ...fields }),
     }).then((response) => response.json()).catch(() => ({ result: 'refused' }));
     return { uuid, ...answer };
   };
@@ -239,9 +239,11 @@ export default (host) => {
     const uuid = /^id:: *(\S+) *$/m.exec(content)?.[1] ?? null;
     return freeze({ landed: true, block: freeze({ uuid, line: answer.line, version: answer.version }) });
   };
-  // Remove a block with its children, as Logseq's removeBlock does.
+  // Remove a block with its children, as Logseq's removeBlock does. A name from an older
+  // version settles as stale: following it would keep only the block's own lines from being
+  // changed since, and the removal also takes children someone may have typed.
   const remove = async ({ block } = {}) => {
-    const answer = await send(block, { content: '', action: 'remove' });
+    const answer = await send(block, { content: '', action: 'remove' }, false);
     return answer.result === 'landed' ? freeze({ landed: true }) : settle(answer.result);
   };
 

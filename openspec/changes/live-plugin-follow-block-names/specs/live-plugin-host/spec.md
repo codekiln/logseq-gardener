@@ -2,7 +2,7 @@
 
 ### Requirement: Block names follow later changes
 
-The live view's server SHALL keep, for each page, which lines each change to its recent versions touched, found by comparing the page's text before and after the change line by line, and SHALL follow a block name from an older version to the page's current version through them, so that a name stays usable as a Logseq block's uuid does ([`api.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L603-L673)). The name's line SHALL move by the lines each change adds or removes above the block. The server SHALL answer `stale` when a change since the name's version touched the block's own lines, including text added to its end, and when it no longer holds every change since that version: after another editor draws the page, after the page was closed and opened again, or once more versions have passed than it keeps. Children added, changed or removed under the block SHALL leave its name usable. A change that touches the block on the line above the named block SHALL leave the named block's name usable.
+The live view's server SHALL keep, for each page, which lines each change to its recent versions touched, found by comparing the page's text before and after the change line by line, and SHALL follow a block name from an older version to the page's current version through them, so that a name stays usable as a Logseq block's uuid does ([`api.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L603-L673)). The name's line SHALL move by the lines each change adds or removes above the block. The server SHALL answer `stale` when a change since the name's version touched the block's own lines, including text added to its end, and when it no longer holds every change since that version: after a change that replaces the whole buffer, after another editor draws the page, after the page was closed and opened again, or once more versions have passed than it keeps. It SHALL also answer `stale` when the followed line no longer starts a block, as when a code fence opened above takes it in. A block removed since the name's version SHALL leave its name stale, even when another block has the same text. Children added, changed or removed under the block SHALL leave its name usable. A change that touches the block on the line above the named block SHALL leave the named block's name usable.
 
 Block names decide no page that `lsg` knows, so the page cases of Logseq parity don't apply.
 
@@ -129,3 +129,27 @@ In the live web view, the host SHALL provide `host.insert({ block, content, sibl
 
 - **WHEN** a plugin calls `host.insert` with a name that has no `uuid`, and the person has since changed that block's text in Neovim
 - **THEN** the promise settles with `landed: false` and reason `stale`, and Neovim receives no request
+
+### Requirement: Removing a block from a plugin
+
+In the live web view, the host SHALL provide `host.remove({ block })`, which asks the editor to remove the named block with all its children, as Logseq 0.10.15's `removeBlock` does ([`api.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673)), and returns a promise. The host SHALL name and send the edit, and settle `stale`, `refused` and `timeout`, as for `host.edit`, except that the server SHALL NOT follow a name from an older version: such a name SHALL settle with `{ landed: false, reason: "stale" }` and Neovim SHALL receive no request, because the removal takes the block's children, which following doesn't protect. When the editor's next change to the page shows the removal, as the requirement "Confirming an edit that only removes lines" checks it, the promise SHALL settle with `{ landed: true }`. The edit SHALL leave the buffer unsaved.
+
+#### Scenario: Remove a block with children
+
+- **WHEN** a plugin calls `host.remove` with the name of a block that has two children, followed by another block
+- **THEN** the Neovim buffer holds neither the block nor its children, unsaved, the following block is unchanged, and the promise settles with `landed: true`
+
+#### Scenario: Remove the last block of a page
+
+- **WHEN** a plugin removes the page's last block
+- **THEN** the buffer ends with the block before it, and the promise settles with `landed: true`
+
+#### Scenario: Neovim drops the removal
+
+- **WHEN** Neovim answers `applied: true` but its next change to the page still holds the block
+- **THEN** the promise settles with `landed: false` and reason `stale`
+
+#### Scenario: A name from an older version
+
+- **WHEN** a plugin holds a block's name without a `uuid`, the person then adds a child under that block in Neovim, and the plugin calls `host.remove` with the name
+- **THEN** the promise settles with `landed: false` and reason `stale`, Neovim receives no request, and the child stays

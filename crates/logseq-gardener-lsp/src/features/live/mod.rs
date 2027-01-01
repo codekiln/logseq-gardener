@@ -91,7 +91,7 @@ pub(crate) struct Live {
     pages: HashMap<std::path::PathBuf, PageVersion>,
     /// The steps of the change Neovim just sent, from its session and for its buffer's URI,
     /// which the page's next version keeps.
-    incoming: Option<(u32, String, Vec<history::Step>)>,
+    incoming: Option<(u32, String, Option<Vec<history::Step>>)>,
     /// The editor session that last sent `lsg.liveView`, the only one the browser follows.
     leader: u32,
     /// Whether the leader follows the browser too: a link clicked in the browser opens its
@@ -379,7 +379,7 @@ pub(crate) fn snapshot(server: &mut Server, uri: &str) {
         .as_ref()
         .is_some_and(|(session, from, _)| *session == id && from == uri);
     let steps = match live.incoming.take() {
-        Some((session, from, steps)) if same && session == id && from == uri => Some(steps),
+        Some((session, from, steps)) if same && session == id && from == uri => steps,
         _ => None,
     };
     page.number += 1;
@@ -463,7 +463,7 @@ pub(crate) fn follow_changes(
     };
     let mine = |pending: &Pending| pending.session == id && pending.uri == uri;
     let mut text = server.session.buffers.get(uri).cloned().unwrap_or_default();
-    let mut steps = Vec::with_capacity(changes.len());
+    let mut steps = Some(Vec::with_capacity(changes.len()));
     for change in changes {
         let at_line_end = change.range.is_some_and(|range| {
             let start = encoding.offset(&text, &LineIndex::new(&text), range.start);
@@ -475,7 +475,11 @@ pub(crate) fn follow_changes(
         }
         let old = blocks::shown_text(&text).into_owned();
         crate::features::sync::apply_change(&mut text, encoding, change);
-        steps.push(history::step(&old, &blocks::shown_text(&text)));
+        let step = history::step(&old, &blocks::shown_text(&text), change);
+        steps = steps.zip(step).map(|(mut steps, step)| {
+            steps.push(step);
+            steps
+        });
     }
     live.incoming = Some((id, uri.to_owned(), steps));
 }
@@ -913,6 +917,16 @@ fn followed(
         for step in steps {
             at = history::follow(at, step).ok_or("stale")?;
         }
+    }
+    // A line that a code fence above it took in is no longer a block of its own.
+    let (session, uri, _) = page.from.as_ref().ok_or("stale")?;
+    let text = hub
+        .sessions
+        .get(session)
+        .and_then(|session| session.buffers.get(uri))
+        .ok_or("closed")?;
+    if !history::starts_block(&blocks::shown_text(text), at) {
+        return Err("stale");
     }
     Ok((at + 1, page.number))
 }
