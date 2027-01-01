@@ -1,0 +1,1 @@
+- Today we drew a block's background color on the site and in the live view, in Logseq's colors, and added Logseq's row of color swatches to the live view's block menu. See [Issue #2373 · Draw a block's background color, and pick one from the live view's block menu, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2373).

@@ -1127,6 +1127,21 @@ fn send_edit(
             let (new, title) = with_headings(&base, line, others, *to)?;
             label = title;
             (new, None, None)
+        } else if let EditAction::BackgroundColor { color, others } = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            label = if color.is_some() {
+                "Set background color"
+            } else {
+                "Remove background color"
+            }
+            .to_owned();
+            (
+                blocks::color_all(&base, &starts, *color).ok_or("stale")?,
+                None,
+                None,
+            )
         } else if let EditAction::Template {
             name,
             including_parent,
