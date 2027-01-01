@@ -10,7 +10,9 @@ The live view SHALL zoom as Logseq 0.10.15 does ([`editor.cljs`](https://github.
 - With no block edited, the keys SHALL do what the browser does.
 - A click on a bullet, a breadcrumb link, and the browser's Back and Forward SHALL zoom the same way, through the page's `#zoom/` address. Each key SHALL add one history entry.
 - When Neovim changes the page, the view SHALL stay zoomed into the same block, show the change, and write the block's new position to the address without adding a history entry. When the zoomed block is removed, the view SHALL show the whole page.
-- `Mod+Shift+A` SHALL select only the blocks inside the zoom.
+- `Mod+Shift+A` SHALL select only the blocks inside the zoom, and `Up` and `Down` in the block editor SHALL NOT open a block outside it. When an edit opens the editor on a block outside the zoom, the view SHALL zoom out to the nearest block that holds it.
+- A zoom into a block with an `id::` SHALL name the block by its id in the address; the others SHALL be named by their path of positions.
+- Leaving a zoom SHALL fold again each block the zoom opened that the page folds.
 
 The command palette SHALL NOT list the zoom keys, as Logseq's palette leaves out its `block-editing-only` keys.
 
@@ -35,3 +37,8 @@ Zooming decides no page `lsg` knows, so the page cases of Logseq parity don't ap
 
 - **WHEN** the person clicks the bullet of `b` and then goes Back
 - **THEN** the view zooms into `b` and then shows the whole page again
+
+#### Scenario: A block with an id keeps its zoom through a move
+
+- **WHEN** the person clicks the bullet of `f`, which has an `id::`, edits it, and presses the key that moves it up
+- **THEN** the address names `f`'s id, and the view stays zoomed into `f` in its new place

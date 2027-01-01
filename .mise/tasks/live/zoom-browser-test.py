@@ -30,6 +30,7 @@ shared = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shared)
 Neovim, parity = shared.Neovim, shared.parity
 
+UUID = '65a1b2c3-0000-4000-8000-000000000001'
 TEXT = '- a\n\t- b\n\t\t- c\n- d\n  collapsed:: true\n\t- e\n'
 
 # The lines of the blocks of the page's own outline whose own row the browser shows: a block
@@ -109,6 +110,13 @@ def main():
             neovim.change({'start': {'line': 3, 'character': 5}, 'end': {'line': 3, 'character': 5}}, ' changed')
             page.wait_for_function('() => document.querySelector(\'li[data-lsg-line="4"]\')?.textContent.includes("c changed")')
             wait_shown(page, '3,4', '2.1')
+            # Neovim can send both at once, and the redraw then removes `a` and adds it back
+            # beside the new block; the zoom finds `b` again by its text and its parents'.
+            neovim.change(None, '- y\n' + neovim.text.replace('c changed', 'c changed again'))
+            page.wait_for_function('() => document.querySelector(\'li[data-lsg-line="5"]\')?.textContent.includes("again")')
+            wait_shown(page, '4,5', '3.1')
+            neovim.change(None, neovim.text[len('- y\n'):].replace('c changed again', 'c changed'))
+            wait_shown(page, '3,4', '2.1')
             assert page.evaluate('() => history.length') == length
             results['zoom_follows_its_block'] = True
 
@@ -163,6 +171,29 @@ def main():
             wait_shown(page, '5,7', '3')
             assert 'collapsed:: true' in neovim.text
             results['zoom_shows_a_folded_blocks_children'] = True
+
+            # Leaving the zoom folds the block again, as the file has it.
+            page.locator('main > .lsg-live-crumb a').first.click()
+            wait_shown(page, '1,2,3,4,5', '')
+            results['zoom_out_folds_again'] = True
+
+            # A block with an `id::` zooms by its id, which a move keeps. Up on the zoomed
+            # block's first row stays in the zoom, and moving the zoomed block keeps the zoom.
+            neovim.change(None, neovim.text + '- f\n  id:: ' + UUID + '\n\t- g\n')
+            wait_shown(page, '1,2,3,4,5,8,10', '')
+            page.locator('li[data-lsg-line="8"] .bullet').first.click()
+            wait_shown(page, '8,10', UUID)
+            page.locator('li[data-lsg-line="10"]').first.click(position={'x': 40, 'y': 10})
+            page.wait_for_function(f'() => ({EDITING})() === "10"')
+            page.keyboard.press('ArrowUp')
+            page.wait_for_function(f'() => ({EDITING})() === "8"')
+            page.keyboard.press('ArrowUp')
+            page.wait_for_timeout(300)  # fixed-wait: checks that the key opens no hidden block, which no event marks
+            assert page.evaluate(EDITING) == '8', page.evaluate(EDITING)
+            page.keyboard.press('Meta+Shift+ArrowUp' if mac else 'Alt+Shift+ArrowUp')
+            wait_shown(page, '5,7', UUID)
+            assert neovim.text.startswith('- z\n- a\n\t- b\n\t\t- c changed\n- f\n'), neovim.text
+            results['id_block_zoom_follows_a_move'] = True
 
             assert not errors, errors
             assert (garden / 'pages' / 'Outline.md').read_text() == TEXT, 'the file stays unsaved'

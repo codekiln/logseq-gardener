@@ -19,6 +19,7 @@ The site's outline script zooms on a bullet click through a `#zoom/<id>` address
 **Non-Goals:**
 
 - The keys with nothing edited. Logseq doesn't act on them then.
+- `Enter` on the zoomed block adding a child, as Logseq does; see the decision below.
 - The palette. Logseq's palette leaves the zoom keys out; the issue asked for them there, and this change follows Logseq.
 - Keeping Neovim zoomed into the same block: [Issue #2391](https://github.com/codekiln/logseq-gardener/issues/2391).
 - The published site's zoom, which has no redraw.
@@ -41,6 +42,20 @@ The outline script's `route()` runs again for each redrawn element. The live vie
 
 Alternative: write an `id::` to the file on zoom. It changes the file, which Logseq doesn't do, and it would be an edit in Neovim's undo history for a view change.
 
+### A block with an `id::` is named by its id
+
+The outline script names a block with an `id::` by its UUID, and a path names the others. The live view uses the same names, so a zoom into a block with an `id::` keeps its address however the page changes, and Back returns to it.
+
+### The editor never opens outside the zoom
+
+`Up` on the zoomed block's first row stays in the zoom, as the blocks outside it are not shown. When an edit opens the editor on a block outside the zoom, such as the block `Enter` adds after the zoomed block, the view zooms out to the nearest block that holds both, without a history entry. `Tab`, `Shift+Tab` and the move keys on the zoomed block keep the zoom on it.
+
+Logseq 0.10.15 adds the block as the zoomed block's first child instead (`block-self-alone-when-insert?` in [`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L457-L462)). That needs the server's split to know about the zoom, so it is left to a follow-up issue.
+
+### Leaving a zoom folds its blocks again
+
+The zoom opens the zoomed block and the blocks above it in the browser. When the zoom leaves a block the file folds, the view folds it again, as Logseq shows it.
+
 ### The keys add a history entry, as Logseq's route change does
 
 `Mod+.` and `Mod+,` call `history.pushState` with the new address and zoom at once, so Back returns to the earlier zoom. Zooming in keeps the editor open at the caret: nothing moves, so nothing needs saving. Zooming out, when the editor is on the zoomed block, moves the caret to the end of its text. When the editor is on a block inside it, the editor sends its text and opens on the zoomed block at the end, as `zoom-out!` edits the zoomed block.
@@ -52,4 +67,5 @@ Alternative: write an `id::` to the file on zoom. It changes the file, which Log
 ## Risks / Trade-offs
 
 - [The address after a whole-page redraw is found by path, so a change that moves the zoomed block and replaces the whole page can zoom into its neighbour] → A whole redraw happens only when a plugin asks for one or the page changes shape a lot; the zoom then follows the block at the same place, which the person can see and leave with `Mod+,`.
+- [Back to a zoom named by a path can reach another block after Neovim added a block above it, since only the current history entry's address follows the block] → A block with an `id::` keeps its name; for the others the view zooms into the block now at that place, or shows the page when there is none.
 - [Sibling workers change the same key handlers] → The zoom is its own block of code beside the other keys, so a merge keeps both sides.

@@ -177,3 +177,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** A block name without a `uuid` holds only for the page version it comes from. The first edit made a new version, so the second name was old. The browser test only checked the names the callback received, not edits made with each of them.
 - **Paved way:** When a try or test has a plugin act on several blocks, give the blocks `id::` properties or change one block, and check every result, not only the first. Read with `host.text` freely: reads make no new version.
 - **Link:** [Issue #2364 · Let a live view plugin change several blocks from names of one page version](https://github.com/codekiln/logseq-gardener/issues/2364)
+
+## 2027-01-01 A zoom that followed its block in the browser test lost it in real Neovim
+
+- **Symptom:** `mise run live:zoom-browser-test` kept the live view zoomed into a block while the stand-in Neovim added a block above its parent and changed its child. In a `--lua` try that made the same two changes with `nvim_buf_set_lines`, the view fell back to the whole page.
+- **Cause:** The stand-in sends each change as its own `didChange`, and the live view redraws each as a small splice. Real Neovim's client waits a moment and sends both in one, so the redraw removed the parent and added it back beside the new block, and the browser had no element that paired with the old one.
+- **Paved way:** For a change that follows a block through redraws, make two changes at once in the browser test, with `neovim.change(None, new_text)`, and try the same two changes back to back in a `--lua` try, with a `vim.wait` after them so the client sends them.
+- **Link:** [Issue #2387 · Zoom into a block with Mod+. and out with Mod+, in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2387)
