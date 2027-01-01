@@ -191,7 +191,6 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** To add `  type:: book` after `- Dune`, real Neovim sent a change that replaced the next line, `- Piranesi`, with `  type:: book\n- Piranesi`. A rule that read the change's range marked `- Piranesi` as changed. The browser test's stand-in for Neovim reports the smallest range instead.
 - **Paved way:** To learn which lines a change really altered, compare the text before and after it line by line with `blocks::change`, as `live/history.rs` does, rather than trusting the range. To see Neovim's ranges, wrap `client.rpc.notify` in the `--lua` script and print each `textDocument/didChange`'s `contentChanges`.
 - **Link:** [Issue #2364 · Let a live view plugin change several blocks from names of one page version](https://github.com/codekiln/logseq-gardener/issues/2364)
-||||||| 7793fdef
 
 ## 2027-01-01 A zsh `:r` modifier cut CSS written after `$VAR`
 
