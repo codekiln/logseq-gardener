@@ -22,6 +22,7 @@ mod http;
 mod page;
 mod page_menu;
 mod pages;
+mod settings;
 mod site;
 
 use std::collections::{HashMap, VecDeque};

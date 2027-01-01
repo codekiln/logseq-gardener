@@ -32,7 +32,8 @@ names host.edit takes. host.currentPage, host.currentBlock and host.selectedBloc
 shown or the zoomed block, the block being edited and the selected blocks. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
-empties its block in the buffer. A third garden checks that a page first-party plugins serve,
+empties its block in the buffer; a settings plugin there reads, writes and hears its file in
+~/.logseq/settings. A third garden checks that a page first-party plugins serve,
 with `maturity::` and a podcast recording, redraws before a save, and that each plugin gets its
 adoption call again with the page's new metadata. Prints one JSON line of results.
 """
@@ -90,9 +91,10 @@ class Neovim:
     """`lsg lsp` and the editor's side of the conversation: open buffers, changes, and edits
     applied as `mode` says."""
 
-    def __init__(self, lsg, garden):
+    def __init__(self, lsg, garden, home=None):
+        env = {**os.environ, 'HOME': str(home)} if home else None
         self.process = subprocess.Popen([lsg, 'lsp', '--alone'], stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
         self.next_id = 0
         self.answers = {}
         self.answered = threading.Condition()
@@ -530,9 +532,20 @@ def main():
     print(json.dumps(results))
 
 
+# A garden plugin that hands its host to the page, so the test can call the settings calls.
+SETTINGS_PROBE = """export default { id: 'settings-probe', apiVersion: 1, setup(host) {
+  window.__settingsAtSetup = host.settings;
+  window.__settingsHost = host;
+  window.__settingsHeard = [];
+  host.onSettingsChanged((now) => window.__settingsHeard.push(now));
+} };
+"""
+
+
 def check_garden_plugin(lsg, results):
     """A garden's own Clear-button plugin, listed in :lsg/live-plugins, empties a block in
-    the buffer."""
+    the buffer. A second garden plugin reads its settings from ~/.logseq/settings before
+    setup, writes them and hears a change another program makes."""
     fixture = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'plugins' / 'scratch-clear'
     text = '- first\n- Scratch: buy pears\n- third\n'
     with tempfile.TemporaryDirectory(prefix='lsg-live-garden-plugins-') as temp:
@@ -542,11 +555,20 @@ def check_garden_plugin(lsg, results):
         (garden / 'plugins' / 'scratch-clear').mkdir(parents=True)
         for name in ('lsg-plugin.json', 'scratch-clear.mjs'):
             (garden / 'plugins' / 'scratch-clear' / name).write_text((fixture / name).read_text())
+        (garden / 'plugins' / 'settings-probe').mkdir(parents=True)
+        (garden / 'plugins' / 'settings-probe' / 'probe.mjs').write_text(SETTINGS_PROBE)
+        (garden / 'plugins' / 'settings-probe' / 'lsg-plugin.json').write_text(json.dumps(
+            {'id': 'settings-probe', 'apiVersion': 1, 'version': '1.0.0', 'module': 'probe.mjs', 'activation': 'after-load'}))
         (garden / 'logseq' / 'config.edn').write_text(
-            '{:file/name-format :triple-lowbar :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"]}\n')
+            '{:file/name-format :triple-lowbar :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"'
+            ' "plugins/settings-probe/lsg-plugin.json"]}\n')
         (garden / 'pages' / 'Notes.md').write_text(text)
+        home = garden / 'home'
+        settings_file = home / '.logseq' / 'settings' / 'settings-probe.json'
+        settings_file.parent.mkdir(parents=True)
+        settings_file.write_text('{"tag": "board"}')
         uri = (garden / 'pages' / 'Notes.md').as_uri()
-        neovim = Neovim(lsg, garden)
+        neovim = Neovim(lsg, garden, home)
         neovim.open(uri, text)
         answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
         try:
@@ -566,6 +588,22 @@ def check_garden_plugin(lsg, results):
                 expect(button).to_have_count(1)
                 assert not errors, errors
                 results['garden_plugin_clears_block'] = True
+
+                # The probe read its file before setup, and the schema's default fills a
+                # missing key.
+                page.wait_for_function('() => window.__settingsHost')
+                assert page.evaluate('() => window.__settingsAtSetup') == {'tag': 'board'}
+                assert page.evaluate('() => window.__settingsHost.useSettingsSchema([{ key: "columns", default: 3 }]).settings') == {'columns': 3, 'tag': 'board'}
+                saved = page.evaluate('() => window.__settingsHost.updateSettings({ tag: "projects" })')
+                assert saved == {'saved': True}, saved
+                # The schema's default reached the file too, as Logseq writes it.
+                page.wait_for_function('() => window.__settingsHost.settings.tag === "projects"')
+                assert json.loads(settings_file.read_text()) == {'tag': 'projects', 'columns': 3}, settings_file.read_text()
+                settings_file.write_text('{"tag": "people"}')
+                page.wait_for_function('() => window.__settingsHost.settings.tag === "people"')
+                assert page.evaluate('() => window.__settingsHeard.map((heard) => heard.tag)') == ['projects', 'people']
+                assert not errors, errors
+                results['garden_plugin_settings'] = True
                 browser.close()
         finally:
             neovim.stop()
