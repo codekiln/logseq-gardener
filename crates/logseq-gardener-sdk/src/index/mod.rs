@@ -1368,8 +1368,9 @@ impl GardenIndex {
 
     /// Whether Logseq has a page named `name`, as its database does when `g h` looks up
     /// `:default-home {:page …}`: a page with a file or an alias, a page that a link, tag or
-    /// page-valued property names, a namespace parent of one, a property key's page, or a
-    /// page Logseq creates in every graph, such as `Contents`. Letter case is ignored.
+    /// page-valued property names, a namespace parent of one or of a file's title, a property
+    /// key's page, or a page Logseq creates in every graph, such as `Contents`. Letter case is
+    /// ignored.
     pub fn knows_page(&self, name: &str) -> bool {
         if matches!(
             self.page_id(name),
@@ -1386,6 +1387,11 @@ impl GardenIndex {
                 .property_key_pages()
                 .iter()
                 .any(|page| lookup_key(page) == key)
+            || self.documents.values().any(|document| {
+                document.title.as_deref().is_some_and(|title| {
+                    crate::page_names::title_parents(title).any(|parent| lookup_key(parent) == key)
+                })
+            })
     }
 
     /// The documents a page name leads to: one, none, or several for an ambiguous name.

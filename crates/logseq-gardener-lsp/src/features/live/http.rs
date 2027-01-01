@@ -36,6 +36,14 @@ pub(crate) enum ToMain {
         outline: Option<Vec<usize>>,
         reply: Sender<Result<String, String>>,
     },
+    /// The page `name` finds, as a plugin's `host.getPage` reads it, and with `blocks` its
+    /// blocks as a tree. `source` is the page the browser shows, whose blocks carry lines.
+    Page {
+        name: String,
+        blocks: bool,
+        source: Option<PathBuf>,
+        reply: Sender<Value>,
+    },
     /// The block on `line` and the blocks on `lines` of the buffer of `path` at `version`, with
     /// their children, as Logseq's Copy / Export as.. writes them in `format`.
     Export {
@@ -246,6 +254,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("POST", "_lsg/live/asset") => asset(&mut stream, shared, &mut request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
+        ("GET", "_lsg/live/page") => page(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
         ("GET" | "HEAD", "_lsg/live/host.mjs") => send(
@@ -906,6 +915,43 @@ fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std
             "409 Conflict",
             "application/json",
             json!({ "result": reason }).to_string().as_bytes(),
+            "GET",
+        ),
+        None => send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"busy\n",
+            "GET",
+        ),
+    }
+}
+
+/// Another page and, with `blocks=1`, its blocks, for a plugin's `host.getPage` and
+/// `host.getPageBlocksTree`.
+fn page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
+    }
+    let Some(name) = query_value(&request.query, "name") else {
+        return send(stream, "400 Bad Request", "text/plain", b"no name\n", "GET");
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Page {
+        name,
+        blocks: query_value(&request.query, "blocks").as_deref() == Some("1"),
+        source: query_value(&request.query, "source").map(PathBuf::from),
+        reply,
+    });
+    match asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+    {
+        Some(answer) => send(
+            stream,
+            "200 OK",
+            "application/json",
+            answer.to_string().as_bytes(),
             "GET",
         ),
         None => send(

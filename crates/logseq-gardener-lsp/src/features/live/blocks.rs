@@ -104,7 +104,7 @@ impl OwnLines {
 }
 
 /// Whether a line of a block's own text is a property line, `key:: value` or `key::`.
-fn property(line: &str) -> bool {
+pub(crate) fn property(line: &str) -> bool {
     line.split_once("::").is_some_and(|(key, value)| {
         !key.is_empty()
             && !key.contains(char::is_whitespace)
@@ -343,7 +343,7 @@ pub(crate) enum Action {
 }
 
 /// A page's lines without their newlines, and whether the last one ended with a newline.
-fn split_lines(text: &str) -> (Vec<String>, bool) {
+pub(crate) fn split_lines(text: &str) -> (Vec<String>, bool) {
     let trailing = text.ends_with('\n');
     let body = text.strip_suffix('\n').unwrap_or(text);
     if text.is_empty() {
@@ -354,7 +354,7 @@ fn split_lines(text: &str) -> (Vec<String>, bool) {
 
 /// The first line of each block, counted from 0, and the width of its indentation. A `- `
 /// line inside a code fence starts no block. As `outline` in `lua/lsg/outline.lua`.
-fn outline(lines: &[String]) -> Vec<(usize, usize)> {
+pub(crate) fn outline(lines: &[String]) -> Vec<(usize, usize)> {
     let mut starts = Vec::new();
     let mut fenced = false;
     for (index, line) in lines.iter().enumerate() {
