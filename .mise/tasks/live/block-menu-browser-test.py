@@ -270,7 +270,7 @@ def main():
             form.get_by_role('textbox').wait_for()
             assert form.get_by_role('switch').count() == 0
             page.keyboard.type('   ')
-            page.keyboard.press('Enter')
+            form.get_by_role('button', name='Submit').click()
             page.wait_for_timeout(200)  # fixed-wait: checks that nothing is sent
             assert neovim.edits == 10 and form.is_visible()
             page.keyboard.press('Escape')
@@ -282,6 +282,12 @@ def main():
             choose(page, 'Make a Template')
             assert form.get_by_role('switch').is_checked()
             page.keyboard.type('DAILY')
+            # `Enter` in the field does nothing, as in Logseq; `Tab` reaches Submit.
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(200)  # fixed-wait: checks that nothing is sent
+            assert form.get_by_text('Template already exists!').count() == 0
+            page.keyboard.press('Tab')
+            page.keyboard.press('Tab')
             page.keyboard.press('Enter')
             form.get_by_text('Template already exists!').wait_for()
             assert neovim.edits == 10

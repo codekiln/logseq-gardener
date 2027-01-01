@@ -116,10 +116,27 @@ fn property(line: &str) -> bool {
 /// A block's own text, as [`own_lines`] gives it, with the property `key` set as Logseq's
 /// `set-block-property!` writes it in a Markdown page: the key's line replaced, or added after
 /// the block's last property line, when `value` is `Some`, and no line for the key otherwise.
+/// As Logseq's `insert-property` does, the properties start at the block's first line when
+/// that line is a property, and a new line goes before a block whose first line opens a code
+/// fence, which has no title.
 pub(crate) fn with_property(text: &str, key: &str, value: Option<&str>) -> String {
     let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
-    let properties = 1 + lines[1..].iter().take_while(|line| property(line)).count();
-    let found = (1..properties).find(|&at| {
+    let first = if property(&lines[0]) {
+        0
+    } else if fence(&lines[0]) {
+        if let Some(value) = value {
+            lines.insert(0, format!("{key}:: {value}"));
+        }
+        return lines.join("\n");
+    } else {
+        1
+    };
+    let properties = first
+        + lines[first..]
+            .iter()
+            .take_while(|line| property(line))
+            .count();
+    let found = (first..properties).find(|&at| {
         lines[at]
             .split_once("::")
             .is_some_and(|(name, _)| name.eq_ignore_ascii_case(key))
@@ -1539,6 +1556,16 @@ mod tests {
             "- a\n  template:: New\n  template-including-parent:: false\n"
         );
         assert_eq!(with_template("- a\n", 3, "X", true), None);
+        // A block of only properties keeps one line per key, and a code block gets the
+        // property before its fence, as Logseq's `insert-property` writes them.
+        assert_eq!(
+            with_template("- template:: Old\n", 1, "New", true).unwrap(),
+            "- template:: New\n"
+        );
+        assert_eq!(
+            with_template("- ```js\n  code\n  ```\n", 1, "Code", true).unwrap(),
+            "- template:: Code\n  ```js\n  code\n  ```\n"
+        );
     }
 
     #[test]

@@ -6,7 +6,7 @@ In Logseq, a person turns a block into a template from the block's right-click m
 
 - The live view's block menu gets Make a Template where Logseq 0.10.15 has it, after Delete. Choosing it shows Logseq's form in the menu: "What's the template's name?", a name field and Submit.
 - For a block with children, the form shows Logseq's "Including the parent block in the template?" switch, on by default. Turning it off also writes `template-including-parent:: false`.
-- A name that another template of the garden already has, in any letter case, is refused with Logseq's warning, "Template already exists!", and the form stays open.
+- A name that another template of the garden already has, in any letter case, is refused with Logseq's warning, "Template already exists!", shown in the form, which stays open.
 - The edit request takes a new action, `template`, that writes the properties on the request's block in one edit.
 - The How To for the live view, the audit's block menu row and the Changelog say so.
 

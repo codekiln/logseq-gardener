@@ -30,7 +30,9 @@ The edit request takes `action: "template"` with `template`, the name, and `incl
 
 ### The form lives in the menu, as in Logseq
 
-The item's entry is replaced by the form, so the menu keeps its place and `Escape` still closes it. While the focus is in the form, the menu's arrow keys and `Space` leave the field alone; `Enter` in the field submits. The switch is a checkbox, labeled with Logseq's question, which the browser draws without Logseq's toggle widget. Whether the block has children is read from the outline the view draws.
+The item's entry is replaced by the form, so the menu keeps its place and `Escape` still closes it. While the focus is in the form, the menu's keys leave the field alone, the pointer no longer moves the focus between items, and `Up` and `Down` from another item return to the field. `Enter` in the field does nothing, as in Logseq, where the form turns off every shortcut and the field is in no HTML form; `Tab` reaches the switch and Submit, and the menu closes when the focus leaves it. Submit is turned off while its request is on its way, so a second click sends nothing.
+
+Logseq shows "Template already exists!" as a notification in the corner of the window. The live view has no notifications, so the form shows the same words under the field, beside the name the person has to change. The switch is a checkbox, labeled with Logseq's question, which the browser draws without Logseq's toggle widget. Whether the block has children is read from the outline the view draws.
 
 ### Logseq parity rule
 
@@ -39,4 +41,3 @@ The item writes properties on a block of a page the view shows and decides no pa
 ## Risks / Trade-offs
 
 - [The index may not hold a template typed in another buffer a moment ago.] → The index follows every open buffer's changes, as completion does, so only an edit still on its way is missed; Logseq has the same window between typing and its database.
-- [Sibling pull requests change the same menu.] → The item is one entry in `menuItems` and its form is a separate function, so merges touch a single line of the list.

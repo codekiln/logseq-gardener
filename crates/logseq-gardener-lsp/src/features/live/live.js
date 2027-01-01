@@ -2126,8 +2126,9 @@
     return next;
   };
   // Logseq 0.10.15's `block-template` form, in place of the menu's Make a Template item: the
-  // name, the switch for a block with children, on by default, and Submit. A blank name does
-  // nothing, and a name another template has shows Logseq's warning and keeps the form.
+  // name, the switch for a block with children, on by default, and Submit. As in Logseq,
+  // `Enter` in the field does nothing, a blank name does nothing, and a name another template
+  // has shows Logseq's warning, here in the form since the view has no toasts, and keeps it.
   function templateForm(entry) {
     const block = selection[0];
     if (!block?.isConnected) { closeBlockMenu(); return; }
@@ -2136,7 +2137,7 @@
     entry.setAttribute('role', 'group');
     entry.setAttribute('aria-label', 'Make a Template');
     entry.removeAttribute('tabindex');
-    const form = document.createElement('form');
+    const form = document.createElement('div');
     const question = "What's the template's name?";
     const input = Object.assign(document.createElement('input'), { type: 'text', autocomplete: 'off' });
     input.setAttribute('aria-label', question);
@@ -2151,12 +2152,15 @@
     }
     const warning = Object.assign(document.createElement('p'), { className: 'lsg-live-menu-warning', hidden: true });
     warning.setAttribute('role', 'alert');
-    form.append(warning, Object.assign(document.createElement('button'), { type: 'submit', textContent: 'Submit' }));
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
+    const submit = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Submit' });
+    form.append(warning, submit);
+    submit.addEventListener('click', async () => {
       const name = input.value.trim();
-      if (!name) return;
+      if (!name || submit.disabled) return;
+      // One request at a time, so a second click can't answer into a closed form.
+      submit.disabled = true;
       const result = await makeTemplate(block, name, parent ? parent.checked : true);
+      submit.disabled = false;
       if (result === 'exists') {
         warning.textContent = reasons.exists;
         warning.hidden = false;
@@ -2212,17 +2216,22 @@
         closeBlockMenu();
         item.run();
       });
-      entry.addEventListener('mouseenter', () => { if (!entry.classList.contains('lsg-live-menu-form')) entry.focus(); });
+      // The pointer moves the focus between items, but never out of a form being filled in.
+      entry.addEventListener('mouseenter', () => {
+        if (!menu.querySelector('.lsg-live-menu-form')?.contains(document.activeElement)) entry.focus();
+      });
       choices.push(entry);
       menu.append(entry);
     }
-    // Focus a stop: the row's first button that works, or an item.
-    const focusChoice = choice => (choice === row ? row.querySelector('button:not(:disabled)') : choice)?.focus();
+    // Focus a stop: the row's first button that works, an item, or the field of an item's form.
+    const focusChoice = choice => (choice === row ? row.querySelector('button:not(:disabled)')
+      : choice?.classList.contains('lsg-live-menu-form') ? choice.querySelector('input') : choice)?.focus();
     menu.addEventListener('keydown', event => {
       // The page's own keys, such as the selection's, wait while the menu is open.
       event.stopPropagation();
       const active = document.activeElement;
       // In an item's form, the keys are the form's own but `Escape`, which closes the menu.
+      // `Tab` moves through the form, and the menu closes when it moves out of the menu.
       if (active?.closest?.('.lsg-live-menu-form')) {
         if (event.key === 'Escape') { event.preventDefault(); closeBlockMenu(); }
         return;
@@ -2239,6 +2248,9 @@
       else if (event.key === 'Escape' || event.key === 'Tab') closeBlockMenu();
       else return;
       event.preventDefault();
+    });
+    menu.addEventListener('focusout', event => {
+      if (event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget)) closeBlockMenu();
     });
     document.body.append(menu);
     const right = window.scrollX + document.documentElement.clientWidth;
