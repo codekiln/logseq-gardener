@@ -446,10 +446,10 @@ pub struct GardenIndex {
     names: PageNameIndex<PathBuf>,
     namespaces: NamespaceIndex,
     /// The documents that write each page name, by [`reference_key`].
-    page_links: BTreeMap<String, BTreeSet<PathBuf>>,
+    page_links: BTreeMap<String, BTreeSet<Arc<Path>>>,
     /// The pages whose titles sit under each namespace parent, by the parent's
     /// [`reference_key`]: Logseq's file parser makes the parent's page when it reads the file.
-    title_parents: BTreeMap<String, BTreeSet<PathBuf>>,
+    title_parents: BTreeMap<String, BTreeSet<Arc<Path>>>,
     /// [`GardenIndex::link_only_pages`], kept until a document's titles or written names
     /// change.
     link_only: written_names::LinkOnlyCache,
@@ -458,12 +458,12 @@ pub struct GardenIndex {
     /// The page names completion searches, kept until a name may change.
     page_names: completion::PageNamesCache,
     /// The documents that refer to or embed each block id.
-    block_links: BTreeMap<String, BTreeSet<PathBuf>>,
+    block_links: BTreeMap<String, BTreeSet<Arc<Path>>>,
     /// The blocks that write each id, in the order Logseq reads them.
     block_ids: BTreeMap<String, BTreeSet<SiteKey>>,
     property_keys: BTreeMap<String, usize>,
     /// The documents that write each property key, in the form Logseq stores it.
-    property_writers: BTreeMap<String, BTreeSet<PathBuf>>,
+    property_writers: BTreeMap<String, BTreeSet<Arc<Path>>>,
     property_values: BTreeMap<String, BTreeMap<String, usize>>,
 }
 
@@ -1079,29 +1079,32 @@ impl GardenIndex {
     /// Add a document's entries to the garden-wide maps, or take them out.
     fn count(&mut self, document: &IndexedDocument, add: bool) {
         fn mark(
-            map: &mut BTreeMap<String, BTreeSet<PathBuf>>,
+            map: &mut BTreeMap<String, BTreeSet<Arc<Path>>>,
             key: String,
-            path: &Path,
+            path: &Arc<Path>,
             add: bool,
         ) {
             if add {
-                map.entry(key).or_default().insert(path.to_path_buf());
+                map.entry(key).or_default().insert(Arc::clone(path));
             } else if let Some(paths) = map.get_mut(&key) {
-                paths.remove(path);
+                paths.remove(&**path);
                 if paths.is_empty() {
                     map.remove(&key);
                 }
             }
         }
         let path = document.path();
+        // One path that every map's entries for the document share, so each entry costs a
+        // pointer instead of a copy of the path.
+        let shared: Arc<Path> = Arc::from(path);
         for occurrence in &document.occurrences {
             match (&occurrence.target, occurrence.kind) {
                 (Target::Page(name), _) => {
-                    mark(&mut self.page_links, reference_key(name), path, add);
+                    mark(&mut self.page_links, reference_key(name), &shared, add);
                 }
                 // An `id::` line is where a block gets its id; `block_ids` holds those.
                 (Target::Block(_), OccurrenceKind::BlockId) | (Target::Property(_), _) => {}
-                (Target::Block(id), _) => mark(&mut self.block_links, id.clone(), path, add),
+                (Target::Block(id), _) => mark(&mut self.block_links, id.clone(), &shared, add),
             }
         }
         for site in &document.block_ids {
@@ -1123,11 +1126,11 @@ impl GardenIndex {
             }
         }
         for name in &document.property_names {
-            mark(&mut self.property_writers, name.clone(), path, add);
+            mark(&mut self.property_writers, name.clone(), &shared, add);
         }
         if let (Some(title), None) = (&document.title, document.journal) {
             for parent in title_parents(title) {
-                mark(&mut self.title_parents, reference_key(parent), path, add);
+                mark(&mut self.title_parents, reference_key(parent), &shared, add);
             }
         }
         for line in &document.properties {
@@ -1410,7 +1413,7 @@ impl GardenIndex {
         }
         let mut found = Vec::new();
         for path in paths {
-            let Some(document) = self.documents.get(path) else {
+            let Some(document) = self.documents.get(&**path) else {
                 continue;
             };
             found.extend(
@@ -1468,7 +1471,7 @@ impl GardenIndex {
         };
         let mut found = Vec::new();
         for path in paths {
-            let Some(document) = self.documents.get(path) else {
+            let Some(document) = self.documents.get(&**path) else {
                 continue;
             };
             found.extend(

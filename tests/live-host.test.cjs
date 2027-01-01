@@ -73,7 +73,7 @@ test('a key must fit on a property line', async () => {
 });
 
 // A live page with one block, whose text `fetch` answers, and the edits the host sends.
-async function live(content, answers = []) {
+async function live(content, answers = [], base = { active: [] }) {
   const sent = [];
   globalThis.window = { logseqGardenerLive: { version: 4, source: 'pages/plants.md', token: 't' } };
   globalThis.addEventListener = () => {};
@@ -88,7 +88,7 @@ async function live(content, answers = []) {
     return { json: async () => ({ result: 'landed', line: 3, version: 5 }) };
   };
   const { default: setup } = await load();
-  return { host: setup({ active: [] }), sent };
+  return { host: setup(base), sent };
 }
 
 test('upsertBlockProperty writes the block with edit and names it', async () => {
@@ -122,6 +122,75 @@ test('removing a property the block lacks sends nothing and lands', async () => 
   const result = await host.removeBlockProperty({ uuid: null, line: 3, version: 4 }, 'status');
   assert.deepEqual(result, { landed: true, block: { uuid: null, line: 3, version: 4 } });
   assert.deepEqual(sent, []);
+});
+
+// The block menu items a plugin adds, and how live.js runs them.
+const hostOf = (calls, named = { uuid: null, line: 3, version: 4 }) => ({
+  active: [],
+  block: (element) => (element ? named : null),
+  call: (state, run, value) => { calls.push(value); return run(value); },
+});
+
+test('a block menu item is listed in order and runs with the block name', async () => {
+  const calls = [];
+  const { host: plugins } = await live('', [], hostOf(calls));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const state = { plugin: { id: 'reviewer' } };
+  const ran = [];
+  plugins.menuItem(state, 'Mark reviewed', ({ block }) => ran.push(['reviewed', block]));
+  plugins.menuItem(state, 'Archive', ({ block }) => ran.push(['archive', block]));
+  assert.deepEqual(view.menuItems(), ['Mark reviewed', 'Archive']);
+  view.runMenuItem(1, 'Archive', {});
+  await Promise.resolve();
+  assert.deepEqual(ran, [['archive', { uuid: null, line: 3, version: 4 }]]);
+  assert.deepEqual(calls, [{ block: { uuid: null, line: 3, version: 4 } }]);
+});
+
+test('a block menu item without a label or a callback adds nothing', async () => {
+  const { host: plugins } = await live('', [], hostOf([]));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const state = { plugin: { id: 'reviewer' } };
+  for (const [label, callback] of [['', () => {}], [3, () => {}], ['Steps', [['editor/insert', 'x']]], ['Nothing']]) {
+    const remove = plugins.menuItem(state, label, callback);
+    assert.equal(typeof remove, 'function');
+    remove();
+  }
+  assert.deepEqual(view.menuItems(), []);
+});
+
+test('a removed block menu item, or a changed label at its index, runs nothing', async () => {
+  const calls = [];
+  const { host: plugins } = await live('', [], hostOf(calls));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const state = { plugin: { id: 'reviewer' } };
+  const ran = [];
+  const removeFirst = plugins.menuItem(state, 'Mark reviewed', () => ran.push('reviewed'));
+  plugins.menuItem(state, 'Archive', () => ran.push('archive'));
+  removeFirst();
+  assert.deepEqual(view.menuItems(), ['Archive']);
+  view.runMenuItem(0, 'Mark reviewed', {});
+  view.runMenuItem(1, 'Archive', {});
+  await Promise.resolve();
+  assert.deepEqual(ran, []);
+  // A block the host can't name runs nothing either.
+  view.runMenuItem(0, 'Archive', null);
+  assert.deepEqual(calls, []);
+});
+
+test('a block menu item that rejects is logged under the plugin id', async () => {
+  const { host: plugins } = await live('', [], hostOf([]));
+  const view = globalThis.window.logseqGardenerLiveHost;
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    plugins.menuItem({ plugin: { id: 'reviewer' } }, 'Broken', async () => { throw new Error('broken on purpose'); });
+    view.runMenuItem(0, 'Broken', {});
+    await new Promise((resolve) => setTimeout(resolve));
+  } finally {
+    console.warn = warn;
+  }
+  assert.ok(warnings.some((text) => text.includes('lsg plugin reviewer:') && text.includes('broken on purpose')), warnings);
 });
 
 test('a key takes one form, with mod for Command on macOS and Control elsewhere', async () => {

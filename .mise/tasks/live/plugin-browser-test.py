@@ -21,7 +21,9 @@ puts it and names it, and host.remove takes a block with its children. host.upse
 host.getBlockProperty and host.removeBlockProperty set, read and remove one property where
 Logseq writes it. A command a plugin adds
 with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
-picking it saves the block without the typed text and runs the plugin with the block's name. host.text reads a block's unsaved text in the form
+picking it saves the block without the typed text and runs the plugin with the block's name. An
+item a plugin adds with host.registerBlockContextMenuItem follows Collapse all in the block menu,
+stays out of the selection menu, and runs with the right-clicked block's name. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer. A third garden checks that a page first-party plugins serve,
@@ -485,6 +487,7 @@ def main():
     insert_and_remove(lsg, results)
     block_properties(lsg, results)
     slash_command(lsg, results)
+    block_menu_item(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
 
@@ -807,6 +810,119 @@ def slash_command(lsg, results):
                 assert step['landed'], (step, neovim.text)
                 assert neovim.text.endswith('- third ! \n\t- TODO next step\n'), neovim.text
                 results['slash_command_inserts_under_the_last_block'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+# Stands in for sequence-header: adds items to the block menu.
+MENU = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
+  window.__host = host;
+  window.__calls = [];
+  host.registerBlockContextMenuItem('Mark reviewed', async ({ block }) => {
+    window.__calls.push(block);
+    window.__reviewed = await host.upsertBlockProperty(block, 'reviewed', true);
+  });
+  host.registerBlockContextMenuItem('Broken item', () => { window.__calls.push('broken'); throw new Error('broken on purpose'); });
+  host.registerBlockContextMenuItem('Gone', () => {})();
+  host.registerBlockContextMenuItem('', () => {});
+} };'''
+
+
+# Stands in for page-maturity: adds an item and then fails, so the host drops the item.
+HALF_DONE_MENU = '''export default { id: 'page-maturity', apiVersion: 1, setup(host) {
+  host.registerBlockContextMenuItem('Half done', () => {});
+  throw new Error('setup fails on purpose');
+} };'''
+
+BLOCK_MENU_LABELS = '''() => [...document.querySelectorAll('.lsg-live-block-menu [role=menuitem] .lsg-live-menu-label')]
+  .map((label) => label.textContent)'''
+
+
+def block_menu_item(lsg, results):
+    """A plugin's block menu item follows Collapse all and runs with the right-clicked block's name."""
+    text = '- first\n- second\n- third\n'
+    # Under ~/.cache, not the RAM-backed temporary folder.
+    cache = Path.home() / '.cache' / 'lsg-tests'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='lsg-live-menu-item-', dir=cache) as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        # A property's key names a page; with a file for it, the view draws the change before a
+        # save.
+        (garden / 'pages' / 'reviewed.md').write_text('- \n')
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors, warnings = [], []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('console', lambda message: message.type == 'warning' and warnings.append(message.text))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body=HALF_DONE_MENU, content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=MENU, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+
+                def bullet(line):
+                    block = f'main li[data-lsg-line="{line}"]'
+                    return page.locator(f'{block} > .bullet, {block} > details > summary > .bullet').first
+
+                def open_menu(line):
+                    bullet(line).click(button='right')
+                    page.wait_for_selector('.lsg-live-block-menu')
+                    return page.evaluate(BLOCK_MENU_LABELS)
+
+                # The plugin's items follow Collapse all; a removed item, one without a label and
+                # one from a plugin whose setup threw stay out.
+                labels = open_menu(2)
+                assert labels[-3:] == ['Collapse all', 'Mark reviewed', 'Broken item'], labels
+                results['menu_item_follows_collapse_all'] = True
+
+                # Choosing it closes the menu and runs the callback with the block's name.
+                page.get_by_role('menuitem', name='Mark reviewed').click()
+                page.wait_for_selector('.lsg-live-block-menu', state='detached')
+                page.wait_for_function('() => window.__reviewed')
+                reviewed = page.evaluate('window.__reviewed')
+                assert reviewed['landed'], reviewed
+                assert page.evaluate('window.__calls') == [{'uuid': None, 'line': 2, 'version': 1}], page.evaluate('window.__calls')
+                assert neovim.text == '- first\n- second\n  reviewed:: true\n- third\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                results['menu_item_runs'] = True
+
+                # The selection menu has no plugin items, as in Logseq.
+                page.wait_for_selector('main li[data-lsg-line="4"]')
+                for line in ('1', '4'):
+                    page.locator(f'main li[data-lsg-line="{line}"]').first.click(position={'x': 200, 'y': 8}, modifiers=['Shift'])
+                page.locator('main li[data-lsg-line="4"]').first.click(position={'x': 200, 'y': 8}, button='right')
+                page.wait_for_selector('.lsg-live-block-menu')
+                labels = page.evaluate(BLOCK_MENU_LABELS)
+                assert 'Rotate the TODO state' in labels and 'Mark reviewed' not in labels, labels
+                page.keyboard.press('Escape')
+                page.wait_for_selector('.lsg-live-block-menu', state='detached')
+                results['selection_menu_has_no_plugin_items'] = True
+
+                # A callback that throws is logged under the plugin's id, and the menu keeps working.
+                open_menu(1)
+                page.get_by_role('menuitem', name='Broken item').click()
+                page.wait_for_function('() => window.__calls.includes("broken")')
+                assert any('sequence-header' in warning and 'broken on purpose' in warning for warning in warnings), warnings
+                assert 'Mark reviewed' in open_menu(1)
+                page.keyboard.press('Escape')
+                results['menu_item_error_contained'] = True
                 assert not errors, errors
                 browser.close()
         finally:

@@ -1547,7 +1547,12 @@
         bullet?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, view: window }));
       },
     }, null] : [];
-    return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, card, numbers, null, expand, collapse];
+    const host = window.logseqGardenerLiveHost;
+    const block = selection[0];
+    const plugins = (host?.menuItems?.() ?? []).map((label, index) => ({
+      label, run: () => block?.isConnected && host.runMenuItem(index, label, block),
+    }));
+    return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, card, numbers, null, expand, collapse, ...plugins];
   };
 
   // Logseq 0.10.15's heading row, `ui/menu-heading`, at the top of both menus: each button's

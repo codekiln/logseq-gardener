@@ -117,7 +117,7 @@ impl GardenIndex {
         let keys = self
             .page_links
             .iter()
-            .filter(|(_, writers)| writers.iter().any(|path| !without.contains(path)))
+            .filter(|(_, writers)| writers.iter().any(|path| !without.contains(&**path)))
             .map(|(key, _)| key);
         Arc::new(self.link_only_pages_in(self.written_names_in(keys, without), without))
     }
@@ -251,10 +251,10 @@ impl GardenIndex {
             .chain(self.title_parents.get(key))
             .chain(by_property)
             .flatten()
-            .filter(|path| !without.contains(*path));
+            .filter(|path| !without.contains(&***path));
         let load = self.first_load();
         let first = first.min_by(|a, b| load.spelling_order(&order_key(a), &order_key(b)))?;
-        let document = self.documents.get(first)?;
+        let document = self.documents.get(&**first)?;
         // Logseq creates its own pages, such as `NOW`, before it reads any file.
         if let Some(title) = built_in_page_title(key) {
             return Some(title.to_owned());
@@ -344,7 +344,7 @@ impl GardenIndex {
                 .take_while(|(written, _)| written.starts_with(&key))
                 .filter(|(written, _)| **written == key || written.starts_with(&child))
                 .any(|(written, writers)| {
-                    writers.iter().any(|writer| writer != path) || own.contains(written)
+                    writers.iter().any(|writer| &**writer != path) || own.contains(written)
                 });
             if !elsewhere {
                 only.insert(key);

@@ -1,0 +1,1 @@
+- Today `lsg lsp` stopped copying a page's path into every entry of its maps from page names to pages: each page's entries now share one path, which takes a little more off the server's memory on a large garden. See [Issue #2300 · Measure lsg's share of each Neovim window's memory, and cut it if it is disproportionate](https://github.com/codekiln/logseq-gardener/issues/2300).
