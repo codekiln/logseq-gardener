@@ -566,6 +566,7 @@
     unsupported: "Undo in the live view needs lsg's Neovim plugin in the editor that has the page open.",
     asset: 'lsg could not add the file to assets/, so no link was written.',
     'no-link': 'The site has no page to open for this link.',
+    exists: 'Template already exists!',
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
@@ -1851,6 +1852,8 @@
     const cut = { label: 'Cut', key: 'Mod+X', run: () => copySelection(true) };
     const remove = { label: 'Delete selected blocks', key: 'Backspace', run: removeSelection };
     const card = { label: 'Make a Flashcard', run: () => editSelected('card') };
+    // Logseq's `block-template`: the item turns into its form, and the menu stays open.
+    const template = { label: 'Make a Template', form: templateForm };
     const numbers = { label: 'Toggle number list', run: () => editSelected('number-list') };
     const expand = { label: 'Expand all', run: () => foldAll(false) };
     const collapse = { label: 'Collapse all', run: () => foldAll(true) };
@@ -1873,7 +1876,7 @@
     const plugins = (host?.menuItems?.() ?? []).map((label, index) => ({
       label, run: () => block?.isConnected && host.runMenuItem(index, label, block),
     }));
-    return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, card, numbers, null, expand, collapse, ...plugins];
+    return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, template, card, numbers, null, expand, collapse, ...plugins];
   };
 
   // Logseq 0.10.15's heading row, `ui/menu-heading`, at the top of both menus: each button's
@@ -1935,6 +1938,69 @@
     return row;
   };
 
+  // Make a Template's request for `block`, in the order of the other edits: the answer's
+  // result word, such as `landed`, or `exists` for a name another template has.
+  const makeTemplate = (block, name, includingParent) => {
+    const next = busy.then(async () => {
+      if (!block.isConnected || !block.dataset.lsgLine || state.version == null) return 'stale';
+      const body = JSON.stringify({
+        source: state.source, line: Number(block.dataset.lsgLine), version: state.version, content: '',
+        action: 'template', template: name, including_parent: includingParent,
+      });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result === 'landed') await drawn(result.version);
+      return result.result;
+    });
+    busy = next.catch(error => console.error(error));
+    return next;
+  };
+  // Logseq 0.10.15's `block-template` form, in place of the menu's Make a Template item: the
+  // name, the switch for a block with children, on by default, and Submit. A blank name does
+  // nothing, and a name another template has shows Logseq's warning and keeps the form.
+  function templateForm(entry) {
+    const block = selection[0];
+    if (!block?.isConnected) { closeBlockMenu(); return; }
+    entry.replaceChildren();
+    entry.className = 'lsg-live-menu-form';
+    entry.setAttribute('role', 'group');
+    entry.setAttribute('aria-label', 'Make a Template');
+    entry.removeAttribute('tabindex');
+    const form = document.createElement('form');
+    const question = "What's the template's name?";
+    const input = Object.assign(document.createElement('input'), { type: 'text', autocomplete: 'off' });
+    input.setAttribute('aria-label', question);
+    form.append(Object.assign(document.createElement('p'), { textContent: question }), input);
+    let parent = null;
+    if (hasChildren(block)) {
+      parent = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+      parent.setAttribute('role', 'switch');
+      const label = Object.assign(document.createElement('label'), { className: 'lsg-live-menu-switch' });
+      label.append('Including the parent block in the template?', parent);
+      form.append(label);
+    }
+    const warning = Object.assign(document.createElement('p'), { className: 'lsg-live-menu-warning', hidden: true });
+    warning.setAttribute('role', 'alert');
+    form.append(warning, Object.assign(document.createElement('button'), { type: 'submit', textContent: 'Submit' }));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const name = input.value.trim();
+      if (!name) return;
+      const result = await makeTemplate(block, name, parent ? parent.checked : true);
+      if (result === 'exists') {
+        warning.textContent = reasons.exists;
+        warning.hidden = false;
+        input.focus();
+        return;
+      }
+      closeBlockMenu();
+      if (result !== 'landed') report(block, result);
+    });
+    entry.append(form);
+    input.focus();
+  }
+
   // The open block menu, if any.
   let blockMenu = null;
   const closeBlockMenu = () => {
@@ -1970,11 +2036,14 @@
         entry.append(Object.assign(document.createElement('span'), { className: 'lsg-live-menu-detail', textContent: keyLabel(item.key) }));
       }
       entry.addEventListener('click', event => {
+        // A click inside an item's form, such as on its switch, is the form's own.
+        if (entry.classList.contains('lsg-live-menu-form')) return;
         event.preventDefault();
+        if (item.form) { item.form(entry); return; }
         closeBlockMenu();
         item.run();
       });
-      entry.addEventListener('mouseenter', () => entry.focus());
+      entry.addEventListener('mouseenter', () => { if (!entry.classList.contains('lsg-live-menu-form')) entry.focus(); });
       choices.push(entry);
       menu.append(entry);
     }
@@ -1984,6 +2053,11 @@
       // The page's own keys, such as the selection's, wait while the menu is open.
       event.stopPropagation();
       const active = document.activeElement;
+      // In an item's form, the keys are the form's own but `Escape`, which closes the menu.
+      if (active?.closest?.('.lsg-live-menu-form')) {
+        if (event.key === 'Escape') { event.preventDefault(); closeBlockMenu(); }
+        return;
+      }
       const at = choices.findIndex(choice => choice === active || choice.contains(active));
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const step = event.key === 'ArrowDown' ? 1 : -1;

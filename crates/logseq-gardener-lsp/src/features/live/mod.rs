@@ -913,6 +913,20 @@ fn send_edit(
             let (new, title) = with_headings(&base, line, others, *to)?;
             label = title;
             (new, None, None)
+        } else if let EditAction::Template {
+            name,
+            including_parent,
+        } = action
+        {
+            if server.shared.index.has_template(name) {
+                return Err("exists");
+            }
+            label = "Make a Template".to_owned();
+            (
+                blocks::with_template(&base, line, name, *including_parent).ok_or("stale")?,
+                None,
+                None,
+            )
         } else if let EditAction::Card(others) = action {
             let starts: Vec<usize> = std::iter::once(line)
                 .chain(others.iter().copied())
