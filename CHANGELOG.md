@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.321](https://github.com/codekiln/logseq-gardener/compare/v0.0.320...v0.0.321) - 2027-01-01
+
+- Added Logseq's page items to More in the live view: Add to favorites, Copy page URL, Open in directory, Open with default app, and Make public or Make private (#2458)
+
 ## [0.0.320](https://github.com/codekiln/logseq-gardener/compare/v0.0.319...v0.0.320) - 2027-01-01
 
 - Added dragging a block by its bullet in the live view, to drop it before, after or under another block on the page (#2453)
