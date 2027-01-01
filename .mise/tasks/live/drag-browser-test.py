@@ -124,7 +124,7 @@ def main():
                 # a dropped on its own child changes nothing.
                 edits = neovim.edits
                 drag(1, 2, 30, 8)
-                page.wait_for_timeout(500)
+                page.wait_for_timeout(500)  # fixed-wait: checks that nothing is sent
                 assert neovim.edits == edits and neovim.text == '- a\n\t- a1\n- c\n\t- b\n', neovim.text
                 results['inside'] = True
                 assert not errors, errors
