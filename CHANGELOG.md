@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.298](https://github.com/codekiln/logseq-gardener/compare/v0.0.297...v0.0.298) - 2027-01-01
+
+### Added
+
+- *(live)* cycle the task markers of the selected blocks with Mod+Enter (#2292) (#2326)
+
 ## [0.0.297](https://github.com/codekiln/logseq-gardener/compare/v0.0.296...v0.0.297) - 2027-01-01
 
 - Added pasting an image, or dropping any file, in the live view's block editor: the file goes into `assets/` and its link goes in at the caret, as in Logseq (#2319)
