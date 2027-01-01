@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.307](https://github.com/codekiln/logseq-gardener/compare/v0.0.306...v0.0.307) - 2027-01-01
+
+### Added
+
+- *(live)* pick a block's heading from the block menu (#2372) (#2376)
+
 ## [0.0.306](https://github.com/codekiln/logseq-gardener/compare/v0.0.305...v0.0.306) - 2027-01-01
 
 ### Added
