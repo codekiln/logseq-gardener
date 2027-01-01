@@ -90,6 +90,7 @@ pub(super) fn check(
             deadline: Instant::now() + EDIT_DEADLINE,
             reply,
             undo: false,
+            clipboard: None,
         });
         Ok(())
     })

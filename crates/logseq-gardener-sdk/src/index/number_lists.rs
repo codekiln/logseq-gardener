@@ -75,11 +75,55 @@ impl GardenIndex {
     }
 }
 
+/// The edits that turn a numbered list on or off for the blocks whose bullet lines start at
+/// the offsets `starts` of `source`, by the rule of [`GardenIndex::toggle_number_list`], as
+/// Logseq's block menu toggles the selected blocks. An offset that starts no block is
+/// refused with [`NumberListRefusal::NoBlock`].
+pub fn toggle_number_list_at(
+    source: &str,
+    starts: &[usize],
+) -> Result<NumberListSteps, NumberListRefusal> {
+    let tree = block_tree(source);
+    let mut found = Vec::new();
+    for &start in starts {
+        let block = tree_block_at(&tree.blocks, start).ok_or(NumberListRefusal::NoBlock)?;
+        if !found
+            .iter()
+            .any(|other: &&TreeBlock| other.range.start == start)
+        {
+            found.push(block);
+        }
+    }
+    found.sort_by_key(|block| block.range.start);
+    toggle_blocks(source, &found)
+}
+
+/// The block whose bullet line starts at `start`.
+fn tree_block_at(blocks: &[TreeBlock], start: usize) -> Option<&TreeBlock> {
+    blocks.iter().find_map(|block| {
+        if block.range.start == start {
+            Some(block)
+        } else if block.range.start < start && start < block.range.end {
+            tree_block_at(&block.children, start)
+        } else {
+            None
+        }
+    })
+}
+
 /// [`GardenIndex::toggle_number_list`] on `source`.
 fn toggle(source: &str, range: SourceRange) -> Result<NumberListSteps, NumberListRefusal> {
     let tree = block_tree(source);
-    let blocks: Vec<BlockProperty> = blocks_in_range(source, &tree.blocks, range)
-        .into_iter()
+    toggle_blocks(source, &blocks_in_range(source, &tree.blocks, range))
+}
+
+/// The edits for `blocks` of `source`, in the order of the document.
+fn toggle_blocks(
+    source: &str,
+    blocks: &[&TreeBlock],
+) -> Result<NumberListSteps, NumberListRefusal> {
+    let blocks: Vec<BlockProperty> = blocks
+        .iter()
         .map(|block| order_list_type(source, block.range.start, own_end(source, block)))
         .collect();
     if blocks.is_empty() {
@@ -127,6 +171,43 @@ mod tests {
             text.replace_range(edit.range.start..edit.range.end, &edit.text);
         }
         text
+    }
+
+    /// `text` after toggling the blocks whose lines start with the given names.
+    fn toggled_at(text: &str, names: &[&str]) -> Result<String, NumberListRefusal> {
+        let starts: Vec<usize> = names
+            .iter()
+            .map(|name| {
+                let at = text.find(&format!("- {name}\n")).unwrap();
+                text[..at].rfind('\n').map_or(0, |n| n + 1)
+            })
+            .collect();
+        let steps = toggle_number_list_at(text, &starts)?;
+        let mut text = text.to_owned();
+        for edit in steps.edits.iter().rev() {
+            text.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        Ok(text)
+    }
+
+    #[test]
+    fn listed_blocks_toggle_as_a_range_does() {
+        assert_eq!(
+            toggled_at("- one\n\t- two\n- three\n", &["three", "one"]).unwrap(),
+            "- one\n  logseq.order-list-type:: number\n\t- two\n- three\n  logseq.order-list-type:: number\n"
+        );
+        assert_eq!(
+            toggled_at(
+                "- one\n  logseq.order-list-type:: number\n- two\n",
+                &["one", "two"]
+            )
+            .unwrap(),
+            "- one\n- two\n"
+        );
+        assert_eq!(
+            toggle_number_list_at("- one\n", &[1]),
+            Err(NumberListRefusal::NoBlock)
+        );
     }
 
     #[test]

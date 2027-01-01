@@ -150,6 +150,13 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Paved way:** In a try that makes several property edits, use a key and value that already have pages in the garden, such as `type:: book` in logseq-encode-garden, or give a test garden files for them. Add your try plugin and its `:lsg/live-plugins` line after the last `--fresh` run.
 - **Link:** [Issue #2333 · Let a live view plugin read, set and remove a block's property, as Logseq's upsertBlockProperty does](https://github.com/codekiln/logseq-gardener/issues/2333)
 
+## 2027-01-01 A browser check's clipboard wait passed on text the clipboard never held
+
+- **Symptom:** `mise run live:block-menu-browser-test` passed a wait for the clipboard to hold `((id))`, but a `--lua` try in real Neovim showed the block menu copied `- ((id))`.
+- **Cause:** The wait was `page.wait_for_function('() => navigator.clipboard.readText().then(text => …)')`. The function returns a promise, and Playwright's Python `wait_for_function` counts the promise itself as a true value, so the wait ends at once whatever the clipboard holds.
+- **Paved way:** Read the clipboard with `page.evaluate('() => navigator.clipboard.readText()')` in a Python loop and compare the whole text, as `wait_clipboard` in `.mise/tasks/live/block-menu-browser-test.py` does, or assert the exact text right after the wait.
+- **Link:** [Issue #2331 · Right-click a block's bullet in the live view for Logseq's block menu](https://github.com/codekiln/logseq-gardener/issues/2331)
+
 ## 2027-01-01 A --lua try's browser edits never reached the buffer
 
 - **Symptom:** A `mise run nvim:try --lua` script that ran a Playwright script with `vim.system(...):wait()` saw the live view's keys do nothing: the buffer it printed afterwards was unchanged, though `mise run live:palette-browser-test` passed with the stand-in Neovim.
