@@ -39,5 +39,5 @@ The document's selection keys run only while something is selected. `Mod+Shift+A
 
 ## Risks / Trade-offs
 
-- [A browser binds `Mod+Shift+A` itself, such as Chrome's tab search on macOS] → The page calls `preventDefault`, which Chrome honors for that key; a browser that reserves the key keeps it, and Shift+click still selects a range.
+- [A browser binds `Mod+Shift+A` itself, such as Chrome's tab search on macOS] → The page calls `preventDefault`, as Logseq does. A browser that takes the key before the page sees it keeps it, and Shift+click still selects a range.
 - [A page with no blocks] → The selection stays empty and nothing happens.
