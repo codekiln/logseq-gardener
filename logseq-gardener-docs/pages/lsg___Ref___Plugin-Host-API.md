@@ -60,6 +60,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `upsertBlockProperty(block, key, value)` | Only in the live web view: asks Neovim to set one property of a block, as Logseq's `upsertBlockProperty` does. A published site has no `upsertBlockProperty`. |
 		  | `removeBlockProperty(block, key)` | Only in the live web view: asks Neovim to remove one property of a block, as Logseq's `removeBlockProperty` does. A published site has no `removeBlockProperty`. |
 		  | `registerSlashCommand(label, callback)` | Only in the live web view: adds a command to the block editor's `/` menu, as Logseq's `registerSlashCommand` does. Returns a function that removes the command. A published site has no `registerSlashCommand`. |
+		  | `registerBlockContextMenuItem(label, callback)` | Only in the live web view: adds an item to the menu a right-click on a block's bullet opens, as Logseq's `registerBlockContextMenuItem` does. Returns a function that removes the item. A published site has no `registerBlockContextMenuItem`. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
 		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
@@ -140,6 +141,16 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  ```
 			- When the save doesn't land, the editor shows why and the host doesn't call `callback`. An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
 			- Logseq's editor stays open while the callback runs; `lsg`'s closes first, so the block's text in the buffer is what the callback reads and changes. Logseq's `registerSlashCommand` also takes a list of editor steps in place of a callback. `lsg` doesn't run those steps: such a call adds no command.
+		- ### registerBlockContextMenuItem
+			- `registerBlockContextMenuItem(label, callback)` adds an item named `label` to the block menu, the menu that opens when you right-click a block's bullet in the live web view, as Logseq 0.10.15's [`registerBlockContextMenuItem`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L587) does. It returns a function that removes the item.
+			- The block menu lists the plugins' items after Collapse all, in the order they were added, where [Logseq draws them](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L274-L281). The menu for several selected blocks has no plugin items, as in Logseq.
+			- When you choose a plugin's item, the menu closes and the host calls `callback({ block })`, where `block` names the block you right-clicked, as `registerSlashCommand` passes it. Pass `block` to `text`, `edit`, `insert`, `remove` or the property calls:
+				- ```js
+				  host.registerBlockContextMenuItem?.('Mark reviewed', ({ block }) =>
+				    host.upsertBlockProperty(block, 'reviewed', true));
+				  ```
+			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
+			- Logseq calls the action with `{ uuid }`, the block's uuid. `lsg` passes `{ block }` instead, because a block has a uuid only when its file holds `id::`; `block.uuid` holds it when it does. To port a Logseq plugin, take `block` in place of `uuid` and pass it where the plugin passed the uuid.
 		- ### In the live web view
 			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
 			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:

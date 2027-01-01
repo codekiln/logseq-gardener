@@ -164,7 +164,18 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
-			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert`, `remove` and `registerSlashCommand` and the results they settle with.
+			- `host.registerBlockContextMenuItem` adds an item to the menu that opens when you right-click a block's bullet. Your callback receives the block's name, as a `/` command's does. This item marks the block reviewed:
+			- ```js
+			  export default {
+			    id: 'review',
+			    apiVersion: 1,
+			    setup(host) {
+			      host.registerBlockContextMenuItem?.('Mark reviewed', ({ block }) =>
+			        host.upsertBlockProperty(block, 'reviewed', true));
+			    },
+			  };
+			  ```
+			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert`, `remove`, `registerSlashCommand` and `registerBlockContextMenuItem` and the results they settle with.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.
