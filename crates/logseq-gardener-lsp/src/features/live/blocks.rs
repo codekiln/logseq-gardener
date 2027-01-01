@@ -707,6 +707,27 @@ pub(crate) fn follow(line: u32, change: &TextDocumentContentChangeEvent) -> u32 
     (line + added).saturating_sub(removed)
 }
 
+/// `change` written as an insert at the start of the next line when it inserts text that
+/// starts with a newline at the end of a line, which `at_line_end` says. Neovim reports a line
+/// added after a buffer's last line that way, and [`follow`] would otherwise count the added
+/// line as above a block that starts on it. Any other change stays as it is.
+pub(crate) fn line_start_form(
+    change: &TextDocumentContentChangeEvent,
+    at_line_end: bool,
+) -> TextDocumentContentChangeEvent {
+    match (change.range, change.text.strip_prefix('\n')) {
+        (Some(range), Some(rest)) if at_line_end && range.start == range.end => {
+            let next = lsp_types::Position::new(range.start.line + 1, 0);
+            TextDocumentContentChangeEvent {
+                range: Some(lsp_types::Range::new(next, next)),
+                range_length: None,
+                text: format!("{rest}\n"),
+            }
+        }
+        _ => change.clone(),
+    }
+}
+
 /// Backspace at the start of a block, or Delete at the end of one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Join {
@@ -1323,6 +1344,25 @@ mod tests {
             follow(5, &change((4, 0), (5, 0), "")),
             4,
             "a removed line above"
+        );
+    }
+
+    #[test]
+    fn follows_lines_added_at_the_end_of_a_buffer_as_neovim_reports_them() {
+        // Neovim reports a line added after a buffer's last line as text that starts with a
+        // newline at the end of the line before, so the added block starts on the next line.
+        let appended = change((1, 6), (1, 6), "\n\t- TODO last child");
+        assert_eq!(follow(2, &line_start_form(&appended, true)), 2);
+        assert_eq!(
+            follow(5, &line_start_form(&appended, true)),
+            6,
+            "a block below the added line moves down"
+        );
+        let split = change((1, 2), (1, 2), "\nrest");
+        assert_eq!(
+            follow(2, &line_start_form(&split, false)),
+            3,
+            "a line split in the middle moves the line after it"
         );
     }
 

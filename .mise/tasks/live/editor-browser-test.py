@@ -203,6 +203,17 @@ def main():
                 results['paste_outline_as_blocks'] = True
                 page.keyboard.press('Escape')
 
+                # Enter at the end of the page's last block adds a block after it and opens the
+                # editor there, though Neovim reports the added line at the end of the line before.
+                open_editor(page, 13, None)
+                page.keyboard.press('Enter')
+                wait_editor(page, 14)
+                page.keyboard.type('r')
+                page.keyboard.press('Escape')
+                wait_until(page, lambda: neovim.text.endswith('\t- q\n\t- r\n'),
+                           f'the typed block after the last one, in {neovim.text!r}')
+                results['enter_on_last_block'] = True
+
                 assert not errors, errors
                 browser.close()
         finally:

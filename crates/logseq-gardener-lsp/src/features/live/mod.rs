@@ -382,17 +382,25 @@ pub(crate) fn follow_changes(
     changes: &[TextDocumentContentChangeEvent],
 ) {
     let id = server.session.id;
+    let encoding = server.session.encoding;
     let Some(live) = &mut server.shared.live else {
         return;
     };
-    for pending in live
-        .pending
-        .iter_mut()
-        .filter(|pending| pending.session == id && pending.uri == uri)
-    {
-        for change in changes {
-            pending.line = blocks::follow(pending.line, change);
+    let mine = |pending: &Pending| pending.session == id && pending.uri == uri;
+    if !live.pending.iter().any(mine) {
+        return;
+    }
+    let mut text = server.session.buffers.get(uri).cloned().unwrap_or_default();
+    for change in changes {
+        let at_line_end = change.range.is_some_and(|range| {
+            let start = encoding.offset(&text, &LineIndex::new(&text), range.start);
+            text[start..].starts_with('\n')
+        });
+        let change_here = blocks::line_start_form(change, at_line_end);
+        for pending in live.pending.iter_mut().filter(|pending| mine(pending)) {
+            pending.line = blocks::follow(pending.line, &change_here);
         }
+        crate::features::sync::apply_change(&mut text, encoding, change);
     }
 }
 

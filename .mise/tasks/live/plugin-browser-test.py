@@ -168,6 +168,12 @@ class Neovim:
             offset = lambda position: sum(len(line) + 1 for line in lines[:position['line']]) + position['character']
             self.text = self.text[:offset(range_['start'])] + text + self.text[offset(range_['end']):]
             change = {'range': range_, 'text': text}
+            # Neovim reports lines added after the buffer's last line as text that starts with
+            # a newline at the end of the line before.
+            after_last = range_['start'] == range_['end'] == {'line': len(lines) - 1, 'character': 0}
+            if after_last and lines[-1] == '' and len(lines) > 1 and text.endswith('\n'):
+                end = {'line': len(lines) - 2, 'character': len(lines[-2])}
+                change = {'range': {'start': end, 'end': end}, 'text': '\n' + text[:-1]}
         self.version += 1
         self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
                                                 'contentChanges': [change]})
@@ -706,6 +712,17 @@ def slash_command(lsg, results):
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("!")')
                 assert neovim.text.endswith('!\n'), neovim.text
                 results['slash_command_error_contained'] = True
+
+                # A command adds a block under the page's last block, which Neovim reports as
+                # added at the end of the line before.
+                page.evaluate('window.__step = null')
+                type_in(4, ' /step')
+                page.locator('.lsg-live-menu li', has_text='Add a step').dispatch_event('mousedown')
+                page.wait_for_function('() => window.__step')
+                step = page.evaluate('window.__step')
+                assert step['landed'], (step, neovim.text)
+                assert neovim.text.endswith('- third ! \n\t- TODO next step\n'), neovim.text
+                results['slash_command_inserts_under_the_last_block'] = True
                 assert not errors, errors
                 browser.close()
         finally:
