@@ -173,6 +173,11 @@ jobs:
       - run: mise run live:fold-keys-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that the live web view zooms into a block with Mod+.
+      # and out with Mod+, and stays zoomed as Neovim changes the page.
+      - run: mise run live:zoom-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium, with lsg lsp, that a right-click on a bullet or the selection opens
       # Logseq's block menu in the live web view, and that its items write to Neovim.
       - run: mise run live:block-menu-browser-test
