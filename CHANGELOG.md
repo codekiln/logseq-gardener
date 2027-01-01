@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.302](https://github.com/codekiln/logseq-gardener/compare/v0.0.301...v0.0.302) - 2027-01-01
+
+- Added `Cmd+Shift+P` (`Ctrl+Shift+P` off macOS) in the live view to find a command by name, see its key and run it, as Logseq's command palette does (#2352)
+
 ## [0.0.301](https://github.com/codekiln/logseq-gardener/compare/v0.0.300...v0.0.301) - 2027-01-01
 
 - Added `Cmd+Shift+A` (`Ctrl+Shift+A` off macOS) in the live view to select every block on the page, as Logseq does (#2342)
