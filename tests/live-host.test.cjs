@@ -258,3 +258,61 @@ test('palette commands keep the keys they may take and run with the block names'
     console.warn = warn;
   }
 });
+
+// The current page, the block being edited and the selected blocks, which live.js reports
+// through `focus` and the host names with `block`.
+async function focused(focus, current = { id: 'project alpha', title: 'Project Alpha', url: '/project-alpha' }) {
+  const asked = [];
+  const { host: plugins } = await live('', [], {
+    active: [],
+    current: () => current,
+    block: (element) => (element ? { uuid: null, line: element.line, version: 8 } : null),
+  });
+  globalThis.window.logseqGardenerLive.focus = () => focus;
+  globalThis.fetch = async (request) => {
+    asked.push(String(request));
+    return { ok: true, json: async () => ({ page: { name: 'project alpha' } }) };
+  };
+  return { plugins, asked };
+}
+
+test('currentPage answers with getPage for the page shown', async () => {
+  const { plugins, asked } = await focused({ editing: null, zoomed: null, selected: [] });
+  assert.deepEqual(await plugins.currentPage(), { name: 'project alpha' });
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /^\/_lsg\/live\/page\?name=project%20alpha&/);
+});
+
+test('currentPage answers with the zoomed block, and null on a view with no page', async () => {
+  const zoomed = await focused({ editing: null, zoomed: { line: 5 }, selected: [] });
+  assert.deepEqual(await zoomed.plugins.currentPage(), { uuid: null, line: 5, version: 8 });
+  assert.deepEqual(zoomed.asked, []);
+  const list = await focused({ editing: null, zoomed: null, selected: [] }, { id: null, title: 'All pages', url: '/all-pages' });
+  assert.equal(await list.plugins.currentPage(), null);
+  assert.deepEqual(list.asked, []);
+});
+
+test('currentBlock answers with the edited block, else the first selected, else null', async () => {
+  const editing = await focused({ editing: { line: 3 }, zoomed: null, selected: [] });
+  assert.deepEqual(await editing.plugins.currentBlock(), { uuid: null, line: 3, version: 8 });
+  const selected = await focused({ editing: null, zoomed: null, selected: [{ line: 3 }, { line: 7 }] });
+  assert.deepEqual(await selected.plugins.currentBlock(), { uuid: null, line: 3, version: 8 });
+  const none = await focused({ editing: null, zoomed: null, selected: [] });
+  assert.equal(await none.plugins.currentBlock(), null);
+});
+
+test('selectedBlocks answers with the selected blocks in order, or null', async () => {
+  const two = await focused({ editing: null, zoomed: null, selected: [{ line: 3 }, { line: 7 }] });
+  const blocks = await two.plugins.selectedBlocks();
+  assert.deepEqual(blocks, [{ uuid: null, line: 3, version: 8 }, { uuid: null, line: 7, version: 8 }]);
+  assert.ok(Object.isFrozen(blocks));
+  const none = await focused({ editing: null, zoomed: null, selected: [] });
+  assert.equal(await none.plugins.selectedBlocks(), null);
+});
+
+test('a page without live.js focus answers null for the blocks', async () => {
+  const { plugins } = await focused(undefined);
+  delete globalThis.window.logseqGardenerLive.focus;
+  assert.equal(await plugins.currentBlock(), null);
+  assert.equal(await plugins.selectedBlocks(), null);
+});
