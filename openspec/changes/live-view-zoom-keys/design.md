@@ -30,15 +30,15 @@ The site's outline script zooms on a bullet click through a `#zoom/<id>` address
 
 In the live view, a zoom marks the zoomed block `lsg-zoom-root`, marks each block above it `lsg-zoom-above`, sets `data-lsg-live-zoom` on `<main>`, and puts a breadcrumb before the outline. CSS hides the page's other elements, every block outside the zoomed one, and the rows of the blocks above it, and takes away their indent. No element moves, so patches, the editor, the selection and `beside` find blocks as before. The zoomed block and the blocks above it open in the browser, marked `data-lsg-revealed` as Neovim's cursor marks them, so the fold keys still read the fold the file holds. The zoomed block shows its children even when it is folded, as Logseq and `:Lsg zoom` do.
 
-The outline script's `route()` calls `window.logseqGardenerLiveZoom(id)` when the live view has set it, instead of moving the block. Bullet clicks, breadcrumb links and Back still go through the address, so the outline script keeps one path for all of them.
+The live view keeps its own address, `#live-zoom/<id>`, which the outline script doesn't read. A bullet click still sets the site's `#zoom/<id>`; the live view's `hashchange` listener, added in the capture phase so it runs first, stops the event before the outline script sees it, zooms, and rewrites the address to `#live-zoom/<id>`. A page opened at a `#zoom/` address, such as a link from the published site, opens zoomed the same way. Back, Forward and the breadcrumb's links go through the same listener.
+
+Alternative: a hook in the outline script that hands it the zoom. Every published page loads that script, and the hook pushed it over its size budget in `parity:budgets` for a feature only the live view uses.
 
 Alternative: change the site's zoom to work in place for every page. The site's sidebar and its tests rely on `.lsg-zoom`, and the published site has no redraw, so that change buys nothing there.
 
 ### The zoom follows its block, not its position
 
 Logseq names the zoomed block by UUID and writes no `id::`, so the live view doesn't write one either. Before a redraw, the live view notes the zoomed element and its path. After it, the zoom keeps the element when it is still there; otherwise it takes the element that replaced it, pairing the replaced block's blocks in order as the selection does; after a whole redraw it takes the block at the old path. The address then names the block's new path with `history.replaceState`, so it adds no history entry. When the block is gone, the view shows the whole page.
-
-The outline script's `route()` runs again for each redrawn element. The live view ignores an id equal to the one it last wrote, so a path that is out of date for one moment doesn't zoom into the wrong block.
 
 Alternative: write an `id::` to the file on zoom. It changes the file, which Logseq doesn't do, and it would be an edit in Neovim's undo history for a view change.
 

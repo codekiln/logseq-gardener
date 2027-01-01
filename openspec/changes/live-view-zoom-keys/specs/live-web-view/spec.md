@@ -8,7 +8,7 @@ The live view SHALL zoom as Logseq 0.10.15 does ([`editor.cljs`](https://github.
 - In the block editor, `Mod+.` on macOS and `Alt+Right` elsewhere SHALL zoom into the edited block, and the editor SHALL stay open with the caret where it was.
 - In the block editor, `Mod+,` on macOS and `Alt+Left` elsewhere SHALL zoom out to the zoomed block's parent block, or to the whole page from a top-level block, and the editor SHALL open on the block that was zoomed with the caret at the end of its text. With no zoom, the key SHALL do nothing.
 - With no block edited, the keys SHALL do what the browser does.
-- A click on a bullet, a breadcrumb link, and the browser's Back and Forward SHALL zoom the same way, through the page's `#zoom/` address. Each key SHALL add one history entry.
+- A click on a bullet, a breadcrumb link, and the browser's Back and Forward SHALL zoom the same way, through the view's `#live-zoom/` address. A page opened at the site's `#zoom/` address SHALL open zoomed, and a bullet click's `#zoom/` address SHALL become `#live-zoom/`. Each key SHALL add one history entry.
 - When Neovim changes the page, the view SHALL stay zoomed into the same block, show the change, and write the block's new position to the address without adding a history entry. When the zoomed block is removed, the view SHALL show the whole page.
 - `Mod+Shift+A` SHALL select only the blocks inside the zoom, and `Up` and `Down` in the block editor SHALL NOT open a block outside it. When an edit opens the editor on a block outside the zoom, the view SHALL zoom out to the nearest block that holds it.
 - A zoom into a block with an `id::` SHALL name the block by its id in the address; the others SHALL be named by their path of positions.
@@ -21,12 +21,12 @@ Zooming decides no page `lsg` knows, so the page cases of Logseq parity don't ap
 #### Scenario: Zoom into the edited block
 
 - **WHEN** the person edits `b`, a child of `a` with a child `c`, and presses `Mod+.`
-- **THEN** only `b` and `c` show, below a breadcrumb that names the page and `a`, the editor stays open on `b`, and the address ends in `#zoom/1.1`
+- **THEN** only `b` and `c` show, below a breadcrumb that names the page and `a`, the editor stays open on `b`, and the address ends in `#live-zoom/1.1`
 
 #### Scenario: The zoom follows its block through a redraw
 
 - **WHEN** the view is zoomed into `b` and Neovim adds a block above `a` and then changes the text of `c`
-- **THEN** the view still shows only `b` and `c`, with the changed text, and the address ends in `#zoom/2.1`
+- **THEN** the view still shows only `b` and `c`, with the changed text, and the address ends in `#live-zoom/2.1`
 
 #### Scenario: Zoom out to the parent and then the page
 

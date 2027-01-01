@@ -46,7 +46,7 @@ EDITING = '''() => document.activeElement?.classList.contains('lsg-live-editor')
 
 def wait_shown(page, shown, address):
     """Wait for the browser to show the blocks at `shown` with `address` after `#zoom/`."""
-    want = '#zoom/' + address if address else ''
+    want = '#live-zoom/' + address if address else ''
     try:
         page.wait_for_function(f'() => ({SHOWN})() === {json.dumps(shown)} && location.hash === {json.dumps(want)}',
                                timeout=10000)
@@ -194,6 +194,11 @@ def main():
             wait_shown(page, '5,7', UUID)
             assert neovim.text.startswith('- z\n- a\n\t- b\n\t\t- c changed\n- f\n'), neovim.text
             results['id_block_zoom_follows_a_move'] = True
+
+            # A page opened at the site's zoom address opens zoomed, at the view's own address.
+            page.goto(answer['result']['url'] + '#zoom/2', wait_until='load')
+            wait_shown(page, '2,3,4', '2')
+            results['opens_zoomed'] = True
 
             assert not errors, errors
             assert (garden / 'pages' / 'Outline.md').read_text() == TEXT, 'the file stays unsaved'

@@ -182,11 +182,12 @@
   // Zoom into a block, as Logseq 0.10.15 shows a block's route: only the block and its
   // children, below a breadcrumb of the page and the block's parents. Unlike the site's zoom,
   // nothing moves: classes and CSS hide the rest, so patches, the editor and the selection
-  // still find every block in the page's one outline. The site's outline script hands the
-  // `#zoom/` address of a bullet click, a breadcrumb link or Back to `logseqGardenerLiveZoom`.
+  // still find every block in the page's one outline. The view keeps its own `#live-zoom/`
+  // address, which the site's outline script leaves alone, and takes over the `#zoom/` address
+  // a bullet click sets before that script sees it.
   // A zoom names its block as the site does, by its `id::` or else by its path of positions,
   // and follows the block through each redraw; Logseq writes no `id::` when it zooms.
-  const ZOOM = '#zoom/';
+  const ZOOM = '#live-zoom/', SITE_ZOOM = '#zoom/';
   let zoomed = null;
   let zoomAddress = null;
   const zoomKids = node => [...node.querySelectorAll(':scope > ul > li, :scope > details > ul > li')];
@@ -302,14 +303,28 @@
     showZoom(item);
     window.scrollTo(0, 0);
   };
-  // The outline script calls this with the address's block id after each change of the address
-  // and for each element a redraw sets up. An id this view wrote itself is already drawn, so a
-  // path that a redraw left out of date for a moment zooms into no other block.
-  window.logseqGardenerLiveZoom = id => {
+  // Zoom to the block the address names. An id this view wrote itself is already drawn.
+  const routeZoom = () => {
+    let id = null;
+    try {
+      if (location.hash.startsWith(SITE_ZOOM)) {
+        id = decodeURIComponent(location.hash.slice(SITE_ZOOM.length));
+        history.replaceState(history.state, '', ZOOM + encodeURIComponent(id));
+      } else if (location.hash.startsWith(ZOOM)) id = decodeURIComponent(location.hash.slice(ZOOM.length));
+    } catch { id = null; }
     if (id != null && id === zoomAddress) return;
     showZoom(id == null ? null : zoomFind(id));
     if (zoomed) window.scrollTo(0, 0);
   };
+  // A capture listener on the window runs before the outline script's, which would otherwise
+  // move the block out of the outline.
+  window.addEventListener('hashchange', event => {
+    if (!location.hash.startsWith(SITE_ZOOM) && !location.hash.startsWith(ZOOM) && !zoomed) return;
+    event.stopImmediatePropagation();
+    routeZoom();
+  }, true);
+  // A page opened at a zoom's address, such as a link from the published site, opens zoomed.
+  if (location.hash) routeZoom();
   // After a redraw, keep the zoom on the same block: the element itself, the element that
   // replaced it, or the block found again by its rows. The address names the
   // block's new path without a new history entry.

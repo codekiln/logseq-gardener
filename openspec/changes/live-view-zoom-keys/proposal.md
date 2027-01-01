@@ -21,7 +21,7 @@ In Logseq, `Mod+.` zooms into the edited block and `Mod+,` zooms out to its pare
 ## Impact
 
 - `crates/logseq-gardener-lsp/src/features/live/live.js` and `live.css`: the zoom, its keys, and following the zoomed block through a redraw.
-- `crates/logseq-gardener-sdk/src/site/outline.js`: hands the address's zoom to the live view when one runs. The published site's zoom stays as it is.
+- The published site's zoom and its outline script stay as they are.
 - A new browser check, `mise run live:zoom-browser-test`.
 - Docs: `lsg/How-To/See-a-Page-Live-in-a-Browser` and the audit page `lsg/Ref/Logseq-Desktop-in-Neovim/Outline-Editing`.
 

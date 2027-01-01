@@ -136,8 +136,6 @@
     let id = null;
     try { if (location.hash.startsWith(ZOOM)) id = decodeURIComponent(location.hash.slice(ZOOM.length)); }
     catch { id = null; }
-    // The live view zooms in place, so its redraws still find the block.
-    if (window.logseqGardenerLiveZoom) { window.logseqGardenerLiveZoom(id); return; }
     if (id) zoom(id); else unzoom();
   }
 
