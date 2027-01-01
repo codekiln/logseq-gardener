@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.296](https://github.com/codekiln/logseq-gardener/compare/v0.0.295...v0.0.296) - 2027-01-01
+
+### Added
+
+- *(live)* paste a web page's HTML as blocks in the live view (#2281) (#2315)
+
 ## [0.0.295](https://github.com/codekiln/logseq-gardener/compare/v0.0.294...v0.0.295) - 2027-01-01
 
 - Fixed the live view waiting for `:w` after you reference a block with `((`; the reference now shows the block's text at once, even when the block's page is unsaved in another buffer (#2302)
