@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.316](https://github.com/codekiln/logseq-gardener/compare/v0.0.315...v0.0.316) - 2027-01-01
+
+### Added
+
+- *(plugins)* let a plugin edit several selected blocks (#2364) (#2426)
+- *(live)* copy a block as a PNG image from the export dialog (#2408) (#2429)
+
 ## [0.0.315](https://github.com/codekiln/logseq-gardener/compare/v0.0.314...v0.0.315) - 2027-01-01
 
 - Added `host.getPage` and `host.getPageBlocksTree`, so a live view plugin can read another page of the garden and its blocks (#2424)
