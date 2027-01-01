@@ -21,7 +21,7 @@ lsdoc parses Logseq Markdown into the same shapes as mldoc (`Bullet` is mldoc's 
 
 **Non-Goals:**
 
-- PNG, which draws the block as an image with `html2canvas`; the site loads no such library. A follow-up issue tracks it.
+- PNG, which draws the block as an image with `html2canvas`; the site loads no such library. [Issue #2408](https://github.com/codekiln/logseq-gardener/issues/2408) tracks it.
 - Exporting a whole page, which Logseq offers from the page menu the live view doesn't have yet.
 - `:export/bullet-indentation` from `config.edn`; `lsg` writes tabs, Logseq's default.
 - Org-mode pages, which the live view doesn't edit.
