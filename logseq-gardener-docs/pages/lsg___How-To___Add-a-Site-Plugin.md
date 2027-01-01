@@ -108,7 +108,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
-			- `host.text` returns `content`, the block's text with its property lines and without its children, and `block`, the name to pass to `host.edit`. If you type in the page after the read, the edit settles as `stale` instead of overwriting what you typed.
+			- `host.text` returns `content`, the block's text with its property lines and without its children, and `block`, the name to pass to `host.edit`. If you type in that block after the read, the edit settles as `stale` instead of overwriting what you typed. Typing elsewhere on the page leaves the name good.
 			- Save the module as `plugins/todo-done/todo-done.mjs` in the garden, with a manifest beside it as step 2 shows, without `pageProperties`. Then list the manifest in the garden's `logseq/config.edn`, so the live view loads it:
 			- ```clojure
 			  :lsg/live-plugins ["plugins/todo-done/lsg-plugin.json"]
@@ -117,7 +117,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- **Review a garden's plugins before you open its live view.** A listed module runs in your browser with the page's full access and can change the buffer of the page it shows. In a garden someone else wrote, read each manifest `:lsg/live-plugins` lists and the module it names first.
 			- Run `:Lsg live` on a page with a block such as `TODO buy pears`, and click Done: the block in Neovim becomes `DONE buy pears`, unsaved. If the browser shows `cannot prepare the garden:`, fix the entry or manifest it names and save `config.edn`. After you change the module, save a page or `config.edn` so the live view loads it again.
 			- The button belongs to the block's content: a block that changes comes back in a change event with a new element and a new `signal`, so it gets one new button. Listening with `onPageChanged` also lets the host update only the blocks that changed, as long as every other plugin on the page listens for changes too.
-			- When `found` or `landed` is `false` with `stale`, the page changed after the plugin read the block's name. Read the block's new name with `host.block` and try again.
+			- When `found` or `landed` is `false` with `stale`, someone changed the block after the plugin read its name. Read the block's new name with `host.block` and try again.
 			- A plugin can also add and remove blocks, with `host.insert` and `host.remove`. This module adds a Step button to each block that starts with `Steps:`, which adds a `TODO` child under it, and a Remove button to each block that starts with `DONE`. The module reads each block's text with `host.text`, because the page shows a `DONE` task as a checked box without the word:
 			- ```javascript
 			  export default {

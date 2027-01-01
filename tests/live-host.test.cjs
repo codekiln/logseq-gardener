@@ -81,7 +81,7 @@ async function live(content, answers = [], base = { active: [] }) {
   globalThis.CSS = { escape: (s) => s };
   globalThis.fetch = async (request, options) => {
     if (String(request).startsWith('/_lsg/live/block')) {
-      const answer = answers.shift() ?? { text: content };
+      const answer = answers.shift() ?? { text: content, line: 3, version: 4 };
       return { ok: true, json: async () => answer };
     }
     sent.push(JSON.parse(options.body));
@@ -94,7 +94,7 @@ async function live(content, answers = [], base = { active: [] }) {
 test('upsertBlockProperty writes the block with edit and names it', async () => {
   const { host, sent } = await live(`Water the plants\nid:: ${UUID}`);
   const result = await host.upsertBlockProperty(UUID, 'status', 'done');
-  assert.deepEqual(sent, [{ source: 'pages/plants.md', line: 3, version: 4, content: `Water the plants\nid:: ${UUID}\nstatus:: done` }]);
+  assert.deepEqual(sent, [{ source: 'pages/plants.md', line: 3, version: 4, follow: true, content: `Water the plants\nid:: ${UUID}\nstatus:: done` }]);
   assert.deepEqual(result, { landed: true, block: { uuid: UUID, line: 3, version: 5 } });
 });
 

@@ -17,12 +17,13 @@ pub(crate) mod blocks;
 mod check;
 mod complete;
 use complete::IdWrite;
+mod history;
 mod http;
 mod page;
 mod pages;
 mod site;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasher, RandomState};
 use std::net::TcpListener;
 use std::sync::mpsc;
@@ -74,6 +75,9 @@ pub(crate) const ZOOM_REQUEST: &str = "lsg/zoom";
 /// The request that asks an editor to undo or redo the last change to a buffer.
 pub(crate) const UNDO_REQUEST: &str = "lsg/undo";
 
+/// How many of a page's versions the server can follow a plugin's block name back through.
+const HISTORY: usize = 64;
+
 /// How long an edit waits for Neovim's next change before it settles as `timeout`.
 const EDIT_DEADLINE: Duration = Duration::from_secs(2);
 
@@ -86,6 +90,9 @@ pub(crate) struct Live {
     pending: Vec<Pending>,
     /// The latest version of each page an editor has changed, by path in the garden.
     pages: HashMap<std::path::PathBuf, PageVersion>,
+    /// The steps of the change Neovim just sent, from its session and for its buffer's URI,
+    /// which the page's next version keeps.
+    incoming: Option<(u32, String, Option<Vec<history::Step>>)>,
     /// The editor session that last sent `lsg.liveView`, the only one the browser follows.
     leader: u32,
     /// Whether the leader follows the browser too: a link clicked in the browser opens its
@@ -99,6 +106,9 @@ struct PageVersion {
     /// The editor's change it was drawn from: its session, the buffer's URI and the
     /// buffer's version. `None` once no editor has the page open.
     from: Option<(u32, String, i32)>,
+    /// The steps of the changes that made the page's recent versions, oldest first, each
+    /// with the version it made. A plugin's block name follows its block through them.
+    history: VecDeque<(i32, Vec<history::Step>)>,
 }
 
 /// An edit sent to Neovim that its next change has not settled yet.
@@ -339,6 +349,7 @@ fn start(server: &Server) -> Result<Live, String> {
         requests,
         pending: Vec::new(),
         pages: HashMap::new(),
+        incoming: None,
         leader: server.session.id,
         following: true,
     })
@@ -361,8 +372,27 @@ pub(crate) fn snapshot(server: &mut Server, uri: &str) {
     let page = live.pages.entry(path.clone()).or_insert(PageVersion {
         number: 0,
         from: None,
+        history: VecDeque::new(),
     });
+    // The change's steps lead here from the last version only when the same buffer made both.
+    let same = page
+        .from
+        .as_ref()
+        .is_some_and(|(session, from, _)| *session == id && from == uri);
+    let steps = match live.incoming.take() {
+        Some((session, from, steps)) if same && session == id && from == uri => steps,
+        _ => None,
+    };
     page.number += 1;
+    match steps {
+        Some(steps) => {
+            page.history.push_back((page.number, steps));
+            if page.history.len() > HISTORY {
+                page.history.pop_front();
+            }
+        }
+        None => page.history.clear(),
+    }
     page.from = Some((id, uri.to_owned(), *version));
     let _ = live.site.send(ToSite::Snapshot {
         path,
@@ -433,10 +463,8 @@ pub(crate) fn follow_changes(
         return;
     };
     let mine = |pending: &Pending| pending.session == id && pending.uri == uri;
-    if !live.pending.iter().any(mine) {
-        return;
-    }
     let mut text = server.session.buffers.get(uri).cloned().unwrap_or_default();
+    let mut steps = Some(Vec::with_capacity(changes.len()));
     for change in changes {
         let at_line_end = change.range.is_some_and(|range| {
             let start = encoding.offset(&text, &LineIndex::new(&text), range.start);
@@ -446,8 +474,15 @@ pub(crate) fn follow_changes(
         for pending in live.pending.iter_mut().filter(|pending| mine(pending)) {
             pending.line = blocks::follow(pending.line, &change_here);
         }
+        let old = blocks::shown_text(&text).into_owned();
         crate::features::sync::apply_change(&mut text, encoding, change);
+        let step = history::step(&old, &blocks::shown_text(&text), change);
+        steps = steps.zip(step).map(|(mut steps, step)| {
+            steps.push(step);
+            steps
+        });
     }
+    live.incoming = Some((id, uri.to_owned(), steps));
 }
 
 /// Settle the pending edits at `uri` after Neovim's change: each landed when the block at its
@@ -558,9 +593,19 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             line,
             version,
             outline,
+            follow,
             reply,
         } => {
-            let _ = reply.send(block_text(hub, &path, line, version, outline.as_deref()));
+            let read = if follow {
+                followed(hub, &path, line, version).map_err(str::to_owned)
+            } else {
+                Ok((line, version))
+            }
+            .and_then(|(line, version)| {
+                block_text(hub, &path, line, version, outline.as_deref())
+                    .map(|text| (text, line, version))
+            });
+            let _ = reply.send(read);
         }
         ToMain::Page {
             name,
@@ -608,11 +653,24 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             path,
             line,
             version,
+            follow,
             content,
             action,
             ids,
             reply,
         } => {
+            let named = if follow {
+                followed(hub, &path, line, version)
+            } else {
+                Ok((line, version))
+            };
+            let (line, version) = match named {
+                Ok(named) => named,
+                Err(result) => {
+                    let _ = reply.send(json!({ "result": result }));
+                    return;
+                }
+            };
             let edit = Edit {
                 line,
                 version,
@@ -842,6 +900,44 @@ fn behind(
         return Err("stale");
     }
     page.from.clone().ok_or("stale")
+}
+
+/// The line, counted from 1, and the version of the block on `line` of page version
+/// `version` in the page's latest version, followed through the changes since, as a plugin's
+/// block name follows its block. `stale` when a change since touched the block, or when the
+/// page's history no longer holds every change since `version`.
+fn followed(
+    hub: &Hub,
+    path: &std::path::Path,
+    line: usize,
+    version: i32,
+) -> Result<(usize, i32), &'static str> {
+    let live = hub.shared.live.as_ref().ok_or("closed")?;
+    let page = live.pages.get(path).ok_or("closed")?;
+    if version == page.number {
+        return Ok((line, version));
+    }
+    let first = page.history.front().map_or(i32::MAX, |(number, _)| *number);
+    if version > page.number || version + 1 < first {
+        return Err("stale");
+    }
+    let mut at = line.checked_sub(1).ok_or("stale")?;
+    for (_, steps) in page.history.iter().filter(|(number, _)| *number > version) {
+        for step in steps {
+            at = history::follow(at, step).ok_or("stale")?;
+        }
+    }
+    // A line that a code fence above it took in is no longer a block of its own.
+    let (session, uri, _) = page.from.as_ref().ok_or("stale")?;
+    let text = hub
+        .sessions
+        .get(session)
+        .and_then(|session| session.buffers.get(uri))
+        .ok_or("closed")?;
+    if !history::starts_block(&blocks::shown_text(text), at) {
+        return Err("stale");
+    }
+    Ok((at + 1, page.number))
 }
 
 fn block_text(

@@ -179,7 +179,8 @@ export default (host) => {
   };
 
   // A name's current line and version: a `uuid` follows the block to its line in the page
-  // the browser shows, and a name without one holds only for its own version.
+  // the browser shows. The live view's server follows a name without one from its own
+  // version through the page's later changes, until a change touches the block.
   const resolve = (block) => {
     let { uuid = null, line = null, version = null } = block ?? {};
     if (uuid) {
@@ -190,35 +191,35 @@ export default (host) => {
     return { uuid, line, version };
   };
   // Read a block's own text from the Neovim buffer, unsaved changes included: the text `edit`
-  // replaces. The name that comes back has no `uuid`, so it holds only for the version read,
-  // and an edit with it after anyone changed the page settles as stale instead of
-  // overwriting their typing.
+  // replaces. The name that comes back has no `uuid` and names the version read, so an edit
+  // with it after anyone changed the block settles as stale instead of overwriting their
+  // typing.
   const text = async (block) => {
     const { line, version } = resolve(block);
     const missing = (reason) => freeze({ found: false, reason });
-    if (!line || version < view.version) return missing('stale');
-    const query = new URLSearchParams({ source: view.source, line: String(line), version: String(version) });
+    if (!line || version == null) return missing('stale');
+    const query = new URLSearchParams({ source: view.source, line: String(line), version: String(version), follow: '1' });
     const answer = await fetch('/_lsg/live/block?' + query, { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
       .then((response) => (response.ok || response.status === 409 ? response.json() : { result: 'refused' }))
       .catch(() => ({ result: 'refused' }));
     if (typeof answer.text !== 'string') return missing(answer.result === 'refused' ? 'refused' : 'stale');
-    return freeze({ found: true, content: answer.text, block: freeze({ uuid: null, line, version }) });
+    return freeze({ found: true, content: answer.text, block: freeze({ uuid: null, line: answer.line, version: answer.version }) });
   };
 
   const settle = (result) => freeze({ landed: false, reason: result === 'refused' || result === 'timeout' ? result : 'stale' });
-  // Send an edit of the named block to the live view's server, which asks Neovim and answers
-  // once Neovim's next change shows whether it landed, or after its time limit. Neovim drops
-  // an edit made against an older version, so it is not sent. A name from a newer version,
-  // such as the one a landed edit returns before the page update arrives, goes to the
-  // server, which knows the latest version.
-  const send = async (block, fields) => {
+  // Send an edit of the named block to the live view's server, which follows the name to the
+  // page's latest version, asks Neovim and answers once Neovim's next change shows whether it
+  // landed, or after its time limit. The server knows the latest version, which can be newer
+  // than the one the browser shows, such as after a landed edit whose page update hasn't
+  // arrived.
+  const send = async (block, fields, follow = true) => {
     const { uuid, line, version } = resolve(block);
-    if (!line || version < view.version) return { uuid, result: 'stale' };
+    if (!line || version == null) return { uuid, result: 'stale' };
     const answer = await fetch('/_lsg/live/edit', {
       method: 'POST',
       cache: 'no-store',
       headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: view.source, line, version, ...fields }),
+      body: JSON.stringify({ source: view.source, line, version, follow, ...fields }),
     }).then((response) => response.json()).catch(() => ({ result: 'refused' }));
     return { uuid, ...answer };
   };
@@ -238,9 +239,11 @@ export default (host) => {
     const uuid = /^id:: *(\S+) *$/m.exec(content)?.[1] ?? null;
     return freeze({ landed: true, block: freeze({ uuid, line: answer.line, version: answer.version }) });
   };
-  // Remove a block with its children, as Logseq's removeBlock does.
+  // Remove a block with its children, as Logseq's removeBlock does. A name from an older
+  // version settles as stale: following it would keep only the block's own lines from being
+  // changed since, and the removal also takes children someone may have typed.
   const remove = async ({ block } = {}) => {
-    const answer = await send(block, { content: '', action: 'remove' });
+    const answer = await send(block, { content: '', action: 'remove' }, false);
     return answer.result === 'landed' ? freeze({ landed: true }) : settle(answer.result);
   };
 
