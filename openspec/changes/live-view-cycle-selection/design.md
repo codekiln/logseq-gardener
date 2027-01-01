@@ -29,7 +29,7 @@ Alternative: send the first and the last line, as Tab does with `last`. Tab move
 
 `lsg lsp` plans each block with `next_task_state_in` over the text of the version the browser names, the planner the block editor uses, and applies every step's edits from the end of the text backward, as one change. Each step writes only inside its own block, the marker on the bullet's line and the `CLOCK:` line in its logbook, so the steps never overlap. A line that starts no block makes the edit `stale`, as it does for `remove`.
 
-A block whose own lines hold only blank lines and properties is skipped, as Logseq skips a block with empty content. Any other block is marked as the block editor marks it, so a block that opens a code fence gets the marker before the fence, as Logseq's `cycle-marker` writes it. `GardenIndex::next_task_states`, which Neovim's visual `\t` uses, skips that block instead; Neovim keeps that rule, since it marks a range and not a selection.
+A block whose own lines are all blank is skipped, as Logseq skips a block with empty content. Logseq's content is the block's text as the file writes it, properties included, so a block that holds only `id::` is marked. Any other block is marked as the block editor marks it, so a block that opens a code fence gets the marker before the fence, as Logseq's `cycle-marker` writes it. `GardenIndex::next_task_states`, which Neovim's visual `\t` uses, skips that block instead; Neovim keeps that rule, since it marks a range and not a selection.
 
 When no selected block changes, the server answers `landed` and asks Neovim for nothing, as a move with nowhere to go does.
 

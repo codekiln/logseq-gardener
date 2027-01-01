@@ -4,8 +4,8 @@ In Logseq, a person who has selected blocks presses `Mod+Enter` (Command on macO
 
 ## What Changes
 
-- With blocks selected in the live view, `Mod+Enter` sends one `cycle` edit that names every selected block's line. `lsg lsp` moves each block to its next task state from the marker it has, as `lsg.cycleTask` plans it, and sends the result to Neovim as one edit, so one undo step.
-- A selected block with no text, such as an empty block, stays as it is, as Logseq skips a block with empty content.
+- With blocks selected in the live view, `Mod+Enter` sends one `cycle` edit that names every selected block's line. `lsg lsp` moves each block to its next task state from the marker it has, as the block editor's `Mod+Enter` plans it, and sends the result to Neovim as one edit, so one undo step.
+- A selected block whose lines are all blank stays as it is, as Logseq skips a block with empty content.
 - The same blocks stay selected after the change.
 - The How To for the live view, the task-cycling row of the Logseq-Desktop-in-Neovim audit and the Changelog say so.
 

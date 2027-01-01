@@ -1201,8 +1201,7 @@
   };
 
   // Mod+Enter moves each selected block to its next task state in one edit, so Neovim records
-  // one undo step, as Logseq's `cycle-todos!` does. The server leaves a block with no text as
-  // it is. A marker change keeps every block's place in the outline, so the selection finds
+  // one undo step, as Logseq's `cycle-todos!` does. The server leaves a blank block as it is. A marker change keeps every block's place in the outline, so the selection finds
   // its blocks again by path.
   const cycleSelection = () => {
     busy = busy.then(async () => {
