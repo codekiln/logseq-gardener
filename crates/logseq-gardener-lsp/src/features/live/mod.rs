@@ -20,6 +20,7 @@ use complete::IdWrite;
 mod history;
 mod http;
 mod page;
+mod page_menu;
 mod pages;
 mod site;
 
@@ -711,6 +712,13 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             }
         }
         ToMain::Visit(page, block, zoom) => visit(hub, page, block, zoom),
+        ToMain::PageMenu { path, item, reply } => {
+            let answer = match item {
+                Some(item) => page_menu::run(hub, &path, item),
+                None => page_menu::state(hub, &path),
+            };
+            let _ = reply.send(answer);
+        }
     }
 }
 
@@ -1207,6 +1215,14 @@ fn send_edit(
                 None,
                 None,
             )
+        } else if let EditAction::Public(public) = action {
+            label = if *public {
+                "Make public"
+            } else {
+                "Make private"
+            }
+            .to_owned();
+            (page_menu::with_public(&base, *public), None, None)
         } else if let EditAction::Card(others) = action {
             let starts: Vec<usize> = std::iter::once(line)
                 .chain(others.iter().copied())

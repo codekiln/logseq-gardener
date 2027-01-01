@@ -3575,6 +3575,126 @@ fn the_block_menu_sets_background_colors_in_one_edit() {
     client.shutdown();
 }
 
+/// The answer of `GET /_lsg/live/page-menu` for the page at `source`: the state that labels
+/// the page items of More.
+fn page_menu_state(host: &str, token: &str, source: &str) -> Value {
+    let reply = exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/page-menu?source={source} HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+fn page_menu_item(host: &str, token: Option<&str>, item: &str) -> Reply {
+    post(
+        host,
+        "page-menu",
+        token,
+        &json!({"source": FRUIT, "item": item}),
+    )
+}
+
+#[test]
+fn more_favorites_the_page_and_makes_it_public_or_private() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar\n :favorites [\"fruit\"]}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "public:: true\n- a\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let graph = garden.path("");
+    let graph = graph.file_name().unwrap().to_string_lossy();
+    let state = page_menu_state(&host, &token, FRUIT);
+    assert_eq!(
+        state,
+        json!({"result": "landed", "name": "Fruit", "favorite": true, "public": true, "graph": graph}),
+    );
+
+    // Unfavorite takes the page out of `:favorites`, through the editor.
+    client.server_requests.clear();
+    let reply = page_menu_item(&host, Some(&token), "favorite");
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer, json!({"result": "landed", "favorite": false}));
+    let params = client.wait_for_server_request("workspace/applyEdit");
+    client.apply_edit(&params["edit"]);
+    assert!(!garden.read("logseq/config.edn").contains("\"fruit\""));
+    assert_eq!(page_menu_state(&host, &token, FRUIT)["favorite"], false);
+
+    // Make private writes `public:: false` in one edit through the buffer.
+    let (answer, private) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "public", "public": false}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(private, "public:: false\n- a\n");
+    assert_eq!(page_menu_state(&host, &token, FRUIT)["public"], false);
+
+    // `public` needs its value, and the route needs the token and an item it knows.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 2, "content": "", "action": "public"}),
+    );
+    assert_eq!(reply.status, 400);
+    assert_eq!(page_menu_item(&host, None, "favorite").status, 403);
+    assert_eq!(page_menu_item(&host, Some(&token), "delete").status, 400);
+    client.shutdown();
+}
+
+#[test]
+fn more_opens_the_page_s_file_or_folder_through_the_editor() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    for (item, opened) in [
+        ("open-file", uri.clone()),
+        ("open-folder", garden.uri("pages")),
+    ] {
+        client.server_requests.clear();
+        let reply = page_menu_item(&host, Some(&token), item);
+        let answer: Value = serde_json::from_str(&reply.body).unwrap();
+        assert_eq!(answer["result"], "landed", "{answer}");
+        let params = client.wait_for_server_request("window/showDocument");
+        assert_eq!(params["uri"], opened.trim_end_matches('/'), "{params}");
+        assert_eq!(params["external"], true, "{params}");
+    }
+    client.shutdown();
+
+    // An editor that shows no documents gets no request, and the view says why.
+    let mut client = Client::start(
+        &garden,
+        Options {
+            show_document: false,
+            ..Options::default()
+        },
+    );
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let reply = page_menu_item(&host, Some(&token), "open-file");
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "no-open", "{answer}");
+    client.shutdown();
+}
+
 /// The answer of `/_lsg/live/page` for `name`, with the blocks when `blocks`, as the page at
 /// `source` asks for it.
 fn page_answer(host: &str, token: &str, name: &str, blocks: bool, source: &str) -> Value {

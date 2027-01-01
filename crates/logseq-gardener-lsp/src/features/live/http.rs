@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 use super::blocks;
 use super::complete::IdWrite;
+use super::page_menu::PageItem;
 use super::site::ToSite;
 
 /// How often an idle update stream writes a comment, so a closed tab ends its thread.
@@ -103,6 +104,13 @@ pub(crate) enum ToMain {
         path: PathBuf,
         version: i32,
         redo: bool,
+        reply: Sender<Value>,
+    },
+    /// The state of the page at `path` that labels the page items of More, or, with `item`,
+    /// run that item through the editor that holds the page; the reply is the answer.
+    PageMenu {
+        path: PathBuf,
+        item: Option<PageItem>,
         reply: Sender<Value>,
     },
     /// Add `collapsed:: true` to that block and to the blocks on `lines`, or remove their
@@ -260,6 +268,8 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
         ("GET", "_lsg/live/page") => page(&mut stream, shared, &request),
+        ("GET", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "GET"),
+        ("POST", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "POST"),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
         ("GET" | "HEAD", "_lsg/live/host.mjs") => send(
@@ -367,6 +377,9 @@ pub(crate) enum EditAction {
         name: String,
         including_parent: bool,
     },
+    /// Make public or Make private of the page menu: `public::` in the page's leading
+    /// properties set to `true` or `false`.
+    Public(bool),
 }
 
 /// Logseq 0.10.15's built-in block colors, which its color row offers, as `ui/built-in-colors`
@@ -437,6 +450,9 @@ struct EditBody {
     /// template?".
     #[serde(default)]
     including_parent: Option<bool>,
+    /// For `public`, whether to make the page public.
+    #[serde(default)]
+    public: Option<bool>,
     /// Whether to follow a block named in an older version to the latest one, as a plugin's
     /// block names follow their blocks.
     #[serde(default)]
@@ -520,6 +536,7 @@ impl EditBody {
                 },
                 others: self.lines.clone().unwrap_or_default(),
             },
+            Some("public") => EditAction::Public(self.public?),
             Some("collapse") => EditAction::Fold {
                 collapsed: true,
                 others: Vec::new(),
@@ -987,6 +1004,56 @@ fn page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
             "GET",
         ),
     }
+}
+
+/// The body of a page menu request: the page and the item to run.
+#[derive(Deserialize)]
+struct PageMenuBody {
+    source: PathBuf,
+    item: String,
+}
+
+/// `GET` answers the state of the page in the query's `source` that labels the page items of
+/// More; `POST` runs the item its body names on the page its body names.
+fn page_menu(
+    stream: &mut TcpStream,
+    shared: &Shared,
+    request: &Request,
+    method: &str,
+) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", method);
+    }
+    let asked = if method == "GET" {
+        query_value(&request.query, "source").map(|source| (PathBuf::from(source), None))
+    } else {
+        serde_json::from_slice::<PageMenuBody>(&request.body)
+            .ok()
+            .and_then(|body| Some((body.source, Some(PageItem::from_word(&body.item)?))))
+    };
+    let Some((path, item)) = asked else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad page menu request\n",
+            method,
+        );
+    };
+    let (reply, answer) = channel();
+    let result = shared
+        .main
+        .send(ToMain::PageMenu { path, item, reply })
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+        .unwrap_or_else(|| json!({ "result": "timeout" }));
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        result.to_string().as_bytes(),
+        method,
+    )
 }
 
 /// The export options of a `/_lsg/live/export` request, or `None` when one is not a value the
