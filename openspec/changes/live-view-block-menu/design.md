@@ -57,6 +57,14 @@ A separate request for each was considered and rejected: the edit request alread
 
 The browser gathers the block and the blocks of the page's own outline under it, or under each selected block: for Collapse all the open ones with children, for Expand all the closed ones, reading a block the view opened around Neovim's cursor as closed, as the fold keys do. It sends them in one fold request with `lines`.
 
+### Show a key only where it does the same thing
+
+Logseq shows `Mod+Down` beside Expand all and `Mod+Up` beside Collapse all, although those keys open or close only the selected blocks, not the blocks under them. The view shows a key only beside an item the key repeats: Cut, Delete selected blocks, Copy, Rotate the TODO state, and Shift+click beside Open in sidebar. A learner who reads a key in the menu can then trust it.
+
+### Make a Flashcard shows after a save
+
+The live view redraws a page that holds flashcards only when it is saved, and says so above the page, because the site's card review reads the saved cards. After Make a Flashcard, the card shows once the person saves in Neovim, and the page's next edits wait for that save too. Redrawing such a page live belongs to the card review, not to the menu.
+
 ### The menu's items are one list
 
 `live.js` builds each menu from a list of items, each with a label, an optional key and a function that runs it, separated where Logseq draws a line. [Issue #2332](https://github.com/codekiln/logseq-gardener/issues/2332) adds the plugins' items to the end of the block menu's list, where Logseq draws them.
