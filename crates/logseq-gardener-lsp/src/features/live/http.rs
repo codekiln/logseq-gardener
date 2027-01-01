@@ -337,6 +337,12 @@ pub(crate) enum EditAction {
         to: Option<Heading>,
         others: Vec<usize>,
     },
+    /// A button of the block menu's color row, on the request's block and these others: one
+    /// of Logseq's seven colors, or `None` for Remove background.
+    BackgroundColor {
+        color: Option<&'static str>,
+        others: Vec<usize>,
+    },
     /// Make a Template in the block menu: the template's name, trimmed, and whether the
     /// template takes in the block itself.
     Template {
@@ -344,6 +350,12 @@ pub(crate) enum EditAction {
         including_parent: bool,
     },
 }
+
+/// Logseq 0.10.15's built-in block colors, which its color row offers, as `ui/built-in-colors`
+/// lists them.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/ui.cljs#L59-L66
+pub(crate) const BACKGROUND_COLORS: [&str; 7] =
+    ["yellow", "red", "pink", "green", "blue", "purple", "gray"];
 
 /// What Copy block ref or Copy block embed copies, as Logseq 0.10.15 copies it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -393,6 +405,9 @@ struct EditBody {
     /// For `heading`, the heading to set: `1` to `6`, `auto` or `none`.
     #[serde(default)]
     heading: Option<String>,
+    /// For `background-color`, the color to set: one of Logseq's seven or `none`.
+    #[serde(default)]
+    color: Option<String>,
     /// For `template`, the template's name.
     #[serde(default)]
     template: Option<String>,
@@ -462,6 +477,17 @@ impl EditBody {
                 to: match self.heading.as_deref()? {
                     "none" => None,
                     word => Some(Heading::from_word(word)?),
+                },
+                others: self.lines.clone().unwrap_or_default(),
+            },
+            Some("background-color") => EditAction::BackgroundColor {
+                color: match self.color.as_deref()? {
+                    "none" => None,
+                    color => Some(
+                        *BACKGROUND_COLORS
+                            .iter()
+                            .find(|built_in| **built_in == color)?,
+                    ),
                 },
                 others: self.lines.clone().unwrap_or_default(),
             },
