@@ -142,3 +142,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** `page.set_content` leaves the page at `about:blank`, which isn't a secure context, so the browser gives it no `navigator.clipboard`.
 - **Paved way:** Serve the page at an `https` address with `page.route('https://web.test/', …)` and `page.goto`, grant `clipboard-read` and `clipboard-write` on the context, select the content and press `ControlOrMeta+c`. The copy then carries the `text/html` Chrome writes, styles included, and `ControlOrMeta+v` in the live view pastes it.
 - **Link:** [Issue #2281 · Paste HTML from a web page as blocks in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2281)
+
+## 2026-12-31 A property edit landed in Neovim but the live view's version stayed put
+
+- **Symptom:** In a `--lua` try, `host.upsertBlockProperty(block, 'status', 'done')` landed in the buffer, but a Playwright wait for `window.logseqGardenerLive.version` to reach the edit's version timed out.
+- **Cause:** A property's key names a page, as does a `[[link]]` or `#tag` in its value. When the garden has no file for `status`, the change adds a page name the prepared site depends on, so the live view keeps its last drawing, and its version, until a save, as it does for a typed new `[[link]]`. Separately, `--fresh` copies the garden again and drops any plugin you wrote into the copy.
+- **Paved way:** In a try that makes several property edits, use a key and value that already have pages in the garden, such as `type:: book` in logseq-encode-garden, or give a test garden files for them. Add your try plugin and its `:lsg/live-plugins` line after the last `--fresh` run.
+- **Link:** [Issue #2333 · Let a live view plugin read, set and remove a block's property, as Logseq's upsertBlockProperty does](https://github.com/codekiln/logseq-gardener/issues/2333)

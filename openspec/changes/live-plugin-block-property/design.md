@@ -43,11 +43,11 @@ Alternative considered: a `property` action on `/_lsg/live/edit`, computed in Ru
 
 ### Where the line goes
 
-A property that exists keeps its line and takes the new value. A new property goes after the last property line, before `collapsed::` when that is last, or on the line after the block's first line when the block has none. The key matches any letter case and is written in lower case, as Logseq's parser and writer treat it. `id::` is not kept last, because Logseq doesn't keep it last.
+A property that exists keeps its line and takes the new value. A new property goes after the last property line, before `collapsed::` when that is last, or on the line after the block's first line when the block has none. When the first line is no title, such as a code fence, the properties start on the first line. The key matches any letter case, with `_` read as `-`, and is written in lower case, as Logseq's parser and writer treat it. Logseq's `getBlockProperty` matches the key only as passed; matching any case here costs a ported plugin nothing. `id::` is not kept last, because Logseq doesn't keep it last.
 
 ### Results
 
-`getBlockProperty` settles with the value or `null`, as Logseq's returns the value or nothing; a plugin that needs to know why calls `text`. The two changes settle with `edit`'s result, `{ landed: true, block }` or `{ landed: false, reason }`; Logseq's return nothing, so the extra result costs a ported plugin nothing. Removing a property the block lacks, or setting one to the value it has, sends nothing and settles `landed` with the name `text` returned, since the buffer already holds the wanted text. A value with a line break would split the property across lines, so it settles `refused` without a request.
+`getBlockProperty` settles with the value or `null`, as Logseq's returns the value or nothing; a plugin that needs to know why calls `text`. The two changes settle with `edit`'s result, `{ landed: true, block }` or `{ landed: false, reason }`; Logseq's return nothing, so the extra result costs a ported plugin nothing. Removing a property the block lacks, or setting one to the value it has, sends no edit and settles `landed` with the name `text` returned, since the buffer already holds the wanted text. A value with a line break would split the property across lines, so it settles `refused` without a request.
 
 ### Logseq parity rule
 
@@ -56,7 +56,7 @@ These calls change lines inside one block and decide no page that `lsg` knows, s
 ## Risks / Trade-offs
 
 - [A property value set by a plugin differs from what Logseq would write for a collection, such as an array.] → The value is converted with `String`, as Logseq converts a JavaScript value it receives; the reference says so.
-- [A block whose first line is a code fence or whose text holds `key:: value` in its body.] → Only lines right after the first line count as properties, as Logseq's `insert-property` counts them; body lines further down stay untouched.
+- [A block whose first line opens a code fence, or whose body holds `key:: value` further down.] → Logseq's `insert-property` decides from the parsed block whether the first line is a title; the browser has no parser, so `host.mjs` treats a first line that opens a code fence, a quote or a table as no title and writes the property first. Body lines after the first non-property line stay untouched.
 
 ## Migration Plan
 

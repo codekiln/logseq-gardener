@@ -2,13 +2,13 @@
 
 ### Requirement: A block's properties from a plugin
 
-In the live web view, the host SHALL provide `host.getBlockProperty(block, key)`, `host.upsertBlockProperty(block, key, value)` and `host.removeBlockProperty(block, key)`, as Logseq 0.10.15's plugin API does ([`LSPlugin.ts`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L784-L792)), each returning a promise. `block` SHALL be a block name, or a block's `uuid` as a string. Each call SHALL read the block's text as `host.text` does, and a call that changes the block SHALL write the new text as `host.edit` does, with the name `host.text` returned, so that it settles `landed`, `stale`, `refused` or `timeout` as `host.edit` does and never overwrites a change made after the read. The key SHALL match a property line's key regardless of letter case, and SHALL be written in lower case.
+In the live web view, the host SHALL provide `host.getBlockProperty(block, key)`, `host.upsertBlockProperty(block, key, value)` and `host.removeBlockProperty(block, key)`, as Logseq 0.10.15's plugin API does ([`LSPlugin.ts`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L784-L792)), each returning a promise. `block` SHALL be a block name, or a block's `uuid` as a string. Each call SHALL read the block's text as `host.text` does, and a call that changes the block SHALL write the new text as `host.edit` does, with the name `host.text` returned, so that it settles `landed`, `stale`, `refused` or `timeout` as `host.edit` does and never overwrites a change made after the read. The key SHALL match a property line's key regardless of letter case and with `_` read as `-`, as Logseq's parser reads keys ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L214-L216)), and SHALL be written in lower case. A key that is not a string, is empty, or holds a space or a colon SHALL make `getBlockProperty` settle with `null` and a change settle with `landed: false` and reason `refused`, without a request.
 
-A block's properties SHALL be the lines of the form `key:: value` that follow its first line, or that start at its first line when that line is itself a property, as Logseq's `simplified-property?` reads them ([`property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L47-L51)).
+A block's properties SHALL be the lines of the form `key:: value` that follow its first line when that line is a title, and that start at its first line when that line is itself a property or opens a code fence, a quote or a table, as Logseq's `simplified-property?` and `insert-property` read them ([`property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L47-L51)).
 
 - `getBlockProperty` SHALL settle with the property's value as the buffer holds it, trimmed, or with `null` when the block has no such property or cannot be read.
-- `upsertBlockProperty` SHALL write `key:: value`, with `value` converted to text and trimmed. When the block has the property, its line SHALL take the new value in place. Otherwise the line SHALL go after the block's last property, or on the line after its first line when it has none, and before a `collapsed::` line, as Logseq's `set-block-property!` and its file writer order them ([`editor/property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor/property.cljs#L73-L140), [`file/core.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/file/core.cljs#L20-L30)). An `id::` line SHALL NOT be kept last. A `value` that holds a line break SHALL settle with `landed: false` and reason `refused`, and nothing SHALL be sent.
-- `removeBlockProperty` SHALL remove the property's line. When the block has no such property, it SHALL settle with `{ landed: true, block }` and send nothing.
+- `upsertBlockProperty` SHALL write `key:: value`, with `value` converted to text and trimmed. When the block has the property, its line SHALL take the new value in place. Otherwise the line SHALL go after the block's last property, or on the line after its first line when it has none, or as its first line when its text is empty, and before a `collapsed::` line, as Logseq's `set-block-property!` and its file writer order them ([`editor/property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor/property.cljs#L73-L140), [`file/core.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/file/core.cljs#L20-L30)). An `id::` line SHALL NOT be kept last. A `value` of `null` or `undefined` SHALL remove the property, as Logseq's `nil` does. A `value` that holds a line break SHALL settle with `landed: false` and reason `refused`, and nothing SHALL be sent.
+- `removeBlockProperty` SHALL remove the property's line. When the block has no such property, it SHALL settle with `{ landed: true, block }` and send no edit.
 
 Each change SHALL settle with `{ landed: true, block }` as `host.edit` does, and SHALL leave the buffer unsaved. The block's first line, its other properties and its other lines SHALL keep their text.
 
@@ -31,6 +31,11 @@ Each change SHALL settle with `{ landed: true, block }` as `host.edit` does, and
 
 - **WHEN** a plugin sets `status` to `done` on a block whose properties are `Status:: todo` and then `owner:: Ann`
 - **THEN** the block's properties are `status:: done` and then `owner:: Ann`
+
+#### Scenario: A block that opens a code fence
+
+- **WHEN** a plugin sets `status` to `done` on a block whose first line opens a code fence
+- **THEN** `status:: done` is the block's first line, and the code follows it unchanged
 
 #### Scenario: Read a property
 
