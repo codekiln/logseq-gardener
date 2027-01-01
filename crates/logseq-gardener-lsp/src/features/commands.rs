@@ -1412,18 +1412,21 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .ok_or_else(|| failed(format!("{} has no file name", source.display())))?;
-    let path = copy_to_assets(
-        &source,
-        server.session.paths.root(),
-        &file_name,
-        clock::unix_millis(),
-    )
-    .map_err(|error| {
-        failed(format!(
-            "could not copy {} to assets/: {error}",
-            source.display()
-        ))
-    })?;
+    let path = fs::File::open(&source)
+        .and_then(|mut from| {
+            copy_to_assets(
+                &mut from,
+                server.session.paths.root(),
+                &file_name,
+                clock::unix_millis(),
+            )
+        })
+        .map_err(|error| {
+            failed(format!(
+                "could not copy {} to assets/: {error}",
+                source.display()
+            ))
+        })?;
     Ok(Some(json!({
         "path": path.to_string_lossy().replace('\\', "/"),
         "uri": server.session.paths.uri(&path),
@@ -1435,22 +1438,25 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
 /// does not keep it trying forever.
 const ASSET_NAME_TRIES: usize = 1_000;
 
-/// Copy `source` into `assets/` under `root`, named `file_name` as Logseq names an upload at
-/// `millis`, and answer with the copy's path from `root`. The name ends in `_0` unless a file
-/// already has it, as when the same file is added twice in one millisecond; then the count
-/// rises to the first free name. Logseq 0.10.15 writes over a file with the same name, and
-/// `lsg` keeps the earlier file instead. Each name is created only if it is free, so two
-/// copies at once never write the same file.
-fn copy_to_assets(
-    source: &Path,
+/// Copy what `from` reads into `assets/` under `root`, named `file_name` as Logseq names an
+/// upload at `millis`, and answer with the copy's path from `root`. The name ends in `_0`
+/// unless a file already has it, as when the same file is added twice in one millisecond;
+/// then the count rises to the first free name. Logseq 0.10.15 writes over a file with the
+/// same name, and `lsg` keeps the earlier file instead. Each name is created only if it is
+/// free, so two copies at once never write the same file. `lsg.addAsset` reads a file on
+/// disk, and the live view reads the bytes a browser sends.
+pub(crate) fn copy_to_assets(
+    from: &mut dyn std::io::Read,
     root: &Path,
     file_name: &str,
     millis: u128,
 ) -> std::io::Result<PathBuf> {
+    let folder = root.join("assets");
+    fs::create_dir_all(&folder)?;
     let mut taken = None;
     for index in 0..ASSET_NAME_TRIES {
         let path = Path::new("assets").join(pasted_file_name(file_name, millis, index));
-        match copy_new(source, &root.join(&path)) {
+        match copy_new(from, &root.join(&path)) {
             Ok(()) => return Ok(path),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 taken = Some(error);
@@ -1461,18 +1467,14 @@ fn copy_to_assets(
     Err(taken.expect("at least one name was tried"))
 }
 
-/// Copy `source` to `target`, a file that must not exist yet, creating its folder once the
-/// source opens. Removes the partial file when the copy fails.
-fn copy_new(source: &Path, target: &Path) -> std::io::Result<()> {
-    let mut from = fs::File::open(source)?;
-    if let Some(folder) = target.parent() {
-        fs::create_dir_all(folder)?;
-    }
+/// Copy what `from` reads to `target`, a file that must not exist yet. Removes the partial
+/// file when the copy fails.
+fn copy_new(from: &mut dyn std::io::Read, target: &Path) -> std::io::Result<()> {
     let mut to = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(target)?;
-    std::io::copy(&mut from, &mut to)
+    std::io::copy(from, &mut to)
         .and_then(|_| to.sync_all())
         .inspect_err(|_| {
             let _ = fs::remove_file(target);
@@ -2537,9 +2539,11 @@ mod tests {
         let source = folder.0.join("My photo.png");
         fs::write(&source, b"photo").unwrap();
         let root = folder.0.join("garden");
-        let first = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
-        let second = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
-        let third = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
+        let copy = || {
+            let mut from = fs::File::open(&source).unwrap();
+            copy_to_assets(&mut from, &root, "My photo.png", 7).unwrap()
+        };
+        let (first, second, third) = (copy(), copy(), copy());
         assert_eq!(first, Path::new("assets/My_photo_7_0.png"));
         assert_eq!(second, Path::new("assets/My_photo_7_1.png"));
         assert_eq!(third, Path::new("assets/My_photo_7_2.png"));
@@ -2548,12 +2552,25 @@ mod tests {
         }
     }
 
+    /// A reader that gives some bytes and then fails, as a connection that drops does.
+    struct Cut(bool);
+
+    impl std::io::Read for Cut {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
+            buffer[..4].copy_from_slice(b"half");
+            Ok(4)
+        }
+    }
+
     #[test]
-    fn a_missing_source_copies_nothing() {
-        let folder = Folder::new("missing-source");
+    fn a_failed_read_leaves_no_partial_file() {
+        let folder = Folder::new("failed-read");
         let root = folder.0.join("garden");
-        let error = copy_to_assets(&folder.0.join("gone.png"), &root, "gone.png", 7).unwrap_err();
-        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
-        assert!(!root.join("assets").exists());
+        let error = copy_to_assets(&mut Cut(false), &root, "cut.png", 7).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::UnexpectedEof);
+        assert_eq!(fs::read_dir(root.join("assets")).unwrap().count(), 0);
     }
 }
