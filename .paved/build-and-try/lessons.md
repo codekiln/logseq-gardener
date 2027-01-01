@@ -170,6 +170,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** Neovim keeps one empty line in a buffer an edit empties, so the buffer's text is `"\n"`, while the planned text is `""`. The test's stand-in applies the edit's range exactly and gets `""`.
 - **Paved way:** For an edit that can empty a page, try it in real Neovim. `blocks::holds` now counts Neovim's one empty line as an empty page.
 - **Link:** [Issue #2341 · Show an empty page in the live view after every block is deleted, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2341)
+
 ## 2027-01-01 A palette command changed the first selected block and settled the second as stale
 
 - **Symptom:** In a `--lua` try, a plugin's palette command run on two selected blocks called `host.upsertBlockProperty` on each name in `blocks`. The first landed; the second settled as `stale`, although `mise run live:palette-browser-test` had passed.
