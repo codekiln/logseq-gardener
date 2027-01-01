@@ -9,11 +9,12 @@
 
 - [x] 2.1 One-page-render tests that compare a new link, tag, property value, property key, namespace name, journal date, two spellings and two new pages with a fresh preparation
 - [x] 2.2 A test that renders a new name one keystroke at a time on one prepared site
-- [x] 2.3 Tests for each case that still waits: a reserved address, a respelled folder, a name under the page's own title and a page with a query
+- [x] 2.3 Tests for each case that still waits: a reserved address, a respelled folder, a name under the page's own title or a slash alias, and a page whose query lists pages
+- [x] 2.4 A test that today's journal with default queries, and a page whose query lists a block that links the new page, match a fresh preparation
 
 ## 3. Docs
 
-- [x] 3.1 Update the How-To on seeing a page live in a browser and the book lesson that lists changes that wait for a save
+- [x] 3.1 Update the How-To on seeing a page live in a browser, which lists the changes that wait for a save
 - [x] 3.2 Update the live view's row in the Logseq Desktop in Neovim audit
 - [x] 3.3 Write the journal entry file and the pull request's Changelog bullet
 

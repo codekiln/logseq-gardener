@@ -18,8 +18,8 @@ What a new page with no file can change, and how each case is handled:
 | the edited page's source anchors and search anchors, which mark blocks that other pages list | the same copy of the page names |
 | the new page's own title, which the first file Logseq reads that writes the name spells | waiting, when any other file of the garden writes the name or is the journal it names |
 | another page's address: a route already taken, a reserved name at the output root, an `index.html` segment, or a folder another page spells in other letter case | waiting, by checking the new route against every prepared route and folder |
-| the edited page's hierarchy section, when the name sits under the page's own title | waiting |
-| the results of a query on the edited page, which read the reference index | waiting, when the page shows a query of its own |
+| the edited page's hierarchy section, when the name sits under the page's own title or an alias | waiting |
+| the results of a query on the edited page | running block queries with the new pages, and waiting when a query answers with pages, which the reference index lists without the new page |
 | other pages: All pages, the graph, search, the journals feed, the new page itself | left to the save, as every live render leaves other pages |
 
 The prepared garden keeps a withheld page's name out of reference-only pages, so a name a withheld page answers to also waits.
@@ -34,8 +34,8 @@ The prepared garden keeps a withheld page's name out of reference-only pages, so
 
 **Non-Goals:**
 
-- Open the new page from its link before the save. The prepared site serves the new page's route after the save prepares the garden again; [Issue #2452 · Open a new page from its link in the live view before you save](https://github.com/codekiln/logseq-gardener/issues/2452) tracks it.
-- Draw a new name that waits today in a later change, such as one another file spells, once the view shares the language server's index (the epic's "sharing the language server's index" item).
+- Open the new page from its link before the save. The prepared site serves the new page's route after the save prepares the garden again; [Issue #2452 · Open a new page from its link in the live view before you save, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2452) tracks it.
+- Draw the names that still wait, such as a new spelling of a page that other pages name. That needs the language server's index shared with the live view, which [Issue #1306 · Epic: grow lsg into a live LazyVim and web editor with a plugin system like Logseq's](https://github.com/codekiln/logseq-gardener/issues/1306) leaves for later.
 
 ## Decisions
 
@@ -48,6 +48,10 @@ Alternative: run `select_pages` again with the edited text. It gives the exact a
 ### Spell the title from the edited page alone
 
 `reference_only::find` runs on the edited page alone, so a page that writes the name in two spellings keeps the one Logseq's parser keeps. This matches preparation only when no other file writes the name, so `render_text` first checks an index of the names each file writes, built the first time an edit names a new page, and waits when another file writes it.
+
+### Run block queries with the new pages
+
+Today's journal shows the garden's default queries in most gardens, including codekiln's, and a journal is where a person writes most new links. So the page's queries run with the copy of the page names, and a block that links a new page is listed and drawn as preparation lists it. A simple query that answers with pages could list the new page, which the reference index lacks, so the render waits when one does. An advanced Datalog query reads only pages with a file, so a new page can't change it.
 
 ### Draw with a copy of the page names, kept between keystrokes
 

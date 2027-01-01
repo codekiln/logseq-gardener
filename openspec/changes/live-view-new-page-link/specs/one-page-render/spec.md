@@ -11,9 +11,11 @@ When the new text adds a name for a page with no file that other pages already n
 - another file of the garden writes the name or is the journal it names, because the file Logseq reads first spells the new page's title;
 - a withheld page answers to the name;
 - the new page's route is another page's, or, with readable URLs, its path is a name the build writes at the output root, holds an `index.html` segment, is another page's path or folder in any letter case, or sits in a folder that another page or another new page spells in other letter case;
-- the name sits under the page's own title, as `[[Apple/Core]]` does on `Apple`, because the new page joins the page's hierarchy;
+- the name sits under the page's own title or an alias, as `[[Apple/Core]]` does on `Apple`, because the new page joins the page's hierarchy;
 - the name is written only in the values of hidden properties, which make no page;
-- the page shows a query of its own, because its results may list the new page.
+- a query the page shows answers with pages, because its results may list the new page.
+
+A query the page shows that answers with blocks SHALL run with the new pages, so a block that links a new page is listed and drawn as a fresh preparation lists and draws it, on today's journal with the garden's default queries too.
 
 The render's time SHALL still grow with the size of the edited page, apart from a copy of the garden's page names the first time the page names a new page, which later renders of the same page reuse.
 
@@ -72,9 +74,19 @@ The page cases Logseq parity lists come out as follows:
 - **WHEN** the new text of `pages/Apple.md` adds `[[Apple/Core]]`
 - **THEN** `render_text` answers `PrepareAgain` with `PageNames`
 
-#### Scenario: A new page on a page that shows a query
+#### Scenario: A new page on a page whose query lists pages
 
-- **WHEN** `pages/Board.md` holds `{{query (task TODO)}}`, and its new text adds `[[Elderberry]]`
+- **WHEN** `pages/Board.md` holds `{{query (namespace Stone)}}`, and its new text adds `[[Elderberry]]`
+- **THEN** `render_text` answers `PrepareAgain` with `PageNames`
+
+#### Scenario: A new page on today's journal with default queries
+
+- **WHEN** the garden's `:default-queries` list tasks, and the new text of today's journal adds `- DOING plant a [[Cherry]] tree`
+- **THEN** `render_text` renders the journal with the link to `Cherry` and the task in the query's results, and the answer matches the fresh preparation
+
+#### Scenario: A new page under a slash alias
+
+- **WHEN** `pages/Pear.md` holds `alias:: Fruit/Pear` and no page sits under `Pear`, and the new text adds `[[Fruit/Pear/Seed]]`
 - **THEN** `render_text` answers `PrepareAgain` with `PageNames`
 
 ## MODIFIED Requirements
@@ -95,7 +107,7 @@ The page cases Logseq parity lists come out as follows:
 Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them, is covered as follows. Logseq 0.10.15 makes a page for every name a link, a tag or a page-valued property writes ([Logseq/Concept/Logical-Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md)), so a name that makes a new page renders as the requirement "Draw a link to a new page" says, and otherwise answers `PageNames`:
 
 - a page with a file and a journal with a file render, as the requirement above shows;
-- a page that only links, tags or a property value name, a journal without a file, and a namespace parent without a file have no file to edit, so `render_text` on their paths answers `NotPrepared`; new text that first names an existing page of this kind answers `PageNames`, new text that names a page of this kind that does not exist yet renders as the requirement "Draw a link to a new page" says, and new text that links to a namespace page renders;
+- a page that only links, tags or a property value name, a journal without a file, and a namespace parent without a file have no file to edit, so `render_text` on their paths answers `NotPrepared`; new text that first names an existing page of this kind answers `PageNames` unless it spells the name exactly as that page's title, new text that names a page of this kind that does not exist yet renders as the requirement "Draw a link to a new page" says, and new text that links to a namespace page renders;
 - adding or removing an alias answers `PageProperties`;
 - a link written in a different letter case from the page's title renders, as the link resolves to the same page;
 - a page that `public:: false` hides answers `PageProperties` when the text changes the property, and a page that `:hidden` hides answers `NotPrepared`;

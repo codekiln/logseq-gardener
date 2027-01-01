@@ -7,7 +7,7 @@ Most new names change nothing else: the new page's address is free, and no other
 ## What Changes
 
 - The live view draws a link, tag or page-valued property that names a page new to the garden as a link at once, before the page is saved, at the address a save would give the page.
-- A new name still waits for a save when its page could move another page or take its title's spelling from another file, when it sits under the page's own title, or when the page shows a query of its own.
+- A new name still waits for a save when its page could move another page or take its title's spelling from another file, when it sits under the page's own title, or when a query on the page lists pages. Today's journal with the garden's default queries draws the new link at once.
 - The How-To on seeing a page live, the audit row for the live view and the changelog say that new links draw as you type.
 
 ## Capabilities

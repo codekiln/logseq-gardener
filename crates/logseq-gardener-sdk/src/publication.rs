@@ -616,11 +616,12 @@ impl TakenRoutes {
 
     /// The route a fresh preparation gives a new reference-only page titled `title`, or
     /// `None` when placing the page could move another page or leave this one out. `placed`
-    /// holds the routes of the other new pages, and takes this one's. The page is left out or
-    /// moves another when its route is taken, or, with readable URLs, when its path is a
-    /// reserved root name, holds an `index.html` segment, is another page's path or folder in
-    /// any letter case, or sits in a folder that another page spells differently, as
-    /// [`place_reference_only`] and [`folder_spellings`] decide.
+    /// holds the routes of the other new pages, and takes this one's. It refuses every route
+    /// that [`place_reference_only`] leaves out or that [`folder_spellings`] respells another
+    /// page for, and some that they would place: a route that is taken, or, with readable URLs,
+    /// a path that is a reserved root name, holds an `index.html` segment, is another page's
+    /// path or folder in any letter case, or sits in a folder that another page spells
+    /// differently.
     pub(crate) fn place(&self, title: &str, urls: PageUrls, placed: &mut Self) -> Option<String> {
         let (route, _) = route_for(title, urls);
         if self.conflicts(title, &route) || placed.conflicts(title, &route) {

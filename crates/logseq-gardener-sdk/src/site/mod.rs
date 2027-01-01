@@ -591,10 +591,11 @@ pub enum PrepareAgain {
     NotPrepared,
     /// The page's leading properties change, or whether it holds `public:: false`.
     PageProperties,
-    /// The text removes a page name that is not another page with a file or a namespace page,
+    /// The text removes a page name that is not another page with a file or a namespace page;
     /// adds a name whose page could change another page or take its title from another file,
-    /// or changes how the page spells its own name. A name that makes a new page with no file
-    /// otherwise renders.
+    /// that sits under the page's own title or an alias, or that a query of the page listing
+    /// pages could list; or changes how the page spells its own name. A name that makes a new
+    /// page with no file otherwise renders.
     PageNames,
     /// The page's block ids change, or the prepared page lost an id an earlier file holds.
     BlockIds,
@@ -1881,7 +1882,7 @@ fn build_site(
         // or takes its title from another file.
         let new_pages = |edited: &crate::garden::GardenDocument,
                          route: &str,
-                         own_key: &str,
+                         own_keys: &[String],
                          fresh: &[&str]|
          -> Result<
             (crate::page_names::PageNameIndex<String>, Vec<String>),
@@ -1916,8 +1917,8 @@ fn build_site(
             let mut keys = BTreeSet::new();
             for name in fresh {
                 let key = page_key(name);
-                // A withheld file's page makes no page for the name. Another file that writes
-                // the name, or is its journal, may spell the new page's title.
+                // The garden makes no page for a name a withheld page answers to. Another file
+                // that writes the name, or is its journal, may spell the new page's title.
                 if garden_names.contains(&crate::page_names::reference_key(name))
                     || written
                         .get(&key)
@@ -1925,11 +1926,13 @@ fn build_site(
                 {
                     return Err(PrepareAgain::PageNames);
                 }
-                // A page under the page's own title joins the page's hierarchy.
-                if lookup_key(name)
-                    .strip_prefix(own_key)
-                    .is_some_and(|rest| rest.starts_with('/'))
-                {
+                // A page under the page's own title or an alias joins the page's hierarchy,
+                // which shows the pages under an alias when none is under the title.
+                let key = lookup_key(name);
+                if own_keys.iter().any(|own| {
+                    key.strip_prefix(own.as_str())
+                        .is_some_and(|rest| rest.starts_with('/'))
+                }) {
                     return Err(PrepareAgain::PageNames);
                 }
                 keys.insert(key);
@@ -2182,7 +2185,11 @@ fn build_site(
             let with_new = if fresh.is_empty() {
                 None
             } else {
-                Some(new_pages(&edited, route, own_key.as_str(), &fresh)?)
+                {
+                    let mut own_keys = crate::page_names::page_aliases(&edited, title);
+                    own_keys.push(own_key.clone());
+                    Some(new_pages(&edited, route, &own_keys, &fresh)?)
+                }
             };
             let names = with_new.as_ref().map_or(&names, |(names, _)| names);
             let lower = text.to_lowercase();
@@ -2351,10 +2358,6 @@ fn build_site(
             // Another page's references copy a listed block of this page with its children,
             // and a query there loads the fragment files this page's own boxes write. A live
             // render would write new results into those files, so it waits for a save.
-            // A query's results may list a new page, which the reference index lacks.
-            if shows_queries && with_new.is_some() {
-                return Err(PrepareAgain::PageNames);
-            }
             if shows_queries {
                 let index = reference_index.index();
                 let page_blocks = index.blocks_of(&route.to_owned());
@@ -2384,6 +2387,9 @@ fn build_site(
                     return Err(PrepareAgain::Queries);
                 }
             }
+            // A query names pages as the new text does, new pages included.
+            let live_resolve = |name: &str| reference_index.resolve(names, name);
+            let mut queried: Option<&queries::Queries<'_, '_>> = None;
             let boxes = if shows_queries {
                 // Copying the garden's index takes longer than a keystroke's render, so the
                 // copy stays for the next render of the same page.
@@ -2395,7 +2401,7 @@ fn build_site(
                     .insert(reference_index.with_page(index, route, &edited, names, &settings));
                 live_queries = queries::Queries::new(
                     refs,
-                    &resolve,
+                    &live_resolve,
                     &journal_formats,
                     build_date,
                     references::Context {
@@ -2413,6 +2419,7 @@ fn build_site(
                     flashcards: flashcards.as_ref(),
                 };
                 live_queries.render_decks_in_results(&live_boxes);
+                queried = Some(&live_queries);
                 Some(&live_boxes as &dyn PageQueries)
             } else {
                 None
@@ -2448,11 +2455,16 @@ fn build_site(
                 Some(boxes) => boxes.pages_shown().iter().any(|page| page != route),
                 None => holds(queries::MARKER),
             };
+            let listed_pages = queried.is_some_and(|queries| queries.listed_pages());
             if let Some(refs) = live_refs.take() {
                 live_index.set(Some((route.to_owned(), refs.into_index())));
             }
             if page.sections_show_queries || other_queries {
                 return Err(PrepareAgain::Queries);
+            }
+            // A query that lists pages may list a new page, which the reference index lacks.
+            if with_new.is_some() && listed_pages {
+                return Err(PrepareAgain::PageNames);
             }
             if holds(flashcards::MARKER) {
                 return Err(PrepareAgain::Flashcards);

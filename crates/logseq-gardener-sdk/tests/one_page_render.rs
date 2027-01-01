@@ -250,14 +250,14 @@ fn a_new_name_that_could_change_another_page_waits_for_a_save() {
         ("pages/Apple.md", "- [[fruit/Lime]]\n"),
         // A new page joins the page's own hierarchy.
         ("pages/Apple.md", "- [[Apple/Core]]\n"),
-        // A query's results may list the new page.
+        // A query that lists pages may list the new page.
         ("pages/Board.md", "- [[Elderberry]]\n"),
     ];
     for (source, added) in cases {
         let text = if source == "pages/Apple.md" {
             apple(|text| format!("{text}{added}"))
         } else {
-            format!("- {{{{query (task TODO)}}}}\n{added}")
+            format!("- {{{{query (namespace Stone)}}}}\n{added}")
         };
         assert_eq!(
             garden.render_text(source, &text),
@@ -534,6 +534,38 @@ fn todays_journal_shows_its_default_queries_as_you_type() {
     let page = garden.render_text("journals/2026_12_28.md", text).unwrap();
     assert!(page.contains("lsg-default-queries"));
     garden.assert_matches_fresh("journals/2026_12_28.md", text);
+}
+
+#[test]
+fn a_new_page_on_todays_journal_with_default_queries_draws_as_you_type() {
+    let mut garden = Garden::new();
+    garden.4 = JournalDate::new(2026, 12, 28);
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :publishing/all-pages-public? true :default-queries {:journals [{:title \"Tasks\" :query (task TODO DOING)}]}}\n",
+    );
+    let text = "- Ate an [[Apple]]\n- DOING plant a [[Cherry]] tree\n";
+    garden.assert_matches_fresh("journals/2026_12_28.md", text);
+    let garden = Garden::new();
+    garden.write("pages/Board.md", "- {{query (task DOING)}}\n");
+    garden.assert_matches_fresh(
+        "pages/Board.md",
+        "- {{query [[Cherry]]}}\n- DOING pick [[Cherry]]\n",
+    );
+}
+
+#[test]
+fn a_new_page_under_a_slash_alias_waits_for_a_save() {
+    // With no pages under its title, the hierarchy shows the pages under its alias.
+    let garden = Garden::new();
+    garden.write("pages/Pear.md", "alias:: Fruit/Pear\n\n- sweet\n");
+    assert_eq!(
+        garden.render_text(
+            "pages/Pear.md",
+            "alias:: Fruit/Pear\n\n- sweet [[Fruit/Pear/Seed]]\n"
+        ),
+        Err(PrepareAgain::PageNames)
+    );
 }
 
 #[test]
