@@ -1641,6 +1641,64 @@ fn mod_enter_marks_a_block_that_starts_with_a_code_fence_as_logseq_does() {
 }
 
 #[test]
+fn mod_enter_on_selected_blocks_cycles_each_in_one_edit() {
+    let garden = garden();
+    let text = "- buy milk\n- DONE read\n\t- \n\t- LATER call\n- c\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let uri = garden.uri(FRUIT);
+
+    // Each selected block moves from its own marker, the empty block stays as it is, and the
+    // block that starts gets its clock, all in one edit.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "lines": [2, 3, 4], "version": 1, "content": "", "action": "cycle"}),
+    );
+    assert_eq!(result, json!({"result": "landed", "version": 2}));
+    let (head, tail) = edited.split_once("\t- NOW call\n").unwrap();
+    assert_eq!(head, "- LATER buy milk\n- read\n\t- \n");
+    assert!(
+        tail.starts_with("\t  :LOGBOOK:\n\t  CLOCK: [") && tail.ends_with(":END:\n- c\n"),
+        "NOW opens a clock: {edited}"
+    );
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+
+    // A selection of empty blocks changes nothing, so Neovim is not asked.
+    let asked = |client: &Client| {
+        client
+            .server_requests
+            .iter()
+            .filter(|request| request["method"] == "workspace/applyEdit")
+            .count()
+    };
+    let before = asked(&client);
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 3, "lines": [], "version": 2, "content": "", "action": "cycle"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result, json!({"result": "landed", "version": 2}));
+
+    // A line that starts no block makes the edit stale.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "lines": [99], "version": 2, "content": "", "action": "cycle"}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result["result"], "stale", "{result}");
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(asked(&client), before);
+    client.shutdown();
+}
+
+#[test]
 fn backspace_and_delete_in_the_browser_join_blocks_in_the_buffer() {
     let garden = garden();
     let text = "- first\n- second\n\t- s1\n- third\n";

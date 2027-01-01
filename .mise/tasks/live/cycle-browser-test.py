@@ -1,18 +1,21 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that Mod+Enter in the live web view's block editor cycles a task's marker, as Logseq does"
+#MISE description="Verify in Chromium that Mod+Enter in the live web view cycles the task marker of the edited block or the selected blocks, as Logseq does"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
 # requires-python = ">=3.12"
 # dependencies = ["playwright==1.60.0"]
 # ///
-"""Check Mod+Enter in the live web view's block editor, with `lsg lsp` and Chromium.
+"""Check Mod+Enter in the live web view, with `lsg lsp` and Chromium.
 
 The script plays Neovim with the stand-in from `plugin-browser-test.py`, in a garden with the
 default workflow and one that sets `:preferred-workflow :todo`. The checks follow the scenarios
 of the requirement `Cycle a task's marker from the block editor`: typed text and the marker
 land as one edit and the caret moves past the marker, the todo workflow steps to DOING and
-DONE and back to no marker, and an empty block gets a marker. Prints one JSON line of results.
+DONE and back to no marker, and an empty block gets a marker. The checks of the requirement
+`Cycle the task markers of the selected blocks` follow: each selected block moves from its own
+marker in one edit, an empty block stays as it is, and the selection stays. Prints one JSON
+line of results.
 """
 import argparse
 import importlib.util
@@ -30,6 +33,8 @@ Neovim, parity = shared.Neovim, shared.parity
 
 # The blocks' lines, from 1: buy milk 1, the empty block 2.
 TEXT = '- buy milk\n- \n'
+# For the selection: buy milk 1, read 2, the empty block 3, c 4.
+SELECTION_TEXT = '- buy milk\n- DONE read\n- \n- c\n'
 
 # The editor's block line, caret and text.
 WHERE = '''() => {
@@ -56,14 +61,29 @@ def cycle(page, neovim, edits):
     return page.wait_for_function(f'() => ({WHERE})()?.value !== undefined && ({WHERE})()').json_value()
 
 
-def run(lsg, playwright, garden, config, check):
+def wait_for_edits(page, neovim, edits, first):
+    """Wait until Neovim has applied `edits` edits and the first block's text starts with `first`."""
+    for _ in range(100):
+        if neovim.edits >= edits:
+            break
+        page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
+    assert neovim.edits == edits, (neovim.edits, edits)
+    page.wait_for_function('first => document.querySelector(\'li[data-lsg-line="1"]\')?.textContent.trim().startsWith(first)', arg=first)
+
+
+def selected(page):
+    """The lines of the selected blocks, in page order."""
+    return page.evaluate('() => [...document.querySelectorAll("li.selected")].map(li => Number(li.dataset.lsgLine))')
+
+
+def run(lsg, playwright, garden, config, check, text=TEXT):
     (garden / 'logseq').mkdir()
     (garden / 'pages').mkdir()
     (garden / 'logseq' / 'config.edn').write_text(config)
-    (garden / 'pages' / 'Tasks.md').write_text(TEXT)
+    (garden / 'pages' / 'Tasks.md').write_text(text)
     uri = (garden / 'pages' / 'Tasks.md').as_uri()
     neovim = Neovim(lsg, garden)
-    neovim.open(uri, TEXT)
+    neovim.open(uri, text)
     answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
     try:
         browser = playwright.chromium.launch()
@@ -73,7 +93,7 @@ def run(lsg, playwright, garden, config, check):
         page.goto(answer['result']['url'], wait_until='load')
         check(page, neovim)
         assert not errors, errors
-        assert (garden / 'pages' / 'Tasks.md').read_text() == TEXT, 'the file stays unsaved'
+        assert (garden / 'pages' / 'Tasks.md').read_text() == text, 'the file stays unsaved'
         browser.close()
     finally:
         neovim.stop()
@@ -117,16 +137,38 @@ def main():
         assert 'CLOCK: [' in neovim.text and '] =>  ' in neovim.text, neovim.text
         results['todo_workflow_cycles_and_tracks_time'] = True
 
+    def selection(page, neovim):
+        # Escape selects the edited block, and Shift+Down adds the next two.
+        open_editor(page, 1)
+        page.keyboard.press('Escape')
+        page.wait_for_function('() => document.querySelectorAll("li.selected").length === 1')
+        page.keyboard.press('Shift+ArrowDown')
+        page.keyboard.press('Shift+ArrowDown')
+        assert selected(page) == [1, 2, 3], selected(page)
+        page.keyboard.press('ControlOrMeta+Enter')
+        wait_for_edits(page, neovim, 1, 'LATER')
+        assert neovim.text == '- LATER buy milk\n- read\n- \n- c\n', neovim.text
+        assert selected(page) == [1, 2, 3], selected(page)
+        results['selected_blocks_cycle_in_one_edit'] = True
+
+        # Again: each block moves on from its own marker, and the selection stays.
+        page.keyboard.press('ControlOrMeta+Enter')
+        wait_for_edits(page, neovim, 2, 'NOW')
+        assert neovim.text == '- NOW buy milk\n- LATER read\n- \n- c\n', neovim.text
+        assert selected(page) == [1, 2, 3], selected(page)
+        results['selection_stays_on_its_blocks'] = True
+
     # Under ~/.cache, not the RAM-backed temporary folder.
     cache = Path.home() / '.cache' / 'lsg-tests'
     cache.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        for config, check in [
-            ('{:file/name-format :triple-lowbar}\n', default_workflow),
-            ('{:file/name-format :triple-lowbar :preferred-workflow :todo}\n', todo_workflow),
+        for config, check, text in [
+            ('{:file/name-format :triple-lowbar}\n', default_workflow, TEXT),
+            ('{:file/name-format :triple-lowbar :preferred-workflow :todo}\n', todo_workflow, TEXT),
+            ('{:file/name-format :triple-lowbar :feature/enable-timetracking? false}\n', selection, SELECTION_TEXT),
         ]:
             with tempfile.TemporaryDirectory(prefix='lsg-live-cycle-', dir=cache) as temp:
-                run(lsg, playwright, Path(temp), config, check)
+                run(lsg, playwright, Path(temp), config, check, text)
     print(json.dumps(results))
 
 

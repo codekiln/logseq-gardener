@@ -293,7 +293,7 @@ pub(crate) enum EditAction {
         last: usize,
         action: Box<EditAction>,
     },
-    /// `Mod+Enter`: the block's next task state, after its new text.
+    /// `Mod+Enter` in the block editor: the block's next task state, after its new text.
     Cycle,
     /// `Mod+Up` (`collapsed`) or `Mod+Down`, or a fold request: the block's new text, then
     /// the fold of the block and of each block on `others`.
@@ -301,6 +301,10 @@ pub(crate) enum EditAction {
         collapsed: bool,
         others: Vec<usize>,
     },
+    /// `Mod+Enter` on the selected blocks: the next task state of the request's block and of
+    /// the block on each of these lines, each from the marker it has. No block's text changes
+    /// otherwise.
+    CycleSelected(Vec<usize>),
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -320,9 +324,10 @@ struct EditBody {
     sibling: bool,
     #[serde(default)]
     before: bool,
-    /// For `remove`, the lines of the other selected blocks.
+    /// For `remove` and `cycle`, the lines of the other selected blocks. A `cycle` with
+    /// `lines`, even an empty list, acts on the selected blocks instead of the edited one.
     #[serde(default)]
-    lines: Vec<usize>,
+    lines: Option<Vec<usize>>,
     /// For `indent`, `outdent`, `move-up` and `move-down`, the line of the last selected
     /// block, when the edit moves the selected blocks instead of the edited one.
     #[serde(default)]
@@ -361,7 +366,7 @@ impl EditBody {
             Some("backspace") => EditAction::Backspace,
             Some("delete") => EditAction::Delete,
             Some("insert") => EditAction::Insert(blocks::Place::new(self.sibling, self.before)),
-            Some("remove") => EditAction::Remove(self.lines.clone()),
+            Some("remove") => EditAction::Remove(self.lines.clone().unwrap_or_default()),
             Some("paste") => EditAction::Paste(self.rest.clone().unwrap_or_default()),
             Some("move-up") => EditAction::Move(true),
             Some("move-down") => EditAction::Move(false),
@@ -369,7 +374,10 @@ impl EditBody {
                 caret: self.caret?,
                 label: self.label.clone()?,
             },
-            Some("cycle") => EditAction::Cycle,
+            Some("cycle") => match &self.lines {
+                Some(lines) => EditAction::CycleSelected(lines.clone()),
+                None => EditAction::Cycle,
+            },
             Some("collapse") => EditAction::Fold {
                 collapsed: true,
                 others: Vec::new(),
