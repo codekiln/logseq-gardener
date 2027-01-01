@@ -1421,7 +1421,7 @@
   // Any other click clears the selection, as in Logseq, except a click in the block menu or
   // the command palette, whose items act on the selection.
   document.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu,.lsg-live-palette')) return;
+    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu,.lsg-live-palette,.lsg-live-export')) return;
     if (!event.shiftKey && selection.length) select([]);
   }, true);
 
@@ -1599,6 +1599,150 @@
     }).catch(error => console.error(error));
   };
 
+  // Copy / Export as..: Logseq 0.10.15's export dialog, `export-blocks`, for the selected
+  // blocks. `lsg lsp` writes each result, as Logseq's exporters write it, from the version the
+  // dialog opened on. The indentation style and the remove options are kept for next time, as
+  // Logseq keeps them in its storage; the newline and level options last as long as the page.
+  const exportChoices = { format: 'text', newline: false, level: 'all' };
+  const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* kept for this page only */ } };
+  let exportDialog = null;
+  const closeExport = () => {
+    exportDialog?.remove();
+    exportDialog = null;
+  };
+  const openExport = () => {
+    const found = selectedLines();
+    if (!found) return;
+    closeExport();
+    const { items, lines } = found;
+    const at = { source: state.source, version: state.version, lines };
+    // The dialog opens on Text, as Logseq's `export-blocks` does.
+    exportChoices.format = 'text';
+    let indent = stored('lsg-live-export-indent', 'dashes');
+    const removed = new Set(stored('lsg-live-export-remove', '').split(',').filter(Boolean));
+    const box = Object.assign(document.createElement('div'), { className: 'lsg-live-export' });
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Copy / Export as..');
+    const element = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    const close = element('button', { type: 'button', className: 'lsg-live-export-close', textContent: '×', title: 'Close' });
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', closeExport);
+    const formats = element('div', { className: 'lsg-live-export-formats' });
+    const output = element('textarea', { className: 'lsg-live-export-output', readOnly: true });
+    output.setAttribute('aria-label', 'Result');
+    const status = element('p', { className: 'lsg-live-result' });
+    status.setAttribute('role', 'status');
+    // An option, shown only for the formats Logseq shows it for.
+    const shown = [];
+    const only = (node, formatsShown) => { shown.push([node, formatsShown]); return node; };
+    const checkbox = (label, checked, change, formatsShown) => {
+      const input = element('input', { type: 'checkbox', checked });
+      input.addEventListener('change', () => { change(input.checked); update(); });
+      return only(element('label', { className: 'lsg-live-export-option' }, input, ' ' + label), formatsShown);
+    };
+    const removeBox = (key, label, formatsShown) => checkbox(label, removed.has(key), checked => {
+      if (checked) removed.add(key); else removed.delete(key);
+      store('lsg-live-export-remove', [...removed].join(','));
+    }, formatsShown);
+    const select = (values, value, change) => {
+      const input = element('select');
+      for (const option of values) input.append(element('option', { value: option, textContent: option, selected: option === value }));
+      input.addEventListener('change', () => { change(input.value); update(); });
+      return input;
+    };
+    const all = ['text', 'opml', 'html'];
+    const options = element('div', { className: 'lsg-live-export-options' },
+      only(element('label', { className: 'lsg-live-export-option' }, 'Indentation style: ',
+        select(['dashes', 'spaces', 'no-indent'], indent, value => { indent = value; store('lsg-live-export-indent', value); })), ['text']),
+      element('div', {},
+        removeBox('page-ref', '[[text]] -> text', all),
+        removeBox('emphasis', 'remove emphasis', all),
+        removeBox('tag', 'remove #tags', all)),
+      element('div', {},
+        checkbox('newline after block', exportChoices.newline, checked => { exportChoices.newline = checked; }, ['text']),
+        removeBox('property', 'remove properties', ['text'])),
+      only(element('label', { className: 'lsg-live-export-option' }, 'level <= ',
+        select(['all', ...Array.from({ length: 9 }, (_, n) => String(n + 1))], exportChoices.level, value => { exportChoices.level = value; })), all));
+    const copy = element('button', { type: 'button', textContent: 'Copy to clipboard' });
+    const save = element('button', { type: 'button', textContent: 'Save to file' });
+    const actions = element('div', { className: 'lsg-live-export-actions' }, copy, save);
+    let result = null;
+    let asked = 0;
+    // Ask for the result of the chosen format and options; a later answer replaces an earlier one.
+    const update = async () => {
+      const format = exportChoices.format;
+      for (const button of formats.children) button.setAttribute('aria-pressed', String(button.dataset.format === format));
+      for (const [node, formatsShown] of shown) node.style.visibility = formatsShown.includes(format) ? 'visible' : 'hidden';
+      const mine = ++asked;
+      const remove = [...removed].filter(key => key !== 'property' || format === 'text');
+      const query = new URLSearchParams({
+        source: at.source, line: String(at.lines[0]), version: String(at.version), lines: at.lines.slice(1).join(','),
+        format, indent: format === 'text' ? indent : 'dashes', remove: remove.join(','),
+        newline: String(format === 'text' && exportChoices.newline), level: exportChoices.level,
+      });
+      const response = await ask('/_lsg/live/export?' + query).catch(() => null);
+      const answer = await response?.json().catch(() => null);
+      if (mine !== asked || !box.isConnected) return;
+      copy.textContent = 'Copy to clipboard';
+      if (response?.ok && typeof answer?.text === 'string') {
+        result = { text: answer.text, format };
+        output.value = answer.text;
+        status.textContent = '';
+        actions.hidden = false;
+      } else {
+        result = null;
+        output.value = '';
+        status.textContent = reasons[answer?.result] ?? 'lsg could not write the blocks: ' + (answer?.result ?? 'no answer');
+        actions.hidden = true;
+      }
+    };
+    for (const [format, label] of [['text', 'Text'], ['opml', 'OPML'], ['html', 'HTML']]) {
+      const button = element('button', { type: 'button', textContent: label });
+      button.dataset.format = format;
+      button.addEventListener('click', () => { exportChoices.format = format; update(); });
+      formats.append(button);
+    }
+    // Logseq's `copy-to-clipboard!` puts HTML on the clipboard as HTML as well as text.
+    copy.addEventListener('click', async () => {
+      if (!result) return;
+      const { text, format } = result;
+      try {
+        if (format === 'html' && typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+          await navigator.clipboard.write([new ClipboardItem({
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+            'text/html': new Blob([text], { type: 'text/html' }),
+          })]);
+        } else await navigator.clipboard.writeText(text);
+        copy.textContent = 'Copied to clipboard!';
+      } catch { status.textContent = reasons.clipboard; }
+    });
+    save.addEventListener('click', () => {
+      if (!result) return;
+      const extension = result.format === 'text' ? 'txt' : result.format;
+      const link = element('a', { href: URL.createObjectURL(new Blob([result.text])), download: `logseq_${new Date().toISOString()}.${extension}` });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+    box.append(close, formats, output, options, status, actions);
+    box.addEventListener('keydown', event => {
+      // The page's own keys, such as the selection's, wait while the dialog is open.
+      event.stopPropagation();
+      if (event.key === 'Escape') { event.preventDefault(); closeExport(); items[0]?.isConnected && bulletOf(items[0])?.focus?.(); }
+    });
+    document.body.append(box);
+    exportDialog = box;
+    formats.firstElementChild.focus();
+    update();
+  };
+  document.addEventListener('mousedown', event => {
+    if (exportDialog && !(event.target instanceof Element && exportDialog.contains(event.target))) closeExport();
+  });
+
   // Expand all and Collapse all: each selected block and the blocks of the page's own outline
   // under it, in one fold request, as Logseq's `expand-all!` and `collapse-all!` do. Collapse
   // all closes the open ones with children, and Expand all opens the closed ones, reading a
@@ -1624,6 +1768,7 @@
   const menuItems = kind => {
     const copyRefs = { label: 'Copy block ref', run: () => copyReferences(kind === 'selection' ? 'references' : 'reference') };
     const copyEmbeds = { label: 'Copy block embed', run: () => copyReferences('embeds') };
+    const copyAs = { label: 'Copy / Export as..', run: openExport };
     const cut = { label: 'Cut', key: 'Mod+X', run: () => copySelection(true) };
     const remove = { label: 'Delete selected blocks', key: 'Backspace', run: removeSelection };
     const card = { label: 'Make a Flashcard', run: () => editSelected('card') };
@@ -1631,7 +1776,7 @@
     const expand = { label: 'Expand all', run: () => foldAll(false) };
     const collapse = { label: 'Collapse all', run: () => foldAll(true) };
     if (kind === 'selection') {
-      return [cut, remove, { label: 'Copy', key: 'Mod+C', run: () => copySelection(false) }, copyRefs, copyEmbeds, null,
+      return [cut, remove, { label: 'Copy', key: 'Mod+C', run: () => copySelection(false) }, copyAs, copyRefs, copyEmbeds, null,
         card, numbers, { label: 'Rotate the TODO state', key: 'Mod+Enter', run: cycleSelection }, null,
         expand, collapse];
     }
@@ -1649,7 +1794,7 @@
     const plugins = (host?.menuItems?.() ?? []).map((label, index) => ({
       label, run: () => block?.isConnected && host.runMenuItem(index, label, block),
     }));
-    return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, card, numbers, null, expand, collapse, ...plugins];
+    return [...sidebar, copyRefs, copyEmbeds, copyAs, cut, remove, null, card, numbers, null, expand, collapse, ...plugins];
   };
 
   // Logseq 0.10.15's heading row, `ui/menu-heading`, at the top of both menus: each button's
@@ -2136,7 +2281,7 @@
     const active = document.activeElement;
     const editor = active?.classList?.contains('lsg-live-editor') ? active : null;
     if (editor?.readOnly) return;
-    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),.lsg-live-block-menu')) return;
+    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),.lsg-live-block-menu,.lsg-live-export')) return;
     const where = editor ? EDITOR : selection.length ? SELECTION : PAGE;
     const key = eventKey(event);
     const command = pluginCommands().find(entry => entry.keys.includes(key) && entry.where.includes(where));

@@ -9,11 +9,12 @@
 """Check the live web view's block menu, with `lsg lsp` and Chromium.
 
 The script plays Neovim with the stand-in from `plugin-browser-test.py`. The checks follow the
-scenarios of the requirements `Open Logseq's block menu with a right-click` and `Pick a block's
-heading from the block menu`: a right-click on a
+scenarios of the requirements `Open Logseq's block menu with a right-click`, `Pick a block's
+heading from the block menu` and `Copy blocks as text, OPML or HTML from the block menu`: a right-click on a
 bullet selects the block alone and opens the block menu, a right-click on the selection opens
 the selection menu, `Escape` closes the menu, and each item writes to Neovim in one edit or
-copies what Logseq copies, and the heading row sets a heading. Prints one JSON line of results.
+copies what Logseq copies, the heading row sets a heading, and Copy / Export as.. shows and
+copies the blocks as text, OPML or HTML. Prints one JSON line of results.
 """
 import argparse
 import importlib.util
@@ -34,9 +35,9 @@ Neovim, parity = shared.Neovim, shared.parity
 ID = '6745a1b2-0000-4000-8000-000000000001'
 TEXT = f'- a\n\t- b\n\t\t- c\n- d\n\t- e\n- f\n  id:: {ID}\n- g\n'
 
-BLOCK_MENU = ['Copy block ref', 'Copy block embed', 'Cut', 'Delete selected blocks', 'Make a Flashcard',
+BLOCK_MENU = ['Copy block ref', 'Copy block embed', 'Copy / Export as..', 'Cut', 'Delete selected blocks', 'Make a Flashcard',
               'Toggle number list', 'Expand all', 'Collapse all']
-SELECTION_MENU = ['Cut', 'Delete selected blocks', 'Copy', 'Copy block ref', 'Copy block embed', 'Make a Flashcard',
+SELECTION_MENU = ['Cut', 'Delete selected blocks', 'Copy', 'Copy / Export as..', 'Copy block ref', 'Copy block embed', 'Make a Flashcard',
                   'Toggle number list', 'Rotate the TODO state', 'Expand all', 'Collapse all']
 
 LABELS = '''() => [...document.querySelectorAll('.lsg-live-block-menu [role=menuitem] .lsg-live-menu-label')]
@@ -80,7 +81,9 @@ def wait_clipboard(page, text):
 
 
 def choose(page, label):
-    page.get_by_role('menuitem', name=re.compile('^' + re.escape(label))).first.click()
+    # Playwright's selector syntax refuses an escaped space and a bare slash in a pattern.
+    pattern = re.escape(label).replace('\\ ', ' ').replace('/', '\\x2f')
+    page.get_by_role('menuitem', name=re.compile('^' + pattern)).first.click()
 
 
 def main():
@@ -131,6 +134,29 @@ def main():
             page.wait_for_selector('.lsg-live-block-menu', state='detached')
             assert neovim.edits == 0
             results['escape_closes'] = True
+
+            # Copy / Export as.. shows the block and its children as text, then as OPML and
+            # HTML, with Logseq's options, and copies the result. It sends no edit.
+            output = '.lsg-live-export-output'
+            bullet(page, 1).click(button='right')
+            choose(page, 'Copy / Export as..')
+            page.wait_for_function(f'() => document.querySelector("{output}")?.value === "- a\\n\\t- b\\n\\t\\t- c\\n"')
+            dialog = page.locator('.lsg-live-export')
+            dialog.get_by_role('combobox').nth(1).select_option('1')
+            page.wait_for_function(f'() => document.querySelector("{output}").value === "- a\\n"')
+            dialog.get_by_role('combobox').nth(1).select_option('all')
+            dialog.get_by_role('button', name='OPML').click()
+            page.wait_for_function(f'() => document.querySelector("{output}").value.includes(\'<outline text="c"/>\')')
+            dialog.get_by_role('button', name='HTML').click()
+            html = '<ul>\n  <li>a</li>\n  <ul>\n    <li>b</li>\n    <ul>\n      <li>c</li>\n    </ul>\n  </ul>\n</ul>'
+            page.wait_for_function(f'() => document.querySelector("{output}").value === {json.dumps(html)}')
+            dialog.get_by_role('button', name='Copy to clipboard').click()
+            dialog.get_by_role('button', name='Copied to clipboard!').wait_for()
+            wait_clipboard(page, html)
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.lsg-live-export', state='detached')
+            assert neovim.edits == 0
+            results['copy_as'] = True
 
             # Copy block ref writes the block's new id in one edit and copies its reference.
             bullet(page, line_of(TEXT, 'g')).click(button='right')

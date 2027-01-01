@@ -3261,7 +3261,7 @@ fn copy_as_writes_the_selected_blocks_as_logseq_exports_them() {
     };
 
     // A block and its child, as text.
-    let reply = answer(export(&host, &token, 1, "0", "format=text"));
+    let reply = answer(export(&host, &token, 1, "1", "format=text"));
     assert_eq!(reply["text"], "- first [[Pear]]\n\t- child\n");
 
     // The options Logseq's dialog offers, and a block inside a selected block left out.
@@ -3269,12 +3269,12 @@ fn copy_as_writes_the_selected_blocks_as_logseq_exports_them() {
         &host,
         &token,
         1,
-        "0,1,2",
+        "1,2,3",
         "format=text&indent=no-indent&remove=page-ref,emphasis&level=1",
     ));
     assert_eq!(reply["text"], "first Pear\nsee target text\n");
 
-    let reply = answer(export(&host, &token, 1, "2", "format=opml"));
+    let reply = answer(export(&host, &token, 1, "3", "format=opml"));
     assert!(
         reply["text"]
             .as_str()
@@ -3283,7 +3283,7 @@ fn copy_as_writes_the_selected_blocks_as_logseq_exports_them() {
         "{reply}"
     );
 
-    let reply = answer(export(&host, &token, 1, "0", "format=html"));
+    let reply = answer(export(&host, &token, 1, "1", "format=html"));
     assert_eq!(
         reply["text"],
         "<ul>\n  <li>first <a>[[Pear]]</a></li>\n  <ul>\n    <li>child</li>\n  </ul>\n</ul>"
@@ -3296,6 +3296,7 @@ fn copy_as_writes_the_selected_blocks_as_logseq_exports_them() {
         serde_json::from_str::<Value>(&stale.body).unwrap()["result"],
         "stale"
     );
+    assert_eq!(export(&host, &token, 1, "5", "format=text").status, 409);
     assert_eq!(export(&host, &token, 1, "1", "format=png").status, 400);
     assert_eq!(
         export(&host, &token, 1, "1", "format=text&remove=all").status,

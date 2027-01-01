@@ -826,10 +826,11 @@ fn exported(
         .ok_or("closed")?;
     let text = blocks::shown_text(text).into_owned();
     let mut starts = Vec::new();
+    // The browser counts lines from 1.
     for &line in std::iter::once(&at.line).chain(at.lines) {
         let start = text
             .split_inclusive('\n')
-            .take(line)
+            .take(line.checked_sub(1).ok_or("stale")?)
             .map(str::len)
             .sum::<usize>();
         starts.push(start);
