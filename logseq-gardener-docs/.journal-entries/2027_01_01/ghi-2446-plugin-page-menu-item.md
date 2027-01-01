@@ -1,0 +1,1 @@
+- Today a live view plugin got its own items in More, after Logseq's page items, with `host.registerPageMenuItem`, so a Logseq plugin that adds a page menu item works in the live view. See [Issue #2446 · Let a live view plugin add page menu items, as Logseq's registerPageMenuItem does](https://github.com/codekiln/logseq-gardener/issues/2446).

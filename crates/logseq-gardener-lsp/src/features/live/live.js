@@ -3019,7 +3019,9 @@
 
   // Logseq 0.10.15's page items in More, from its `page-menu`, in its order around the site's
   // View as slides: Add to favorites or Unfavorite and Copy page URL before it, then Open in
-  // directory, Open with default app and Make public or Make private. Each opening of More
+  // directory, Open with default app and Make public or Make private, and after them the items
+  // plugins add with host.registerPageMenuItem, as Logseq lists `:page-menu-item` commands after
+  // its own. Each opening of More
   // asks `lsg lsp` for the page's state that labels them, and the items wait for the first
   // answer. Logseq shows no page menu for a block's page, so they are absent while zoomed.
   // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L60-L175
@@ -3041,9 +3043,20 @@
     const items = [favorite, copyUrl, pageItem('open-folder', 'Open in directory'), pageItem('open-file', 'Open with default app'), publish];
     more.prepend(favorite, copyUrl);
     (more.querySelector('[data-lsg-slides]') ?? copyUrl).after(...items.slice(2));
+    // The plugins' items, drawn again at each opening so a removed one never shows.
+    let plugins = [];
+    const drawPlugins = () => {
+      for (const entry of plugins) entry.remove();
+      plugins = (window.logseqGardenerLiveHost?.pageMenuItems?.() ?? []).map((text, index) => {
+        const entry = pageItem('plugin', text);
+        entry.dataset.lsgLivePluginPage = String(index);
+        return entry;
+      });
+      publish.after(...plugins);
+    };
     const label = () => {
       const shown = page != null && zoomed == null;
-      for (const item of items) item.hidden = !shown;
+      for (const item of [...items, ...plugins]) item.hidden = !shown;
       // Make public edits the buffer, which the view does only while it draws the page from it.
       publish.hidden ||= state.version == null;
       if (!page) return;
@@ -3063,6 +3076,7 @@
     // Before the shell's own click handler opens the menu.
     button.addEventListener('click', () => {
       if (!more.hidden) return;
+      drawPlugins();
       label();
       refresh();
     }, true);
@@ -3096,6 +3110,11 @@
       if (!entry || !more.contains(entry) || !page) return;
       more.hidden = true;
       button.setAttribute('aria-expanded', 'false');
+      if (entry.dataset.lsgLivePluginPage != null) {
+        // Logseq passes the page's name in lower case.
+        window.logseqGardenerLiveHost?.runPageMenuItem(Number(entry.dataset.lsgLivePluginPage), entry.textContent, page.name.toLowerCase());
+        return;
+      }
       run(entry.dataset.lsgLivePage).catch(error => {
         console.error(error);
         report(null, 'refused');
