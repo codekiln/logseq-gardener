@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.319](https://github.com/codekiln/logseq-gardener/compare/v0.0.318...v0.0.319) - 2027-01-01
+
+- Made the live view of `\V` draw a link to a page that has no file yet as you type it, before you save, as Logseq does (#2451)
+
 ## [0.0.318](https://github.com/codekiln/logseq-gardener/compare/v0.0.317...v0.0.318) - 2027-01-01
 
 - Added `host.currentPage()`, `host.currentBlock()` and `host.selectedBlocks()`, so a live view plugin can act on the page shown, the block you are editing or the blocks you selected (#2450)
