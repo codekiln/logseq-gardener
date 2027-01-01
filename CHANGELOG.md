@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.312](https://github.com/codekiln/logseq-gardener/compare/v0.0.311...v0.0.312) - 2027-01-01
 
-### Added
-
-- *(live)* keep the live view and Neovim zoomed into the same block (#2391) (#2415)
+- Added zooming Neovim and the live view together: `\z` and `\Z` in Neovim zoom the browser into the same block, and a zoom in the browser zooms the Neovim window that shows the page (#2415)
+- Fixed the live view's address pointing at the home page after a zoom, so reloading the browser left the page (#2415)
 
 ## [0.0.311](https://github.com/codekiln/logseq-gardener/compare/v0.0.310...v0.0.311) - 2027-01-01
 
