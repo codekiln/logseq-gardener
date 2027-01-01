@@ -16,6 +16,22 @@ pub(crate) struct OwnLines {
     pub(crate) text: String,
 }
 
+/// The text the live view reads for a page whose buffer is `text`: one empty block, `-`, with
+/// the buffer's trailing newline, when `text` holds only whitespace, as Logseq 0.10.15 draws a
+/// page with no blocks as one block to click into; otherwise `text` itself. An edit planned on
+/// this text is sent as its difference from the buffer's real text.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L167-L184
+pub(crate) fn shown_text(text: &str) -> std::borrow::Cow<'_, str> {
+    if !text.trim().is_empty() {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    if text.ends_with('\n') {
+        std::borrow::Cow::Borrowed("-\n")
+    } else {
+        std::borrow::Cow::Borrowed("-")
+    }
+}
+
 /// Whether a line starts a block: optional whitespace, then `-` alone or followed by a space.
 fn bullet(line: &str) -> Option<(&str, &str)> {
     let trimmed = line.trim_start_matches([' ', '\t']);
@@ -1255,6 +1271,56 @@ pub(crate) fn confirmation(new: &str, line: usize, written: &str) -> (usize, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The buffer `text` after the browser's edit of the block on `line`, planned on
+    /// [`shown_text`] and applied as its difference from `text`, as `send_edit` sends it.
+    fn edited_empty_page(text: &str, line: usize, content: &str, action: &Action) -> String {
+        let (new, _) = plan(&shown_text(text), line, content, action).unwrap();
+        let change = super::change(text, &new);
+        format!(
+            "{}{}{}",
+            &text[..change.start],
+            change.text,
+            &text[change.end..]
+        )
+    }
+
+    #[test]
+    fn an_empty_page_reads_as_one_empty_block() {
+        for (text, shown) in [
+            ("", "-"),
+            ("\n", "-\n"),
+            ("  \n\n", "-\n"),
+            ("- a\n", "- a\n"),
+        ] {
+            assert_eq!(shown_text(text), shown, "{text:?}");
+        }
+        assert_eq!(own_lines(&shown_text(""), 1).unwrap().text, "");
+    }
+
+    #[test]
+    fn an_edit_of_an_empty_page_writes_its_first_block() {
+        for text in ["", "\n", "\n\n"] {
+            assert_eq!(
+                edited_empty_page(text, 1, "pear", &Action::Text),
+                if text.is_empty() {
+                    "- pear"
+                } else {
+                    "- pear\n"
+                },
+                "{text:?}"
+            );
+        }
+        let split = Action::Split {
+            rest: String::new(),
+        };
+        assert_eq!(edited_empty_page("", 1, "pear", &split), "- pear\n-");
+        assert_eq!(
+            remove_all(&shown_text(""), &[1]).as_deref(),
+            Some(""),
+            "removing the empty block leaves the page empty"
+        );
+    }
     use lsp_types::{Position, Range};
 
     const TEXT: &str = "- first\n\t- child\n- second\n  continued\n- third";

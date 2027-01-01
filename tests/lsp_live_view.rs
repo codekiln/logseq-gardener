@@ -386,6 +386,68 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
 }
 
 #[test]
+fn an_emptied_buffer_draws_one_empty_block_to_write_in() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    // As Neovim's `ggdG` empties the buffer.
+    let text = client.replace(&uri, 2, TEXT, TEXT, "");
+    let update = next(&updates);
+    assert!(update["wait"].is_null(), "no save is asked for: {update}");
+    assert_eq!(update["version"], 2);
+    assert!(
+        update.to_string().contains("lsg-empty-page"),
+        "one empty block with the hint: {update}"
+    );
+    let page = get(&host, &format!("/{route}")).body;
+    assert!(
+        page.contains("<li data-lsg-line=\"1\" class=\"lsg-empty-page\">"),
+        "the block is on line 1: {page}"
+    );
+
+    let block = exchange(
+        &host,
+        &format!(
+            "GET /_lsg/live/block?source={FRUIT}&line=1&version=2 HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(block.status, 200, "{}", block.body);
+    let block: Value = serde_json::from_str(&block.body).unwrap();
+    assert_eq!(block["text"], "");
+
+    let edit = json!({"source": FRUIT, "line": 1, "version": 2, "content": "pear"});
+    let sent = {
+        let host = host.clone();
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0]["edits"][0];
+    let start = client::offset_of(&text, &change["range"]["start"], client.utf8);
+    let end = client::offset_of(&text, &change["range"]["end"], client.utf8);
+    let new_text = change["newText"].as_str().unwrap();
+    let mut edited = text.clone();
+    edited.replace_range(start..end, new_text);
+    assert_eq!(edited, "- pear", "the first block is written");
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": 3},
+            "contentChanges": [{"range": change["range"], "text": new_text}],
+        }),
+    );
+    let result: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
 fn a_saved_custom_css_restyles_the_page() {
     let garden = garden();
     garden.write("logseq/custom.css", ".done { text-decoration: none }\n");
