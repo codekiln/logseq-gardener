@@ -1,0 +1,1 @@
+- Today `Enter` on the block you zoomed into in the live view started adding that block's first child, so you keep writing inside the zoom, as Logseq does. See [Issue #2399 · Add a child with Enter on the zoomed block in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2399).

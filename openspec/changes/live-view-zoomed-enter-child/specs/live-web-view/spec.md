@@ -31,7 +31,7 @@ This decides no page `lsg` knows, so the page cases of Logseq parity don't apply
 #### Scenario: Enter at the start of the zoomed block
 
 - **WHEN** the view is zoomed into `b`, and the person presses Enter with the cursor at the start of `b`
-- **THEN** `b` keeps no text and its properties, and its first child holds `b`'s text
+- **THEN** no block goes in above `b`; `b` keeps its properties and loses its text, and its new first child holds the text `b`
 
 #### Scenario: Enter on a child inside the zoom
 
