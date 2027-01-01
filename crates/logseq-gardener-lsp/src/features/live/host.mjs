@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text` and the property calls for the host
-// object, `command` for `host.registerSlashCommand`, `menuItem` for `host.registerBlockContextMenuItem`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -48,6 +48,37 @@ export const writeProperty = (content, key, value) => {
   return lines.join('\n');
 };
 
+// Whether the browser runs on macOS, where Logseq's `mod` is Command.
+const onMac = () => typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+// A key as Logseq writes it, such as `mod+shift+e`, in the one form live.js reads from key
+// events: modifiers in the order mod, ctrl, meta, alt, shift, then the key in lower case, where
+// `mod` is Command on macOS and Control elsewhere. A sequence such as `g n` keeps its space.
+export const keyForm = (text, mac = onMac()) => {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  return text.trim().toLowerCase().split(/\s+/).map((combo) => {
+    // A last `+`, as in `mod++`, is the key itself.
+    const parts = combo.split(/\+(?!$)/).filter(Boolean);
+    const key = parts.pop();
+    const has = new Set(parts.map((part) => ({ command: 'meta', cmd: 'meta', option: 'alt', opt: 'alt', control: 'ctrl' })[part] ?? part)
+      .map((part) => (part === 'meta' && mac) || (part === 'ctrl' && !mac) ? 'mod' : part));
+    return [...['mod', 'ctrl', 'meta', 'alt', 'shift'].filter((part) => has.has(part)), { arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', esc: 'escape', return: 'enter' }[key] ?? key].join('+');
+  }).join(' ');
+};
+// The keys that move the caret or delete text in the block editor with any modifier.
+const EDITING_KEYS = new Set(['up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown', 'backspace', 'delete']);
+// Why a plugin can't have `key`, or null when it can. The editor types a key without Mod or
+// Ctrl, Option and AltGr included, and the site reads `t` and `g` as the start of its own
+// sequences; `own` holds the live view's and the browser's keys, and `taken` the keys
+// earlier palette commands have.
+export const keyRefusal = (key, own, taken) => {
+  if (key.includes(' ')) return 'a key sequence';
+  if (!/^(mod|ctrl)\+/.test(key)) return 'a key without Mod or Ctrl';
+  if (EDITING_KEYS.has(key.split('+').pop())) return 'a key that moves the caret or deletes text';
+  if (own.has(key)) return 'a key the live view or the browser uses';
+  if (taken.has(key)) return 'a key an earlier command has';
+  return null;
+};
+
 export default (host) => {
   const view = window.logseqGardenerLive;
   // The signal of each block a change event named, by the block's element.
@@ -63,6 +94,8 @@ export default (host) => {
   };
   // The `/` commands plugins added to the block editor's menu, in the order they were added.
   const commands = [];
+  // The commands plugins added to the command palette, in the order they were added.
+  const paletteCommands = [];
   // The items plugins added to the block menu, in the order they were added.
   const menuItems = [];
   addEventListener('pagehide', (event) => {
@@ -70,6 +103,7 @@ export default (host) => {
     for (const controller of signals.values()) controller.abort();
     signals.clear();
     commands.length = 0;
+    paletteCommands.length = 0;
     menuItems.length = 0;
   });
   // A plugin that listens for adoption and not for changes needs a new <main> after a change.
@@ -88,6 +122,9 @@ export default (host) => {
       if (!block) return console.warn(`lsg plugin ${command.state.plugin.id}: no block to run "${label}" on`);
       host.call(command.state, command.run, freeze({ block }));
     },
+    // The plugins' palette commands, for live.js's palette and keys. `run` takes the block
+    // editor's saved block as `element`, or the selected blocks as `elements`.
+    palette: () => paletteCommands.map(({ id, label, keys, mode, run }) => freeze({ id, label, keys, mode, run })),
     // The labels of the plugins' block menu items, which live.js reads when the menu opens.
     menuItems: () => menuItems.map((item) => item.label),
     // Run the block menu item at `index`, if it still has `label`, with the name of the block
@@ -233,5 +270,42 @@ export default (host) => {
   // Add an item to the block menu, as Logseq's registerBlockContextMenuItem does.
   const menuItem = (state, label, callback) => register(menuItems, state, label, callback);
 
-  return { edit, insert, remove, text, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, menuItem, version: () => view.version };
+  // Add a command to the command palette, as Logseq's registerCommandPalette does, with its
+  // `keybinding` as its keys, less any key `keyRefusal` refuses.
+  const palette = (state, { key, label, keybinding } = {}, callback) => {
+    const id = state.plugin.id;
+    if (typeof key !== 'string' || !key || typeof label !== 'string' || !label || typeof callback !== 'function') return () => {};
+    const warn = (...message) => console.warn(`lsg plugin ${id}:`, ...message);
+    const mac = onMac();
+    const asked = (mac && keybinding?.mac) || keybinding?.binding;
+    const own = new Set(view.ownKeys ?? []);
+    const taken = new Set(paletteCommands.flatMap((command) => command.keys));
+    const keys = [];
+    for (const text of [asked].flat().filter((text) => typeof text === 'string' && text.trim())) {
+      const form = keyForm(text, mac);
+      const refusal = keyRefusal(form, own, taken);
+      if (refusal) warn(`"${label}" can't have ${refusal}, ${text}; registered without it`);
+      else if (!keys.includes(form)) keys.push(form);
+    }
+    const mode = ['editing', 'non-editing'].includes(keybinding?.mode) ? keybinding.mode : 'global';
+    const entry = { id: `plugin.${id}/${key}`, label, keys, mode };
+    if (paletteCommands.some((command) => command.id === entry.id)) {
+      warn(`a palette command with the key "${key}" exists; "${label}" not registered`);
+      return () => {};
+    }
+    entry.run = ({ element = null, elements = [] } = {}) => {
+      if (!paletteCommands.includes(entry)) return;
+      const block = element ? host.block(element) : null;
+      if (element && !block) return warn(`no block to run "${label}" on`);
+      const blocks = freeze(elements.map((item) => host.block(item)).filter(Boolean));
+      host.call(state, (value) => Promise.resolve(callback(value)).catch((error) => warn(error)), freeze({ key, label, block, blocks }));
+    };
+    paletteCommands.push(entry);
+    return () => {
+      const at = paletteCommands.indexOf(entry);
+      if (at >= 0) paletteCommands.splice(at, 1);
+    };
+  };
+
+  return { edit, insert, remove, text, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, version: () => view.version };
 };

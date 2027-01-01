@@ -43,7 +43,7 @@ The menu decides no page that `lsg` knows, so the page cases of [`.claude/rules/
 
 ## Risks / Trade-offs
 
-- [The sibling change for the palette, [Issue #2335](https://github.com/codekiln/logseq-gardener/issues/2335), modifies the same published Host API requirement.] → Whichever change syncs second keeps both names in the requirement's list of members a published host leaves out.
+- [The sibling change for the palette, [Issue #2335](https://github.com/codekiln/logseq-gardener/issues/2335), modifies the same published Host API requirement.] → This change's delta names both members, so the requirement keeps both whichever change syncs second.
 - [A plugin item shares the menu's keyboard and focus handling with the built-in items.] → It is drawn by the same code, so it needs none of its own.
 
 ## Migration Plan

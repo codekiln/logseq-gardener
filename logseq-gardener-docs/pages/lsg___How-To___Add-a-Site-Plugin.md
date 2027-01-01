@@ -164,6 +164,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
+			- `host.registerCommandPalette` adds a command to the command palette that `Cmd+Shift+P` opens, with a key if you give one. Your callback receives the edited block's name as `block`, or the selected blocks' names as `blocks`.
 			- `host.registerBlockContextMenuItem` adds an item to the menu that opens when you right-click a block's bullet. Your callback receives the block's name, as a `/` command's does. This item marks the block reviewed:
 			- ```js
 			  export default {
@@ -175,7 +176,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
-			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert`, `remove`, `registerSlashCommand` and `registerBlockContextMenuItem` and the results they settle with.
+			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert` and `remove` and the results they settle with, and `registerSlashCommand`, `registerCommandPalette` and `registerBlockContextMenuItem`.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.304](https://github.com/codekiln/logseq-gardener/compare/v0.0.303...v0.0.304) - 2027-01-01
+
+### Added
+
+- *(live)* draw an emptied page as one empty block to write in (#2341) (#2356)
+
 ## [0.0.303](https://github.com/codekiln/logseq-gardener/compare/v0.0.302...v0.0.303) - 2027-01-01
 
 ### Added
