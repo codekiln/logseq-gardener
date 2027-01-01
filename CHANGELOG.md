@@ -9,10 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.294](https://github.com/codekiln/logseq-gardener/compare/v0.0.293...v0.0.294) - 2027-01-01
 
-### Added
-
-- *(live)* cycle a task's marker with Mod+Enter in the block editor (#2268) (#2276)
-- *(nvim)* format selected text with Logseq's letters (#2290) (#2305)
+- Added `Cmd+Enter` (`Ctrl+Enter` off macOS) in the live view's block editor to move a block to its next task state, as in Logseq (#2276)
+- Added `\fb`, `\fi`, `\fh` and `\fs` in Visual mode to bold, italicize, highlight or strike through the selected text in Neovim, or take the markers off, as Logseq's `Cmd+B`, `Cmd+I`, `Cmd+Shift+H` and `Cmd+Shift+S` do (#2305)
 
 ## [0.0.293](https://github.com/codekiln/logseq-gardener/compare/v0.0.292...v0.0.293) - 2027-01-01
 
