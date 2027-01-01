@@ -1,6 +1,6 @@
 ## 1. Render
 
-- [x] 1.1 Add mentions of one new title to a copy of `ReferenceIndex`, and `References::with_new_page`, which adds the page's title, mentions and single unlinked-mentions file
+- [x] 1.1 Add mentions of one new title to a copy of `ReferenceIndex`, and `References::with_new_pages`, which adds the page's title, mentions and single unlinked-mentions file
 - [x] 1.2 Add `PreviewSite::render_new_page`, drawn in `render_edited` with `reference_body`'s parts and the copy of the page names, answering nothing in the cases the spec lists
 
 ## 2. Live view

@@ -300,6 +300,24 @@ fn a_new_links_page_draws_as_a_fresh_preparation_draws_it() {
 }
 
 #[test]
+fn a_new_pages_references_show_the_new_text_of_the_blocks_they_reference() {
+    // The block that names the new page shows a block the same text changes.
+    for added in [
+        format!("- [[Cherry]] see (({BLOCK_ID}))\n"),
+        format!("- [[Cherry]] {{{{embed (({BLOCK_ID}))}}}}\n"),
+    ] {
+        let garden = Garden::new();
+        let text = apple(|text| {
+            format!(
+                "{}{added}",
+                text.replace("A block with an id", "A changed block")
+            )
+        });
+        assert_new_page_matches_fresh(&garden, "pages/Apple.md", &text, "Cherry/", "Cherry");
+    }
+}
+
+#[test]
 fn a_new_journal_dates_page_draws_as_a_fresh_preparation_draws_it() {
     let garden = Garden::new();
     let text = apple(|text| format!("{text}- A journal with no file: [[Jan 2nd, 2027]]\n"));

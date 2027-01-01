@@ -17,6 +17,10 @@ use serde_json::{Value, json};
 use super::http::VisitPage;
 use super::page::Main;
 
+/// Why a new page the browser shows no longer follows the buffers: no open buffer names it.
+const NEW_PAGE_GONE: &str =
+    "No open page links to this page now, so it shows as it was until you save.";
+
 /// How long the garden must be quiet after a change on disk before it is prepared again, as
 /// `lsg preview` waits.
 const QUIET: Duration = Duration::from_millis(150);
@@ -581,7 +585,15 @@ impl State {
     /// `route`, a route the prepared site lacks, as Logseq opens a page as soon as a block
     /// names it (issue #2452).
     fn new_page(&self, site: &mut PreviewSite<'_>, route: &str) -> Option<(String, String)> {
-        for (path, (text, _)) in &self.snapshots {
+        // A missing reference fragment is no page.
+        if route.contains("_refs/") {
+            return None;
+        }
+        // Buffers in path order, so the same buffer answers each time when two name the page.
+        let mut paths: Vec<&PathBuf> = self.snapshots.keys().collect();
+        paths.sort();
+        for path in paths {
+            let text = &self.snapshots[path].0;
             let text = super::blocks::shown_text(text);
             let unsaved: Vec<(&Path, &str)> = self
                 .snapshots
@@ -634,6 +646,14 @@ impl State {
     /// Render the page at `route` again and send each browser that shows it what changed.
     fn redraw(&mut self, site: &mut PreviewSite<'_>, route: &str) {
         let Some((html, main, version, waiting)) = self.render(site, route) else {
+            // A new page that no buffer names now keeps its last drawing until the save, and
+            // stops costing a render on each change.
+            if self.new_pages.remove(route) {
+                if let Some(shown) = self.shown.get_mut(route) {
+                    shown.waiting = Some(NEW_PAGE_GONE.to_owned());
+                }
+                self.send(route, json!({ "wait": NEW_PAGE_GONE }));
+            }
             return;
         };
         let metadata = page_metadata(&html);

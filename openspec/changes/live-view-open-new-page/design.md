@@ -45,11 +45,12 @@ Alternative: wait for the save on a namespace name. The issue's own example, `St
 
 ### Redraw the new page as the person types
 
-When a buffer changes, the site thread also redraws each shown route that the prepared site lacks, so the new page's linked references follow the text. When the text no longer names the page, the browser keeps its last drawing until the save, as a waiting page keeps its drawing.
+When a buffer changes, the site thread also redraws each shown route that the prepared site lacks, so the new page's linked references follow the text. When the text no longer names the page, the browser keeps its last drawing until the save, with a notice that says no open page links to it, as a waiting page keeps its drawing.
 
 ## Risks / Trade-offs
 
 - [A rule in `reference_body` changes without the new page's render] → both draw through the same closure, and a one-page-render test compares the new page with a fresh preparation.
-- [Many open buffers make a 404 cost several renders] → a route the prepared site lacks is rare, a render costs about as much as a keystroke, and a buffer whose text names no new page stops at the first check.
+- [Many open buffers make a 404 cost several renders] → a route the prepared site lacks is rare, a reference fragment's route is skipped, and a buffer whose text names no new page at the route stops once its new names are known, before it draws its page.
+- [A new page's render copies the garden's reference index] → the copy happens only when a browser shows the new page. When no buffer names the page any more, the view stops drawing it and tells the browser why.
 - [Unlinked mentions search every block of the garden for the new title, and a namespace name builds the hierarchy again] → both run only when a browser shows the new page, once per render of it.
-- [Two open buffers both name the same new page] → the page shows the first buffer's blocks until the save, since each buffer's render reads the other as saved.
+- [Two open buffers both name the same new page] → the view asks the buffers in path order, so the same buffer answers each time, and the page shows that buffer's blocks until the save, since each render reads the other buffer as saved.

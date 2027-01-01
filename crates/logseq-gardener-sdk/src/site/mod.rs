@@ -1642,6 +1642,7 @@ fn build_site(
          refs: &references::References<'_>,
          names: &crate::page_names::PageNameIndex<String>,
          targets: &crate::transclusion::ReferenceTargets<String>,
+         documents: &BTreeMap<String, crate::transclusion::EmbedPage<'_>>,
          hierarchy: &hierarchy::Hierarchy,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
             let sections = refs.render(
@@ -1650,7 +1651,7 @@ fn build_site(
                     config: &reference_config,
                     names,
                     targets,
-                    documents: &selected_documents,
+                    documents,
                     boxes: Some(&boxes),
                     results: None,
                 },
@@ -1681,7 +1682,15 @@ fn build_site(
     let reference_body =
         |page: &crate::reference_only::ReferenceOnlyPage,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
-            reference_body_with(page, &reference_index, &names, &targets, &hierarchy, asset)
+            reference_body_with(
+                page,
+                &reference_index,
+                &names,
+                &targets,
+                &selected_documents,
+                &hierarchy,
+                asset,
+            )
         };
     // The hierarchy's pages by title, and the All pages list made from them and the pages
     // with no file.
@@ -2243,6 +2252,16 @@ fn build_site(
                     Some(new_pages(&edited, route, &own_keys, &fresh)?)
                 }
             };
+            // A render for a new page stops here when the text gives no new page that route.
+            if let Some(wanted) = new_route
+                && !with_new.as_ref().is_some_and(|(new_names, new_titles)| {
+                    new_names.generated().any(|(at, _, title)| {
+                        at.as_str() == wanted && new_titles.iter().any(|new| new == title)
+                    })
+                })
+            {
+                return Err(PrepareAgain::NotPrepared);
+            }
             let names = with_new.as_ref().map_or(&names, |(names, _)| names);
             let lower = text.to_lowercase();
             let view = properties::view(
@@ -2599,6 +2618,7 @@ fn build_site(
                         &refs,
                         new_names,
                         page_targets,
+                        documents,
                         page_hierarchy,
                         &mut asset,
                     );

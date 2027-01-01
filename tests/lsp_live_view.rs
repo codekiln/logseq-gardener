@@ -381,7 +381,10 @@ fn a_new_links_page_opens_before_the_save() {
     let drawn = next(&updates).to_string();
     let link = &drawn[..drawn.find(">Plum</a>").unwrap()];
     let href = link.rsplit_once("href=\\\"").unwrap().1;
-    let plum = format!("/{}", href[..href.find('\\').unwrap()].trim_start_matches("../"));
+    let plum = format!(
+        "/{}",
+        href[..href.find('\\').unwrap()].trim_start_matches("../")
+    );
     let page = get(&host, &plum);
     assert_eq!(page.status, 200, "{plum}: {}", page.body);
     assert!(page.body.contains("<h1>Plum</h1>"), "{}", page.body);
@@ -397,9 +400,24 @@ fn a_new_links_page_opens_before_the_save() {
     // The page's references follow the buffer's text.
     let serial = self::settings(&page.body)["serial"].as_u64().unwrap();
     let plum_updates = self::updates(&host, plum.trim_start_matches('/'), serial);
-    client.replace(&uri, 3, &text, "second", "second [[Plum]]");
+    let text = client.replace(&uri, 3, &text, "second", "second [[Plum]]");
     let update = next(&plum_updates).to_string();
     assert!(update.contains("2 Linked References"), "{update}");
+
+    // Once no buffer links to the page, the browser keeps it and says why.
+    let text = client.replace(&uri, 4, &text, "[[Plum]]", "plum");
+    let text = client.replace(&uri, 5, &text, "[[Plum]]", "plum");
+    assert!(!text.contains("[[Plum]]"));
+    let update = loop {
+        let update = next(&plum_updates);
+        if update.get("wait").is_some_and(Value::is_string) {
+            break update;
+        }
+    };
+    assert!(
+        update["wait"].as_str().unwrap().contains("until you save"),
+        "{update}"
+    );
 
     // A route no buffer names stays missing.
     assert_eq!(get(&host, "/Quince/").status, 404);
