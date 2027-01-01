@@ -23,6 +23,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -34,6 +35,7 @@ spec = importlib.util.spec_from_file_location('plugin_browser_test', TASKS / 'li
 plugin_browser_test = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(plugin_browser_test)
 Neovim = plugin_browser_test.Neovim
+from browser_waits import TIMEOUT_SECONDS  # noqa: E402  (on the path that plugin-browser-test.py sets)
 
 TEXT = '- a\n- b\n\t- b1\n- c\n- d\n'
 
@@ -44,13 +46,14 @@ def click_block(page, line, **options):
 
 
 def clipboard(page, wanted):
-    """Wait up to five seconds for the clipboard to hold `wanted`, and return what it holds then."""
+    """Wait for the clipboard to hold `wanted`, and return what it holds then."""
     text = None
-    for _ in range(100):
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
         text = page.evaluate('() => navigator.clipboard.readText()')
         if text == wanted:
             break
-        page.wait_for_timeout(50)
+        page.wait_for_timeout(50)  # fixed-wait: the clipboard sends no event when it changes
     return text
 
 
@@ -91,12 +94,8 @@ def main():
                     edits = neovim.edits
                     page.keyboard.press(key)
                     page.wait_for_function('() => !document.querySelector("textarea.lsg-live-editor")')
-                    for _ in range(100):
-                        if neovim.text == text:
-                            break
-                        page.wait_for_timeout(50)
+                    neovim.wait_edits(page, edits + 1)
                     assert neovim.text == text, (key, neovim.text)
-                    assert neovim.edits == edits + 1, (key, neovim.edits - edits)
                     page.wait_for_function('''lines => [...document.querySelectorAll('main li.selected')]
                       .map(li => li.dataset.lsgLine).join() === lines''', arg=wanted_lines[0])
 

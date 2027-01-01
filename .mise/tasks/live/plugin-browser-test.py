@@ -46,7 +46,7 @@ import threading
 from playwright.sync_api import sync_playwright, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
-from browser_waits import generous_expect  # noqa: E402
+from browser_waits import generous_expect, wait_until  # noqa: E402
 
 generous_expect(expect)
 
@@ -95,13 +95,13 @@ class Neovim:
         self.answers = {}
         self.answered = threading.Condition()
         self.lock = threading.Lock()
-        self.text = ''
-        self.version = 0
+        # The buffer's text, its version and the number of edits applied, set together, so a test
+        # that sees the new text also sees the version and the count that go with it.
+        self.state = ('', 0, 0)
         self.uri = ''
         # `apply`: apply the edit and send the change; `drop`: answer applied and send another
         # change; `silent`: answer applied and send nothing.
         self.mode = 'apply'
-        self.edits = 0
         # Every other request the server sent, such as `lsg/zoom`, as `(method, params)`.
         self.requests = []
         threading.Thread(target=self.listen, daemon=True).start()
@@ -114,6 +114,31 @@ class Neovim:
                                            'workspaceEdit': {'documentChanges': True}}},
         })
         self.notify('initialized', {})
+
+    @property
+    def text(self):
+        return self.state[0]
+
+    @property
+    def version(self):
+        return self.state[1]
+
+    @property
+    def edits(self):
+        return self.state[2]
+
+    def wait_edits(self, page, edits):
+        """Wait until Neovim has applied `edits` edits in all and the live view shows the result."""
+        wait_until(page, lambda: self.edits >= edits, f'{edits} edits from the live view')
+        assert self.edits == edits, (self.edits, edits, self.text)
+        self.wait_drawn(page)
+
+    def wait_drawn(self, page):
+        """Wait until the live view shows the buffer's newest version. A check of the page that
+        passes before the redraw, such as the number of blocks, can't tell the old page from
+        the new one, and a key pressed before the redraw acts on the old page."""
+        page.wait_for_function('(version) => window.logseqGardenerLive?.version >= version',
+                               arg=self.version)
 
     def send(self, message):
         body = json.dumps(message).encode()
@@ -159,27 +184,28 @@ class Neovim:
         self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': {'applied': True}})
         edit = message['params']['edit']['documentChanges'][0]['edits'][0]
         if self.mode == 'apply':
-            self.change(edit['range'], edit['newText'])
+            self.change(edit['range'], edit['newText'], edit=True)
         elif self.mode == 'drop':
-            self.change(None, self.text.replace('- added too', '- added too, typed meanwhile'))
-        # Count the edit only once the text holds it: a test that waits for the count reads the
-        # text next, from another thread.
-        self.edits += 1
+            self.change(None, self.text.replace('- added too', '- added too, typed meanwhile'), edit=True)
+        else:
+            text, version, edits = self.state
+            self.state = (text, version, edits + 1)
 
     def open(self, uri, text):
-        self.uri, self.text, self.version = uri, text, 1
+        self.uri, self.state = uri, (text, 1, self.edits)
         self.notify('textDocument/didOpen', {'textDocument': {
             'uri': uri, 'languageId': 'markdown', 'version': 1, 'text': text}})
 
-    def change(self, range_, text):
-        """Change the buffer as Neovim would: `range_` and its new text, or the whole text."""
+    def change(self, range_, text, edit=False):
+        """Change the buffer as Neovim would: `range_` and its new text, or the whole text.
+        `edit` counts the change as an edit the server asked for."""
         if range_ is None:
-            self.text = text
+            new = text
             changes = [{'text': text}]
         else:
             lines = self.text.split('\n')
             offset = lambda position: sum(len(line) + 1 for line in lines[:position['line']]) + position['character']
-            self.text = self.text[:offset(range_['start'])] + text + self.text[offset(range_['end']):]
+            new = self.text[:offset(range_['start'])] + text + self.text[offset(range_['end']):]
             changes = [{'range': range_, 'text': text}]
             # Neovim applies an edit after the buffer's last line by adding an empty line,
             # writing the edit over the newline before it, and removing the extra line again.
@@ -191,8 +217,9 @@ class Neovim:
                             'text': '\n' + text + '\n'},
                            {'range': {'start': {'line': extra, 'character': 0},
                                       'end': {'line': extra + 1, 'character': 0}}, 'text': ''}]
-        self.version += 1
-        self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
+        _, version, edits = self.state
+        self.state = (new, version + 1, edits + edit)
+        self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': version + 1},
                                                 'contentChanges': changes})
 
     def save(self, path):

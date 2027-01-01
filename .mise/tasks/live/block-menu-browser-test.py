@@ -33,6 +33,7 @@ spec = importlib.util.spec_from_file_location('plugin_browser_test', HERE / 'plu
 shared = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shared)
 Neovim, parity = shared.Neovim, shared.parity
+from browser_waits import TIMEOUT_SECONDS, wait_until  # noqa: E402  (on the path that plugin-browser-test.py sets)
 
 ID = '6745a1b2-0000-4000-8000-000000000001'
 TEXT = f'- a\n\t- b\n\t\t- c\n- d\n\t- e\n- f\n  id:: {ID}\n- g\n'
@@ -84,16 +85,12 @@ def bullet(page, line):
 
 def wait_edits(page, neovim, edits):
     """Wait for `edits` edits in all, and for the page to draw the newest text."""
-    deadline = time.monotonic() + 10
-    while neovim.edits < edits and time.monotonic() < deadline:
-        page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
-    assert neovim.edits == edits, (neovim.edits, edits, neovim.text, page.evaluate('() => document.body.innerText'))
-    page.wait_for_function(f'() => document.querySelectorAll("main li[data-lsg-line]").length === {neovim.text.count("- ")}')
+    neovim.wait_edits(page, edits)
 
 
 def wait_clipboard(page, text):
     """Wait until the clipboard holds `text`."""
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + TIMEOUT_SECONDS
     held = None
     while time.monotonic() < deadline:
         held = page.evaluate('() => navigator.clipboard.readText()')
@@ -373,9 +370,7 @@ def main():
             select_f_and_g()
             page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
             choose(page, 'Make a Flashcard')
-            deadline = time.monotonic() + 10
-            while neovim.edits < 14 and time.monotonic() < deadline:
-                page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
+            wait_until(page, lambda: neovim.edits >= 14, 'the edit that makes the cards')
             assert '- f #card\n' in neovim.text and '- g #card\n' in neovim.text, neovim.text
             results['selection_menu_makes_cards'] = True
 

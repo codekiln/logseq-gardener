@@ -20,7 +20,6 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
-import time
 
 from playwright.sync_api import sync_playwright
 
@@ -54,10 +53,7 @@ def open_editor(page, line, caret=None):
 
 
 def wait_edits(page, neovim, edits):
-    deadline = time.monotonic() + 10
-    while neovim.edits < edits and time.monotonic() < deadline:
-        page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
-    assert neovim.edits == edits, (neovim.edits, edits, neovim.text)
+    neovim.wait_edits(page, edits)
 
 
 def main():

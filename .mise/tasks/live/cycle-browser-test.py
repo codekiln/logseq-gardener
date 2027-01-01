@@ -63,11 +63,7 @@ def cycle(page, neovim, edits):
 
 def wait_for_edits(page, neovim, edits, first):
     """Wait until Neovim has applied `edits` edits and the first block's text starts with `first`."""
-    for _ in range(100):
-        if neovim.edits >= edits:
-            break
-        page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
-    assert neovim.edits == edits, (neovim.edits, edits)
+    neovim.wait_edits(page, edits)
     page.wait_for_function('first => document.querySelector(\'li[data-lsg-line="1"]\')?.textContent.trim().startsWith(first)', arg=first)
 
 

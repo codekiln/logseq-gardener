@@ -21,7 +21,6 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
-import time
 
 from playwright.sync_api import sync_playwright
 
@@ -63,10 +62,7 @@ def wait_edits(page, neovim, edits, closed):
     """Wait for `edits` edits in all, and for the page to draw `closed` blocks closed. While
     the editor is open, its block's fold sits inside the editor's hidden copy, so `closed` is
     `None` and only the edits count."""
-    deadline = time.monotonic() + 10
-    while neovim.edits < edits and time.monotonic() < deadline:
-        page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
-    assert neovim.edits == edits, (neovim.edits, edits, neovim.text)
+    neovim.wait_edits(page, edits)
     if closed is not None:
         page.wait_for_function(f'() => ({CLOSED})().length === {closed}')
     assert neovim.edits == edits, (neovim.edits, edits)
