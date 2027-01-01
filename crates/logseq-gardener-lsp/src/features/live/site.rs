@@ -43,6 +43,9 @@ pub(crate) enum ToSite {
     Follow(PathBuf),
     /// Neovim's cursor is in the block of this file that starts at this line, counted from 1.
     Cursor(PathBuf, u64),
+    /// Neovim's current window zooms into the block of this file that starts at this line,
+    /// counted from 1, or shows the whole page.
+    Zoom(PathBuf, Option<u64>),
     /// Following was turned off, or another editor leads: forget every cursor line, and tell
     /// each browser to drop its mark.
     ForgetCursors,
@@ -97,6 +100,10 @@ struct State {
     /// The line of the block under Neovim's cursor, by the source path of its page, until
     /// following is turned off or another editor leads.
     cursors: HashMap<PathBuf, u64>,
+    /// The first line of the block Neovim's current window zooms into, or `None` for the whole
+    /// page, by the source path of its page, until following is turned off or another editor
+    /// leads.
+    zooms: HashMap<PathBuf, Option<u64>>,
     /// Why the garden can't be prepared, until a preparation succeeds.
     failure: Option<String>,
     /// The browsers that subscribed while the garden couldn't be prepared: the route, the
@@ -113,6 +120,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         shown: HashMap::new(),
         serial: 0,
         cursors: HashMap::new(),
+        zooms: HashMap::new(),
         failure: None,
         pending: Vec::new(),
     };
@@ -228,8 +236,12 @@ impl State {
             ToSite::Cursor(path, line) => {
                 self.cursors.insert(path, line);
             }
+            ToSite::Zoom(path, line) => {
+                self.zooms.insert(path, line);
+            }
             ToSite::ForgetCursors => {
                 self.cursors.clear();
+                self.zooms.clear();
                 self.broadcast(&json!({ "cursor": null }));
             }
             ToSite::Get(_, reply) => {
@@ -300,6 +312,7 @@ impl State {
             let mut changed_ids: BTreeSet<String> = BTreeSet::new();
             let mut subscriptions = Vec::new();
             let mut cursors = BTreeSet::new();
+            let mut zooms = BTreeSet::new();
             let mut forget = false;
             let mut follow = None;
             for event in batch {
@@ -343,9 +356,15 @@ impl State {
                         self.cursors.insert(path.clone(), line);
                         cursors.insert(path);
                     }
+                    ToSite::Zoom(path, line) => {
+                        self.zooms.insert(path.clone(), line);
+                        zooms.insert(path);
+                    }
                     ToSite::ForgetCursors => {
                         self.cursors.clear();
                         cursors.clear();
+                        self.zooms.clear();
+                        zooms.clear();
                         forget = true;
                     }
                     ToSite::Open(source, reply) => {
@@ -406,6 +425,13 @@ impl State {
                     self.send(&route, json!({ "cursor": line }));
                 }
             }
+            // A zoom goes out after the redraw too, so the block it names is drawn.
+            for path in zooms {
+                if let Some(route) = site.route(&path).map(str::to_owned) {
+                    let line = self.zooms[&path];
+                    self.send(&route, json!({ "zoom": line }));
+                }
+            }
             // A follow goes out after the subscriptions that came before it in the batch, so
             // those browsers hear of it, and before the ones that came after it, which
             // already show a page Neovim entered later.
@@ -433,8 +459,8 @@ impl State {
     /// - One that missed none hears why the newest text waits, when it does, and the
     ///   stylesheet: while the text waits the page keeps its serial, even when the buffer or
     ///   `custom.css` changes after the page was served.
-    /// - Each browser hears the line of the block under Neovim's cursor on the page, when
-    ///   Neovim sent one, after its page is drawn.
+    /// - Each browser hears the line of the block under Neovim's cursor on the page, and the
+    ///   zoom of Neovim's window, when Neovim sent them, after its page is drawn.
     fn subscribe(
         &mut self,
         site: Option<&mut PreviewSite<'_>>,
@@ -469,6 +495,14 @@ impl State {
             .find(|(path, _)| site.route(path) == Some(route.as_str()))
         {
             let _ = events.send(json!({ "cursor": line }).to_string());
+        }
+        if let Some((_, line)) = self
+            .zooms
+            .iter()
+            .find(|(path, _)| site.route(path) == Some(route.as_str()))
+        {
+            // A page that opened at a zoom's address keeps it: the browser reads `remembered`.
+            let _ = events.send(json!({ "zoom": line, "remembered": true }).to_string());
         }
     }
 

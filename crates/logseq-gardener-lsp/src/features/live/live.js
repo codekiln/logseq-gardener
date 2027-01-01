@@ -188,6 +188,9 @@
   // A zoom names its block as the site does, by its `id::` or else by its path of positions,
   // and follows the block through each redraw; Logseq writes no `id::` when it zooms.
   const ZOOM = '#live-zoom/', SITE_ZOOM = '#zoom/';
+  // The page's own address with the zoom of `id`, or none. A bare `#live-zoom/` address would
+  // resolve against the page's `<base>`, which can name another folder.
+  const zoomUrl = id => location.pathname + location.search + (id ? ZOOM + id : '');
   let zoomed = null;
   let zoomAddress = null;
   const zoomKids = node => [...node.querySelectorAll(':scope > ul > li, :scope > details > ul > li')];
@@ -290,18 +293,42 @@
     if (ancestors.length > 3) { sep('›'); crumb.append('⋯'); }
     for (const up of ancestors.slice(0, 3).reverse()) {
       sep('›');
-      crumb.append(Object.assign(document.createElement('a'), { href: ZOOM + zoomIdOf(up), textContent: zoomLabel(up) }));
+      crumb.append(Object.assign(document.createElement('a'), { href: zoomUrl(zoomIdOf(up)), textContent: zoomLabel(up) }));
     }
     outline().before(crumb);
     root.setAttribute('data-lsg-live-zoom', '');
   };
-  // Zoom from a key, with a history entry, as Logseq's route change adds one.
-  const zoomTo = item => {
+  // Tell Neovim the person zoomed here, so the window that shows the page zooms the same way,
+  // while Neovim's following switch is on: a visit with `zoom` and the zoomed block's line, or
+  // no line for the whole page. A zoom on a block with no line, such as on a page no editor has
+  // open, tells nothing.
+  const tellZoom = () => {
+    const line = zoomed ? Number(zoomed.dataset.lsgLine) : null;
+    if (zoomed && !line) return;
+    const body = { route: location.pathname, zoom: true, version: state.version };
+    if (line) body.line = line;
+    ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
+  };
+  // Zoom with a history entry, as Logseq's route change adds one. A zoom from a key tells
+  // Neovim; one Neovim asked for doesn't.
+  const zoomTo = (item, fromNeovim = false) => {
     const id = item ? zoomIdOf(item) : null;
     if (id === zoomAddress) return;
-    history.pushState(history.state, '', id ? ZOOM + id : location.pathname + location.search);
+    history.pushState(history.state, '', zoomUrl(id));
     showZoom(item);
     window.scrollTo(0, 0);
+    if (!fromNeovim) tellZoom();
+  };
+  // Neovim's window zoomed into the block that starts on this line, or shows the whole page
+  // for `null`: zoom the same way, once the block editor closes.
+  let neovimZoom;
+  const zoomAsNeovim = () => {
+    if (neovimZoom === undefined || document.querySelector('.lsg-live-editor')) return;
+    const line = neovimZoom;
+    neovimZoom = undefined;
+    const item = line == null ? null : outline()?.querySelector(`li[data-lsg-line="${Number(line)}"]`);
+    if (line != null && !item) return;
+    zoomTo(item, true);
   };
   // Zoom to the block the address names. An id this view wrote itself is already drawn.
   const routeZoom = () => {
@@ -309,7 +336,7 @@
     try {
       if (location.hash.startsWith(SITE_ZOOM)) {
         id = decodeURIComponent(location.hash.slice(SITE_ZOOM.length));
-        history.replaceState(history.state, '', ZOOM + encodeURIComponent(id));
+        history.replaceState(history.state, '', zoomUrl(encodeURIComponent(id)));
       } else if (location.hash.startsWith(ZOOM)) id = decodeURIComponent(location.hash.slice(ZOOM.length));
     } catch { id = null; }
     if (id != null && id === zoomAddress) return;
@@ -321,9 +348,13 @@
   window.addEventListener('hashchange', event => {
     if (!location.hash.startsWith(SITE_ZOOM) && !location.hash.startsWith(ZOOM) && !zoomed) return;
     event.stopImmediatePropagation();
+    const before = zoomAddress;
     routeZoom();
+    if (zoomAddress !== before) tellZoom();
   }, true);
-  // A page opened at a zoom's address, such as a link from the published site, opens zoomed.
+  // A page opened at a zoom's address, such as a link from the published site, opens zoomed,
+  // and keeps that zoom over the one Neovim's window last had.
+  const openedZoomed = location.hash.startsWith(ZOOM) || location.hash.startsWith(SITE_ZOOM);
   if (location.hash) routeZoom();
   // After a redraw, keep the zoom on the same block: the element itself, the element that
   // replaced it, or the block found again by its rows. The address names the
@@ -345,7 +376,7 @@
     const before = zoomAddress;
     showZoom(item);
     if (zoomAddress !== before) {
-      history.replaceState(history.state, '', zoomAddress ? ZOOM + zoomAddress : location.pathname + location.search);
+      history.replaceState(history.state, '', zoomUrl(zoomAddress));
     }
   };
   // `'in'` for Mod+. and `'out'` for Mod+, on macOS, and Alt+Right and Alt+Left elsewhere, as
@@ -470,6 +501,13 @@
     // Neovim's cursor moved to another block of this page. A block being edited here keeps the
     // page still. A null cursor says Neovim stopped following: the mark goes, and the block
     // Neovim marks next scrolls into view, even when it is the block marked before.
+    // Neovim's window zoomed, or zoomed out to the whole page.
+    if ('zoom' in update) {
+      if (update.remembered && openedZoomed) return;
+      neovimZoom = update.zoom;
+      zoomAsNeovim();
+      return;
+    }
     if ('cursor' in update) {
       state.cursor = update.cursor;
       if (update.cursor == null) {
@@ -1118,7 +1156,8 @@
       let up = zoomed.parentElement?.closest('li') ?? null;
       while (up && !up.contains(item)) up = up.parentElement?.closest('li') ?? null;
       showZoom(up);
-      history.replaceState(history.state, '', up ? ZOOM + zoomAddress : location.pathname + location.search);
+      history.replaceState(history.state, '', zoomUrl(zoomAddress));
+      tellZoom();
     }
     const line = Number(item.dataset.lsgLine);
     const version = state.version;
@@ -1174,6 +1213,7 @@
       }
       hidden.remove();
       markCursor();
+      zoomAsNeovim();
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
@@ -1219,7 +1259,7 @@
           const moved = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`);
           if (moved && moved !== zoomed) {
             showZoom(moved);
-            history.replaceState(history.state, '', ZOOM + zoomAddress);
+            history.replaceState(history.state, '', zoomUrl(zoomAddress));
           }
         }
         if (after) {

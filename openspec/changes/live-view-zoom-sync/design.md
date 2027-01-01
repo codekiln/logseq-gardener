@@ -33,7 +33,7 @@ Alternative: send the browser's zoom only to a window that is already zoomed. Th
 
 ### Neovim to the view: a new command beside `lsg.liveCursor`
 
-`lsg.liveZoom` takes the page's URI and the zoomed block's first line, counted from 1, or `null` for the whole page. Only the editor that leads the view is heard, as with the cursor. The site thread remembers the line per page, sends `{"zoom": line}` or `{"zoom": null}` to each browser on the page after the batch's redraw, and sends a remembered line to a browser that loads the page. Turning following off forgets the lines, as it forgets the cursor lines, and leaves each browser's zoom as it is.
+`lsg.liveZoom` takes the page's URI and the zoomed block's first line, counted from 1, or `null` for the whole page. Only the editor that leads the view is heard, as with the cursor. The site thread remembers the line per page, sends `{"zoom": line}` or `{"zoom": null}` to each browser on the page after the batch's redraw, and sends a remembered line to a browser that loads the page, marked `remembered`. A page that opened at a zoom's address, such as a link from the published site, keeps that zoom and ignores the remembered one: the person asked for that block by opening the link. Turning following off forgets the lines, as it forgets the cursor lines, and leaves each browser's zoom as it is.
 
 The browser zooms into the block whose `data-lsg-line` equals the line, or shows the whole page, and adds a history entry as the zoom keys do. While the browser's editor is open, it keeps the line and zooms when the editor closes, as the cursor mark waits.
 
