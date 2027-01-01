@@ -46,6 +46,7 @@ mod completion;
 mod datalog;
 mod definition;
 mod embeds;
+mod exports;
 mod favorites;
 mod headings;
 mod highlights;
