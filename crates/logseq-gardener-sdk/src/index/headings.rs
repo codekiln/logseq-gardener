@@ -155,20 +155,54 @@ impl GardenIndex {
         let document = self.documents.get(path).ok_or(HeadingRefusal::NoDocument)?;
         let source = document.source();
         let tree = block_tree(source);
-        let mut set = false;
-        let mut steps = Vec::new();
-        for block in blocks_in_range(source, &tree.blocks, range) {
-            match heading_step(source, block, to) {
-                Ok(step) => steps.push(step),
-                Err(HeadingRefusal::Set(_)) => set = true,
-                Err(_) => {}
-            }
+        heading_steps(source, blocks_in_range(source, &tree.blocks, range), to)
+    }
+}
+
+/// The edits that set the heading of each block whose bullet's line starts at one of
+/// `starts` in `source`, in one change, as Logseq's heading menu does for the selected blocks
+/// of a page's text that the index may not hold yet, such as the live view's buffer. The
+/// blocks follow the rules of [`GardenIndex::set_headings`]; a start that begins no block is
+/// refused with [`HeadingRefusal::NoBlock`].
+pub fn set_headings_at(
+    source: &str,
+    starts: &[usize],
+    to: Option<Heading>,
+) -> Result<HeadingSteps, HeadingRefusal> {
+    let tree = block_tree(source);
+    let mut found: Vec<&TreeBlock> = Vec::new();
+    for &start in starts {
+        let block = block_at(&tree.blocks, start)
+            .filter(|block| block.range.start == start)
+            .ok_or(HeadingRefusal::NoBlock)?;
+        if !found.iter().any(|other| other.range.start == start) {
+            found.push(block);
         }
-        match (steps.is_empty(), set) {
-            (false, _) => Ok(HeadingSteps { to, steps }),
-            (true, true) => Err(HeadingRefusal::NoBlockToChange(to)),
-            (true, false) => Err(HeadingRefusal::NoText),
+    }
+    found.sort_by_key(|block| block.range.start);
+    heading_steps(source, found, to)
+}
+
+/// The steps for `blocks` of `source`, leaving out each block that has the heading already or
+/// can't take it, and refusing when none changes.
+fn heading_steps<'a>(
+    source: &str,
+    blocks: impl IntoIterator<Item = &'a TreeBlock>,
+    to: Option<Heading>,
+) -> Result<HeadingSteps, HeadingRefusal> {
+    let mut set = false;
+    let mut steps = Vec::new();
+    for block in blocks {
+        match heading_step(source, block, to) {
+            Ok(step) => steps.push(step),
+            Err(HeadingRefusal::Set(_)) => set = true,
+            Err(_) => {}
         }
+    }
+    match (steps.is_empty(), set) {
+        (false, _) => Ok(HeadingSteps { to, steps }),
+        (true, true) => Err(HeadingRefusal::NoBlockToChange(to)),
+        (true, false) => Err(HeadingRefusal::NoText),
     }
 }
 
@@ -390,6 +424,55 @@ mod tests {
             set("- ```rust\n  let x = 1;\n  ```\n", H2),
             Err(HeadingRefusal::NoText)
         );
+    }
+
+    /// `text` after [`set_headings_at`] on the blocks whose bullets start at each of `at`.
+    fn set_all(text: &str, at: &[&str], to: Option<Heading>) -> Result<String, HeadingRefusal> {
+        let starts: Vec<usize> = at.iter().map(|at| text.find(at).unwrap()).collect();
+        let steps = set_headings_at(text, &starts, to)?;
+        let mut text = text.to_owned();
+        for edit in steps.steps.iter().flat_map(|step| &step.edits).rev() {
+            text.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        Ok(text)
+    }
+
+    #[test]
+    fn sets_the_heading_of_listed_blocks() {
+        let text = "- # a\n- b\n  heading:: true\n- c\n";
+        assert_eq!(
+            set_all(text, &["- # a", "- b"], None).unwrap(),
+            "- a\n- b\n- c\n"
+        );
+        assert_eq!(
+            set_all(text, &["- c", "- # a"], H2).unwrap(),
+            "- ## a\n- b\n  heading:: true\n- ## c\n"
+        );
+        // A nested block, and a block listed twice.
+        let nested = "- top\n\t- Pears\n";
+        assert_eq!(
+            set_all(nested, &["\t- Pears", "\t- Pears"], H2).unwrap(),
+            "- top\n\t- ## Pears\n"
+        );
+    }
+
+    #[test]
+    fn leaves_blocks_that_have_the_heading() {
+        let text = "- ## a\n- b\n";
+        assert_eq!(
+            set_all(text, &["- ## a", "- b"], H2).unwrap(),
+            "- ## a\n- ## b\n"
+        );
+        assert_eq!(
+            set_all(text, &["- ## a"], H2),
+            Err(HeadingRefusal::NoBlockToChange(H2))
+        );
+    }
+
+    #[test]
+    fn refuses_a_start_that_begins_no_block() {
+        let text = "- a\n  more\n";
+        assert_eq!(set_all(text, &["  more"], H2), Err(HeadingRefusal::NoBlock));
     }
 
     #[test]

@@ -909,6 +909,10 @@ fn send_edit(
             let (new, title) = number_listed(&base, line, others)?;
             label = title;
             (new, None, None)
+        } else if let EditAction::Heading { to, others } = action {
+            let (new, title) = with_headings(&base, line, others, *to)?;
+            label = title;
+            (new, None, None)
         } else if let EditAction::Card(others) = action {
             let starts: Vec<usize> = std::iter::once(line)
                 .chain(others.iter().copied())
@@ -1159,6 +1163,29 @@ fn number_listed(
         logseq_gardener_sdk::index::toggle_number_list_at(text, &starts).map_err(|_| "stale")?;
     let mut new = text.to_owned();
     for edit in steps.edits.iter().rev() {
+        new.replace_range(edit.range.start..edit.range.end, &edit.text);
+    }
+    Ok((new, steps.title()))
+}
+
+/// `text` with the heading `to` set on the blocks on `line` and on `others`, as
+/// `lsg.setHeading` sets it for a range, and the edit's title. `text` comes back unchanged
+/// when no block changes, as Logseq's heading menu changes nothing then.
+fn with_headings(
+    text: &str,
+    line: usize,
+    others: &[usize],
+    to: Option<logseq_gardener_sdk::index::Heading>,
+) -> Result<(String, String), &'static str> {
+    use logseq_gardener_sdk::index::HeadingRefusal;
+    let starts = bullet_starts(text, line, others)?;
+    let steps = match logseq_gardener_sdk::index::set_headings_at(text, &starts, to) {
+        Ok(steps) => steps,
+        Err(HeadingRefusal::NoBlock | HeadingRefusal::NoDocument) => return Err("stale"),
+        Err(_) => return Ok((text.to_owned(), String::new())),
+    };
+    let mut new = text.to_owned();
+    for edit in steps.steps.iter().flat_map(|step| &step.edits).rev() {
         new.replace_range(edit.range.start..edit.range.end, &edit.text);
     }
     Ok((new, steps.title()))

@@ -17,3 +17,4 @@ main ul.outline li.block-highlight{background:var(--ls-block-highlight-color,var
 .lsg-live-palette-list li[aria-selected="true"]{background:var(--lsg-panel)}
 .lsg-live-palette-key{font:inherit;font-size:.8em;color:var(--lsg-muted);white-space:nowrap}
 main ul.outline li.lsg-empty-page:not(:has(>.lsg-live-editor))::after{content:"Click here to edit...";opacity:.7}
+.lsg-live-menu li.lsg-live-menu-row{gap:.1rem;padding:.15rem .4rem;cursor:default}.lsg-live-menu-row button{flex:1;min-width:2rem;padding:.15rem .25rem;font:inherit;font-size:.8em;font-weight:600;color:var(--lsg-muted);background:transparent;border:0;border-radius:.2rem;cursor:pointer}.lsg-live-menu-row button:hover:not(:disabled),.lsg-live-menu-row button:focus{outline:none;color:var(--lsg-text);background:var(--lsg-panel)}.lsg-live-menu-row button:disabled{opacity:.35;cursor:default}
