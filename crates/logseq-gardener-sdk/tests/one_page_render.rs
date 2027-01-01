@@ -212,6 +212,144 @@ fn a_link_to_a_new_page_draws_as_a_fresh_preparation_draws_it() {
     }
 }
 
+/// The routes of the reference fragments a page loads, such as `_refs/Cherry-linked-1.html`.
+fn fragments(html: &str) -> Vec<String> {
+    let mut found: Vec<String> = html
+        .match_indices("_refs/")
+        .map(|(start, _)| {
+            let rest = &html[start..];
+            let end = rest.find(['"', '\'', ' ', ')']).unwrap_or(rest.len());
+            rest[..end].to_owned()
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// The new page at `route` that `text` gives, with its fragments, from `render_new_page` on
+/// the prepared garden and from a fresh preparation with the text written, which must match.
+fn assert_new_page_matches_fresh(
+    garden: &Garden,
+    source: &str,
+    text: &str,
+    route: &str,
+    title: &str,
+) {
+    let (fast_title, fast, fast_files) = garden.prepare(|site| {
+        let (title, bytes) = site
+            .render_new_page(Path::new(source), text, &[], route)
+            .unwrap_or_else(|| panic!("no new page at {route}"));
+        let html = String::from_utf8(bytes).unwrap();
+        let files: Vec<Vec<u8>> = fragments(&html)
+            .iter()
+            .map(|file| site.get(file).unwrap_or_else(|| panic!("no {file}")))
+            .collect();
+        (title, html, files)
+    });
+    assert_eq!(fast_title, title);
+    garden.write(source, text);
+    let (fresh, fresh_files) = garden.prepare(|site| {
+        assert_eq!(site.page(route), Some(RoutePage::Title(title)));
+        let html = String::from_utf8(site.get(route).unwrap()).unwrap();
+        let files: Vec<Vec<u8>> = fragments(&html)
+            .iter()
+            .map(|file| site.get(file).unwrap())
+            .collect();
+        (html, files)
+    });
+    assert_eq!(fast, fresh, "{route}");
+    assert_eq!(fast_files, fresh_files, "{route}");
+}
+
+#[test]
+fn a_new_links_page_draws_as_a_fresh_preparation_draws_it() {
+    // Logseq opens a page as soon as a block names it (issue #2452).
+    let cases: [(&str, &[(&str, &str)]); 6] = [
+        (
+            "- plant a [[Cherry]] tree\n  - under the sun\n",
+            &[("Cherry/", "Cherry")],
+        ),
+        ("- A tag: #Cherry\n", &[("Cherry/", "Cherry")]),
+        ("- A block\n  kind:: [[Cherry]]\n", &[("Cherry/", "Cherry")]),
+        (
+            "- Under a parent with no file: [[Stone/Cherry]]\n",
+            &[("Stone/Cherry/", "Stone/Cherry"), ("Stone/", "Stone")],
+        ),
+        (
+            "- Two new pages: [[Cherry]] and [[Date]]\n",
+            &[("Date/", "Date")],
+        ),
+        (
+            "- A new page and one under it: [[Cherry]] and [[Cherry/Pit]]\n",
+            &[("Cherry/", "Cherry"), ("Cherry/Pit/", "Cherry/Pit")],
+        ),
+    ];
+    for (added, pages) in cases {
+        for (route, title) in pages {
+            let garden = Garden::new();
+            // A plain mention elsewhere lists in the new page's unlinked references.
+            garden.write(
+                "pages/Banana.md",
+                "- Banana goes with [[Apple]]\n- A cherry pie\n",
+            );
+            let text = apple(|text| format!("{text}{added}"));
+            assert_new_page_matches_fresh(&garden, "pages/Apple.md", &text, route, title);
+        }
+    }
+}
+
+#[test]
+fn a_new_journal_dates_page_draws_as_a_fresh_preparation_draws_it() {
+    let garden = Garden::new();
+    let text = apple(|text| format!("{text}- A journal with no file: [[Jan 2nd, 2027]]\n"));
+    let route = garden.prepare(|site| {
+        let (_, bytes) = site
+            .render_new_page(Path::new("pages/Apple.md"), &text, &[], "")
+            .map_or((String::new(), Vec::new()), |page| page);
+        assert!(bytes.is_empty());
+        let html = String::from_utf8(
+            site.render_text(Path::new("pages/Apple.md"), &text)
+                .unwrap(),
+        )
+        .unwrap();
+        // The link's address, relative to the page's own folder.
+        let at = html.find("Jan 2nd, 2027</a>").unwrap();
+        let href = &html[..at].rsplit_once("href=\"").unwrap().1;
+        href[..href.find('"').unwrap()]
+            .trim_start_matches("../")
+            .to_owned()
+    });
+    assert_new_page_matches_fresh(&garden, "pages/Apple.md", &text, &route, "Jan 2nd, 2027");
+}
+
+#[test]
+fn a_route_the_new_text_does_not_give_answers_nothing() {
+    let garden = Garden::new();
+    let text = apple(|text| format!("{text}- [[Cherry]]\n"));
+    let query = apple(|text| format!("{text}- [[Cherry]] {{{{query (task TODO)}}}}\n"));
+    garden.prepare(|site| {
+        let apple = Path::new("pages/Apple.md");
+        assert_eq!(site.render_new_page(apple, &text, &[], "Plum/"), None);
+        assert_eq!(
+            site.render_new_page(apple, &apple_text(), &[], "Cherry/"),
+            None
+        );
+        // A page the prepared site serves is not new.
+        assert_eq!(site.render_new_page(apple, &text, &[], "Banana/"), None);
+        // A text that waits for a save gives no new page.
+        let waits = format!("alias:: Pomme\n{text}");
+        assert_eq!(site.render_new_page(apple, &waits, &[], "Cherry/"), None);
+        // A block of the new text with a query would show the old text's results.
+        assert_eq!(site.render_new_page(apple, &query, &[], "Cherry/"), None);
+        assert!(site.render_new_page(apple, &text, &[], "Cherry/").is_some());
+    });
+}
+
+fn apple_text() -> String {
+    apple(str::to_owned)
+}
+
 #[test]
 fn a_link_to_a_new_page_draws_from_each_keystroke_of_its_name() {
     let garden = Garden::new();
