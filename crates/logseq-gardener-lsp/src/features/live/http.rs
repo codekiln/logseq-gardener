@@ -271,6 +271,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("GET", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "GET"),
         ("POST", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "POST"),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
+        ("GET" | "POST", "_lsg/live/settings") => settings(&mut stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
         ("GET" | "HEAD", "_lsg/live/host.mjs") => send(
             &mut stream,
@@ -1027,6 +1028,70 @@ fn page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
             "GET",
         ),
     }
+}
+
+/// The body of a settings write: the plugin, the tag of the file the browser read, and the
+/// new text.
+#[derive(Deserialize)]
+struct SettingsBody {
+    id: String,
+    tag: String,
+    text: String,
+}
+
+/// `GET` answers the text and tag of the settings files of the plugins in the query's `ids`,
+/// and with `tags` waits for one of them to change; `POST` writes a plugin's settings. Serves
+/// only the plugins `:lsg/live-plugins` lists, leaving others out of a `GET` answer and
+/// refusing a `POST` for one, and only with the token.
+fn settings(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    let method = request.method.as_str();
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", method);
+    }
+    let list = |name: &str| {
+        query_value(&request.query, name)
+            .map(|value| value.split(',').map(str::to_owned).collect::<Vec<String>>())
+    };
+    let body = (method == "POST")
+        .then(|| serde_json::from_slice::<SettingsBody>(&request.body).ok())
+        .flatten();
+    let ids = list("ids").unwrap_or_default();
+    let allowed = super::settings::garden_ids(&shared.root);
+    let answer = match body {
+        Some(body) => {
+            if let Some(reason) = super::settings::refusal(&body.id, &allowed) {
+                return send(
+                    stream,
+                    "403 Forbidden",
+                    "text/plain",
+                    format!("{reason}\n").as_bytes(),
+                    method,
+                );
+            }
+            super::settings::put(&body.id, &body.tag, &body.text)
+        }
+        None if method == "GET" => {
+            let tags = list("tags");
+            let (ids, tags) = super::settings::listed(&ids, tags.as_deref(), &allowed);
+            super::settings::get(&ids, tags.as_deref())
+        }
+        None => {
+            return send(
+                stream,
+                "400 Bad Request",
+                "text/plain",
+                b"bad settings request\n",
+                method,
+            );
+        }
+    };
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        answer.to_string().as_bytes(),
+        method,
+    )
 }
 
 /// The body of a page menu request: the page and the item to run.

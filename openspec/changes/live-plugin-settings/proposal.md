@@ -7,7 +7,7 @@ A Logseq plugin lets a person choose its options, such as which tag a kanban boa
 - The live view's plugin host gains `host.useSettingsSchema(schema)`, `host.settings`, `host.updateSettings(attrs)` and `host.onSettingsChanged(listener)`, as Logseq's calls work.
 - `lsg lsp` reads and writes `~/.logseq/settings/<plugin id>.json` for the plugins that `:lsg/live-plugins` lists, and only for requests that carry the live view's token.
 - A change to the file from any program, such as a text editor or Logseq, reaches the plugin's `onSettingsChanged` listeners.
-- Docs: `lsg/Ref/Plugin-Host-API` and the Plugins row of the Logseq Desktop in Neovim audit.
+- Docs: `lsg/Ref/Plugin-Host-API`. The Logseq Desktop in Neovim audit covers what a person does in Logseq, not the plugin API, so it has no row to change.
 
 ## Capabilities
 
@@ -21,7 +21,7 @@ None.
 
 ## Impact
 
-- `crates/logseq-gardener-lsp/src/features/live/http.rs` and a new `settings.rs` beside it: the `/_lsg/live/settings` route, which reads, merges, writes and watches the file.
+- `crates/logseq-gardener-lsp/src/features/live/http.rs` and a new `settings.rs` beside it: the `/_lsg/live/settings` route, which reads, writes and watches the file.
 - `crates/logseq-gardener-lsp/src/features/live/host.mjs` and `crates/logseq-gardener-sdk/src/site/host.mjs`: the four calls, and loading a plugin's settings before its `setup` runs.
 - Tests: `tests/live-host.test.cjs` and `tests/lsp_live_view.rs`.
 - A file outside the garden that `lsg lsp` writes: `~/.logseq/settings/<plugin id>.json`.

@@ -2,7 +2,7 @@
 // first paint. It loads plugins, owns same-document navigation and calls plugins in this order:
 // prepare the next page, abort the old page's signal, swap <main>, run lsg's page initializers,
 // notify plugins and fill their {{renderer}} slots, then reveal the fragment. In the live web view, whose page metadata names a
-// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, host.getPage, host.getPageBlocksTree, host.currentPage, host.currentBlock, host.selectedBlocks, the property calls, host.registerSlashCommand, host.registerCommandPalette and host.registerBlockContextMenuItem and delivers page changes,
+// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, host.getPage, host.getPageBlocksTree, host.currentPage, host.currentBlock, host.selectedBlocks, the property calls, host.registerSlashCommand, host.registerCommandPalette, host.registerBlockContextMenuItem and the settings calls, reads each plugin's settings before its setup, and delivers page changes,
 // and leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
 // The build trims each line and drops comment lines, so end every statement with a semicolon.
@@ -128,7 +128,7 @@ const dispose = (state) => {
   state.commands.clear();
 };
 function hostFor(plugin, state) {
-  return hold({
+  const host = {
     apiVersion: 1,
     document: doc,
     baseURL: base.href,
@@ -170,8 +170,18 @@ function hostFor(plugin, state) {
       const remove = live.menuItem(state, label, callback);
       state.commands.add(remove);
       return remove;
+    }, useSettingsSchema(schema) {
+      live.useSettingsSchema(plugin.id, schema);
+      return frozen;
+    }, updateSettings: (attrs) => live.updateSettings(plugin.id, attrs), onSettingsChanged(listener) {
+      const remove = live.onSettingsChanged(plugin.id, listener);
+      state.commands.add(remove);
+      return remove;
     } },
-  });
+  };
+  if (live) Object.defineProperty(host, 'settings', { enumerable: true, get: () => live.settings(plugin.id) });
+  const frozen = hold(host);
+  return frozen;
 }
 async function activate(plugin) {
   if (loaded.has(plugin.id)) return;
@@ -186,6 +196,7 @@ async function activate(plugin) {
   if (module?.id !== plugin.id || module.apiVersion !== 1 || typeof module.setup !== 'function') {
     return warn(plugin.id, 'its default export must have this id, apiVersion 1 and setup(host); setup skipped');
   }
+  if (live) await live.loadSettings(plugin.id);
   const state = { plugin, listeners: new Set(), changes: new Set(), slots: new Set(), regions: new Set(), commands: new Set(), cleanup: null, ac: new AbortController() };
   try {
     const cleanup = module.setup(hostFor(plugin, state));

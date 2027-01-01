@@ -3927,3 +3927,100 @@ fn today_s_journal_is_a_page_before_anything_names_it() {
     );
     client.shutdown();
 }
+
+/// Start `lsg lsp` for `garden` with `home` as the home folder, where the live view keeps
+/// plugin settings.
+fn start_with_home(garden: &Garden, home: &std::path::Path) -> Client {
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_lsg"));
+    command.args(["lsp", "--alone"]).env("HOME", home);
+    let mut client = Client::spawn_command(command, false);
+    client
+        .initialize(&garden.root, Options::default())
+        .unwrap_or_else(|error| panic!("initialize failed: {error}"));
+    client.notify("initialized", json!({}));
+    client
+}
+
+fn get_with_token(host: &str, path: &str, token: &str) -> Reply {
+    exchange(
+        host,
+        &format!(
+            "GET {path} HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    )
+}
+
+#[test]
+fn a_live_plugin_reads_writes_and_hears_its_logseq_settings_file() {
+    let garden = garden();
+    add_scratch_clear(&garden);
+    garden.write("logseq/config.edn", LIVE_PLUGINS);
+    let home = garden.root.join("home");
+    let folder = home.join(".logseq/settings");
+    let file = folder.join("scratch-clear.json");
+    let mut client = start_with_home(&garden, &home);
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, view) = open_view(&mut client, &uri);
+    let token = view["token"].as_str().unwrap().to_owned();
+    let read = |path: &str| {
+        let reply = get_with_token(&host, path, &token);
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        serde_json::from_str::<Value>(&reply.body).unwrap()["settings"]["scratch-clear"].clone()
+    };
+
+    // A missing file reads as no text, and reading doesn't create it.
+    let missing = read("/_lsg/live/settings?ids=scratch-clear");
+    assert_eq!(missing, json!({ "text": null, "tag": "none" }));
+    assert!(!file.exists());
+
+    // A write over the tag read lands, with the browser's text as it is.
+    let text = "{\n  \"tag\": \"board\"\n}";
+    let body = json!({ "id": "scratch-clear", "tag": "none", "text": text });
+    let saved: Value =
+        serde_json::from_str(&post(&host, "settings", Some(&token), &body).body).unwrap();
+    assert_eq!(saved["result"], "saved");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+
+    // A write over the older tag doesn't, and answers with the file.
+    let late: Value =
+        serde_json::from_str(&post(&host, "settings", Some(&token), &body).body).unwrap();
+    assert_eq!(late["result"], "changed");
+    assert_eq!(late["text"], text);
+
+    // A browser that waits hears a change another program makes.
+    let tag = saved["tag"].as_str().unwrap().to_owned();
+    let waiting = {
+        let (host, token) = (host.clone(), token.clone());
+        std::thread::spawn(move || {
+            get_with_token(
+                &host,
+                &format!("/_lsg/live/settings?ids=scratch-clear&tags={tag}"),
+                &token,
+            )
+        })
+    };
+    std::fs::write(&file, "{\"tag\": \"projects\"}").unwrap();
+    let heard: Value = serde_json::from_str(&waiting.join().unwrap().body).unwrap();
+    assert_eq!(
+        heard["settings"]["scratch-clear"]["text"],
+        "{\"tag\": \"projects\"}"
+    );
+
+    // A plugin the garden doesn't list gets no settings, and can't write any; a request
+    // without the token is refused.
+    let unlisted = get_with_token(&host, "/_lsg/live/settings?ids=other", &token);
+    assert_eq!(unlisted.status, 200);
+    assert_eq!(
+        serde_json::from_str::<Value>(&unlisted.body).unwrap(),
+        json!({ "settings": {} })
+    );
+    assert_eq!(
+        get(&host, "/_lsg/live/settings?ids=scratch-clear").status,
+        403
+    );
+    let other = json!({ "id": "other", "tag": "none", "text": "{}" });
+    assert_eq!(post(&host, "settings", Some(&token), &other).status, 403);
+    assert!(!folder.join("other.json").exists());
+    client.shutdown();
+}

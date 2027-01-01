@@ -316,3 +316,113 @@ test('a page without live.js focus answers null for the blocks', async () => {
   assert.equal(await plugins.currentBlock(), null);
   assert.equal(await plugins.selectedBlocks(), null);
 });
+
+// Plugin settings: a settings file the fake server keeps, and the requests the host sends.
+async function withSettings(text) {
+  const server = { text, tag: text == null ? 'none' : 't0', writes: [], waiting: [] };
+  globalThis.window = { logseqGardenerLive: { version: 4, source: 'pages/plants.md', token: 't' } };
+  globalThis.addEventListener = () => {};
+  const answer = (value) => ({ ok: true, json: async () => value });
+  const file = () => ({ settings: { kanban: { text: server.text, tag: server.tag } } });
+  globalThis.fetch = async (request, options = {}) => {
+    const url = String(request);
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body);
+      if (body.tag !== server.tag) return answer({ result: 'changed', text: server.text, tag: server.tag });
+      server.writes.push(body.text);
+      Object.assign(server, { text: body.text, tag: `t${server.writes.length}` });
+      return answer({ result: 'saved', tag: server.tag });
+    }
+    if (url.includes('tags=')) return new Promise((done) => server.waiting.push(() => done(answer(file()))));
+    return answer(file());
+  };
+  const { default: setup } = await load();
+  const live = setup({ active: [] });
+  await live.loadSettings('kanban');
+  return { live, server };
+}
+
+test('merging settings merges objects and replaces arrays, as Logseq does', async () => {
+  const { mergeSettings } = await load();
+  const before = { tag: 'board', colors: { done: 'green' }, lanes: ['a', 'b'] };
+  assert.deepEqual(mergeSettings(before, { colors: { todo: 'red' }, lanes: ['c'] }), { tag: 'board', colors: { done: 'green', todo: 'red' }, lanes: ['c'] });
+  assert.deepEqual(before.colors, { done: 'green' });
+});
+
+test('settings read before setup, with the schema filling only missing keys', async () => {
+  const { live, server } = await withSettings('{"tag": "board"}');
+  assert.deepEqual(live.settings('kanban'), { tag: 'board' });
+  live.useSettingsSchema('kanban', [{ key: 'tag', default: 'kanban' }, { key: 'columns', default: 3 }, { key: 'note' }]);
+  assert.deepEqual(live.settings('kanban'), { tag: 'board', columns: 3 });
+  assert.ok(Object.isFrozen(live.settings('kanban')));
+  // As Logseq does, the defaults the file lacks are written to it.
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(server.writes.map((text) => JSON.parse(text)), [{ tag: 'board', columns: 3 }]);
+});
+
+test('a schema whose defaults the file has writes nothing', async () => {
+  const { live, server } = await withSettings('{"tag": "board"}');
+  live.useSettingsSchema('kanban', [{ key: 'tag', default: 'kanban' }]);
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(server.writes, []);
+});
+
+test('a plugin that doesn\'t listen holds no waiting request', async () => {
+  const { server } = await withSettings('{"tag": "board"}');
+  assert.equal(server.waiting.length, 0);
+});
+
+test('a save answer that arrives after a newer change keeps the newer change', async () => {
+  const { live, server } = await withSettings('{"tag": "board"}');
+  live.onSettingsChanged('kanban', () => {});
+  const post = globalThis.fetch;
+  globalThis.fetch = async (request, options = {}) => {
+    const answer = await post(request, options);
+    if (options.method === 'POST') {
+      // Another program writes, and the waiting request brings it, before the answer arrives.
+      Object.assign(server, { text: '{"tag": "people"}', tag: 'edited' });
+      server.waiting.shift()();
+      await new Promise((done) => setImmediate(done));
+    }
+    return answer;
+  };
+  assert.deepEqual(await live.updateSettings('kanban', { tag: 'projects' }), { saved: true });
+  assert.deepEqual(live.settings('kanban'), { tag: 'people' });
+});
+
+test('a missing file reads as {}', async () => {
+  const { live } = await withSettings(null);
+  assert.deepEqual(live.settings('kanban'), {});
+});
+
+test('an update writes the merged file as Logseq does and tells listeners', async () => {
+  const { live, server } = await withSettings('{"tag": "board", "colors": {"done": "green"}}');
+  const heard = [];
+  live.onSettingsChanged('kanban', (now, before) => heard.push([now, before]));
+  assert.deepEqual(await live.updateSettings('kanban', { colors: { todo: 'red' } }), { saved: true });
+  assert.deepEqual(server.writes, [JSON.stringify({ tag: 'board', colors: { done: 'green', todo: 'red' } }, null, 2)]);
+  assert.deepEqual(heard, [[{ tag: 'board', colors: { done: 'green', todo: 'red' } }, { tag: 'board', colors: { done: 'green' } }]]);
+});
+
+test('an update after another program changed the file merges into that change', async () => {
+  const { live, server } = await withSettings('{"tag": "board"}');
+  Object.assign(server, { text: '{"tag": "projects", "columns": 2}', tag: 'other' });
+  assert.deepEqual(await live.updateSettings('kanban', { columns: 4 }), { saved: true });
+  assert.deepEqual(JSON.parse(server.writes[0]), { tag: 'projects', columns: 4 });
+});
+
+test('a file that holds no JSON object is never written', async () => {
+  const { live, server } = await withSettings('not json');
+  assert.deepEqual(live.settings('kanban'), {});
+  assert.deepEqual(await live.updateSettings('kanban', { tag: 'x' }), { saved: false, reason: 'unreadable' });
+  assert.deepEqual(server.writes, []);
+});
+
+test('a change made in another program reaches the listeners', async () => {
+  const { live, server } = await withSettings('{"tag": "board"}');
+  const heard = new Promise((done) => live.onSettingsChanged('kanban', (now) => done(now)));
+  Object.assign(server, { text: '{"tag": "projects"}', tag: 'edited' });
+  server.waiting.shift()();
+  assert.deepEqual(await heard, { tag: 'projects' });
+  assert.deepEqual(live.settings('kanban'), { tag: 'projects' });
+});

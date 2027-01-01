@@ -68,6 +68,10 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `registerSlashCommand(label, callback)` | Only in the live web view: adds a command to the block editor's `/` menu, as Logseq's `registerSlashCommand` does. Returns a function that removes the command. A published site has no `registerSlashCommand`. |
 		  | `registerCommandPalette({ key, label, keybinding }, callback)` | Only in the live web view: adds a command to the command palette, optionally with a key, as Logseq's `registerCommandPalette` does. Returns a function that removes the command. A published site has no `registerCommandPalette`. |
 		  | `registerBlockContextMenuItem(label, callback)` | Only in the live web view: adds an item to the menu a right-click on a block's bullet opens, as Logseq's `registerBlockContextMenuItem` does. Returns a function that removes the item. A published site has no `registerBlockContextMenuItem`. |
+		  | `settings` | Only in the live web view: the plugin's settings, read from `~/.logseq/settings/<plugin id>.json` before `setup` runs, as Logseq's `logseq.settings` is. A published site has no `settings`. |
+		  | `useSettingsSchema(schema)` | Only in the live web view: fills the keys your settings lack with the schema's defaults and saves them, as Logseq's `useSettingsSchema` does. Returns the host. A published site has no `useSettingsSchema`. |
+		  | `updateSettings(attrs)` | Only in the live web view: merges `attrs` into your settings and saves them to the file, as Logseq's `updateSettings` does. A published site has no `updateSettings`. |
+		  | `onSettingsChanged(listener)` | Only in the live web view: calls `listener(settings, previous)` after your settings change, in the browser or in the file, as Logseq's `onSettingsChanged` does. Returns a function that removes the listener. A published site has no `onSettingsChanged`. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
 		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
@@ -235,6 +239,22 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  ```
 			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
 			- Logseq calls the action with `{ uuid }`, the block's uuid. `lsg` passes `{ block }` instead, because a block has a uuid only when its file holds `id::`; `block.uuid` holds it when it does. To port a Logseq plugin, take `block` in place of `uuid` and pass it where the plugin passed the uuid.
+		- ### Settings
+			- A plugin in the live web view keeps its settings where Logseq 0.10.15 keeps them, in `~/.logseq/settings/<plugin id>.json` ([plugin.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/electron/electron/plugin.cljs#L260-L261)), where the id is your manifest's `id`. A plugin that has the same id as a Logseq plugin shares that plugin's settings, so a person moving from Logseq keeps the settings they chose.
+			- Only the garden's own plugins, the ones `:lsg/live-plugins` lists, keep settings. The plugins `:lsg/plugins` turns on read `{}`.
+			- `host.settings` holds the file's object, frozen, from the start of `setup`. A missing file reads as `{}`, and reading doesn't create it.
+			- `host.useSettingsSchema(schema)` takes Logseq's schema, a list of items with `key` and `default`, and fills each key your settings lack with its `default`, as Logseq's [`mergeSettingsWithSchema`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/helpers.ts#L542-L555) does. It writes those defaults into the file, as Logseq does, so a person finds every setting there. It returns the host.
+			- `host.updateSettings(attrs)` merges `attrs` into the file's settings as Logseq's [`deepMerge`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/helpers.ts#L55-L58) does: an object merges key by key, and an array or any other value replaces what was there. It saves the file as Logseq does, as JSON indented by two spaces. It returns a promise that settles with `{ saved: true }`, or with `{ saved: false, reason }`:
+				- `unreadable`: the file holds something other than a JSON object, and the host leaves it as it is.
+				- `refused`: `attrs` is not an object, the plugin isn't one `:lsg/live-plugins` lists, the file kept changing under the host, or the live view's server refused the request or didn't answer.
+			- When another program changed the file since the host read it, the host merges `attrs` into that change, so neither change is lost. When the file is a link, such as into a dotfiles repository, the host writes the file it links to.
+			- `host.onSettingsChanged(listener)` calls `listener(settings, previous)` each time `host.settings` changes: after `updateSettings`, and when any other program changes the file, such as Logseq or a text editor. Logseq itself hears only its own changes. It returns a function that removes the listener. While a plugin listens, the page keeps one request open to the live view's server.
+				- ```js
+				  host.useSettingsSchema?.([{ key: 'tag', type: 'string', default: 'kanban', title: 'Tag', description: 'The tag the board reads' }]);
+				  let tag = host.settings?.tag;
+				  host.onSettingsChanged?.((settings) => { tag = settings.tag; });
+				  ```
+			- `lsg` has no form that draws a schema yet, as Logseq's plugin settings panel does; a person changes settings in the file, in Logseq, or through your plugin's own controls.
 		- ### In the live web view
 			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
 			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:

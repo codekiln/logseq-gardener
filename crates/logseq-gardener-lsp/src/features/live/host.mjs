@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `loadSettings` and the settings calls for `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -77,6 +77,38 @@ export const keyRefusal = (key, own, taken) => {
   if (own.has(key)) return 'a key the live view or the browser uses';
   if (taken.has(key)) return 'a key an earlier command has';
   return null;
+};
+
+// A plugin's settings, as Logseq 0.10.15 keeps them. `mergeSettings` merges as Logseq's
+// deepMerge does: a plain object merges key by key, and an array or any other value replaces
+// what was there. It changes neither argument.
+const plain = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+export const mergeSettings = (target, source) => {
+  const merged = { ...target };
+  for (const [key, value] of Object.entries(source)) {
+    merged[key] = plain(value) && plain(merged[key]) ? mergeSettings(merged[key], value) : value;
+  }
+  return merged;
+};
+// The settings a plugin reads: each schema item's `default` under its `key` where the file
+// lacks the key, as Logseq's mergeSettingsWithSchema does.
+export const withDefaults = (schema, settings) => {
+  const defaults = {};
+  for (const item of Array.isArray(schema) ? schema : []) {
+    if (plain(item) && typeof item.key === 'string' && 'default' in item) defaults[item.key] = item.default;
+  }
+  return Object.assign(defaults, settings);
+};
+// A settings file's text as an object, or null when it holds no JSON object. A missing file
+// reads as {}, as Logseq creates it.
+export const parseSettings = (text) => {
+  if (text == null) return {};
+  try {
+    const value = JSON.parse(text);
+    return plain(value) ? value : null;
+  } catch {
+    return null;
+  }
 };
 
 export default (host) => {
@@ -316,6 +348,117 @@ export default (host) => {
     return blocks.length ? freeze(blocks) : null;
   };
 
+  // Each plugin's settings file, by plugin id: its text's object, the tag the server gave
+  // the text, the schema and the listeners. A plugin the server refused has no tag, keeps {}
+  // and isn't watched.
+  const records = new Map();
+  const deepCopy = (value) => deepFreeze(structuredClone(value));
+  const viewOf = (record) => deepCopy(withDefaults(record.schema, record.value ?? {}));
+  const askSettings = (query, signal) => fetch('/_lsg/live/settings?' + query, { cache: 'no-store', signal, headers: { 'X-Lsg-Live-Token': view.token } })
+    .then((response) => (response.ok ? response.json() : null));
+  // Take a file's new text and tag, and call the listeners when the settings a plugin reads
+  // changed.
+  const apply = (record, text, tag) => {
+    if (record.tag === tag) return;
+    const before = record.view;
+    Object.assign(record, { tag, value: parseSettings(text) });
+    record.view = viewOf(record);
+    if (JSON.stringify(before) === JSON.stringify(record.view)) return;
+    for (const listener of [...record.listeners]) {
+      try {
+        listener(record.view, before);
+      } catch (error) {
+        console.warn(`lsg plugin ${record.id}:`, error);
+      }
+    }
+  };
+  // One waiting request for the plugins that listen for changes: the server answers when a
+  // file's tag differs from the one sent, or after a while with none changed. A plugin that
+  // doesn't listen holds no connection open.
+  let watching = null;
+  const watch = () => {
+    watching?.abort();
+    const controller = watching = new AbortController();
+    const loop = async () => {
+      while (!controller.signal.aborted) {
+        const watched = [...records.values()].filter((record) => record.tag && record.listeners.size);
+        if (!watched.length) return;
+        const query = `ids=${watched.map((record) => record.id).join(',')}&tags=${watched.map((record) => encodeURIComponent(record.tag)).join(',')}`;
+        const answer = await askSettings(query, controller.signal).catch(() => null);
+        if (controller.signal.aborted) return;
+        // A refused or failed request waits a moment, so a stopped server isn't asked in a loop.
+        if (!answer) await new Promise((done) => setTimeout(done, 2000));
+        for (const [id, file] of Object.entries(answer?.settings ?? {})) {
+          const record = records.get(id);
+          if (record) apply(record, file.text, file.tag);
+        }
+      }
+    };
+    loop();
+  };
+  addEventListener('pagehide', (event) => {
+    if (!event.persisted) watching?.abort();
+  });
+  // Read a plugin's settings file before its setup runs, then watch it.
+  const read = async (record) => {
+    const answer = await askSettings(`ids=${encodeURIComponent(record.id)}`).catch(() => null);
+    const file = answer?.settings?.[record.id];
+    if (file) apply(record, file.text, file.tag);
+    return Boolean(file);
+  };
+  const loadSettings = async (id) => {
+    const record = { id, tag: null, value: {}, schema: [], listeners: new Set(), view: null };
+    record.view = viewOf(record);
+    records.set(id, record);
+    await read(record);
+  };
+  const settings = (id) => records.get(id)?.view ?? freeze({});
+  // Logseq writes the defaults the file lacks into the file, so a person sees every setting
+  // there; the write settles in the background.
+  const useSettingsSchema = (id, schema) => {
+    const record = records.get(id);
+    if (!record) return;
+    record.schema = Array.isArray(schema) ? structuredClone(schema) : [];
+    record.view = viewOf(record);
+    const missing = Object.fromEntries(Object.entries(withDefaults(record.schema, {})).filter(([key]) => !(key in (record.value ?? {}))));
+    if (record.tag && record.value && Object.keys(missing).length) updateSettings(id, missing);
+  };
+  // Merge `attrs` into the file's settings and write them as Logseq does. When another
+  // change reached the file first, merge into that change and try again.
+  const updateSettings = async (id, attrs) => {
+    const record = records.get(id);
+    if (!plain(attrs) || !record) return freeze({ saved: false, reason: 'refused' });
+    // A first read that failed is tried again before the write.
+    if (!record.tag && !(await read(record))) return freeze({ saved: false, reason: 'refused' });
+    for (let tries = 0; tries < 3; tries++) {
+      if (!record.value) return freeze({ saved: false, reason: 'unreadable' });
+      const text = JSON.stringify(mergeSettings(record.value, attrs), null, 2);
+      const sent = record.tag;
+      const answer = await fetch('/_lsg/live/settings', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, tag: sent, text }),
+      }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+      if (answer?.result === 'saved') {
+        // A newer change the waiting request already brought stays.
+        if (record.tag === sent) apply(record, text, answer.tag);
+        return freeze({ saved: true });
+      }
+      if (answer?.result !== 'changed') return freeze({ saved: false, reason: answer?.result === 'unreadable' ? 'unreadable' : 'refused' });
+      apply(record, answer.text, answer.tag);
+    }
+    return freeze({ saved: false, reason: 'refused' });
+  };
+  const onSettingsChanged = (id, listener) => {
+    const record = records.get(id);
+    if (!record || typeof listener !== 'function') return () => {};
+    const entry = (...values) => listener(...values);
+    record.listeners.add(entry);
+    if (record.tag && record.listeners.size === 1) watch();
+    return () => record.listeners.delete(entry);
+  };
+
   // Add `callback` under `label` to `list`, and return a function that removes it. A label that
   // is empty or not a string, or a callback that is not a function, adds nothing.
   const register = (list, state, label, callback) => {
@@ -372,5 +515,5 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, version: () => view.version };
+  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, version: () => view.version };
 };
