@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.308](https://github.com/codekiln/logseq-gardener/compare/v0.0.307...v0.0.308) - 2027-01-01
+
+- Added `Cmd+;` (`Ctrl+;` off macOS) to fold or open the edited or selected blocks in the live view, and `Opt+Up` and `Opt+Down` (`Alt` off macOS) to select the block above or below, as in Logseq (#2392)
+
 ## [0.0.307](https://github.com/codekiln/logseq-gardener/compare/v0.0.306...v0.0.307) - 2027-01-01
 
 - Added Logseq's row of heading buttons to the live view's block menu: `H1` to `H6`, Auto heading and Remove heading, for one block or every selected block (#2376)
