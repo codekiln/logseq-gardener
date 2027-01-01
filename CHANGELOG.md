@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.309](https://github.com/codekiln/logseq-gardener/compare/v0.0.308...v0.0.309) - 2027-01-01
+
+- Added `Mod+O` to follow the link nearest the caret, and `Mod+Shift+O` to open it in the right sidebar, from the live view's block editor (#2394)
+
 ## [0.0.308](https://github.com/codekiln/logseq-gardener/compare/v0.0.307...v0.0.308) - 2027-01-01
 
 - Added `Cmd+;` (`Ctrl+;` off macOS) to fold or open the edited or selected blocks in the live view, and `Opt+Up` and `Opt+Down` (`Alt` off macOS) to select the block above or below, as in Logseq (#2392)
