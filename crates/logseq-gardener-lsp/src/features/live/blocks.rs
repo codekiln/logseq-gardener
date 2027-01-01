@@ -88,7 +88,7 @@ impl OwnLines {
 }
 
 /// Whether a line of a block's own text is a property line, `key:: value` or `key::`.
-fn property(line: &str) -> bool {
+pub(crate) fn property(line: &str) -> bool {
     line.split_once("::").is_some_and(|(key, value)| {
         !key.is_empty()
             && !key.contains(char::is_whitespace)
