@@ -2227,7 +2227,10 @@ mod tests {
             "{html}"
         );
         assert_eq!(html.matches("with-bg-color").count(), 4, "{html}");
-        let video = render("- {{video https://www.youtube.com/watch?v=dQw4w9WgXcQ}}\n  background-color:: red\n").html;
+        let video = render(
+            "- {{video https://www.youtube.com/watch?v=dQw4w9WgXcQ}}\n  background-color:: red\n",
+        )
+        .html;
         assert!(
             video.contains("<div class=\"inline with-bg-color\""),
             "{video}"
