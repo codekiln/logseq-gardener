@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that the live view selects blocks with Escape, Shift+arrows, Shift+click and Mod+Shift+A, and deletes them in one edit"
+#MISE description="Verify in Chromium that the live view selects blocks with Escape, Shift+arrows, Shift+click, Alt+arrows and Mod+Shift+A, and deletes them in one edit"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -16,7 +16,8 @@ above them, Shift+click selects a range, Backspace removes the selection in one
 `workspace/applyEdit` and edits the block above at its end, Enter edits a selected block, and
 Shift+click from an open editor saves its text and selects from that block. Mod+Shift+A selects
 every shown block from a selection and from the editor, and leaves a collapsed block's children
-unselected.
+unselected. Alt+Up selects the edited block from any row, and Alt+Up and Alt+Down grow and
+shrink a selection.
 Prints one JSON line of results.
 """
 import argparse
@@ -184,6 +185,31 @@ def main():
                 assert neovim.edits == edits + 1, neovim.edits - edits
                 assert neovim.text == '', neovim.text
                 results['select_all_then_delete'] = True
+
+                # Alt+Up in the editor sends the text and selects the block from any row, as
+                # Logseq's `select-block-up-down` does, where Shift+Up would select text.
+                neovim.change({'start': {'line': 0, 'character': 0}, 'end': {'line': 0, 'character': 0}},
+                              '- a\n- b\n  collapsed:: true\n\t- b1\n- c\n- d\n')
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("b1")')
+                click_block(page, 1)
+                editor.press('End')
+                editor.press('Shift+Enter')
+                editor.type('y')
+                editor.press('Alt+ArrowUp')
+                page.wait_for_function('() => document.querySelector("main li.selected")')
+                assert editor.count() == 0
+                assert neovim.text.startswith('- a\n  y\n- b\n'), neovim.text
+                assert lines() == [1], lines()
+                results['alt_up_selects_from_editor'] = True
+
+                # Alt+Down grows the selection past the folded block's child, and Alt+Up drops
+                # the block added last, as Shift+Down and Shift+Up do.
+                page.keyboard.press('Alt+ArrowDown')
+                page.keyboard.press('Alt+ArrowDown')
+                assert lines() == [1, 3, 6], lines()
+                page.keyboard.press('Alt+ArrowUp')
+                assert lines() == [1, 3], lines()
+                results['alt_arrows_extend'] = True
                 assert not errors, errors
                 browser.close()
         finally:

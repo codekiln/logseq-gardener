@@ -149,13 +149,15 @@ class Neovim:
         if message['method'] != 'workspace/applyEdit':
             self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': None})
             return
-        self.edits += 1
         self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': {'applied': True}})
         edit = message['params']['edit']['documentChanges'][0]['edits'][0]
         if self.mode == 'apply':
             self.change(edit['range'], edit['newText'])
         elif self.mode == 'drop':
             self.change(None, self.text.replace('- added too', '- added too, typed meanwhile'))
+        # Count the edit only once the text holds it: a test that waits for the count reads the
+        # text next, from another thread.
+        self.edits += 1
 
     def open(self, uri, text):
         self.uri, self.text, self.version = uri, text, 1
