@@ -10,10 +10,12 @@
 
 The script plays Neovim with the stand-in from `live:plugin-browser-test`. It follows the
 scenarios of the live-web-view requirements "Indent and move the selected blocks" and "Copy and
-cut the selected blocks": Tab and Shift+Tab indent and outdent the selection, Alt+Shift+Up and
-Alt+Shift+Down move it, each in one `workspace/applyEdit` that leaves the same blocks selected,
-Ctrl+C copies the selection as a Markdown outline, and Ctrl+X copies it and removes it in one
-edit. Prints one JSON line of results.
+cut the selected blocks": Tab and Shift+Tab indent and outdent the selection, the move key with
+Up and Down moves it, each in one `workspace/applyEdit` that leaves the same blocks selected,
+Mod+C copies the selection as a Markdown outline, and Mod+X copies it and removes it in one
+edit. The move key is Command+Shift on macOS and Alt+Shift elsewhere, and Mod is Command on
+macOS and Control elsewhere, as the live view follows Logseq 0.10.15. Prints one JSON line of
+results.
 """
 import argparse
 import importlib.util
@@ -77,6 +79,10 @@ def main():
                 errors = []
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(answer['result']['url'], wait_until='load')
+                # Chromium in Playwright reports its platform, so the test presses the keys the
+                # live view listens for there.
+                mac = page.evaluate('() => /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? "")')
+                move = 'Meta+Shift' if mac else 'Alt+Shift'
                 selected = lambda: page.evaluate('''() => [...document.querySelectorAll('main li.selected')]
                   .map(li => Number(li.dataset.lsgLine))''')
 
@@ -110,24 +116,24 @@ def main():
 
                 # The move keys move the run above a, and back down below it.
                 wanted_lines = ['1,2,3']
-                press('Alt+Shift+ArrowUp', '- b\n\t- b1\n- c\n- a\n- d\n')
+                press(f'{move}+ArrowUp', '- b\n\t- b1\n- c\n- a\n- d\n')
                 wanted_lines = ['2,3,4']
-                press('Alt+Shift+ArrowDown', TEXT)
+                press(f'{move}+ArrowDown', TEXT)
                 results['move_keys'] = True
 
-                # Ctrl+C copies the selection as an outline and changes nothing.
+                # Mod+C copies the selection as an outline and changes nothing.
                 edits = neovim.edits
-                page.keyboard.press('Control+c')
+                page.keyboard.press('ControlOrMeta+c')
                 copied = clipboard(page, '- b\n\t- b1\n- c')
                 assert copied == '- b\n\t- b1\n- c', copied
                 assert neovim.edits == edits and neovim.text == TEXT
                 results['copy'] = True
 
-                # Ctrl+X copies b with its child and removes it in one edit, then edits a.
+                # Mod+X copies b with its child and removes it in one edit, then edits a.
                 page.keyboard.press('Escape')
                 click_block(page, 2, modifiers=['Shift'])
                 page.evaluate('() => navigator.clipboard.writeText("")')
-                page.keyboard.press('Control+x')
+                page.keyboard.press('ControlOrMeta+x')
                 editor = page.locator('textarea.lsg-live-editor')
                 editor.wait_for()
                 assert neovim.text == '- a\n- c\n- d\n', neovim.text
