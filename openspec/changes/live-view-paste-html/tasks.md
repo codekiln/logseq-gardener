@@ -9,6 +9,6 @@
 
 ## 3. Try it and document it
 
-- [ ] 3.1 Try pasting a list and headings copied from a web page with `mise run nvim:try` and Chromium on a copy of a garden
+- [x] 3.1 Try pasting a list and headings copied from a web page with `mise run nvim:try` and Chromium on a copy of a garden
 - [x] 3.2 Update the outline-editing page under `lsg/Ref/Logseq-Desktop-in-Neovim`, the How-To `lsg/How-To/See-a-Page-Live-in-a-Browser` and the book's live-view lesson
 - [x] 3.3 Add the journal entry and the Changelog bullet
