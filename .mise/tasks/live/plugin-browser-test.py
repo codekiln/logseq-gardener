@@ -24,7 +24,9 @@ in another block or a child added under the block, and go stale when the block i
 with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
 picking it saves the block without the typed text and runs the plugin with the block's name. An
 item a plugin adds with host.registerBlockContextMenuItem follows Collapse all in the block menu,
-stays out of the selection menu, and runs with the right-clicked block's name. host.getPage and
+stays out of the selection menu, and runs with the right-clicked block's name. An item a plugin
+adds with host.registerPageMenuItem follows Make public in More, is absent while zoomed, and runs
+with the page's name in lower case. host.getPage and
 host.getPageBlocksTree read another page with its unsaved text, and the open page's blocks with
 names host.edit takes. host.currentPage, host.currentBlock and host.selectedBlocks name the page
 shown or the zoomed block, the block being edited and the selected blocks. host.text reads a block's unsaved text in the form
@@ -495,6 +497,7 @@ def main():
     block_properties(lsg, results)
     slash_command(lsg, results)
     block_menu_item(lsg, results)
+    page_menu_item(lsg, results)
     other_pages(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
@@ -969,6 +972,125 @@ def block_menu_item(lsg, results):
                 assert 'Mark reviewed' in open_menu(1)
                 page.keyboard.press('Escape')
                 results['menu_item_error_contained'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+# Stands in for sequence-header: adds items to the page items in More.
+PAGE_MENU = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
+  window.__host = host;
+  window.__calls = [];
+  host.registerPageMenuItem('Count words', async ({ page }) => {
+    window.__calls.push(page);
+    const found = await host.getPage(page);
+    const [first] = await host.getPageBlocksTree(page);
+    window.__counted = { title: found?.originalName, edit: await host.upsertBlockProperty(first.block, 'counted', true) };
+  });
+  host.registerPageMenuItem('Broken page item', () => { window.__calls.push('broken'); throw new Error('broken on purpose'); });
+  host.registerPageMenuItem('Gone', () => {})();
+  host.registerPageMenuItem('', () => {});
+} };'''
+
+
+# Stands in for page-maturity: adds a page item and then fails, so the host drops the item.
+HALF_DONE_PAGE_MENU = '''export default { id: 'page-maturity', apiVersion: 1, setup(host) {
+  host.registerPageMenuItem('Half done', () => {});
+  throw new Error('setup fails on purpose');
+} };'''
+
+MORE_LABELS = '''() => [...document.querySelectorAll('#lsg-more-menu [role="menuitem"]')]
+  .filter((item) => item.getClientRects().length).map((item) => item.textContent)'''
+
+
+def page_menu_item(lsg, results):
+    """A plugin's page menu item follows Make public in More and runs with the page's name."""
+    text = '- first\n- second\n'
+    # Under ~/.cache, not the RAM-backed temporary folder.
+    cache = Path.home() / '.cache' / 'lsg-tests'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='lsg-live-page-menu-item-', dir=cache) as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        (garden / 'pages' / 'counted.md').write_text('- \n')
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors, warnings = [], []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('console', lambda message: message.type == 'warning' and warnings.append(message.text))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body=HALF_DONE_PAGE_MENU, content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=PAGE_MENU, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+
+                def open_more():
+                    page.click('[data-lsg-more]')
+                    page.wait_for_selector('#lsg-more-menu:not([hidden])')
+
+                # The plugin's items follow Make public once the page items show; a removed
+                # item, one without a label and one from a plugin whose setup threw stay out.
+                open_more()
+                page.wait_for_function(f'() => ({MORE_LABELS})().includes("Count words")')
+                labels = page.evaluate(MORE_LABELS)
+                at = labels.index('Make public')
+                assert labels[at:at + 3] == ['Make public', 'Count words', 'Broken page item'], labels
+                assert not {'Gone', 'Half done', ''} & set(labels), labels
+                results['page_menu_item_follows_make_public'] = True
+
+                # Choosing it closes More and runs the callback with the page's name in lower case.
+                page.get_by_role('menuitem', name='Count words').click()
+                page.wait_for_selector('#lsg-more-menu[hidden]', state='attached')
+                page.wait_for_function('() => window.__counted')
+                counted = page.evaluate('window.__counted')
+                assert page.evaluate('window.__calls') == ['fruit'], page.evaluate('window.__calls')
+                assert counted['title'] == 'Fruit' and counted['edit']['landed'], counted
+                assert neovim.text == '- first\n  counted:: true\n- second\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                results['page_menu_item_runs'] = True
+
+                # The view draws the page again from the edited buffer.
+                page.wait_for_function('() => document.querySelector(\'main li[data-lsg-line="3"]\')')
+
+                # A callback that throws is logged under the plugin's id, and More keeps working.
+                open_more()
+                page.wait_for_function(f'() => ({MORE_LABELS})().includes("Broken page item")')
+                page.get_by_role('menuitem', name='Broken page item').click()
+                page.wait_for_function('() => window.__calls.includes("broken")')
+                assert any('sequence-header' in warning and 'broken on purpose' in warning for warning in warnings), warnings
+                open_more()
+                page.wait_for_function(f'() => ({MORE_LABELS})().includes("Count words")')
+                page.keyboard.press('Escape')
+                page.wait_for_selector('#lsg-more-menu[hidden]', state='attached')
+                results['page_menu_item_error_contained'] = True
+
+                # A zoomed view shows no page items, the plugins' included.
+                page.locator('main li[data-lsg-line="3"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_selector('.lsg-live-editor')
+                mac = page.evaluate('() => /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? "")')
+                page.keyboard.press('Meta+Period' if mac else 'Alt+ArrowRight')
+                page.wait_for_function('() => location.hash.startsWith("#live-zoom/")')
+                page.keyboard.press('Escape')
+                open_more()
+                page.wait_for_timeout(200)  # fixed-wait: the items relabel on the server's answer, which no event marks
+                labels = page.evaluate(MORE_LABELS)
+                assert 'Count words' not in labels and 'Make public' not in labels, labels
+                results['page_menu_item_absent_zoomed'] = True
                 assert not errors, errors
                 browser.close()
         finally:
