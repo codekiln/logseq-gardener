@@ -1160,7 +1160,7 @@
     await busy;
     if (!item.isConnected) item = itemAt(main(), path);
     if (!item?.dataset.lsgLine || item.querySelector(':scope > .lsg-live-editor')) return;
-    // A block outside the zoom, such as one Enter made beside the zoomed block, zooms out to
+    // A block outside the zoom, such as one Enter made beside a block inside it, zooms out to
     // the nearest block that holds both, so the editor is never hidden.
     if (zoomed && !zoomed.contains(item)) {
       let up = zoomed.parentElement?.closest('li') ?? null;
@@ -1227,7 +1227,7 @@
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
-    // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
+    // text after the cursor as `rest` and, in `more`, `child` on the zoomed block, `indent`, `outdent`, `move-up`, `move-down`,
     // `backspace`, `delete`, `cycle` for the next task state, `collapse` and `expand` for the
     // block's fold, `paste` with the pasted text as `rest`, or `command` with the menu's
     // `caret` and `label` in `more`. After an outline
@@ -1444,7 +1444,9 @@
         // In a code fence, Enter adds a line, as in Logseq.
         if (inFence(value, from)) return;
         event.preventDefault();
-        send('split', value.slice(0, from), value.slice(to));
+        // On the zoomed block the new block is its first child, so it stays inside the zoom,
+        // as Logseq's `block-self-alone-when-insert?` makes it.
+        send('split', value.slice(0, from), value.slice(to), null, zoomed === item ? { child: true } : {});
       }
     });
     // Pasted Markdown blocks, or paragraphs split by blank lines, become blocks, as Logseq's

@@ -330,8 +330,9 @@ pub(crate) enum Action {
     /// Only set the text.
     Text,
     /// Enter: the block keeps the text before the cursor and a new block holds `rest`, the
-    /// text after it.
-    Split { rest: String },
+    /// text after it. With `child`, the new block is always the block's first child, as
+    /// Logseq 0.10.15 adds it on the block the person zoomed into.
+    Split { rest: String, child: bool },
     /// Tab: move the block with its children under the block above it.
     Indent,
     /// Shift+Tab: move the block with its children out of its parent; with `logical`, after
@@ -418,11 +419,11 @@ pub(crate) fn plan(
             lines.splice(at..at + own_count, block_lines(&own.indent, content));
             at
         }
-        Action::Split { rest } => {
+        Action::Split { rest, child } => {
             // The block keeps its `id::` and `collapsed::`, which Logseq's editor doesn't show,
             // and the blank lines after it stay after the new block.
             let whole = rest.trim_start();
-            let at_start = content.trim().is_empty() && !whole.trim().is_empty();
+            let at_start = !child && content.trim().is_empty() && !whole.trim().is_empty();
             let (kept, rest): (Vec<&str>, Vec<&str>) =
                 rest.split('\n').partition(|line| hidden_property(line));
             let rest = rest.join("\n");
@@ -444,12 +445,21 @@ pub(crate) fn plan(
             } else {
                 let before = block_lines(&own.indent, content);
                 let before_count = before.len();
-                let child = starts.get(k + 1).filter(|(_, w)| *w > width);
+                let first_child = starts.get(k + 1).filter(|(_, w)| *w > width);
                 let collapsed = own.text.lines().any(collapsed_line);
-                match child {
-                    Some((child, _)) if !collapsed => {
+                // On the zoomed block, the new block is the first child even when the block
+                // has none or is collapsed; a first child of its own is indented by a tab, as
+                // Logseq indents.
+                let child_indent = match first_child {
+                    Some((first, _)) if *child || !collapsed => {
+                        Some(leading(&lines[*first]).to_owned())
+                    }
+                    None if *child => Some(format!("{}\t", own.indent)),
+                    _ => None,
+                };
+                match child_indent {
+                    Some(child_indent) => {
                         // The new block becomes the first child.
-                        let child_indent = leading(&lines[*child]).to_owned();
                         let mut new = before;
                         new.extend(block_lines(&child_indent, rest));
                         new.extend(tail);
@@ -1472,6 +1482,7 @@ mod tests {
         }
         let split = Action::Split {
             rest: String::new(),
+            child: false,
         };
         assert_eq!(edited_empty_page("", 1, "pear", &split), "- pear\n-");
         assert_eq!(
@@ -1739,6 +1750,7 @@ mod tests {
     fn enter_splits_the_block_at_the_cursor() {
         let split = |rest: &str| Action::Split {
             rest: rest.to_owned(),
+            child: false,
         };
         assert_eq!(
             planned(TEXT, 5, "third", split("")),
@@ -1793,9 +1805,43 @@ mod tests {
     }
 
     #[test]
+    fn enter_on_the_zoomed_block_adds_its_first_child() {
+        let child = |rest: &str| Action::Split {
+            rest: rest.to_owned(),
+            child: true,
+        };
+        assert_eq!(
+            planned("- a\n\t- b\n- c\n", 2, "b", child("")),
+            ("- a\n\t- b\n\t\t-\n- c\n".to_owned(), 3),
+            "a block with no children gets one, indented by a tab"
+        );
+        assert_eq!(
+            planned("- a\n  - b\n    - c\n", 2, "b", child("x")),
+            ("- a\n  - b\n    - x\n    - c\n".to_owned(), 3),
+            "the new block goes before the other children, at their indentation"
+        );
+        assert_eq!(
+            planned(
+                "- b\n  collapsed:: true\n\t- c\n- d\n",
+                1,
+                "b",
+                child("\ncollapsed:: true")
+            ),
+            ("- b\n  collapsed:: true\n\t-\n\t- c\n- d\n".to_owned(), 3),
+            "a collapsed block gets a first child and stays collapsed"
+        );
+        assert_eq!(
+            planned("- b\n  id:: 1234\n- d\n", 1, "", child("b\nid:: 1234")),
+            ("-\n  id:: 1234\n\t- b\n- d\n".to_owned(), 3),
+            "with the cursor at the start, no block goes in above"
+        );
+    }
+
+    #[test]
     fn enter_keeps_the_block_s_hidden_properties_and_blank_lines() {
         let split = |rest: &str| Action::Split {
             rest: rest.to_owned(),
+            child: false,
         };
         assert_eq!(
             planned("- a\n  id:: 1234\n", 1, "a", split("\nid:: 1234")),

@@ -13,7 +13,8 @@ scenarios of the requirement `Zoom into a block and out again in the live view`:
 keeps the editor open, the zoom follows its block as Neovim adds a block above it and changes
 its child, the zoom-out key moves up a level and edits the block that was zoomed, select all
 stays inside the zoom, Back returns to the earlier zooms, a bullet click and a breadcrumb
-link zoom, and a folded block shows its children when zoomed. It also follows the requirement
+link zoom, a folded block shows its children when zoomed, and Enter on the zoomed
+block adds its first child. It also follows the requirement
 `Keep the live view and Neovim zoomed into the same block`: a zoom Neovim sends zooms the view,
 after the block editor closes, and a zoom made in the view asks Neovim to zoom. Prints one JSON
 line of results.
@@ -240,6 +241,23 @@ def main():
             wait_shown(page, '5,7', UUID)
             assert neovim.text.startswith('- z\n- a\n\t- b\n\t\t- c changed\n- f\n'), neovim.text
             results['id_block_zoom_follows_a_move'] = True
+
+            # Enter at the end of the zoomed block adds its first child, inside the zoom, even
+            # when the block has no children, as Logseq does.
+            page.keyboard.press('Escape')
+            page.wait_for_selector('li.selected')
+            page.keyboard.press('Escape')
+            page.locator('li[data-lsg-line="7"] .bullet').first.click()
+            wait_shown(page, '7', '3.1')
+            page.locator('li[data-lsg-line="7"]').first.click(position={'x': 40, 'y': 10})
+            page.wait_for_function(f'() => ({EDITING})() === "7"')
+            page.evaluate('() => document.activeElement.setSelectionRange(99, 99)')
+            page.keyboard.press('Enter')
+            wait_shown(page, '7,8', '3.1')
+            page.wait_for_function(f'() => ({EDITING})() === "8"')
+            assert neovim.text.endswith('\t- g\n\t\t-\n- d\n  collapsed:: true\n\t- e\n'), neovim.text
+            results['enter_on_the_zoomed_block_adds_a_child'] = True
+            page.keyboard.press('Escape')
 
             # A page opened at the site's zoom address opens zoomed, at the view's own address.
             page.goto(answer['result']['url'] + '#zoom/2', wait_until='load')

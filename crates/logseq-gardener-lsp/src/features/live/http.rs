@@ -289,8 +289,12 @@ fn authorized(request: &Request, shared: &Shared) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum EditAction {
     Text,
-    /// Enter, with the text after the cursor.
-    Split(String),
+    /// Enter, with the text after the cursor, and whether the new block is the block's first
+    /// child because the browser is zoomed into the block.
+    Split {
+        rest: String,
+        child: bool,
+    },
     /// Tab.
     Indent,
     /// Shift+Tab.
@@ -394,6 +398,10 @@ struct EditBody {
     action: Option<String>,
     #[serde(default)]
     rest: Option<String>,
+    /// For `split`, whether the new block is the block's first child, which the browser asks
+    /// for on the block it is zoomed into.
+    #[serde(default)]
+    child: bool,
     /// For `insert`, Logseq's `insertBlock` options.
     #[serde(default)]
     sibling: bool,
@@ -453,7 +461,10 @@ impl EditBody {
     fn own_action(&self) -> Option<EditAction> {
         Some(match self.action.as_deref() {
             None | Some("text") => EditAction::Text,
-            Some("split") => EditAction::Split(self.rest.clone().unwrap_or_default()),
+            Some("split") => EditAction::Split {
+                rest: self.rest.clone().unwrap_or_default(),
+                child: self.child,
+            },
             Some("indent") => EditAction::Indent,
             Some("outdent") => EditAction::Outdent,
             Some("backspace") => EditAction::Backspace,
