@@ -702,7 +702,7 @@ fn page_with_script(
     );
     // The script runs right after `</main>`, so it can keep a copy of `<main>` as the server
     // drew it before any page script or plugin changes it.
-    let script = format!("<script data-lsg-live-script>{}</script>", super::LIVE_JS);
+    let script = format!("<script data-lsg-live-script>{}</script>", *super::LIVE_JS);
     let page = match (html.find("<main"), html.rfind("</main>")) {
         (Some(open), Some(end)) => match html[open..].find('>') {
             Some(close) => format!(
