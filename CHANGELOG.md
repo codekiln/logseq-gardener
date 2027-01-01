@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.320](https://github.com/codekiln/logseq-gardener/compare/v0.0.319...v0.0.320) - 2027-01-01
 
-### Added
-
-- *(live)* drag a block by its bullet to another place on the page (#2444) (#2453)
+- Added dragging a block by its bullet in the live view, to drop it before, after or under another block on the page (#2453)
 
 ## [0.0.319](https://github.com/codekiln/logseq-gardener/compare/v0.0.318...v0.0.319) - 2027-01-01
 
