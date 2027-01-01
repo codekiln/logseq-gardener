@@ -312,6 +312,41 @@ pub(super) fn title_at(source: &str, start: usize) -> Result<(usize, &str), Task
     Ok((start + line.len() - rest.len(), rest))
 }
 
+/// The step that writes the garden's first marker and a space right after the bullet of the
+/// block whose line starts at `start`, before whatever the line holds, as Logseq's
+/// `cycle-marker` writes it at the start of the text it edits: before a code fence, a
+/// property or a quote too. A line that holds only its bullet becomes `- <MARKER> `.
+fn first_marker_step(
+    source: &str,
+    start: usize,
+    workflow: TaskWorkflow,
+) -> Result<TaskStep, TaskRefusal> {
+    let line_end = source[start..]
+        .find('\n')
+        .map_or(source.len(), |n| start + n);
+    let line = source[start..line_end].trim_end_matches('\r');
+    let trimmed = line.trim_start();
+    let rest = trimmed.strip_prefix('-').ok_or(TaskRefusal::NoBlock)?;
+    let to = next(None, workflow);
+    let bullet = start + (line.len() - trimmed.len()) + 1;
+    // From just after the bullet to the start of the text, or to the end of an empty line.
+    let text_start = bullet + (rest.len() - rest.trim_start().len());
+    let end = if rest.trim().is_empty() {
+        start + line.len()
+    } else {
+        text_start
+    };
+    Ok(TaskStep {
+        from: None,
+        to,
+        edits: vec![Replacement {
+            range: SourceRange::new(bullet, end),
+            text: format!(" {} ", to.unwrap_or_default()),
+        }],
+        repeat: None,
+    })
+}
+
 /// The marker a first line's text starts with: one of [`MARKERS`] before white space or
 /// the end of the line, as Logseq's parser reads a task.
 pub(super) fn marker_of(text: &str) -> Option<&'static str> {
@@ -363,6 +398,27 @@ impl GardenIndex {
         let tree = block_tree(source);
         let block = block_at(&tree.blocks, offset).ok_or(TaskRefusal::NoBlock)?;
         self.task_step(source, block, now)
+    }
+
+    /// [`Self::next_task_state`] on `source`, a page's text that the index may not hold yet,
+    /// such as the text of a block an editor is changing, as Logseq's `cycle-todo!` cycles
+    /// the block being edited. The garden's settings still come from the index. A block whose
+    /// first line holds no text to mark, such as an empty line, a property or a code fence,
+    /// gets the garden's first marker and a space at its start, as Logseq's editor writes it.
+    pub fn next_task_state_in(
+        &self,
+        source: &str,
+        offset: usize,
+        now: ClockTime,
+    ) -> Result<TaskStep, TaskRefusal> {
+        let tree = block_tree(source);
+        let block = block_at(&tree.blocks, offset).ok_or(TaskRefusal::NoBlock)?;
+        match self.task_step(source, block, now) {
+            Err(TaskRefusal::NoText) => {
+                first_marker_step(source, block.range.start, self.settings.task_workflow)
+            }
+            step => step,
+        }
     }
 
     /// The edits that move every block of `range` to its next task state, each from the
@@ -590,6 +646,49 @@ mod tests {
         assert_eq!(next(Some("NOW"), todo), Some("DONE"));
         assert_eq!(next(Some("WAITING"), todo), Some("TODO"));
         assert_eq!(next(Some("CANCELED"), TaskWorkflow::Now), Some("LATER"));
+    }
+
+    /// `source` after the step that [`GardenIndex::next_task_state_in`] plans at `at`.
+    fn cycled_in(source: &str, at: &str) -> Result<String, TaskRefusal> {
+        let index = GardenIndex::empty(Path::new("garden"));
+        let date = crate::journals::JournalDate::new(2026, 12, 31).unwrap();
+        let now = ClockTime::new(date, 9, 0, 0).unwrap();
+        let step = index.next_task_state_in(source, source.find(at).unwrap(), now)?;
+        let mut text = source.to_owned();
+        for edit in step.edits.iter().rev() {
+            text.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        Ok(text)
+    }
+
+    #[test]
+    fn the_editor_cycle_reads_the_text_it_is_given() {
+        assert_eq!(cycled_in("- a\n- b\n", "b").unwrap(), "- a\n- LATER b\n");
+        assert_eq!(cycled_in("- DONE b\n", "b").unwrap(), "- b\n");
+        assert_eq!(cycled_in("- ## b\n", "b").unwrap(), "- ## LATER b\n");
+        assert!(
+            cycled_in("- LATER b\n", "b")
+                .unwrap()
+                .starts_with("- NOW b\n  :LOGBOOK:\n"),
+            "a task that starts gets its clock"
+        );
+    }
+
+    #[test]
+    fn the_editor_cycle_marks_a_block_with_no_text_to_mark() {
+        assert_eq!(cycled_in("- a\n- \n", "- \n").unwrap(), "- a\n- LATER \n");
+        assert_eq!(cycled_in("- a\n\t-\n", "\t-").unwrap(), "- a\n\t- LATER \n");
+        assert_eq!(
+            cycled_in("- a\n-   \r\n", "-   ").unwrap(),
+            "- a\n- LATER \r\n"
+        );
+        // Logseq writes the marker before whatever the first line holds.
+        assert_eq!(
+            cycled_in("- ```\n  x\n  ```\n", "```").unwrap(),
+            "- LATER ```\n  x\n  ```\n"
+        );
+        assert_eq!(cycled_in("- p:: 1\n", "p::").unwrap(), "- LATER p:: 1\n");
+        assert_eq!(cycled_in("- > q\n", "> q").unwrap(), "- LATER > q\n");
     }
 
     #[test]

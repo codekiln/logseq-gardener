@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that Up and Down move the live web view's block editor between blocks, as Logseq does"
+#MISE description="Verify in Chromium that Up and Down move the live web view's block editor between blocks, and a pasted outline becomes blocks, as Logseq does"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -14,8 +14,9 @@ the scenarios of the requirement `Move to the block above or below from the bloc
 Up keeps the caret's column on the last line of the block above, Down sends typed text and
 opens the block below, Neovim's cursor follows, a folded block's children are skipped, Down leaves a block before its
 collapsed:: line, a row inside a wrapped line
-moves the caret, the first and last blocks keep the editor, and a selection collapses. Prints
-one JSON line of results.
+moves the caret, the first and last blocks keep the editor, and a selection collapses. It also
+checks the requirement `Paste blocks in the block editor`: a pasted outline lands as nested
+blocks in one edit, and a pasted line sends nothing. Prints one JSON line of results.
 """
 import argparse
 import importlib.util
@@ -177,6 +178,30 @@ def main():
                 where = page.evaluate(WHERE)
                 assert where['line'] == 10 and where['start'] == len('last'), where
                 results['last_block_goes_to_end'] = True
+
+                page.keyboard.press('Escape')
+
+                # A pasted outline goes in after the block, with its nesting, in one edit, and
+                # the editor opens at the end of the last pasted block. A pasted line sends
+                # nothing.
+                def paste(text):
+                    # Whether the browser keeps its own paste, which sends nothing.
+                    return page.evaluate('''(text) => {
+                      const data = new DataTransfer();
+                      data.setData('text/plain', text);
+                      return document.activeElement.dispatchEvent(new ClipboardEvent('paste',
+                        { clipboardData: data, bubbles: true, cancelable: true }));
+                    }''', text)
+                edits = neovim.edits
+                open_editor(page, 10, 0)
+                assert paste('plain'), 'a pasted line keeps the browser paste'
+                assert not paste('- p\n  - q'), 'a pasted outline is sent'
+                where = wait_editor(page, 13)
+                assert where['value'] == 'q' and where['start'] == 1, where
+                assert neovim.text.endswith('-0000000000bb\n- p\n\t- q\n'), neovim.text
+                assert neovim.edits == edits + 1, neovim.edits
+                results['paste_outline_as_blocks'] = True
+                page.keyboard.press('Escape')
 
                 assert not errors, errors
                 browser.close()

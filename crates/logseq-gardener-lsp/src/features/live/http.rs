@@ -250,6 +250,8 @@ pub(crate) enum EditAction {
     /// A plugin's `host.remove`, or Backspace on the selected blocks: remove the block with
     /// its children, and each block on these other lines with its children.
     Remove(Vec<usize>),
+    /// A paste that makes blocks, with the pasted text.
+    Paste(String),
     /// `Mod+Shift+Up` (`true`) or `Mod+Shift+Down` (`false`).
     Move(bool),
     /// A `/` or `<` command that changes other blocks, picked in the menu: the command
@@ -265,10 +267,12 @@ pub(crate) enum EditAction {
         last: usize,
         action: Box<EditAction>,
     },
+    /// `Mod+Enter`: the block's next task state, after its new text.
+    Cycle,
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
-/// the cursor for `split`.
+/// the cursor for `split` and the pasted text for `paste`.
 #[derive(Deserialize)]
 struct EditBody {
     source: PathBuf,
@@ -326,12 +330,14 @@ impl EditBody {
             Some("delete") => EditAction::Delete,
             Some("insert") => EditAction::Insert(blocks::Place::new(self.sibling, self.before)),
             Some("remove") => EditAction::Remove(self.lines.clone()),
+            Some("paste") => EditAction::Paste(self.rest.clone().unwrap_or_default()),
             Some("move-up") => EditAction::Move(true),
             Some("move-down") => EditAction::Move(false),
             Some("command") => EditAction::Command {
                 caret: self.caret?,
                 label: self.label.clone()?,
             },
+            Some("cycle") => EditAction::Cycle,
             Some(_) => return None,
         })
     }

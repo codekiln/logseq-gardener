@@ -1318,6 +1318,50 @@ fn enter_and_tab_in_the_browser_write_an_outline_in_the_buffer() {
 }
 
 #[test]
+fn a_paste_in_the_browser_adds_blocks_in_one_edit() {
+    let garden = garden();
+    let text = "- first\n\t- child\n- third\n";
+    garden.write(FRUIT, text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // The pasted outline lands with the text typed before it, and the editor opens on the
+    // last pasted block.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 3, "version": 1, "content": "third!", "action": "paste", "rest": "- a\n  - b\n- c"}),
+    );
+    assert_eq!(edited, "- first\n\t- child\n- third!\n- a\n\t- b\n- c\n");
+    assert_eq!(result, json!({"result": "landed", "line": 6, "version": 2}));
+
+    // Paragraphs go in as first children of a block with children.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &edited,
+        json!({"source": FRUIT, "line": 1, "version": 2, "content": "first", "action": "paste", "rest": "One.\n\nTwo."}),
+    );
+    assert_eq!(
+        edited,
+        "- first\n\t- One.\n\t- Two.\n\t- child\n- third!\n- a\n\t- b\n- c\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 3, "version": 3}));
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
 fn shift_tab_follows_logical_outdenting() {
     let garden = garden();
     garden.write(
@@ -1400,6 +1444,133 @@ fn mod_shift_up_and_down_in_the_browser_move_a_block() {
     client.request("workspace/symbol", json!({"query": ""}));
     assert_eq!(asked(&client), before);
     assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+/// A view of `text` in `pages/Fruit.md`, in a garden whose `config.edn` holds `config`:
+/// the client, the view's host and its token.
+fn cycle_view(garden: &Garden, config: &str, text: &str) -> (Client, String, String) {
+    garden.write("logseq/config.edn", config);
+    garden.write(FRUIT, text);
+    let mut client = Client::start(garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    (client, host, token)
+}
+
+#[test]
+fn mod_enter_in_the_browser_cycles_the_task_with_the_typed_text() {
+    let garden = garden();
+    let text = "- buy milk\n- \n- ## plans\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let uri = garden.uri(FRUIT);
+
+    // The typed text and the garden's first marker land as one edit.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "buy oat milk", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- \n- ## plans\n");
+    assert_eq!(result, json!({"result": "landed", "line": 1, "version": 2}));
+
+    // An empty block gets the marker and a space, and a heading keeps its marks.
+    let (_, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &edited,
+        json!({"source": FRUIT, "line": 2, "version": 2, "content": "", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- LATER \n- ## plans\n");
+    let (_, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &edited,
+        json!({"source": FRUIT, "line": 3, "version": 3, "content": "## plans", "action": "cycle"}),
+    );
+    assert_eq!(edited, "- LATER buy oat milk\n- LATER \n- ## LATER plans\n");
+    assert_eq!(garden.read(FRUIT), text, "the file stays unsaved");
+    client.shutdown();
+}
+
+#[test]
+fn mod_enter_follows_the_todo_workflow_and_tracks_time() {
+    let garden = garden();
+    let text = "- buy milk\n";
+    let config = "{:file/name-format :triple-lowbar :preferred-workflow :todo}\n";
+    let (mut client, host, token) = cycle_view(&garden, config, text);
+    let uri = garden.uri(FRUIT);
+    let mut edited = text.to_owned();
+    let mut shown = Vec::new();
+    for version in 1..=4 {
+        // The browser sends the block's text as its editor shows it.
+        let content = edited
+            .strip_prefix("- ")
+            .unwrap()
+            .trim_end()
+            .replace("\n  ", "\n");
+        let (result, next) = outline_edit(
+            &mut client,
+            &host,
+            &token,
+            &uri,
+            version + 1,
+            &edited,
+            json!({"source": FRUIT, "line": 1, "version": version, "content": content, "action": "cycle"}),
+        );
+        assert_eq!(result["result"], "landed", "{result}");
+        edited = next;
+        shown.push(edited.lines().next().unwrap().to_owned());
+    }
+    assert_eq!(
+        shown,
+        [
+            "- TODO buy milk",
+            "- DOING buy milk",
+            "- DONE buy milk",
+            "- buy milk"
+        ]
+    );
+    assert!(
+        edited.contains(":LOGBOOK:") && edited.contains("CLOCK: [") && edited.contains("] =>  "),
+        "DOING opens a clock and DONE closes it: {edited}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn mod_enter_marks_a_block_that_starts_with_a_code_fence_as_logseq_does() {
+    let garden = garden();
+    let text = "- ```\n  x\n  ```\n";
+    let (mut client, host, token) =
+        cycle_view(&garden, "{:file/name-format :triple-lowbar}\n", text);
+    let uri = garden.uri(FRUIT);
+    // Logseq writes the marker before whatever the first line holds, and the typed text lands
+    // with it.
+    let (result, edited) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "```\nx y\n```", "action": "cycle"}),
+    );
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(edited, "- LATER ```\n  x y\n  ```\n");
     client.shutdown();
 }
 

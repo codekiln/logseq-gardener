@@ -76,7 +76,7 @@ impl GardenIndex {
                         document
                             .page_spellings
                             .get(&reference_key(name))
-                            .cloned()
+                            .map(str::to_owned)
                             .unwrap_or_else(|| name.to_owned())
                     };
                     found.push(PlacedPage {

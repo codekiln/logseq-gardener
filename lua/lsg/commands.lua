@@ -1330,6 +1330,34 @@ M.subcommands = {
       end
     end,
   },
+  bold = {
+    run = function(_, opts)
+      if client_for(vim.api.nvim_get_current_buf()) then
+        require("lsg.markup").format("bold", opts.range, opts.line1, opts.line2)
+      end
+    end,
+  },
+  italic = {
+    run = function(_, opts)
+      if client_for(vim.api.nvim_get_current_buf()) then
+        require("lsg.markup").format("italic", opts.range, opts.line1, opts.line2)
+      end
+    end,
+  },
+  highlight = {
+    run = function(_, opts)
+      if client_for(vim.api.nvim_get_current_buf()) then
+        require("lsg.markup").format("highlight", opts.range, opts.line1, opts.line2)
+      end
+    end,
+  },
+  strike = {
+    run = function(_, opts)
+      if client_for(vim.api.nvim_get_current_buf()) then
+        require("lsg.markup").format("strike", opts.range, opts.line1, opts.line2)
+      end
+    end,
+  },
   task = {
     run = function(_, opts)
       M.task(opts.range, opts.line1, opts.line2)
@@ -1459,7 +1487,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "linked", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "linked", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "bold", "italic", "highlight", "strike", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

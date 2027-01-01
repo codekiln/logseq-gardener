@@ -158,6 +158,13 @@ is the local leader.
 	Make the selected text a Markdown link to a web page, as `Ctrl-l` does
 	in Logseq.
 
+                      *:Lsg-bold* *:Lsg-italic* *:Lsg-highlight* *:Lsg-strike*
+:Lsg bold, :Lsg italic, :Lsg highlight, :Lsg strike
+	Wrap the selected text in `**`, `*`, `==` or `~~`, or take the markers
+	off, as `mod+b`, `mod+i`, `mod+shift+h` and `mod+shift+s` do in
+	Logseq. With nothing selected, write the pair and start Insert mode
+	between them.
+
                                                                   *:Lsg-image*
 :Lsg image
 	Paste the clipboard's image into `assets/` and link it after the
@@ -464,6 +471,46 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	you pick. `:Lsg cards` does the same.
 	Remember it: f for flashcards, the same letter as Logseq's `g f`.
 	Name in |lsg-option-keys|: `cards`.
+
+                                                     *lsg-\fb* *lsg-keys.bold*
+\fb
+	In Visual mode, bolds the selected text by writing `**` on each side,
+	as `mod+b` does in Logseq. When `**` already sits on each side, `\fb`
+	takes it off. Spaces at the ends of the selection stay outside.
+	`:Lsg bold` does the same on a selection, and with nothing selected
+	writes `****` and starts Insert mode between the two.
+	Remember it: format, then bold, the letter of Logseq's key.
+	Name in |lsg-option-keys|: `bold`.
+
+                                                *lsg-\fh* *lsg-keys.highlight*
+\fh
+	In Visual mode, highlights the selected text by writing `==` on each
+	side, as `mod+shift+h` does in Logseq. When `==` already sits on each
+	side, `\fh` takes it off. Spaces at the ends of the selection stay
+	outside. `:Lsg highlight` does the same on a selection, and with
+	nothing selected writes `====` and starts Insert mode between the two.
+	Remember it: format, then highlight, the letter of Logseq's key.
+	Name in |lsg-option-keys|: `highlight`.
+
+                                                   *lsg-\fi* *lsg-keys.italic*
+\fi
+	In Visual mode, italicizes the selected text by writing `*` on each
+	side, as `mod+i` does in Logseq. When `*` already sits on each side,
+	`\fi` takes it off. Spaces at the ends of the selection stay outside.
+	`:Lsg italic` does the same on a selection, and with nothing selected
+	writes `**` and starts Insert mode between the two.
+	Remember it: format, then italics, the letter of Logseq's key.
+	Name in |lsg-option-keys|: `italic`.
+
+                                                   *lsg-\fs* *lsg-keys.strike*
+\fs
+	In Visual mode, strikes through the selected text by writing `~~` on
+	each side, as `mod+shift+s` does in Logseq. When `~~` already sits on
+	each side, `\fs` takes it off. Spaces at the ends of the selection
+	stay outside. `:Lsg strike` does the same on a selection, and with
+	nothing selected writes `~~~~` and starts Insert mode between the two.
+	Remember it: format, then strikethrough, the letter of Logseq's key.
+	Name in |lsg-option-keys|: `strike`.
 
                                             *lsg-\G* *lsg-keys.graph_journals*
 \G

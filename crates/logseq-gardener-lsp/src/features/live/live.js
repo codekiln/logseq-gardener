@@ -397,6 +397,21 @@
     && /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
   const moveKey = event => event.shiftKey && !event.ctrlKey
     && (mac ? event.metaKey && !event.altKey : event.altKey && !event.metaKey);
+  // Mod+Enter, Logseq 0.10.15's `:editor/cycle-todo`: Command+Enter on macOS, Control+Enter
+  // elsewhere.
+  const cycleKey = event => event.key === 'Enter' && !event.shiftKey && !event.altKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  // The task marker at the start of a block's text, after a heading's `#` marks, or ''.
+  const markerOf = text => /^(?:#{1,6}[ \t]+)?(NOW|LATER|TODO|DOING|DONE|WAITING|WAIT|CANCELED|CANCELLED|IN-PROGRESS)(?=[ \t\n]|$)/
+    .exec(text)?.[1] ?? '';
+  // The caret after the marker changed from `before`'s to `after`'s, as Logseq's
+  // `compute-pos-delta-when-change-marker` moves it: by the change in the marker's length,
+  // with the space after it.
+  const cycledCaret = (before, after, caret) => {
+    const [from, to] = [markerOf(before), markerOf(after)];
+    const delta = to.length - from.length + (from ? 0 : 1) - (to ? 0 : 1);
+    return Math.max(caret + delta, 0);
+  };
   // Whether the key undoes (`'undo'`) or redoes (`'redo'`), as Logseq 0.10.15 binds
   // `:editor/undo` to Mod+Z and `:editor/redo` to Mod+Shift+Z and Mod+Y, or `null`.
   const undoKey = event => {
@@ -766,10 +781,12 @@
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
-    // `backspace` or `delete`, or `command` with the menu's `caret` and `label` in `more`.
-    // After an outline change, the editor opens on the block the answer names, once the page
-    // shows it, at the answer's `caret` after a join or a command. With `then`, a block and a
-    // caret, the editor opens on that block instead, found again at its position.
+    // `backspace`, `delete`, `cycle` for the next task state, `paste` with the pasted text as
+    // `rest`, or `command` with the menu's `caret` and `label` in `more`. After an outline
+    // change, the editor opens on the block the answer names, once the page shows it, at the
+    // answer's `caret` after a join or a command, or at the end of the last block after a
+    // paste. With `then`, a block and a caret, the editor opens on that block instead, found
+    // again at its position.
     // With `after`, once the page shows the saved text, `after` receives the block's element.
     // Resolves to whether the text landed, or needed no edit.
     const send = (action = 'text', content = editor.value, rest = undefined, then = null, more = {}, after = null) => {
@@ -783,7 +800,8 @@
       }
       const thenPath = then && pathOf(then.item);
       editor.readOnly = true;
-      const caretAt = action === 'split' ? 0 : editor.selectionStart;
+      // A paste opens the last pasted block at its end, as Logseq does.
+      const caretAt = action === 'split' ? 0 : action === 'paste' ? Infinity : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ids: menu.writes(), ...more });
       let next = null;
       let caret = caretAt;
@@ -808,7 +826,7 @@
         }
         if (action === 'text' || result.line == null) return true;
         next = outline()?.querySelector(`li[data-lsg-line="${result.line}"]`) ?? null;
-        caret = result.caret ?? caretAt;
+        caret = action === 'cycle' ? text => cycledCaret(content, text, caretAt) : result.caret ?? caretAt;
         return true;
       })();
       busy.then(() => { if (next) edit(next, caret); });
@@ -852,6 +870,8 @@
         menu.update();
       }
       else if (event.key === 'Tab') { event.preventDefault(); send(event.shiftKey ? 'outdent' : 'indent'); }
+      // Mod+Enter moves the block to its next task state, with the text typed so far.
+      else if (cycleKey(event)) { event.preventDefault(); send('cycle'); }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
         send(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
@@ -907,6 +927,17 @@
         event.preventDefault();
         send('split', value.slice(0, from), value.slice(to));
       }
+    });
+    // Pasted Markdown blocks, or paragraphs split by blank lines, become blocks, as Logseq's
+    // `paste-copied-text` makes them, and the block keeps its text, a selection included. Other
+    // text, and a paste in a code fence, goes in at the caret. The tests match `list_item` and
+    // `heading` in `blocks.rs`.
+    editor.addEventListener('paste', event => {
+      const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
+      if (!text.trim() || inFence(editor.value, editor.selectionStart)) return;
+      if (!/^[ \t]*(?:[-+*]|#+)(?:[ \t]|$)/m.test(text) && !/\n{2,}/.test(text)) return;
+      event.preventDefault();
+      send('paste', editor.value, text);
     });
     editor.addEventListener('input', () => {
       editor.rows = Math.max(1, editor.value.split('\n').length);
