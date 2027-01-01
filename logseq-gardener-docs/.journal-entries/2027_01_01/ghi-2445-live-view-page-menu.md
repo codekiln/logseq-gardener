@@ -1,0 +1,1 @@
+- Today the live view's More menu gained Logseq's page items: add the page to favorites, make it public or private, copy its `logseq://` address, and open its file or folder. See [Issue #2445 · Add Logseq's page menu items to More in the live view](https://github.com/codekiln/logseq-gardener/issues/2445).

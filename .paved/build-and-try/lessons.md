@@ -198,3 +198,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The rule was appended with `printf '%s' "$LIGHT:root[...]{...}"` in zsh, where `$LIGHT:r` is a modifier that drops the text after the last dot of the value, so part of the light rule and the start of the dark selector went missing.
 - **Paved way:** Write CSS and other text with `:` after a variable through Python or a quoted heredoc, or write `${LIGHT}:root`. Check a theme change in the published page with Playwright: `new_page(color_scheme='dark')` and `getComputedStyle` on the element, not only a screenshot.
 - **Link:** [Issue #2373 · Draw a block's background color, and pick one from the live view's block menu, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2373)
+
+## 2027-01-01 A `--lua` try of a live view edit got `bad edit` on a real garden's page
+
+- **Symptom:** A `mise run nvim:try --garden <logseq-encode-garden> --lua` try posted an edit to the live view and got `400 bad edit`, though the browser test passed. The page's settings held `"version":null`.
+- **Cause:** The view draws a page from its file, and edits nothing on it, while the page waits for a save: here because another page embeds its blocks, and on a second page because it holds flashcards. Many pages of a real garden do one or the other. The script sent the null version.
+- **Paved way:** Read `version` and `wait` from the page's `<script data-lsg-live>` settings first. To try an edit, write a plain page into the garden's copy under `.try/gardens/`, such as `- a\n\t- b\n`, and open that page. Encode a `source` with a space before you put it in a query.
+- **Link:** [Issue #2445 · Add Logseq's page menu items to More in the live view](https://github.com/codekiln/logseq-gardener/issues/2445)

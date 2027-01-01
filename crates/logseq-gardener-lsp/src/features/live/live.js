@@ -3017,7 +3017,95 @@
     runPlugin(command.plugin, editor);
   }, true);
 
+  // Logseq 0.10.15's page items in More, from its `page-menu`, in its order around the site's
+  // View as slides: Add to favorites or Unfavorite and Copy page URL before it, then Open in
+  // directory, Open with default app and Make public or Make private. Each opening of More
+  // asks `lsg lsp` for the page's state that labels them, and the items wait for the first
+  // answer. Logseq shows no page menu for a block's page, so they are absent while zoomed.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L60-L175
+  reasons['no-open'] = "The editor that has the page open can't open files.";
+  const pageMenu = () => {
+    const more = document.getElementById('lsg-more-menu');
+    const button = document.querySelector('[data-lsg-more]');
+    if (!more || !button || !state.source) return;
+    let page = null;
+    const pageItem = (item, label) => {
+      const entry = Object.assign(document.createElement('button'), { type: 'button', textContent: label, hidden: true });
+      entry.setAttribute('role', 'menuitem');
+      entry.dataset.lsgLivePage = item;
+      return entry;
+    };
+    const favorite = pageItem('favorite', 'Add to favorites');
+    const copyUrl = pageItem('copy-url', 'Copy page URL');
+    const publish = pageItem('public', 'Make public');
+    const items = [favorite, copyUrl, pageItem('open-folder', 'Open in directory'), pageItem('open-file', 'Open with default app'), publish];
+    more.prepend(favorite, copyUrl);
+    (more.querySelector('[data-lsg-slides]') ?? copyUrl).after(...items.slice(2));
+    const label = () => {
+      const shown = page != null && zoomed == null;
+      for (const item of items) item.hidden = !shown;
+      // Make public edits the buffer, which the view does only while it draws the page from it.
+      publish.hidden ||= state.version == null;
+      if (!page) return;
+      favorite.textContent = page.favorite ? 'Unfavorite' : 'Add to favorites';
+      publish.textContent = page.public ? 'Make private' : 'Make public';
+    };
+    const refresh = async () => {
+      try {
+        const answer = await (await ask('/_lsg/live/page-menu?' + new URLSearchParams({ source: state.source }))).json();
+        page = answer.result === 'landed' ? answer : null;
+      } catch (error) {
+        console.error(error);
+        page = null;
+      }
+      label();
+    };
+    // Before the shell's own click handler opens the menu.
+    button.addEventListener('click', () => {
+      if (!more.hidden) return;
+      label();
+      refresh();
+    }, true);
+    const run = async item => {
+      if (item === 'copy-url') {
+        // Logseq's `copy-page-url`: the graph is the name of its folder, the page its title.
+        const url = 'logseq://graph/' + encodeURI(page.graph ?? '') + '?page=' + encodeURIComponent(page.name);
+        try { await navigator.clipboard.writeText(url); } catch { report(null, 'clipboard'); }
+        return;
+      }
+      let answer;
+      if (item === 'public') {
+        // Logseq saves the block being edited before a menu acts, so the editor's text goes
+        // first, as for the block menu.
+        const editor = document.querySelector('.lsg-live-editor');
+        if (editor) {
+          editor.blur();
+          await new Promise(resolve => setTimeout(resolve));
+          await busy;
+        }
+        const line = Number(outline()?.querySelector('li[data-lsg-line]')?.dataset.lsgLine ?? 1);
+        const body = { source: state.source, line, version: state.version, content: '', action: 'public', public: !page.public };
+        answer = await (await ask('/_lsg/live/edit', { method: 'POST', body: JSON.stringify(body) })).json();
+      } else {
+        answer = await (await ask('/_lsg/live/page-menu', { method: 'POST', body: JSON.stringify({ source: state.source, item }) })).json();
+      }
+      if (answer.result !== 'landed') report(null, answer.result);
+    };
+    document.addEventListener('click', event => {
+      const entry = event.target instanceof Element ? event.target.closest('[data-lsg-live-page]') : null;
+      if (!entry || !more.contains(entry) || !page) return;
+      more.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      run(entry.dataset.lsgLivePage).catch(error => {
+        console.error(error);
+        report(null, 'refused');
+      });
+    });
+    refresh();
+  };
+
   notice(state.wait);
   enableChecks();
+  pageMenu();
   listen();
 })();

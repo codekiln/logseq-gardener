@@ -406,7 +406,7 @@ fn favorite_argument(command: &str, arguments: Vec<Value>) -> Answer<FavoriteArg
 
 /// The text of `logseq/config.edn`: the editor's buffer when the editor has it open, or else
 /// the file.
-fn config_text(server: &Server) -> Answer<(String, Option<(String, i32)>)> {
+pub(crate) fn config_text(server: &Server) -> Answer<(String, Option<(String, i32)>)> {
     let path = Path::new(CONFIG_PATH);
     if let Some((uri, version)) = open_buffer(server, path)
         && let Some(text) = server.session.buffers.get(&uri)
@@ -426,7 +426,7 @@ fn document_title(server: &Server, document: Option<&TextDocumentIdentifier>) ->
 
 /// Whether `:favorites` in `config` holds `name`, without regard to letter case, as Logseq's
 /// `toggle-favorite!` compares them.
-fn is_favorite(config: &str, name: &str) -> bool {
+pub(crate) fn is_favorite(config: &str, name: &str) -> bool {
     favorite_edit(config, name).is_ok_and(|edit| edit.change == FavoriteChange::Removed)
 }
 
@@ -1098,6 +1098,33 @@ pub(crate) fn show_document_at(
         });
     }
     Ok(())
+}
+
+/// Ask the editor to open the file or folder at `path`, relative to the garden root, with the
+/// computer's default app, through `window/showDocument` with `external: true`, as Neovim does
+/// with `vim.ui.open`. `false` when the editor does not show documents, so gets no request.
+pub(crate) fn open_externally(server: &mut Server, path: &Path) -> Answer<bool> {
+    let shows = server
+        .session
+        .client
+        .window
+        .as_ref()
+        .and_then(|window| window.show_document.as_ref())
+        .is_some_and(|show| show.support);
+    if !shows {
+        return Ok(false);
+    }
+    let uri = server.session.paths.uri(path);
+    let uri: Uri = uri
+        .parse()
+        .map_err(|_| failed(format!("{uri} is not a URI")))?;
+    server.request::<ShowDocument>(ShowDocumentParams {
+        uri,
+        external: Some(true),
+        take_focus: None,
+        selection: None,
+    });
+    Ok(true)
 }
 
 /// The step in days that `next` and `previous` name, without regard to letter case or outer
