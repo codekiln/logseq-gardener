@@ -26,6 +26,8 @@ The live view's export dialog ([PR #2405](https://github.com/codekiln/logseq-gar
 
 A picture inside the block, such as an asset, would be missing, since an SVG image loads nothing. The drawing fetches each `<img>` of the page's own site and writes it into the copy as a `data:` address. An image from another site that doesn't allow it is left out rather than failing the export; Logseq's `html2canvas` with `allowTaint` fails the whole export in that case.
 
+Fonts need the same care. A garden's `custom.css` can load a theme with web fonts, as logseq-encode-garden's does, and the SVG image can't load them. The drawing reads the page's `@font-face` rules for the font families the block uses, fetching the text of a style sheet from another site, whose rules the page's script can't read, and writes each font file in as a `data:` address. The browser loads those fonts after the image, so the canvas draws the image again until three drawings in a row match, and for at least half a second when the image carries fonts.
+
 ### Draw the block as the page shows it
 
 The copy keeps what the page shows: a collapsed block's children stay hidden. The live view's own marks, the selection's highlight and an open block editor, are removed from the copy, so the picture shows the block, not the live view's state.
@@ -45,4 +47,5 @@ The image draws a block the view already shows, and decides no page that `lsg` k
 ## Risks / Trade-offs
 
 - [A browser may refuse to save a canvas that drew a `foreignObject`.] → Chromium, Firefox and Safari allow it for an SVG with no outside resources, which is why the drawing inlines images. If saving fails, the dialog says the image could not be drawn, and the other formats still work.
-- [A style the copy doesn't carry, such as a web font the SVG can't load.] → The site uses fonts installed on the computer, so none is missing today. A later web font would fall back to the next font in the list.
+- [A web font whose site refuses the fetch.] → The text falls back to the next font in the family's list, and the export still works.
+- [Large web fonts make the image slow to draw.] → Only the families the block uses are written in, and the drawing runs once per format or checkbox change.

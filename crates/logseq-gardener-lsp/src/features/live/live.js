@@ -1873,12 +1873,65 @@
     }).catch(error => console.error(error));
   };
 
+  // A file at `address` as a `data:` address, for an SVG image, which loads nothing itself.
+  const dataAddress = async address => {
+    const response = await fetch(address);
+    if (!response.ok) throw new Error(String(response.status));
+    const blob = await response.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  };
+  // The page's `@font-face` rules for the font families in `families`, with each font file
+  // written in, so the image draws the page's fonts, such as a garden theme's web font. A
+  // style sheet from another site hides its rules from the page's script, so its text is
+  // fetched and read instead. A font that can't be read is left for the next font in the list.
+  const fontFaces = async families => {
+    const found = [];
+    const visit = async (sheet, depth = 0) => {
+      if (depth > 4) return;
+      let rules = null;
+      try { rules = sheet.cssRules; } catch { /* from another site */ }
+      if (rules) {
+        for (const rule of rules) {
+          if (rule instanceof CSSImportRule && rule.styleSheet) await visit(rule.styleSheet, depth + 1);
+          else if (rule instanceof CSSFontFaceRule) found.push([rule.cssText, sheet.href || location.href]);
+        }
+        return;
+      }
+      if (!sheet.href) return;
+      const text = await fetch(sheet.href).then(response => (response.ok ? response.text() : '')).catch(() => '');
+      for (const [rule] of text.matchAll(/@font-face\s*{[^}]*}/g)) found.push([rule, sheet.href]);
+      for (const [, address] of text.matchAll(/@import\s+(?:url\()?["']?([^"')\s;]+)/g)) {
+        const css = await fetch(new URL(address, sheet.href)).then(response => (response.ok ? response.text() : '')).catch(() => '');
+        for (const [rule] of css.matchAll(/@font-face\s*{[^}]*}/g)) found.push([rule, new URL(address, sheet.href).href]);
+      }
+    };
+    for (const sheet of document.styleSheets) await visit(sheet);
+    const wanted = found.filter(([rule]) => {
+      const family = /font-family\s*:\s*["']?([^"';]+?)["']?\s*(;|})/.exec(rule)?.[1]?.toLowerCase();
+      return family && families.has(family);
+    });
+    return Promise.all(wanted.map(async ([rule, base]) => {
+      let written = rule;
+      for (const [whole, address] of rule.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+        if (address.startsWith('data:')) continue;
+        const inlined = await dataAddress(new URL(address, base)).catch(() => null);
+        written = written.replace(whole, inlined ? `url("${inlined}")` : 'url("")');
+      }
+      return written;
+    }));
+  };
+
   // A picture of a block and its children as the page draws them, for the export dialog's
   // PNG, as Logseq's `get-image-blob` draws one with `html2canvas` at scale 1. The browser
   // draws it: a copy of the block, with each element's computed style written onto it, goes
   // inside an SVG `foreignObject`, which a canvas draws and saves as PNG. An SVG image loads
-  // nothing, so each picture in the block is written in as a `data:` address, and one the
-  // browser can't read is left out. The selection's highlight is left out of the copy.
+  // nothing, so each picture and font the block uses is written in as a `data:` address, and a
+  // picture the browser can't read, such as one from a site that doesn't allow it, is left out. The selection's highlight is left out of the copy.
   const blockImage = async (block, transparent) => {
     const selected = block.classList.contains('selected');
     block.classList.remove('selected');
@@ -1888,6 +1941,7 @@
     const copy = block.cloneNode(true);
     const rules = [];
     const declarations = style => Array.from(style, name => `${name}:${style.getPropertyValue(name)}`).join(';');
+    const families = new Set();
     try {
       const from = [block, ...block.querySelectorAll('*')];
       const to = [copy, ...copy.querySelectorAll('*')];
@@ -1895,7 +1949,9 @@
         const target = to[index];
         target.removeAttribute('class');
         target.removeAttribute('id');
-        target.style.cssText = declarations(getComputedStyle(node));
+        const style = getComputedStyle(node);
+        target.style.cssText = declarations(style);
+        for (const family of style.fontFamily.split(',')) families.add(family.trim().replace(/^["']|["']$/g, '').toLowerCase());
         if (node instanceof HTMLInputElement && node.checked) target.setAttribute('checked', '');
         for (const pseudo of ['::before', '::after']) {
           const style = getComputedStyle(node, pseudo);
@@ -1910,18 +1966,12 @@
     copy.style.margin = '0';
     await Promise.all(Array.from(copy.querySelectorAll('img'), async image => {
       try {
-        const response = await fetch(image.src);
-        if (!response.ok) throw new Error(String(response.status));
-        const blob = await response.blob();
-        image.src = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
+        image.src = await dataAddress(image.src);
         image.removeAttribute('srcset');
       } catch { image.remove(); }
     }));
+    const faces = await fontFaces(families);
+    rules.unshift(...faces);
     const holder = document.createElement('div');
     holder.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
     holder.append(Object.assign(document.createElement('style'), { textContent: rules.join('') }), copy);
@@ -1931,11 +1981,26 @@
     await picture.decode();
     const canvas = Object.assign(document.createElement('canvas'), { width, height });
     const context = canvas.getContext('2d');
-    if (!transparent) {
-      context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--lsg-background').trim() || '#fff';
-      context.fillRect(0, 0, width, height);
+    const background = getComputedStyle(document.documentElement).getPropertyValue('--lsg-background').trim() || '#fff';
+    const draw = () => {
+      context.clearRect(0, 0, width, height);
+      if (!transparent) {
+        context.fillStyle = background;
+        context.fillRect(0, 0, width, height);
+      }
+      context.drawImage(picture, 0, 0, width, height);
+      return canvas.toDataURL();
+    };
+    // The browser loads an SVG image's fonts after the image itself, and draws its text blank
+    // until they load, so the canvas draws the image again until three drawings in a row match,
+    // and for at least half a second when the image carries fonts.
+    let last = draw();
+    for (let same = 0, tries = 0; (same < 2 || (faces.length && tries < 5)) && tries < 30; tries++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      const now = draw();
+      same = now === last ? same + 1 : 0;
+      last = now;
     }
-    context.drawImage(picture, 0, 0, width, height);
     return new Promise((resolve, reject) => {
       canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('no image'))), 'image/png');
     });
