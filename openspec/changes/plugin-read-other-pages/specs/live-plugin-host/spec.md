@@ -39,6 +39,11 @@ In the live web view, the host SHALL provide `host.getPage(name)`, which returns
 - **WHEN** the garden has `journals/2026_12_31.md`, a block links `[[Jan 2nd, 2027]]`, no file holds that journal, and a plugin calls `host.getPage` with each journal's title in the garden's date format
 - **THEN** the first settles with `"journal?": true`, `journalDay: 20261231` and the journal's file, and the second with `"journal?": true`, `journalDay: 20270102` and `file: null`
 
+#### Scenario: A journal's date spelled another way
+
+- **WHEN** the garden titles journals `yyyy-MM-dd EEE` and a plugin calls `host.getPage("Dec 31st, 2026")` and `host.getPage("2026-12-31 Thu")`
+- **THEN** the first settles with `null`, since Logseq names the journal only by its title, and the second with the journal of `journals/2026_12_31.md`
+
 #### Scenario: A name in a different letter case
 
 - **WHEN** a plugin calls `host.getPage("PROJECT ALPHA")`

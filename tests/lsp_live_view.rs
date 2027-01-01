@@ -3586,6 +3586,8 @@ fn a_plugin_reads_another_page_as_logseq_finds_it() {
     assert_eq!(linked["journalDay"], 20_270_102);
     assert_eq!(linked["originalName"], "Jan 2nd, 2027");
     assert_eq!(linked["file"], Value::Null);
+    // A date spelled in another format names no page; Logseq names the journal by its title.
+    assert_eq!(page("2026-12-31"), Value::Null);
 
     // `public:: false` hides a page from publishing, not from the editor; `:hidden` leaves a
     // folder out of the graph.

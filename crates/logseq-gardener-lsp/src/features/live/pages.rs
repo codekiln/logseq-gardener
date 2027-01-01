@@ -102,13 +102,19 @@ pub(crate) fn find(index: &GardenIndex, name: &str) -> Option<Found> {
             file: None,
         });
     }
+    // Logseq names a journal by the title the garden's date format gives it, so a name that
+    // spells the date another way, such as `Dec 31st, 2026` in a garden that titles journals
+    // `2026-12-31 Thu`, names no page, although a link written that way leads to the journal.
+    let date = parse_journal_reference(name.trim(), index.journal_formats());
+    if date.is_some_and(|date| lookup_key(&index.journal_title(date)) != key) {
+        return None;
+    }
     if !index.knows_page(name) {
         return None;
     }
     // A page with no file: a link, tag or property value names it, or it is a namespace
     // parent, a property key's page or a page Logseq creates in every graph.
-    let journal = parse_journal_reference(name.trim(), index.journal_formats())
-        .filter(|&date| lookup_key(&index.journal_title(date)) == key);
+    let journal = date;
     let spelling = match journal {
         Some(date) => index.journal_title(date),
         None => index

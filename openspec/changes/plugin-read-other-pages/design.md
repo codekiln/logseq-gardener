@@ -40,6 +40,7 @@ The server takes the index's answer for the name (`page_id`) and decides:
 - The name is a document's own title, letter case ignored: that document's page, with its file.
 - The name is an alias of a document: the alias's page, with no file and no blocks, and `alias` listing the source page and the source's other aliases, as the graph parser writes them.
 - Otherwise, when the index knows the name (`knows_page`: a link, a tag, a page-valued property, a namespace parent, a property key or a built-in page): a page with no file and no blocks.
+- A name that spells a date in a form other than the garden's journal title format, such as `Dec 31st, 2026` where journals are titled `2026-12-31 Thu`: `null`. The index leads a link written that way to the journal, but Logseq's database has no page with that name.
 - Otherwise, and for a name that parses as a uuid: `null`.
 
 When two files share a title, the first by path answers, as the index orders them. A journal's `journalDay` is its date as `yyyymmdd`, and `journal?` is `true` for a journal found by the title its date format gives.
