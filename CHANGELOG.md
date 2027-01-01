@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.296](https://github.com/codekiln/logseq-gardener/compare/v0.0.295...v0.0.296) - 2027-01-01
+
+- Added pasting a list or headings copied from a web page in the live view's block editor as blocks, with their nesting kept, as in Logseq (#2315)
+- Added `Cmd+Shift+V` (`Ctrl+Shift+V` off macOS) in the live view's block editor to paste only the plain text at the cursor, as in Logseq (#2315)
+
 ## [0.0.295](https://github.com/codekiln/logseq-gardener/compare/v0.0.294...v0.0.295) - 2027-01-01
 
 - Fixed the live view waiting for `:w` after you reference a block with `((`; the reference now shows the block's text at once, even when the block's page is unsaved in another buffer (#2302)
