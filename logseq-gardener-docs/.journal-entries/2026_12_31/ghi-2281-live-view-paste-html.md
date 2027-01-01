@@ -1,1 +1,0 @@
-- Today the live view learned to paste a list or headings copied from a web page as blocks, with their nesting kept, by turning the page's HTML into Markdown as Logseq does. That closes the last gap in outline editing. See [Issue #2281 · Paste HTML from a web page as blocks in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2281).

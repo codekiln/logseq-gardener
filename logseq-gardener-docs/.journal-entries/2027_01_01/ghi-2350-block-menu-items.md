@@ -1,1 +1,0 @@
-- Today the live view's block menu got Logseq's row of headings: `H1` to `H6`, Auto heading and Remove heading, on one block or on every selected block. The menu's colors, Make a Template and Copy as follow in their own issues. See [Issue #2372 · Pick a block's heading from the live view's block menu, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2372).
