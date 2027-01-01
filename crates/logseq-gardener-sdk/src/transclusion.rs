@@ -110,18 +110,21 @@ impl<K: Clone + PartialEq> ReferenceTargets<K> {
         }
     }
 
-    /// Move the blocks that `page` alone owns to where `blocks`, the page's edited outline,
-    /// holds them, with their new content. The edit must keep the page's block ids, so no
-    /// block changes owner.
-    pub fn move_page(&mut self, page: &K, blocks: &[Block]) {
-        for (id, start, content) in page_targets(blocks) {
-            if let Some(Some(target)) = self.targets.get_mut(&id)
+    /// Give `page` the blocks of `new`, its edited outline, in place of those of `old`, the
+    /// outline it was added with: an id only `old` held names no block any more, and an id
+    /// `new` adds names its block unless another page holds it too. An id `old` shared with
+    /// another page stays ambiguous, so the other page's block doesn't take it back.
+    pub fn replace_page(&mut self, page: &K, old: &[Block], new: &[Block]) {
+        for (id, _, _) in page_targets(old) {
+            if let Some(Some(target)) = self.targets.get(&id)
                 && &target.page == page
             {
-                target.start = start;
-                target.content = content;
+                self.targets.remove(&id);
             }
         }
+        // As `add_page` does, a second holder of an id, on this page or another, makes it
+        // name no block.
+        self.add_page(page.clone(), new);
     }
 
     /// The block a UUID names, in any case; `None` when no single published block owns it.
@@ -143,6 +146,79 @@ impl<K: Clone + PartialEq> ReferenceTargets<K> {
         self.get(id)
             .map_or(ReferenceOutcome::Invalid, ReferenceOutcome::Resolved)
     }
+}
+
+/// Each UUID written anywhere in `text`, in lower case, in the order it appears.
+pub fn uuids_in(text: &str) -> impl Iterator<Item = String> + '_ {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        while at + 36 <= bytes.len() {
+            let start = at;
+            // A UUID starts after a character that can't be part of one.
+            let fresh =
+                start == 0 || !(bytes[start - 1].is_ascii_hexdigit() || bytes[start - 1] == b'-');
+            if fresh
+                && bytes[start].is_ascii_hexdigit()
+                && let Some(found) = text.get(start..start + 36).and_then(uuid)
+                && bytes
+                    .get(start + 36)
+                    .is_none_or(|c| !c.is_ascii_hexdigit() && *c != b'-')
+            {
+                at = start + 36;
+                return Some(found);
+            }
+            at += 1;
+        }
+        None
+    })
+}
+
+/// The lines of each block in `text` that gives a block id, with its children, by the id in
+/// lower case: what a reference or an embed of the block can show. A cheap scan of the text,
+/// for deciding what to redraw, not a parse.
+pub fn id_blocks(text: &str) -> BTreeMap<String, &str> {
+    let lines: Vec<(usize, &str)> = text
+        .split_inclusive('\n')
+        .scan(0, |offset, line| {
+            let start = *offset;
+            *offset += line.len();
+            Some((start, line))
+        })
+        .collect();
+    let bullet = |line: &str| {
+        let rest = line.trim_start();
+        (rest == "-"
+            || rest.starts_with("- ")
+            || rest.starts_with("-\n")
+            || rest.starts_with("-\r"))
+        .then(|| line.len() - rest.len())
+    };
+    let mut blocks = BTreeMap::new();
+    for (index, (_, line)) in lines.iter().enumerate() {
+        let Some((key, value)) = line.trim().split_once("::") else {
+            continue;
+        };
+        let key = key.trim().to_ascii_lowercase().replace('_', "-");
+        if key != "id" && key != "custom-id" {
+            continue;
+        }
+        let Some(id) = uuid(value) else { continue };
+        let Some((first, indent)) = lines[..=index]
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(at, (_, line))| bullet(line).map(|indent| (at, indent)))
+        else {
+            continue;
+        };
+        let end = lines[first + 1..]
+            .iter()
+            .find(|(_, line)| bullet(line).is_some_and(|other| other <= indent))
+            .map_or(text.len(), |(start, _)| *start);
+        blocks.insert(id, &text[lines[first].0..end]);
+    }
+    blocks
 }
 
 /// The blocks of a page that can be targets: `(uuid, bullet start, display content)`.
@@ -379,6 +455,48 @@ mod tests {
                 _ => String::new(),
             })
             .collect()
+    }
+
+    #[test]
+    fn finds_the_uuids_a_text_writes() {
+        let text = format!(
+            "- see (({A})) and {}\n  id:: {B}x\n- not-{A}0\n",
+            B.to_uppercase()
+        );
+        assert_eq!(uuids_in(&text).collect::<Vec<_>>(), [A, B, B]);
+    }
+
+    #[test]
+    fn finds_each_id_s_block_with_its_children() {
+        let text = format!(
+            "- one\n  id:: {A}\n  - child\n- two\n\t- deep\n\t  custom_id:: {B}\n- three\n"
+        );
+        let blocks = id_blocks(&text);
+        assert_eq!(blocks[A], format!("- one\n  id:: {A}\n  - child\n"));
+        assert_eq!(blocks[B], format!("\t- deep\n\t  custom_id:: {B}\n"));
+    }
+
+    #[test]
+    fn replacing_a_page_adds_and_removes_its_ids() {
+        const C: &str = "6512a1b2-0000-4000-8000-00000000000c";
+        let old = blocks(&format!("- one\n  id:: {A}\n- two\n"));
+        let other = blocks(&format!("- elsewhere\n  id:: {C}\n"));
+        let mut targets = ReferenceTargets::default();
+        targets.add_page("p".to_owned(), &old);
+        targets.add_page("q".to_owned(), &other);
+        // The edit drops `A`, gives the second block `B`, and gives the first `C`, which
+        // the other page holds.
+        let new = blocks(&format!("- one\n  id:: {C}\n- two\n  id:: {B}\n"));
+        targets.replace_page(&"p".to_owned(), &old, &new);
+        assert!(targets.get(A).is_none());
+        let two = targets.get(B).unwrap();
+        assert_eq!(two.page, "p");
+        assert_eq!(plain(&two.content.inline), "two");
+        assert_eq!(targets.reference(C, &[]), ReferenceOutcome::Invalid);
+        // An id the edit gives two blocks names neither.
+        let twice = blocks(&format!("- one\n  id:: {B}\n- two\n  id:: {B}\n"));
+        targets.replace_page(&"p".to_owned(), &new, &twice);
+        assert!(targets.get(B).is_none());
     }
 
     #[test]

@@ -135,3 +135,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The browser test's stand-in for Neovim applied each edit's range exactly. Real Neovim applies an edit after the buffer's last line by adding an empty line, writing the edit over the newline before it and removing the extra line, and it reports those steps as two changes that start on the last block's line. The live view's confirmation reads those ranges. The stand-in in `plugin-browser-test.py` now reports such an edit the same way.
 - **Paved way:** For a change that sends edits from the live view, try each edit at the page's first and last block in a `--lua` try. To see what Neovim sends, wrap `client.rpc.notify` in the script and print each `textDocument/didChange`'s `contentChanges` to stderr. When Neovim sends a shape the stand-in doesn't, teach the stand-in that shape.
 - **Link:** [Issue #2287 · host.insert under a page's last block settles as stale in Neovim although the block lands](https://github.com/codekiln/logseq-gardener/issues/2287)
+
+## 2026-12-31 Playwright couldn't copy HTML from a page it made with set_content
+
+- **Symptom:** A `--lua` try that copied a list from a page in Chromium, to paste it into the live view as a person would, failed with "Cannot read properties of undefined (reading 'read')" when it read `navigator.clipboard`.
+- **Cause:** `page.set_content` leaves the page at `about:blank`, which isn't a secure context, so the browser gives it no `navigator.clipboard`.
+- **Paved way:** Serve the page at an `https` address with `page.route('https://web.test/', …)` and `page.goto`, grant `clipboard-read` and `clipboard-write` on the context, select the content and press `ControlOrMeta+c`. The copy then carries the `text/html` Chrome writes, styles included, and `ControlOrMeta+v` in the live view pastes it.
+- **Link:** [Issue #2281 · Paste HTML from a web page as blocks in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2281)
