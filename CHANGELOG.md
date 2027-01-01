@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.298](https://github.com/codekiln/logseq-gardener/compare/v0.0.297...v0.0.298) - 2027-01-01
+
+- Added `Mod+Enter` on selected blocks in the live view, to move each of them to its next task state in one change, as in Logseq (#2326)
+
+## [0.0.297](https://github.com/codekiln/logseq-gardener/compare/v0.0.296...v0.0.297) - 2027-01-01
+
+- Added pasting an image, or dropping any file, in the live view's block editor: the file goes into `assets/` and its link goes in at the caret, as in Logseq (#2319)
+- Fixed a live view plugin's `host.insert` under a page's last block, and Enter at the end of the last block, reporting the edit as stale although the block was added (#2316)
+
 ## [0.0.296](https://github.com/codekiln/logseq-gardener/compare/v0.0.295...v0.0.296) - 2027-01-01
 
 - Added pasting a list or headings copied from a web page in the live view's block editor as blocks, with their nesting kept, as in Logseq (#2315)

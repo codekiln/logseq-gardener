@@ -27,7 +27,7 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use logseq_gardener_sdk::index::{LineIndex, Target, id_line_edit};
+use logseq_gardener_sdk::index::{LineIndex, Target, TaskSteps, id_line_edit};
 use lsp_server::{RequestId, Response};
 use lsp_types::{MessageType, Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
@@ -382,17 +382,25 @@ pub(crate) fn follow_changes(
     changes: &[TextDocumentContentChangeEvent],
 ) {
     let id = server.session.id;
+    let encoding = server.session.encoding;
     let Some(live) = &mut server.shared.live else {
         return;
     };
-    for pending in live
-        .pending
-        .iter_mut()
-        .filter(|pending| pending.session == id && pending.uri == uri)
-    {
-        for change in changes {
-            pending.line = blocks::follow(pending.line, change);
+    let mine = |pending: &Pending| pending.session == id && pending.uri == uri;
+    if !live.pending.iter().any(mine) {
+        return;
+    }
+    let mut text = server.session.buffers.get(uri).cloned().unwrap_or_default();
+    for change in changes {
+        let at_line_end = change.range.is_some_and(|range| {
+            let start = encoding.offset(&text, &LineIndex::new(&text), range.start);
+            text[start..].starts_with('\n')
+        });
+        let change_here = blocks::line_start_form(change, at_line_end);
+        for pending in live.pending.iter_mut().filter(|pending| mine(pending)) {
+            pending.line = blocks::follow(pending.line, &change_here);
         }
+        crate::features::sync::apply_change(&mut text, encoding, change);
     }
 }
 
@@ -874,6 +882,7 @@ fn send_edit(
             },
             _ => blocks::Action::Text,
         };
+        let mut label = String::new();
         let (new, focus, caret) = if let EditAction::Selected { last, action } = action {
             let (new, focus) =
                 blocks::shift_run(&base, line, *last, &outline_action(action)).ok_or("stale")?;
@@ -893,6 +902,13 @@ fn send_edit(
                 None,
                 None,
             )
+        } else if let EditAction::CycleSelected(others) = action {
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            let (new, title) = cycled_all(server, &base, &starts)?;
+            label = title;
+            (new, None, None)
         } else if let EditAction::Command { caret, label } = action {
             let (new, focus, caret) =
                 complete::run(server, &uri, &base, line, content, *caret, label).ok_or("stale")?;
@@ -905,10 +921,12 @@ fn send_edit(
                 blocks::plan(&base, line, content, &outline_action(action)).ok_or("stale")?;
             (new, Some(focus), None)
         };
-        let (new, label) = if let EditAction::Cycle = action {
-            cycled(server, &new, line)?
+        let new = if let EditAction::Cycle = action {
+            let (new, title) = cycled(server, &new, line)?;
+            label = title;
+            new
         } else {
-            (new, String::new())
+            new
         };
         let change = blocks::change(&text, &new);
         let (confirm, written, end) = blocks::confirmation(&new, change.line, &change.text);
@@ -981,6 +999,52 @@ fn cycled(server: &Server, text: &str, line: usize) -> Result<(String, String), 
         );
     }
     Ok((new, step.title()))
+}
+
+/// Returns the text after each block whose bullet is on one of `lines`, counted from 1,
+/// moves to its next task state from the marker it has, as Logseq's `cycle-todos!` cycles
+/// the selected blocks, and the edit's title. A block whose own lines are all blank stays as
+/// it is, as Logseq skips a block with empty content. Every other block is marked as the
+/// block editor's `Mod+Enter` marks it. Fails with `stale` when a line starts no block, and
+/// returns `text` unchanged when no block changes.
+fn cycled_all(
+    server: &Server,
+    text: &str,
+    lines: &[usize],
+) -> Result<(String, String), &'static str> {
+    let now = clock::now();
+    let mut bullets = Vec::new();
+    for &line in lines {
+        let own = blocks::own_lines(text, line).ok_or("stale")?;
+        if own.text.trim().is_empty() || bullets.contains(&own.start) {
+            continue;
+        }
+        bullets.push(own.start);
+    }
+    // In the order of the document, as `TaskSteps` keeps its steps.
+    bullets.sort_unstable();
+    let mut steps = Vec::new();
+    for start in bullets {
+        // Just after the bullet, which only this block's range holds.
+        let bullet = start + text[start..].find('-').ok_or("stale")? + 1;
+        let step = server
+            .shared
+            .index
+            .next_task_state_in(text, bullet, now)
+            .map_err(|_| "refused")?;
+        steps.push(step);
+    }
+    let mut replacements: Vec<_> = steps.iter().flat_map(|step| &step.edits).collect();
+    replacements.sort_by_key(|replacement| replacement.range.start);
+    let mut new = text.to_owned();
+    for replacement in replacements.iter().rev() {
+        new.replace_range(
+            replacement.range.start..replacement.range.end,
+            &replacement.text,
+        );
+    }
+    let title = TaskSteps { steps }.title();
+    Ok((new, title))
 }
 
 /// The writes with the first one for each block.

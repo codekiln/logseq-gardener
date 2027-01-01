@@ -707,6 +707,34 @@ pub(crate) fn follow(line: u32, change: &TextDocumentContentChangeEvent) -> u32 
     (line + added).saturating_sub(removed)
 }
 
+/// `change` moved to start on the next line, when it writes text that starts with a newline at
+/// the end of a line, as `at_line_end` says. Neovim reports lines added
+/// after a buffer's last line that way, and [`follow`] would otherwise count the added lines as
+/// above a block that starts on them. Any other change stays as it is.
+pub(crate) fn line_start_form(
+    change: &TextDocumentContentChangeEvent,
+    at_line_end: bool,
+) -> TextDocumentContentChangeEvent {
+    match (change.range, change.text.strip_prefix('\n')) {
+        (Some(range), Some(rest)) if at_line_end => {
+            let next = lsp_types::Position::new(range.start.line + 1, 0);
+            // Replaced text starts with the same newline, so the change starts after it. An
+            // insert moves the newline from the front of its text to the end.
+            let (end, text) = if range.start == range.end {
+                (next, format!("{rest}\n"))
+            } else {
+                (range.end, rest.to_owned())
+            };
+            TextDocumentContentChangeEvent {
+                range: Some(lsp_types::Range::new(next, end)),
+                range_length: None,
+                text,
+            }
+        }
+        _ => change.clone(),
+    }
+}
+
 /// Backspace at the start of a block, or Delete at the end of one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Join {
@@ -1323,6 +1351,31 @@ mod tests {
             follow(5, &change((4, 0), (5, 0), "")),
             4,
             "a removed line above"
+        );
+    }
+
+    #[test]
+    fn follows_lines_added_at_the_end_of_a_buffer_as_neovim_reports_them() {
+        // Neovim reports a line added after a buffer's last line as text that starts with a
+        // newline at the end of the line before, so the added block starts on the next line.
+        let appended = change((1, 6), (1, 6), "\n\t- TODO last child");
+        assert_eq!(follow(2, &line_start_form(&appended, true)), 2);
+        assert_eq!(
+            follow(5, &line_start_form(&appended, true)),
+            6,
+            "a block below the added line moves down"
+        );
+        // Neovim applies an edit after the last line by adding an empty line, writing the
+        // edit over the newline before it, and removing the extra line again.
+        let written = change((1, 6), (2, 0), "\n-\n\n");
+        let removed = change((3, 0), (4, 0), "");
+        let line = follow(2, &line_start_form(&written, true));
+        assert_eq!(follow(line, &line_start_form(&removed, false)), 2);
+        let split = change((1, 2), (1, 2), "\nrest");
+        assert_eq!(
+            follow(2, &line_start_form(&split, false)),
+            3,
+            "a line split in the middle moves the line after it"
         );
     }
 

@@ -207,25 +207,38 @@ def main():
                 results['paste_outline_as_blocks'] = True
                 page.keyboard.press('Escape')
 
+                # Enter at the end of the page's last block adds a block after it and opens the
+                # editor there, though Neovim reports the added line at the end of the line before.
+                before = neovim.edits
+                open_editor(page, 13, None)
+                page.keyboard.press('Enter')
+                wait_editor(page, 14)
+                page.keyboard.type('r')
+                page.keyboard.press('Escape')
+                wait_until(page, lambda: neovim.text.endswith('\t- q\n\t- r\n'),
+                           f'the typed block after the last one, in {neovim.text!r}')
+                results['enter_on_last_block'] = True
+                edits += neovim.edits - before
+
                 # HTML from a web page is converted to Markdown, as Logseq's
                 # `html-parser/convert` writes it, and a nested list becomes nested blocks.
                 # The source's whitespace between the tags gives the same blocks.
-                open_editor(page, 13, None)
+                open_editor(page, 14, None)
                 html = ('<meta charset="utf-8"><ul>\n  <li>a\n    <ul>\n      <li>b</li>\n    </ul>\n'
                         '  </li>\n  <li>c</li>\n</ul>')
                 assert not paste('a\nb\nc', html), 'a pasted HTML list is sent'
-                where = wait_editor(page, 16)
+                where = wait_editor(page, 17)
                 assert where['value'] == 'c' and where['start'] == 1, where
-                assert neovim.text.endswith('\t- q\n\t- a\n\t\t- b\n\t- c\n'), neovim.text
+                assert neovim.text.endswith('\t- r\n\t- a\n\t\t- b\n\t- c\n'), neovim.text
                 assert neovim.edits == edits + 2, neovim.edits
                 results['paste_html_list_as_blocks'] = True
                 page.keyboard.press('Escape')
 
                 # HTML headings become blocks that keep their `#` signs, and a paragraph goes
                 # under the heading above it.
-                open_editor(page, 16, None)
+                open_editor(page, 17, None)
                 assert not paste('Title\nText\nSub', '<h2>Title</h2><p>Text</p><h3>Sub</h3>')
-                where = wait_editor(page, 20)
+                where = wait_editor(page, 21)
                 assert where['value'] == '### Sub', where
                 assert neovim.text.endswith('\t- c\n\t- ## Title\n\n\t  Text\n\t- ### Sub\n'), neovim.text
                 results['paste_html_headings_as_blocks'] = True
@@ -234,7 +247,7 @@ def main():
                 # Formatted text that makes no blocks goes in at the caret as Markdown, and
                 # sends nothing. A tag Logseq's converter refuses keeps the plain text.
                 edits = neovim.edits
-                open_editor(page, 20, 2)
+                open_editor(page, 21, 2)
                 html = '<b>bold</b> and <a href="https://example.com">link</a>'
                 assert not paste('bold and link', html), 'formatted HTML is inserted'
                 where = page.evaluate(WHERE)
