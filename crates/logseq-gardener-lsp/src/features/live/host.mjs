@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `loadSettings` and the settings calls for `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `loadSettings`, and `settingsOn`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -459,6 +459,19 @@ export default (host) => {
     return () => record.listeners.delete(entry);
   };
 
+  // Give a plugin's host object the settings calls, before the host freezes it.
+  // `useSettingsSchema` returns the host, as Logseq's returns `this`.
+  const settingsOn = (target, id, state) => Object.defineProperties(target, {
+    settings: { enumerable: true, get: () => settings(id) },
+    useSettingsSchema: { enumerable: true, value: (schema) => (useSettingsSchema(id, schema), target) },
+    updateSettings: { enumerable: true, value: (attrs) => updateSettings(id, attrs) },
+    onSettingsChanged: { enumerable: true, value: (listener) => {
+      const remove = onSettingsChanged(id, listener);
+      state.commands.add(remove);
+      return remove;
+    } },
+  });
+
   // Add `callback` under `label` to `list`, and return a function that removes it. A label that
   // is empty or not a string, or a callback that is not a function, adds nothing.
   const register = (list, state, label, callback) => {
@@ -515,5 +528,5 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, version: () => view.version };
+  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, settingsOn, version: () => view.version };
 };

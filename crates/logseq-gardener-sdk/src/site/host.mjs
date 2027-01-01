@@ -170,18 +170,10 @@ function hostFor(plugin, state) {
       const remove = live.menuItem(state, label, callback);
       state.commands.add(remove);
       return remove;
-    }, useSettingsSchema(schema) {
-      live.useSettingsSchema(plugin.id, schema);
-      return frozen;
-    }, updateSettings: (attrs) => live.updateSettings(plugin.id, attrs), onSettingsChanged(listener) {
-      const remove = live.onSettingsChanged(plugin.id, listener);
-      state.commands.add(remove);
-      return remove;
     } },
   };
-  if (live) Object.defineProperty(host, 'settings', { enumerable: true, get: () => live.settings(plugin.id) });
-  const frozen = hold(host);
-  return frozen;
+  live?.settingsOn(host, plugin.id, state);
+  return hold(host);
 }
 async function activate(plugin) {
   if (loaded.has(plugin.id)) return;
