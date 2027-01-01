@@ -925,7 +925,13 @@ impl GardenIndex {
                 self.check_new_name(&to, None)?;
             }
             keys.insert(key.as_str());
-            writers.extend(paths);
+            // The index's own path for each writer, which the changes below copy.
+            writers.extend(
+                paths
+                    .iter()
+                    .filter_map(|path| self.documents.get_key_value(&**path))
+                    .map(|(path, _)| path),
+            );
         }
         writers.extend(pages.iter().map(|page| &page.path));
 
