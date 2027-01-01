@@ -243,8 +243,12 @@ def main():
             page.keyboard.press('Enter')
             wait_edits(page, neovim, 8)
             assert neovim.text.startswith('- a\n  heading:: true\n'), neovim.text
+            # The view selects the block again once it draws the edit; wait for that, or the
+            # reselect can land after `Escape` and the shift-clicks below extend it.
+            page.wait_for_function(f'() => JSON.stringify(({SELECTED})()) === "[1]"')
             # The selection menu turns off no button, and sets the heading of each block.
             page.keyboard.press('Escape')
+            page.wait_for_function(f'() => ({SELECTED})().length === 0')
             f_line, g_line = line_of(neovim.text, 'f'), line_of(neovim.text, 'g')
             select_f_and_g()
             selection_text = page.locator(f'main li[data-lsg-line="{g_line}"]').first
@@ -254,7 +258,7 @@ def main():
             page.get_by_role('menuitem', name='Heading 1').click()
             wait_edits(page, neovim, 9)
             assert '- # f\n' in neovim.text and '- # g\n' in neovim.text, neovim.text
-            assert page.evaluate(SELECTED) == [f_line, g_line], page.evaluate(SELECTED)
+            page.wait_for_function(f'() => JSON.stringify(({SELECTED})()) === "[{f_line},{g_line}]"')
             page.locator(f'main li[data-lsg-line="{g_line}"]').first.click(position={'x': 200, 'y': 8}, button='right')
             page.get_by_role('menuitem', name='Remove heading').click()
             wait_edits(page, neovim, 10)
