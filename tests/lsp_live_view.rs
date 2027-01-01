@@ -3292,6 +3292,139 @@ fn the_block_menu_makes_a_template_with_a_name_no_other_template_has() {
     client.shutdown();
 }
 
+fn zoom(client: &mut Client, uri: &str, line: Value) {
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveZoom", "arguments": [uri, line]}),
+    );
+    assert_eq!(answer, Value::Null);
+}
+
+/// The next update that names a zoom.
+#[track_caller]
+fn zoom_update(updates: &mpsc::Receiver<Value>) -> Value {
+    loop {
+        let update = next(updates);
+        if let Some(zoom) = update.get("zoom") {
+            return zoom.clone();
+        }
+    }
+}
+
+#[test]
+fn the_browser_zooms_as_neovims_window_does() {
+    let garden = garden();
+    garden.write("pages/Pear.md", "- ripe\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+    let updates = updates(&host, &route, serial);
+
+    // A zoom on another page says nothing to this browser.
+    zoom(&mut client, &garden.uri("pages/Pear.md"), json!(1));
+    zoom(&mut client, &uri, json!(2));
+    assert_eq!(zoom_update(&updates), json!(2));
+    zoom(&mut client, &uri, Value::Null);
+    assert_eq!(zoom_update(&updates), Value::Null);
+
+    // A browser that opens the page later hears the last zoom.
+    zoom(&mut client, &uri, json!(3));
+    assert_eq!(zoom_update(&updates), json!(3));
+    let later = self::updates(&host, &route, serial);
+    assert_eq!(zoom_update(&later), json!(3));
+
+    // A line of 0 is no line.
+    let answer = client.request_raw(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveZoom", "arguments": [uri, 0]}),
+    );
+    let error = answer.unwrap_err();
+    assert!(error.to_string().contains("lsg.liveZoom"), "{error}");
+
+    // Turning following off forgets the zoom, and a zoom sent meanwhile goes nowhere.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    zoom(&mut client, &uri, json!(2));
+    let after = self::updates(&host, &route, serial);
+    cursor(&mut client, &uri, 5);
+    loop {
+        let update = next(&after);
+        assert!(update.get("zoom").is_none(), "{update}");
+        if update.get("cursor").is_some() {
+            break;
+        }
+    }
+}
+
+/// Post a zoom the person made in the browser: into the block on `line`, or out to the whole
+/// page with `None`.
+fn visit_zoom(host: &str, token: &str, route: &str, line: Option<u64>, version: u64) -> Reply {
+    let mut body = json!({ "route": route, "version": version, "zoom": true });
+    if let Some(line) = line {
+        body["line"] = json!(line);
+    }
+    post(host, "visit", Some(token), &body)
+}
+
+/// The zoom requests the server sent `client`, in order.
+fn zooms(client: &Client) -> Vec<Value> {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "lsg/zoom")
+        .map(|request| request["params"].clone())
+        .collect()
+}
+
+#[test]
+fn a_zoom_in_the_browser_zooms_neovim() {
+    let garden = garden_with_links();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].as_u64().unwrap();
+    let fruit = format!("/{}", settings["route"].as_str().unwrap());
+
+    visit_zoom(&host, &token, &fruit, Some(2), version);
+    let request = client.wait_for_server_request("lsg/zoom");
+    assert_eq!(
+        request,
+        json!({ "textDocument": { "uri": uri }, "line": 2 })
+    );
+
+    // Out to the whole page names no line. A line from an older version, or past the end,
+    // asks nothing, and nothing is shown.
+    visit_zoom(&host, &token, &fruit, None, version);
+    visit_zoom(&host, &token, &fruit, Some(2), version - 1);
+    visit_zoom(&host, &token, &fruit, Some(99), version);
+    settled(&host, &token, &mut client);
+    assert_eq!(
+        zooms(&client),
+        [
+            json!({ "textDocument": { "uri": uri }, "line": 2 }),
+            json!({ "textDocument": { "uri": uri } }),
+        ]
+    );
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // Following off zooms nothing.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    visit_zoom(&host, &token, &fruit, Some(3), version);
+    settled(&host, &token, &mut client);
+    assert_eq!(zooms(&client).len(), 2);
+    client.shutdown();
+}
+
 /// Ask the view for the blocks on `lines` as Copy / Export as.. writes them, with `query`
 /// adding the format and options.
 fn export(host: &str, token: &str, version: i32, lines: &str, query: &str) -> Reply {

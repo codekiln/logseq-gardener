@@ -50,6 +50,10 @@ pub(crate) const LIVE_FOLLOW: &str = "lsg.liveFollow";
 /// whose URI is the first argument: the browser marks that block and keeps it in view. With no
 /// arguments, the view forgets the lines it remembered, as when following is turned off.
 pub(crate) const LIVE_CURSOR: &str = "lsg.liveCursor";
+/// The current window of Neovim zoomed into the block that starts at the line, counted from 1,
+/// of the document whose URI is the first argument, or shows the whole page when the line is
+/// `null`: the browser zooms the same way.
+pub(crate) const LIVE_ZOOM: &str = "lsg.liveZoom";
 
 /// The browser's script and styles, written into each page the view serves. The script gets
 /// the site's fuzzy score, which its command palette uses.
@@ -61,6 +65,10 @@ const LIVE_CSS: &str = include_str!("live.css");
 const LIVE_HOST: &str = include_str!("host.mjs");
 /// Where the view serves [`LIVE_HOST`].
 const LIVE_HOST_ROUTE: &str = "/_lsg/live/host.mjs";
+
+/// The request that asks an editor to zoom the window that shows a page into the block on a
+/// line, or out to the whole page, as the browser just did.
+pub(crate) const ZOOM_REQUEST: &str = "lsg/zoom";
 
 /// The request that asks an editor to undo or redo the last change to a buffer.
 pub(crate) const UNDO_REQUEST: &str = "lsg/undo";
@@ -262,6 +270,34 @@ pub(crate) fn live_cursor(server: &mut Server, arguments: Vec<Value>) -> Answer<
         && live.leader == id
     {
         let _ = live.site.send(ToSite::Cursor(path, line));
+    }
+    Ok(None)
+}
+
+/// `lsg.liveZoom`: when the view runs and this session leads it, tell each browser on the
+/// document's page which block to zoom into, by its first line counted from 1, or `null` for
+/// the whole page. Anything else changes nothing.
+pub(crate) fn live_zoom(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let (Some(Value::String(uri)), line) = (arguments.first(), arguments.get(1)) else {
+        return Err(invalid(format!(
+            "{LIVE_ZOOM} takes the URI of a document and a line counted from 1, or null"
+        )));
+    };
+    let line = match line {
+        None | Some(Value::Null) => None,
+        Some(line) => Some(line.as_u64().filter(|line| *line > 0).ok_or_else(|| {
+            invalid(format!(
+                "{LIVE_ZOOM} takes the URI of a document and a line counted from 1, or null"
+            ))
+        })?),
+    };
+    let id = server.session.id;
+    let path = server.session.paths.relative_uri(uri);
+    if let (Some(live), Some(path)) = (&server.shared.live, path)
+        && live.leader == id
+        && live.following
+    {
+        let _ = live.site.send(ToSite::Zoom(path, line));
     }
     Ok(None)
 }
@@ -607,7 +643,7 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
                 let _ = reply.send(json!({ "result": result }));
             }
         }
-        ToMain::Visit(page, block) => visit(hub, page, block),
+        ToMain::Visit(page, block, zoom) => visit(hub, page, block, zoom),
     }
 }
 
@@ -658,7 +694,11 @@ fn undo(
 /// leads the view to show the page's file, while following is on, with the cursor at the start
 /// of the block's text when the visit names a block. A page with no file opens at the file
 /// Logseq would create for its title, which is not written, as `lsg.openPage` opens it.
-fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>) {
+///
+/// With `zoom`, the person zoomed the page in the browser instead: the editor zooms the window
+/// that shows the page into the visit's block, or out to the whole page when the visit names
+/// none, and nothing happens when the block's line can't be read from the editor's text.
+fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>, zoom: bool) {
     let Some(live) = &hub.shared.live else {
         return;
     };
@@ -687,6 +727,24 @@ fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>) {
             .and_then(|text| block_start(text, block.line)),
         _ => None,
     };
+    if zoom {
+        let VisitPage::File(path) = page else {
+            return;
+        };
+        if block.is_some() && selection.is_none() {
+            return;
+        }
+        let line = selection.map(|range| range.start.line + 1);
+        hub.view(leader, |server| {
+            let uri = server.session.paths.uri(&path);
+            let mut params = json!({ "textDocument": { "uri": uri } });
+            if let Some(line) = line {
+                params["line"] = json!(line);
+            }
+            server.request_raw(ZOOM_REQUEST, params);
+        });
+        return;
+    }
     hub.view(leader, |server| {
         let path = match page {
             VisitPage::File(path) => path,
