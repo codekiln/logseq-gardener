@@ -15,6 +15,7 @@ Use this rule when you design how a Logseq Desktop feature works in Neovim with 
 | the right sidebar or a references panel | a split or the quickfix list |
 | a view of several pages one after another, such as the Journals view | one buffer that shows them in order, with `lsg lsp` attached for completion. You write in each page's lines, and `:w` saves each page you changed to its own file, as grug-far.nvim writes edited results back. `:w` saves nothing when a line between the pages changed, such as a linked reference. `<CR>` opens the page under the cursor at that line, and the view shows saved changes when you come back to it |
 | an action that writes to the file, such as `collapsed::` or `id::` | a server command in `lsg lsp`, so the edit lives in Rust and every editor gets it |
+| an edit of the selected text alone, such as bold or a link made from a selection | a visual-mode key that runs a `:Lsg` subcommand with a range, and the plugin's Lua makes the edit, since only the editor holds the selection, as `\l` and `\fb` do |
 | an operating-system integration, such as the clipboard | the approach of the plugin LazyVim users already use for it, credited, before code of `lsg`'s own |
 | a setting in `config.edn` | the same setting, read from `config.edn` |
 | a display switch, such as `t w` for wide mode or `t d` for document mode | an option in `require("lsg").setup()`, plus a `Snacks.toggle` with an `lsg_` id and a buffer-local `<leader>u` key, as LazyVim's own switches have |
