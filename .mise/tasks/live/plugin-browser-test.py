@@ -19,7 +19,8 @@ refuses a stale name, follows an id:: to its new line, and settles as stale or t
 Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
 puts it and names it, and host.remove takes a block with its children. host.upsertBlockProperty,
 host.getBlockProperty and host.removeBlockProperty set, read and remove one property where
-Logseq writes it. A command a plugin adds
+Logseq writes it. Names of one page version stay usable after an edit of another block, typing
+in another block or a child added under the block, and go stale when the block itself changed. A command a plugin adds
 with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
 picking it saves the block without the typed text and runs the plugin with the block's name. An
 item a plugin adds with host.registerBlockContextMenuItem follows Collapse all in the block menu,
@@ -466,11 +467,9 @@ def main():
                 assert neovim.edits == asked and '- first, moved, typed\n' in neovim.text, neovim.text
                 results['text_then_typing_stale'] = True
 
-                # An older name without an id:: is stale, and the server is not asked.
-                count = len(reads)
+                # An older name without an id:: is stale once Neovim replaced the whole text.
                 stale_read = page.evaluate("() => window.__host.text({ uuid: null, line: 3, version: 1 })")
                 assert stale_read == {'found': False, 'reason': 'stale'}, stale_read
-                assert len(reads) == count, reads
                 results['text_stale_name'] = True
 
                 # A block with an id:: that moved is read at its new line.
@@ -603,11 +602,17 @@ def insert_and_remove(lsg, results):
                 page.wait_for_function('() => !document.querySelector("main").textContent.includes("Water the plants")')
                 results['remove_lands'] = True
 
-                # A name from an older version is stale for both, and Neovim is not asked.
+                # A name from before the person typed in its block is stale for both, and Neovim
+                # is not asked.
+                page.wait_for_function('() => !document.querySelector("main").textContent.includes("second")')
+                name = page.evaluate('''() => window.__host.block([...document.querySelectorAll('main li[data-lsg-line]')]
+                  .find((li) => li.textContent.trim().startsWith('first')))''')
+                assert name['line'] == 3, name
+                neovim.change({'start': {'line': 2, 'character': 7}, 'end': {'line': 2, 'character': 7}}, ', typed')
                 asked = neovim.edits
-                stale = page.evaluate('''async () => [
-                  await window.__host.insert({ block: { uuid: null, line: 1, version: 1 }, content: 'x' }),
-                  await window.__host.remove({ block: { uuid: null, line: 1, version: 1 } })]''')
+                stale = page.evaluate('''async (name) => [
+                  await window.__host.insert({ block: name, content: 'x' }),
+                  await window.__host.remove({ block: name })]''', name)
                 assert stale == [{'landed': False, 'reason': 'stale'}] * 2, stale
                 assert neovim.edits == asked
                 results['insert_remove_stale'] = True
@@ -688,6 +693,38 @@ def block_properties(lsg, results):
                 assert [broken, stale] == [{'landed': False, 'reason': 'refused'}, {'landed': False, 'reason': 'stale'}], [broken, stale]
                 assert neovim.edits == asked
                 results['property_refused_and_stale'] = True
+
+                # Names of one version, as a palette command gets them for the selection, each
+                # take a property in turn: the first edit moves the other blocks down a line.
+                names = page.evaluate('''() => [...document.querySelectorAll('main li[data-lsg-line]')]
+                  .filter((li) => !li.querySelector(':scope > [id^="block-"]')).map((li) => window.__host.block(li))''')
+                assert [name['line'] for name in names] == [1, 5, 6], names
+                both = page.evaluate('''async (names) => {
+                  const results = [];
+                  for (const name of [names[0], names[2]]) results.push(await window.__host.upsertBlockProperty(name, 'type', 'book'));
+                  return results;
+                }''', names)
+                assert [result['landed'] for result in both] == [True, True], both
+                assert both[1]['block']['line'] == 7, both
+                assert neovim.text == f'- first\n  type:: book\n- second\n  id:: {uuid}\n  collapsed:: true\n\t- child\n- third\n  type:: book\n', neovim.text
+                results['names_of_one_version'] = True
+
+                # Typing in another block, and a child added under the named block, leave the
+                # name usable; typing in the block itself makes it stale.
+                name = both[0]['block']
+                neovim.change({'start': {'line': 7, 'character': 2}, 'end': {'line': 7, 'character': 6}}, 'kind')
+                neovim.change({'start': {'line': 2, 'character': 0}, 'end': {'line': 2, 'character': 0}}, '\t- a child\n')
+                edited = page.evaluate("(name) => window.__host.edit({ block: name, content: 'first, edited\\ntype:: book' })", name)
+                assert edited['landed'] is True and edited['block']['line'] == 1, edited
+                assert neovim.text.startswith('- first, edited\n  type:: book\n\t- a child\n- second\n'), neovim.text
+                assert neovim.text.endswith('- third\n  kind:: book\n'), neovim.text
+                name = edited['block']
+                neovim.change({'start': {'line': 0, 'character': 7}, 'end': {'line': 0, 'character': 7}}, ' typed')
+                asked = neovim.edits
+                late = page.evaluate("(name) => window.__host.edit({ block: name, content: 'first' })", name)
+                assert late == {'landed': False, 'reason': 'stale'}, late
+                assert neovim.edits == asked and neovim.text.startswith('- first typed, edited\n'), neovim.text
+                results['names_follow_other_changes'] = True
                 assert not errors, errors
                 browser.close()
         finally:

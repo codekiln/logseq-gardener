@@ -28,13 +28,16 @@ const MAX_BODY: usize = 1 << 20;
 pub(crate) enum ToMain {
     /// The own text of the block on `line` of the buffer of `path`, when the buffer is at
     /// `version`. With `outline`, the bullet lines of the other selected blocks, the reply is
-    /// instead the Markdown outline that the block and those blocks copy as.
+    /// instead the Markdown outline that the block and those blocks copy as. With `follow`, a
+    /// block named in an older version is followed to the latest one first. The reply holds
+    /// the text and the line and version it was read at.
     BlockText {
         path: PathBuf,
         line: usize,
         version: i32,
         outline: Option<Vec<usize>>,
-        reply: Sender<Result<String, String>>,
+        follow: bool,
+        reply: Sender<Result<(String, usize, i32), String>>,
     },
     /// The block on `line` and the blocks on `lines` of the buffer of `path` at `version`, with
     /// their children, as Logseq's Copy / Export as.. writes them in `format`.
@@ -60,11 +63,13 @@ pub(crate) enum ToMain {
         reply: Sender<Result<Value, String>>,
     },
     /// Replace the own text of that block with `content` and then change the outline as
-    /// `action` says; the reply is the edit's result.
+    /// `action` says; the reply is the edit's result. With `follow`, a block named in an older
+    /// version is followed to the latest one first.
     Edit {
         path: PathBuf,
         line: usize,
         version: i32,
+        follow: bool,
         content: String,
         action: EditAction,
         /// The new block ids of the references the editor's text holds.
@@ -400,6 +405,10 @@ struct EditBody {
     /// template?".
     #[serde(default)]
     including_parent: Option<bool>,
+    /// Whether to follow a block named in an older version to the latest one, as a plugin's
+    /// block names follow their blocks.
+    #[serde(default)]
+    follow: bool,
 }
 
 impl EditBody {
@@ -499,6 +508,7 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         path: body.source,
         line: body.line,
         version: body.version,
+        follow: body.follow,
         content: body.content,
         action,
         ids: body.ids,
@@ -857,22 +867,26 @@ fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std
             );
         }
     };
+    let follow = query_value(&request.query, "follow").is_some_and(|value| value == "1");
     let asked = shared.main.send(ToMain::BlockText {
         path,
         line,
         version,
         outline,
+        follow,
         reply,
     });
     match asked
         .ok()
         .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
     {
-        Some(Ok(text)) => send(
+        Some(Ok((text, line, version))) => send(
             stream,
             "200 OK",
             "application/json",
-            json!({ "text": text }).to_string().as_bytes(),
+            json!({ "text": text, "line": line, "version": version })
+                .to_string()
+                .as_bytes(),
             "GET",
         ),
         Some(Err(reason)) => send(
