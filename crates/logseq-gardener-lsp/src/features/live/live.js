@@ -212,6 +212,9 @@
     select(up ? [next, ...selection] : [...selection, next], up ? 'up' : 'down');
     next.scrollIntoView?.({ block: 'nearest' });
   };
+  // Every shown block, so a collapsed block is selected and the blocks it hides are not, as
+  // Logseq's `select-all-blocks!` leaves out a collapsed block's children.
+  const selectAll = () => select(shownBlocks());
 
   // Put the garden's custom.css at `href` in place of the page's link, or remove the link when
   // `href` is null. The old link stays until the new file loads, so the page never shows
@@ -401,6 +404,9 @@
   // Mod+Enter, Logseq 0.10.15's `:editor/cycle-todo`: Command+Enter on macOS, Control+Enter
   // elsewhere.
   const cycleKey = event => event.key === 'Enter' && !event.shiftKey && !event.altKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  // Mod+Shift+A, which selects every shown block, as Logseq's `select-all-blocks!` does.
+  const selectAllKey = event => event.key.toLowerCase() === 'a' && event.shiftKey && !event.altKey
     && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
   // The task marker at the start of a block's text, after a heading's `#` marks, or ''.
   const markerOf = text => /^(?:#{1,6}[ \t]+)?(NOW|LATER|TODO|DOING|DONE|WAITING|WAIT|CANCELED|CANCELLED|IN-PROGRESS)(?=[ \t\n]|$)/
@@ -959,7 +965,8 @@
       const marker = formatKey(event);
       // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
       // block selected, as Logseq's `escape-editing` and `shortcut-select-up-down` do. The
-      // moving end of a text selection is the caret Logseq measures.
+      // moving end of a text selection is the caret Logseq measures. Mod+Shift+A leaves every
+      // shown block selected instead.
       const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
       const edge = arrow && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && (() => {
         const caretAt = editor.selectionDirection === 'backward' ? editor.selectionStart : editor.selectionEnd;
@@ -967,10 +974,12 @@
         const end = shownText(editor.value).length;
         return caretAt > end || sameRow(editor, caretAt, end);
       })();
-      if (event.key === 'Escape' || edge) {
+      const all = selectAllKey(event);
+      if (event.key === 'Escape' || edge || all) {
         event.preventDefault();
         const path = pathOf(item);
         send().then(() => {
+          if (all) { selectAll(); return; }
           const found = item.isConnected ? item : itemAt(main(), path);
           if (found) select([found]);
         });
@@ -1290,6 +1299,16 @@
   const modLetter = (event, letter) => !event.altKey && !event.shiftKey
     && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)
     && event.key.toLowerCase() === letter;
+
+  // Mod+Shift+A outside every text field selects every shown block, with or without a
+  // selection, as Logseq binds it in every state.
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || !selectAllKey(event) || state.version == null || !state.source) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    event.preventDefault();
+    selectAll();
+  });
 
   // The selection's keys, while the focus is outside every text field.
   document.addEventListener('keydown', event => {
