@@ -880,6 +880,9 @@ fn send_edit(
         } else if let EditAction::Insert(place) = action {
             let (new, line) = blocks::insert(&base, line, content, *place).ok_or("stale")?;
             (new, Some(line), None)
+        } else if let EditAction::Paste(pasted) = action {
+            let (new, line) = blocks::paste(&base, line, content, pasted).ok_or("stale")?;
+            (new, Some(line), None)
         } else if let EditAction::Remove(others) = action {
             let starts: Vec<usize> = std::iter::once(line)
                 .chain(others.iter().copied())

@@ -766,9 +766,10 @@
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
     // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
-    // `backspace` or `delete`, or `command` with the menu's `caret` and `label` in `more`.
-    // After an outline change, the editor opens on the block the answer names, once the page
-    // shows it, at the answer's `caret` after a join or a command. With `then`, a block and a
+    // `backspace`, `delete`, `paste` with the pasted text as `rest`, or `command` with the
+    // menu's `caret` and `label` in `more`. After an outline change, the editor opens on the
+    // block the answer names, once the page shows it, at the answer's `caret` after a join or a
+    // command, or at the end of the last block after a paste. With `then`, a block and a
     // caret, the editor opens on that block instead, found again at its position.
     // With `after`, once the page shows the saved text, `after` receives the block's element.
     // Resolves to whether the text landed, or needed no edit.
@@ -783,7 +784,8 @@
       }
       const thenPath = then && pathOf(then.item);
       editor.readOnly = true;
-      const caretAt = action === 'split' ? 0 : editor.selectionStart;
+      // A paste opens the last pasted block at its end, as Logseq does.
+      const caretAt = action === 'split' ? 0 : action === 'paste' ? Infinity : editor.selectionStart;
       const body = JSON.stringify({ source: state.source, line, version, content, action, rest, ids: menu.writes(), ...more });
       let next = null;
       let caret = caretAt;
@@ -907,6 +909,17 @@
         event.preventDefault();
         send('split', value.slice(0, from), value.slice(to));
       }
+    });
+    // Pasted Markdown blocks, or paragraphs split by blank lines, become blocks, as Logseq's
+    // `paste-copied-text` makes them, and the block keeps its text, a selection included. Other
+    // text, and a paste in a code fence, goes in at the caret. The tests match `list_item` and
+    // `heading` in `blocks.rs`.
+    editor.addEventListener('paste', event => {
+      const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
+      if (!text.trim() || inFence(editor.value, editor.selectionStart)) return;
+      if (!/^[ \t]*(?:[-+*]|#+)(?:[ \t]|$)/m.test(text) && !/\n{2,}/.test(text)) return;
+      event.preventDefault();
+      send('paste', editor.value, text);
     });
     editor.addEventListener('input', () => {
       editor.rows = Math.max(1, editor.value.split('\n').length);
