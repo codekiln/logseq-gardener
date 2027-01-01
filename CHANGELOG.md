@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.313](https://github.com/codekiln/logseq-gardener/compare/v0.0.312...v0.0.313) - 2027-01-01
+
+### Added
+
+- *(live)* make a template from the block menu (#2374) (#2414)
+
 ## [0.0.312](https://github.com/codekiln/logseq-gardener/compare/v0.0.311...v0.0.312) - 2027-01-01
 
 - Added zooming Neovim and the live view together: `\z` and `\Z` in Neovim zoom the browser into the same block, and a zoom in the browser zooms the Neovim window that shows the page (#2415)
