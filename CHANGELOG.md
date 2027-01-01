@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.306](https://github.com/codekiln/logseq-gardener/compare/v0.0.305...v0.0.306) - 2027-01-01
+
+- Added `host.registerBlockContextMenuItem` so a live view plugin can add its own item to a block's right-click menu (#2368)
+- Reduced the memory `lsg lsp` uses on a large garden (#2306)
+
 ## [0.0.305](https://github.com/codekiln/logseq-gardener/compare/v0.0.304...v0.0.305) - 2027-01-01
 
 - Added `host.registerCommandPalette` for live view plugins, so a plugin's command shows up in the `Cmd+Shift+P` palette and can have a key of its own (#2360)
