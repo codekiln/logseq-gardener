@@ -357,7 +357,7 @@
   }, true);
   // A page opened at a zoom's address, such as a link from the published site, opens zoomed,
   // and keeps that zoom over the one Neovim's window last had.
-  const openedZoomed = location.hash.startsWith(ZOOM) || location.hash.startsWith(SITE_ZOOM);
+  const openedZoomed = /^#(live-)?zoom\//.test(location.hash ?? '');
   if (location.hash) routeZoom();
   // After a redraw, keep the zoom on the same block: the element itself, the element that
   // replaced it, or the block found again by its rows. The address names the

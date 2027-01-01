@@ -97,7 +97,6 @@ if zoom.range(first) ~= nil then
   fail("lsg/zoom with no line left the window zoomed")
 end
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
-vim.wait(200)
 expect({ "page", 2, 1, "page", 1 }, "a zoom the view asked for went back to the view")
 say("lsg/zoom zooms the window and moves the cursor into the zoom without sending it back")
 
@@ -111,7 +110,6 @@ if not answer2.applied or vim.api.nvim_win_get_buf(win) ~= buf or zoom.range(win
   fail("lsg/zoom did not open the page zoomed into line 2: " .. vim.inspect(answer2))
 end
 vim.api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
-vim.wait(200)
 expect({ "page", 2, 1, "page", 1 }, "opening the page for the view's zoom sent a zoom back")
 say("lsg/zoom opens the page in the current window when no window shows it, and sends nothing back")
 
