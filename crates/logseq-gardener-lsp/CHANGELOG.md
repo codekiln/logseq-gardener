@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.317](https://github.com/codekiln/logseq-gardener/compare/v0.0.316...v0.0.317) - 2027-01-01
+
+### Added
+
+- *(live)* Enter on the zoomed block adds its first child (#2399) (#2439)
+
 ## [0.0.316](https://github.com/codekiln/logseq-gardener/compare/v0.0.315...v0.0.316) - 2027-01-01
 
 ### Added

@@ -1111,7 +1111,7 @@ fn send_edit(
         return Err("stale");
     }
     let rest = match action {
-        EditAction::Split(rest) => rest.as_str(),
+        EditAction::Split { rest, .. } => rest.as_str(),
         _ => "",
     };
     let (here, elsewhere): (Vec<IdWrite>, Vec<IdWrite>) = ids
@@ -1147,7 +1147,10 @@ fn send_edit(
             _ => None,
         };
         let outline_action = |action: &EditAction| match action {
-            EditAction::Split(rest) => blocks::Action::Split { rest: rest.clone() },
+            EditAction::Split { rest, child } => blocks::Action::Split {
+                rest: rest.clone(),
+                child: *child,
+            },
             EditAction::Indent => blocks::Action::Indent,
             EditAction::Move(up) => blocks::Action::Move { up: *up },
             EditAction::Outdent => blocks::Action::Outdent {
