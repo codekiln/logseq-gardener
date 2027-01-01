@@ -2,7 +2,7 @@
 // first paint. It loads plugins, owns same-document navigation and calls plugins in this order:
 // prepare the next page, abort the old page's signal, swap <main>, run lsg's page initializers,
 // notify plugins, then reveal the fragment. In the live web view, whose page metadata names a
-// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, the property calls and host.registerSlashCommand and delivers page changes,
+// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, the property calls, host.registerSlashCommand and host.registerBlockContextMenuItem and delivers page changes,
 // and leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
 // The build trims each line and drops comment lines, so end every statement with a semicolon.
@@ -124,6 +124,10 @@ function hostFor(plugin, state) {
     },
     ...live && { edit: live.edit, insert: live.insert, remove: live.remove, text: live.text, getBlockProperty: live.getBlockProperty, upsertBlockProperty: live.upsertBlockProperty, removeBlockProperty: live.removeBlockProperty, registerSlashCommand(label, callback) {
       const remove = live.command(state, label, callback);
+      state.commands.add(remove);
+      return remove;
+    }, registerBlockContextMenuItem(label, callback) {
+      const remove = live.menuItem(state, label, callback);
       state.commands.add(remove);
       return remove;
     } },
