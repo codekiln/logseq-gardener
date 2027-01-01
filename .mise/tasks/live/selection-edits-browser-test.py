@@ -41,6 +41,17 @@ def click_block(page, line, **options):
     page.locator(f'main li[data-lsg-line="{line}"]').click(position={'x': 200, 'y': 8}, **options)
 
 
+def clipboard(page, wanted):
+    """Wait up to five seconds for the clipboard to hold `wanted`, and return what it holds then."""
+    text = None
+    for _ in range(100):
+        text = page.evaluate('() => navigator.clipboard.readText()')
+        if text == wanted:
+            break
+        page.wait_for_timeout(50)
+    return text
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, help='lsg binary to run (default: a debug build of this checkout)')
@@ -107,8 +118,8 @@ def main():
                 # Ctrl+C copies the selection as an outline and changes nothing.
                 edits = neovim.edits
                 page.keyboard.press('Control+c')
-                page.wait_for_function('() => navigator.clipboard.readText().then(text => text.startsWith("- b"))')
-                assert page.evaluate('() => navigator.clipboard.readText()') == '- b\n\t- b1\n- c'
+                copied = clipboard(page, '- b\n\t- b1\n- c')
+                assert copied == '- b\n\t- b1\n- c', copied
                 assert neovim.edits == edits and neovim.text == TEXT
                 results['copy'] = True
 
