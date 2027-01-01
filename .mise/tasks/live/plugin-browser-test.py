@@ -23,7 +23,9 @@ Logseq writes it. A command a plugin adds
 with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
 picking it saves the block without the typed text and runs the plugin with the block's name. An
 item a plugin adds with host.registerBlockContextMenuItem follows Collapse all in the block menu,
-stays out of the selection menu, and runs with the right-clicked block's name. host.text reads a block's unsaved text in the form
+stays out of the selection menu, and runs with the right-clicked block's name. host.getPage and
+host.getPageBlocksTree read another page with its unsaved text, and the open page's blocks with
+names host.edit takes. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer. A third garden checks that a page first-party plugins serve,
@@ -493,6 +495,7 @@ def main():
     block_properties(lsg, results)
     slash_command(lsg, results)
     block_menu_item(lsg, results)
+    other_pages(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
 
@@ -928,6 +931,64 @@ def block_menu_item(lsg, results):
                 assert 'Mark reviewed' in open_menu(1)
                 page.keyboard.press('Escape')
                 results['menu_item_error_contained'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+def other_pages(lsg, results):
+    """A plugin reads another page and its blocks, with the other page's unsaved text, and edits
+    a block of the open page by the name its tree gives."""
+    text = '- first\n- second\n'
+    project = 'status:: active\n\n- Tasks\n\t- TODO Write the plan\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-pages-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        (garden / 'pages' / 'Project Alpha.md').write_text(project)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open((garden / 'pages' / 'Project Alpha.md').as_uri(), project.replace('TODO Write', 'DOING Write'))
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+
+                found = page.evaluate('() => window.__host.getPage("PROJECT ALPHA")')
+                assert found['originalName'] == 'Project Alpha' and found['properties'] == {'status': 'active'}, found
+                assert page.evaluate('() => window.__host.getPage("project alpha").then(Object.isFrozen)'), 'frozen'
+                tree = page.evaluate('() => window.__host.getPageBlocksTree("project alpha")')
+                assert tree[1]['children'][0]['content'] == 'DOING Write the plan', tree
+                assert tree[1]['children'][0]['block'] == {'uuid': None, 'line': None, 'version': None}, tree
+                missing = page.evaluate('() => Promise.all([window.__host.getPage("nobody"), window.__host.getPageBlocksTree(42)])')
+                assert missing == [None, None], missing
+                results['other_page_read'] = True
+
+                edited = page.evaluate('''async () => {
+                  const [, second] = await window.__host.getPageBlocksTree("Fruit");
+                  return window.__host.edit({ block: second.block, content: second.content + '!' });
+                }''')
+                assert edited['landed'], edited
+                assert neovim.text == '- first\n- second!\n', neovim.text
+                results['open_page_tree_edits'] = True
                 assert not errors, errors
                 browser.close()
         finally:

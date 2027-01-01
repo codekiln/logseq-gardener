@@ -831,6 +831,16 @@ impl GardenIndex {
         self.page_names_without(open);
     }
 
+    /// The spelling Logseq keeps for the page `name` finds, as completion offers it, such as
+    /// `Someday` for `someday` when a block links `[[Someday]]`, or the spelling Logseq gives a
+    /// namespace parent with no file. `None` when no page has the name. Names that only an open
+    /// buffer writes are left out.
+    pub fn kept_page_name(&self, name: &str) -> Option<String> {
+        let names = self.page_names();
+        let at = *names.places.get(&crate::page_names::lookup_key(name))?;
+        Some(names.names.get(at)?.name.clone())
+    }
+
     /// The page names and their search, from the cache when no name changed since the last
     /// request.
     pub(super) fn page_names(&self) -> Arc<PageNames> {
