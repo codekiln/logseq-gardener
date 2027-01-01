@@ -241,6 +241,31 @@ def main():
                 assert where['value'] == '##**bold** and [link](https://example.com)# Sub', where
                 assert where['start'] == len('##**bold** and [link](https://example.com)'), where
                 assert paste('one', '<figure>one</figure>'), 'a refused tag keeps the plain paste'
+                assert paste('pic', '<img data-src="x.png" alt="pic">'), 'an image with no src keeps the plain paste'
+                # HTML copied from this view, whose links lead back to it, keeps the plain paste.
+                own = page.evaluate('() => location.origin')
+                assert paste('a\nb', f'<ul><li><a class="bullet" href="{own}/#"></a>a</li><li>b</li></ul>'), \
+                    'HTML copied from the view keeps the plain paste'
+                # Mod+Shift+V pastes the plain text, as Logseq's raw paste does. The key and the
+                # paste it starts run in one task, as in the browser.
+                assert page.evaluate('''() => {
+                  const editor = document.activeElement;
+                  const mac = /mac/i.test(navigator.platform);
+                  editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'V', shiftKey: true,
+                    metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }));
+                  const data = new DataTransfer();
+                  data.setData('text/plain', 'a\\n\\nb');
+                  data.setData('text/html', '<ul><li>a</li><li>b</li></ul>');
+                  return editor.dispatchEvent(new ClipboardEvent('paste',
+                    { clipboardData: data, bubbles: true, cancelable: true }));
+                }'''), 'Mod+Shift+V keeps the plain paste'
+                # Whitespace between a table's rows is left out, so the table stays one block.
+                page.evaluate('() => document.activeElement.setSelectionRange(0, 0)')
+                table = ('<table>\n  <thead>\n    <tr>\n      <th>A</th>\n      <th>B</th>\n    </tr>\n  </thead>\n'
+                         '  <tbody>\n    <tr>\n      <td>1</td>\n      <td>2</td>\n    </tr>\n  </tbody>\n</table>')
+                assert not paste('A B 1 2', table)
+                where = page.evaluate(WHERE)
+                assert where['value'].startswith('| A | B |\n| ---- | ---- |\n| 1 | 2 |'), where
                 # Inside a code fence, the plain text goes in at the caret.
                 page.evaluate('''() => {
                   const editor = document.activeElement;

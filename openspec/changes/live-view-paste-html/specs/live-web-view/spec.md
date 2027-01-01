@@ -6,9 +6,10 @@ In the live view's block editor, outside a code fence, a paste whose clipboard h
 
 - Markdown that makes blocks, as the requirement `Paste blocks in the block editor` tests pasted text, SHALL become those blocks, placed as that requirement places them, in one `workspace/applyEdit` and one undo step in Neovim. Each list item SHALL be a block, a nested list SHALL give child blocks, and each heading SHALL be a block that keeps its `#` signs.
 - Other Markdown SHALL go in at the caret in place of the selection.
-- HTML that converts to blank text, or that holds a tag Logseq's converter refuses, such as `figure` or `header`, SHALL keep the plain-text paste.
+- HTML that converts to blank text, or that holds a tag Logseq's converter refuses, such as `figure` or `header`, or an image with no `src`, SHALL keep the plain-text paste.
+- A paste started with `Mod+Shift+V`, as Logseq's raw paste is, and HTML that holds the live view's own address SHALL keep the plain-text paste.
 
-The design lists the three conversions that differ from Logseq's: whitespace between list items, a table's cells and a link around an image.
+The design lists the conversions that differ from Logseq's: whitespace between list items and table rows, a table's cells, a link around an image and HTML comments.
 
 A paste changes blocks within one page and decides no page `lsg` knows. A page reference in pasted text makes a page as a reference typed in Neovim does, so the page cases of Logseq parity follow the requirement `Draw the page from the buffer`.
 
@@ -36,6 +37,16 @@ A paste changes blocks within one page and decides no page `lsg` knows. A page r
 
 - **WHEN** the person pastes HTML `<figure>one</figure>` with the plain text `one`
 - **THEN** the text `one` goes in at the caret
+
+#### Scenario: Paste plain text with Mod+Shift+V
+
+- **WHEN** the person presses `Mod+Shift+V` with HTML `<ul><li>a</li><li>b</li></ul>` and the plain text `a\n\nb` on the clipboard
+- **THEN** the plain text goes in at the caret
+
+#### Scenario: Paste blocks copied from the live view
+
+- **WHEN** the person pastes HTML copied from the live view, whose bullets link to the view's address
+- **THEN** the plain text goes in as it did before HTML was converted
 
 #### Scenario: Paste HTML inside a code fence
 

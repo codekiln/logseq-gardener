@@ -474,11 +474,13 @@
 
   // The Markdown for pasted HTML, as Logseq 0.10.15's `html-parser/convert` writes it, or null
   // when it is blank or holds a tag Logseq's converter refuses. The port keeps Logseq's output,
-  // whitespace between most tags included, so a paste gives Logseq's blocks. It differs in
-  // three places: whitespace between list items is left out, as the browser leaves it out when
-  // it draws the list, where Logseq's copy of it can nest a list's later items under its first;
-  // a table keeps only its cells, with a separator cell for each header cell; and a link
-  // around an image is a Markdown link, where Logseq writes an export block.
+  // whitespace between most tags included, so a paste gives Logseq's blocks. It differs where
+  // Logseq's output isn't what the page showed: whitespace between list items and table rows is
+  // left out, as the browser leaves it out when it draws them, where Logseq's copy of it can
+  // nest a list's later items under its first; a table keeps only its cells, with a separator
+  // cell for each header cell; a link around an image is a Markdown link, where Logseq writes an
+  // export block; and HTML comments are left out, where Logseq keeps all but the clipboard's
+  // fragment markers.
   const htmlMarkdown = html => {
     const denied = new Set(['script', 'base', 'head', 'link', 'meta', 'style', 'title', 'xml',
       'svg', 'frame', 'frameset', 'embed', 'object', 'canvas', 'applet']);
@@ -487,9 +489,10 @@
     let inPre = false;
     const join = (node, opts, list = false) => {
       const inner = list ? { ...opts, level: (opts.level ?? 0) + 1 } : opts;
-      // Whitespace between list items draws nothing, so it is left out.
+      // Whitespace between list items or table rows draws nothing, so it is left out.
+      const rows = ['table', 'thead', 'tbody', 'tfoot'].includes(node.localName);
       return [...node.childNodes]
-        .filter(child => !list || child.nodeType !== 3 || child.data.trim())
+        .filter(child => !(list || rows) || child.nodeType !== 3 || child.data.trim())
         .map(child => walk(child, inner)).join('');
     };
     const emphasis = (tag, node, opts) => {
@@ -529,7 +532,9 @@
         const href = node.getAttribute('href') ?? '';
         out = href.trim() ? `[${join(node, opts).trim()}](${href})` : null;
       } else if (tag === 'img') {
-        const src = node.getAttribute('src') ?? '';
+        // Logseq's converter throws on an image with no `src`.
+        const src = node.getAttribute('src');
+        if (src == null) throw new Error('HTML->Markdown: img without src');
         const unsafe = src.startsWith('data:') && !/^data:.*?;base64,/.test(src);
         out = unsafe ? null : `![${node.getAttribute('alt') ?? ''}](${src})`;
       } else if (tag === 'hr') out = '---';
@@ -929,8 +934,16 @@
       busy.then(() => { if (next) edit(next, caret); });
       return busy;
     };
+    // Set by Mod+Shift+V for the paste it starts.
+    let rawPaste = false;
     editor.addEventListener('keydown', event => {
       if (event.isComposing || menu.key(event)) return;
+      if (event.key.toLowerCase() === 'v' && event.shiftKey && !event.altKey
+          && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) {
+        rawPaste = true;
+        setTimeout(() => { rawPaste = false; });
+        return;
+      }
       const which = undoKey(event);
       const marker = formatKey(event);
       // Escape, and Shift+Up on the text's first row or Shift+Down on its last, leave the
@@ -1034,8 +1047,15 @@
     editor.addEventListener('paste', event => {
       if (inFence(editor.value, editor.selectionStart)) return;
       const plain = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
+      // Mod+Shift+V pastes the plain text at the caret, as Logseq's raw paste does. HTML copied
+      // from this view, whose links lead back to it, is pasted as plain text too: its bullets
+      // and links are the view's drawing, not the page's Markdown.
+      const raw = rawPaste;
+      rawPaste = false;
+      if (raw) return;
       const html = event.clipboardData?.getData('text/html') ?? '';
-      const markdown = html.trim() ? htmlMarkdown(html) : null;
+      const own = html.includes(location.origin);
+      const markdown = html.trim() && !own ? htmlMarkdown(html) : null;
       const text = markdown ?? plain;
       if (!text.trim()) return;
       if (/^[ \t]*(?:[-+*]|#+)(?:[ \t]|$)/m.test(text) || /\n{2,}/.test(text)) {
