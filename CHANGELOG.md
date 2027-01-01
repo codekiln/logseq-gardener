@@ -9,14 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.323](https://github.com/codekiln/logseq-gardener/compare/v0.0.322...v0.0.323) - 2027-01-01
 
-### Added
-
-- *(live)* open a new page from its link before you save (#2452) (#2479)
-- *(live)* keep live plugin settings where Logseq does (#2447) (#2472)
-
-### Fixed
-
-- *(release)* write a large CHANGELOG.md into the release PR (#2486) (#2487)
+- Added `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged` for live view plugins, which keep their settings in `~/.logseq/settings/<plugin id>.json`, as in Logseq (#2472)
+- Made a link to a page that has no file yet open its page in the live view of `\V` before you save, as Logseq does (#2479)
 
 ## [0.0.322](https://github.com/codekiln/logseq-gardener/compare/v0.0.321...v0.0.322) - 2027-01-01
 
