@@ -7,7 +7,7 @@ A click on a link to another page of the view posts the link's route to `/_lsg/l
 Logseq 0.10.15 binds `mod+o` to `:editor/follow-link`, which runs `follow-link-under-cursor!`, and `mod+shift+o` to `:editor/open-link-in-sidebar`, which runs `open-link-in-sidebar!` ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L214-L219)). Both sit in the `block-editing-only` group. In [`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1102-L1186):
 
 - `extract-nearest-link-from-text` collects every match of `\[\[([^\]]+)]]`, the block reference pattern `\(\(<uuid>\)\)` and `#\S+` in the block's text, and for `follow-link` also `[^\s\(\[]+://[^\s\)\]]+`. It scores a match 0 when the caret is inside it or at either end, and otherwise by minus its distance from the caret, and takes the highest score; on a tie, the earlier kind in that list wins, then the earlier match.
-- `follow-link-under-cursor!` opens a web address with `window.open` and keeps editing. For a page or block it leaves the editor and goes to the page, or zooms to the block.
+- `follow-link-under-cursor!` opens a web address with `window.open` and keeps editing. For a page it leaves the editor and goes to the page. A block reference's uuid goes the same way, to `insert-first-page-block-if-not-exists!`, which opens or creates a page named after the uuid.
 - `open-link-in-sidebar!` ignores web addresses, adds the page or block to the right sidebar when it exists, and keeps editing.
 
 ## Goals / Non-Goals
@@ -31,11 +31,20 @@ The issue says both keys appear in the `Mod+Shift+P` palette. Logseq 0.10.15's p
 
 ### Find the link in the browser, with Logseq's patterns
 
-The browser reads the editor's text and caret and applies Logseq's patterns and scoring. One difference: a tag counts only at the start of the text or after a space, and `#[[multi word]]` counts as one tag named `multi word`. Logseq's bare `#\S+` also matches the `#` in a web address's fragment and reads `#[[multi word]]` as a page named `[[multi`, which its own parser never links.
+The browser reads the editor's text and caret and applies Logseq's patterns and scoring, with these differences, each where Logseq's bare `#\S+` matches text its own parser never links:
+
+- A tag counts only at the start of the text or after a space, not in a web address's fragment.
+- A tag's name starts with neither `#` nor `+`, so a heading's `##` and `#+BEGIN_QUOTE` are no tags.
+- A tag's name ends before trailing punctuation, so `#Pear,` names `Pear`.
+- `#[[multi word]]` is one tag named `multi word`, not a page named `[[multi`.
+
+### Go to a referenced block
+
+Logseq's `Mod+O` on a block reference opens or creates a page named after the uuid. The live view goes to the block, as a click on the reference does, since a page named after a uuid helps no one.
 
 ### Open the link through its drawn element
 
-After the save, the redrawn block holds an element for each link its text makes, with the route the site gives it. The browser finds the element for the chosen link and clicks or Shift-clicks it, so each key does exactly what the mouse does, including Back in the browser and Neovim following along. A block reference's element is the `a.block-ref-link` whose address ends in `#block-<uuid>`. A page link's or tag's element is the link in the block whose text, without a leading `#`, matches the name in any letter case; when none matches, as for `[label]([[Page]])`, the browser takes the element at the same position among the block's page links and tags, when the counts agree.
+After the save, the redrawn block holds an element for each link its text makes, with the route the site gives it. The browser finds the element for the chosen link and clicks or Shift-clicks it, so each key does exactly what the mouse does, including Back in the browser and Neovim following along. A block reference's element is the `a.block-ref-link` whose address ends in `#block-<uuid>`. A page link's or tag's element is the one at the same position among the block's page links and tags, when the block draws as many as its text holds; a page embed's header counts for its `[[Page]]`. Position comes first, so `[Pear]([[Apple]]) see [[Pear]]` opens `Pear` for the second link. When the counts differ, such as with `[[x]]` in inline code, the browser takes the link whose text, without a leading `#`, matches the name in any letter case.
 
 A new request that turns a name into a route was considered and rejected: the site's renderer already resolves names, aliases and namespaces into each link's address, and a second resolver in `lsg lsp` could disagree with it.
 
@@ -43,7 +52,7 @@ A new request that turns a name into a route was considered and rejected: the si
 
 Logseq's `follow-link` leaves the editor, which saves the block. The browser saves with the edit request before it looks for the element, so a link typed a moment ago has its element. When the text is unchanged, nothing is sent. When the link has no element, such as a page the garden hides, the editor opens again at the caret and the view says there is no page to open. `Mod+Shift+O` always opens the editor again at the caret, as Logseq keeps editing. A web address opens without a save, as in Logseq.
 
-### No sidebar, no key
+### Do nothing when the window has no right sidebar
 
 The site draws its right sidebar only on a wide window. Without it, `Mod+Shift+O` does nothing, as the block menu leaves out Open in sidebar.
 

@@ -173,6 +173,11 @@ jobs:
       - run: mise run live:fold-keys-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that Mod+O and Mod+Shift+O follow the link nearest the
+      # caret in the live web view's block editor.
+      - run: mise run live:follow-link-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium, with lsg lsp, that a right-click on a bullet or the selection opens
       # Logseq's block menu in the live web view, and that its items write to Neovim.
       - run: mise run live:block-menu-browser-test

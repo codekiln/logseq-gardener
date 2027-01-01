@@ -375,6 +375,7 @@
     closed: 'The page is no longer open in Neovim.',
     unsupported: "Undo in the live view needs lsg's Neovim plugin in the editor that has the page open.",
     asset: 'lsg could not add the file to assets/, so no link was written.',
+    'no-link': 'The site has no page to open for this link.',
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
@@ -423,6 +424,57 @@
   const foldKey = event => {
     if (event.shiftKey || event.altKey || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return null;
     return event.key === 'ArrowUp' ? 'collapse' : event.key === 'ArrowDown' ? 'expand' : null;
+  };
+  // `'follow'` for Mod+O and `'sidebar'` for Mod+Shift+O, as Logseq 0.10.15 binds
+  // `:editor/follow-link` and `:editor/open-link-in-sidebar`, or `null`.
+  const linkKey = event => {
+    if (event.altKey || event.repeat || event.key.toLowerCase() !== 'o' || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey)) return null;
+    return event.shiftKey ? 'sidebar' : 'follow';
+  };
+  // The link of `text` nearest the caret at `at`, as Logseq's `extract-nearest-link-from-text`
+  // finds it: page links, block references, tags, and with `urls` web addresses, in that order
+  // on a tie. A link scores 0 with the caret inside it or at either end, and otherwise minus its
+  // distance from the caret. A tag starts the text or follows a space, its name starts with
+  // neither `#` nor `+`, so a heading's `##` is no tag, and it ends before trailing punctuation;
+  // `#[[multi word]]` is one tag. Logseq's bare `#\S+` also matches inside a web address and
+  // in a heading. Gives the link, as `{ kind, name, start }`, and the text's page links and tags
+  // in order, or `null` when the text has no link.
+  const nearestLink = (text, at, urls) => {
+    const patterns = [
+      ['page', /\[\[([^\]]+)\]\]/g],
+      ['block', /\(\(([a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})\)\)/g],
+      ['tag', /(?<!\S)#(?:\[\[([^\]]+)\]\]|([^\s#+]\S*))/g],
+      ...(urls ? [['url', /[^\s([]+:\/\/[^\s)\]]+/g]] : []),
+    ];
+    const links = patterns.flatMap(([kind, pattern]) => [...text.matchAll(pattern)].map(match => ({
+      kind, start: match.index, end: match.index + match[0].length, name: kind === 'url' ? match[0] : match[1] ?? match[2].replace(/[,.;:!?)]+$/, ''),
+    })));
+    const score = link => (at < link.start ? at - link.start : at > link.end ? link.end - at : 0);
+    const link = links.reduce((best, next) => (best && score(best) >= score(next) ? best : next), null);
+    if (!link) return null;
+    // The `[[multi word]]` of a tag `#[[multi word]]` draws no link of its own.
+    const tags = new Set(links.filter(one => one.kind === 'tag').map(one => one.start + 1));
+    const pages = links.filter(one => one.kind === 'tag' || (one.kind === 'page' && !tags.has(one.start)))
+      .sort((a, b) => a.start - b.start);
+    return { link, pages };
+  };
+  // The drawn element of the link `nearestLink` found in `item`'s text, or `null`. A block
+  // reference is the link to its block. A page link or tag is the block's own link at the same
+  // place among the block's page links and tags, when the block draws as many as its text holds,
+  // as for `[label]([[Page]])`, or else the one whose text, without a leading `#`, is the name in
+  // any letter case. A page embed's header counts as the link its `[[Page]]` draws.
+  const linkElement = (item, { link, pages }) => {
+    const nodes = ownNodes(item).filter(node => node.nodeType === 1);
+    const within = selector => nodes.flatMap(node => [...(node.matches(selector) ? [node] : []), ...node.querySelectorAll(selector)])
+      .filter(node => node.closest('.embed-header') || !node.parentElement?.closest('.embed-block,.embed-page,.block-ref'));
+    if (link.kind === 'block') {
+      const selector = `a.block-ref-link[href$="#block-${link.name.toLowerCase()}"]`;
+      return within(selector)[0] ?? main()?.querySelector(selector) ?? null;
+    }
+    const drawn = within('.page-reference a,a.page-ref,a.tag');
+    if (drawn.length === pages.length) return drawn[pages.indexOf(link)] ?? null;
+    const name = link.name.trim().toLowerCase();
+    return drawn.find(node => node.textContent.trim().replace(/^#/, '').toLowerCase() === name) ?? null;
   };
   // Whether a block of the page's own outline has children, which Logseq's `collapsable?`
   // asks before it closes a block.
@@ -1033,6 +1085,27 @@
           ? hasChildren(item) && !/^collapsed::[ \t]*true[ \t]*$/m.test(editor.value)
           : /^collapsed::/m.test(editor.value);
         if (changes && !editor.readOnly) send(which);
+      }
+      // Mod+O follows the link nearest the caret and Mod+Shift+O opens it in the right
+      // sidebar, as Logseq's `follow-link-under-cursor!` and `open-link-in-sidebar!` do. A web
+      // address opens in a new tab at once. A page or block saves the block first, and then
+      // the key clicks, or Shift-clicks, the link the redrawn block draws, so it opens as the
+      // mouse opens it. The sidebar keeps the person editing, as in Logseq.
+      else if (linkKey(event)) {
+        event.preventDefault();
+        const sidebar = linkKey(event) === 'sidebar';
+        if (editor.readOnly || (sidebar && !hasSidebar())) return;
+        const found = nearestLink(editor.value, editor.selectionStart, !sidebar);
+        if (!found) return;
+        if (found.link.kind === 'url') { window.open(found.link.name, '_blank', 'noopener'); return; }
+        const caret = editor.selectionStart;
+        send('text', editor.value, undefined, null, {}, saved => {
+          if (!saved?.isConnected) return;
+          const target = linkElement(saved, found);
+          if (target) target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: sidebar, view: window }));
+          if (sidebar || !target) edit(saved, caret);
+          if (!target) report(saved, 'no-link');
+        });
       }
       else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && moveKey(event)) {
         event.preventDefault();
@@ -1875,10 +1948,10 @@
   const byId = (a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
   commands.sort(byId);
   // The keys a plugin's palette command can't take: the commands' keys, the block editor's
-  // formatting, paste and text keys, the palette's and the site's search, the text field's own
+  // formatting, paste, link and text keys, the palette's and the site's search, the text field's own
   // Control keys on macOS, and the browser's window, tab, find, print and save keys.
   state.ownKeys = [...new Set([...commands.flatMap(command => command.keys),
-    'mod+b', 'mod+i', 'mod+shift+h', 'mod+shift+s', 'mod+a', 'mod+v', 'mod+shift+v', 'mod+shift+p', 'mod+k', mac ? 'ctrl+k' : 'meta+k',
+    'mod+b', 'mod+i', 'mod+shift+h', 'mod+shift+s', 'mod+a', 'mod+v', 'mod+shift+v', 'mod+shift+o', 'mod+shift+p', 'mod+k', mac ? 'ctrl+k' : 'meta+k',
     ...(mac ? [...'abdefhknoptv'].map(letter => 'ctrl+' + letter) : []),
     ...['r', 'w', 't', 'n', 'f', 'g', 'p', 's', 'q', 'h', 'm', 'o', 'd', 'j', 'u', 'shift+r', 'shift+t', 'shift+n', 'shift+w', 'shift+j', 'shift+delete'].map(key => 'mod+' + key)])];
   // The character of each punctuation key without Shift, which changes `event.key`.
