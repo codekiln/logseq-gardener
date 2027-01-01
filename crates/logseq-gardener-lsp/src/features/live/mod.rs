@@ -567,10 +567,11 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         ToMain::Fold {
             path,
             line,
+            lines,
             version,
             collapsed,
             reply,
-        } => fold(hub, &path, line, version, collapsed, &reply),
+        } => fold(hub, &path, line, lines, version, collapsed, &reply),
         ToMain::Undo {
             path,
             version,
@@ -698,13 +699,14 @@ fn block_start(text: &str, line: usize) -> Option<Range> {
     Some(Range::new(at, at))
 }
 
-/// Set the fold of the block on `line` in the version the browser names, through the same
-/// path as an edit of the block's text. A block that already has the fold lands at once,
-/// since no change would come to settle it.
+/// Set the fold of the block on `line` and of each block on `others` in the version the
+/// browser names, in one edit, through the same path as an edit of the block's text. Blocks
+/// that already have the fold land at once, since no change would come to settle them.
 fn fold(
     hub: &mut Hub,
     path: &std::path::Path,
     line: usize,
+    others: Vec<usize>,
     version: i32,
     collapsed: bool,
     reply: &mpsc::Sender<Value>,
@@ -716,17 +718,14 @@ fn fold(
             return;
         }
     };
-    let content = blocks::with_collapsed(&text, collapsed);
-    if content == text {
-        let _ = reply.send(json!({ "result": "landed", "line": line, "version": version }));
-    } else if let Err(result) = send_edit(
+    if let Err(result) = send_edit(
         hub,
         path,
         Edit {
             line,
             version,
-            content: &content,
-            action: &EditAction::Text,
+            content: &text,
+            action: &EditAction::Fold { collapsed, others },
             ids: Vec::new(),
         },
         reply.clone(),
@@ -900,6 +899,17 @@ fn send_edit(
             (
                 blocks::remove_all(&base, &starts).ok_or("stale")?,
                 None,
+                None,
+            )
+        } else if let EditAction::Fold { collapsed, others } = action {
+            let (typed, focus) =
+                blocks::plan(&base, line, content, &blocks::Action::Text).ok_or("stale")?;
+            let starts: Vec<usize> = std::iter::once(line)
+                .chain(others.iter().copied())
+                .collect();
+            (
+                blocks::fold_all(&typed, &starts, *collapsed).ok_or("stale")?,
+                Some(focus),
                 None,
             )
         } else if let EditAction::CycleSelected(others) = action {

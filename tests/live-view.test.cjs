@@ -288,7 +288,8 @@ test('opens the collapsed blocks around the marked block', () => {
   const classes = new Set(['folded']);
   const arrow = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
   const parent = {
-    classList: { remove: name => classes.delete(name) },
+    classList: { remove: name => classes.delete(name), contains: name => classes.has(name) },
+    dataset: {},
     querySelector: selector => selector === ':scope > details' ? details : selector === ':scope > .lsg-arrow' ? arrow : null,
     parentElement: null,
   };
@@ -297,6 +298,7 @@ test('opens the collapsed blocks around the marked block', () => {
   assert.equal(details.open, true);
   assert.equal(classes.has('folded'), false);
   assert.equal(arrow.attributes['aria-expanded'], 'true');
+  assert.equal(parent.dataset.lsgRevealed, 'true', 'the fold keys still read the block as closed');
 });
 
 // A block that starts at `line`, with an arrow, inside the page's <main>.
@@ -351,7 +353,7 @@ test("a click away from an arrow, and the view's own unfolding, write no fold", 
   const text = Object.assign(new Element(), { closest: () => null });
   listeners.get('click:capture')({ target: text });
   const items = blocks(document, window, [1, 2], [0, 30]);
-  const parent = { classList: { remove() {} }, querySelector: selector => selector === ':scope > details' ? { open: false } : null, parentElement: null };
+  const parent = { classList: { remove() {}, contains: () => false }, dataset: {}, querySelector: selector => selector === ':scope > details' ? { open: false } : null, parentElement: null };
   items[1].parentElement = { closest: selector => selector === 'li' ? parent : null };
   streams[0].onmessage({ data: JSON.stringify({ cursor: 2 }) });
   await settled();
