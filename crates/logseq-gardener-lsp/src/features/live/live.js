@@ -1200,6 +1200,27 @@
     }).catch(error => console.error(error));
   };
 
+  // Mod+Enter moves each selected block to its next task state in one edit, so Neovim records
+  // one undo step, as Logseq's `cycle-todos!` does. The server leaves a blank block as it is. A marker change keeps every block's place in the outline, so the selection finds
+  // its blocks again by path.
+  const cycleSelection = () => {
+    busy = busy.then(async () => {
+      const found = selectedLines();
+      if (!found) return;
+      const { items, lines } = found;
+      const paths = items.map(pathOf);
+      const body = JSON.stringify({
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action: 'cycle',
+      });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result !== 'landed') { report(items[0], result.result); return; }
+      await drawn(result.version);
+      select(paths.map(path => itemAt(main(), path)), grew);
+    }).catch(error => console.error(error));
+  };
+
   // Mod+C copies the selected blocks with their children as a Markdown outline, as Logseq's
   // `copy-selection-blocks` does, and Mod+X then removes them as Backspace does, in the same
   // step of `busy`. The server writes the outline from the shown version. The clipboard write
@@ -1279,6 +1300,7 @@
     if (arrow && moveKey(event)) shiftSelection(event.key === 'ArrowUp' ? 'move-up' : 'move-down');
     else if (modLetter(event, 'c')) copySelection(false);
     else if (modLetter(event, 'x')) copySelection(true);
+    else if (cycleKey(event)) cycleSelection();
     else if (event.ctrlKey || event.altKey || event.metaKey) return;
     else if (event.key === 'Tab') shiftSelection(event.shiftKey ? 'outdent' : 'indent');
     else if (event.shiftKey && arrow) extend(event.key === 'ArrowUp');
