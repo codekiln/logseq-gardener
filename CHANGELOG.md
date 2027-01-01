@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.317](https://github.com/codekiln/logseq-gardener/compare/v0.0.316...v0.0.317) - 2027-01-01
+
+- Fixed `Enter` on the zoomed block in the live view adding the new block outside the zoom and zooming out; it now adds the block's first child, as in Logseq (#2439)
+
 ## [0.0.316](https://github.com/codekiln/logseq-gardener/compare/v0.0.315...v0.0.316) - 2027-01-01
 
 - Added PNG to the live view's Copy / Export as.. dialog, to copy or save a block as an image from its bullet menu, as Logseq does (#2429)
