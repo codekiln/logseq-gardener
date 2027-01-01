@@ -472,6 +472,103 @@
   };
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
+  // The Markdown for pasted HTML, as Logseq 0.10.15's `html-parser/convert` writes it, or null
+  // when it is blank or holds a tag Logseq's converter refuses. The port keeps Logseq's output,
+  // whitespace between most tags included, so a paste gives Logseq's blocks. It differs in
+  // three places: whitespace between list items is left out, as the browser leaves it out when
+  // it draws the list, where Logseq's copy of it can nest a list's later items under its first;
+  // a table keeps only its cells, with a separator cell for each header cell; and a link
+  // around an image is a Markdown link, where Logseq writes an export block.
+  const htmlMarkdown = html => {
+    const denied = new Set(['script', 'base', 'head', 'link', 'meta', 'style', 'title', 'xml',
+      'svg', 'frame', 'frameset', 'embed', 'object', 'canvas', 'applet']);
+    const refused = new Set(['aside', 'center', 'figure', 'figcaption', 'fieldset', 'footer', 'header']);
+    const spaced = new Set(['p', 'hr', 'ul', 'ol', 'dl', 'table', 'pre', 'blockquote', 'div']);
+    let inPre = false;
+    const join = (node, opts, list = false) => {
+      const inner = list ? { ...opts, level: (opts.level ?? 0) + 1 } : opts;
+      // Whitespace between list items draws nothing, so it is left out.
+      return [...node.childNodes]
+        .filter(child => !list || child.nodeType !== 3 || child.data.trim())
+        .map(child => walk(child, inner)).join('');
+    };
+    const emphasis = (tag, node, opts) => {
+      const style = node.getAttribute('style');
+      const has = (pattern) => style != null && pattern.test(style);
+      const bold = has(/font-weight:\s*(([6789]\d\d)|1000|(semi)?bold)\b/);
+      const italic = has(/font-style:\s*italic\b/);
+      const strike = has(/text-decoration:\s*line-through\b/);
+      const mark = has(/background-color:\s*yellow\b/);
+      const unless = text => style != null && style.includes(text);
+      let pattern = '';
+      if (tag === 'b' || tag === 'strong') pattern = unless('font-weight: normal') ? '' : '**';
+      else if (tag === 'i' || tag === 'em') pattern = unless('font-style: normal') ? '' : bold ? '**' : '*';
+      else if (tag === 'u' || tag === 'ins') pattern = '';
+      else if (tag === 'del' || tag === 's' || tag === 'strike') pattern = unless('text-decoration: normal') ? '' : '~~';
+      else if (tag === 'mark' || mark) pattern = unless('background-color: transparent') ? '' : '==';
+      else if (tag === 'span' && [...node.childNodes].some(child => child.nodeType !== 3 || child.data.trim())) {
+        pattern = (bold ? '**' : '') + (italic ? '*' : '') + (strike ? '~~' : '');
+      }
+      const inner = join(node, opts);
+      if (!inner) return null;
+      if (!pattern || inner.startsWith(pattern)) return inner;
+      return pattern + inner + [...pattern].reverse().join('');
+    };
+    const walk = (node, opts) => {
+      if (node.nodeType === 3) return node.data;
+      if (node.nodeType !== 1) return '';
+      const tag = node.localName;
+      if (refused.has(tag)) throw new Error(`HTML->Markdown: ${tag} not supported`);
+      if (denied.has(tag)) return '';
+      const heading = /^h([1-6])$/.exec(tag);
+      let out;
+      if (heading) {
+        out = '#'.repeat(Number(heading[1])) + ' '
+          + [...node.childNodes].map(child => walk(child, opts)).join(' ') + '\n';
+      } else if (tag === 'a') {
+        const href = node.getAttribute('href') ?? '';
+        out = href.trim() ? `[${join(node, opts).trim()}](${href})` : null;
+      } else if (tag === 'img') {
+        const src = node.getAttribute('src') ?? '';
+        const unsafe = src.startsWith('data:') && !/^data:.*?;base64,/.test(src);
+        out = unsafe ? null : `![${node.getAttribute('alt') ?? ''}](${src})`;
+      } else if (tag === 'hr') out = '---';
+      else if (['b', 'strong', 'i', 'em', 'ins', 'u', 'del', 's', 'strike', 'mark', 'span'].includes(tag)) {
+        out = emphasis(tag, node, opts);
+      } else if (tag === 'code') {
+        out = !inPre && node.firstChild?.nodeType === 3 ? '`' + join(node, opts) + '`' : join(node, opts);
+      } else if (tag === 'pre') {
+        inPre = true;
+        const inner = join(node, opts).trim();
+        inPre = false;
+        out = inner.startsWith('```') ? inner : '```\n' + inner + '\n```';
+      } else if (tag === 'blockquote') out = '> ' + join(node, opts);
+      else if (tag === 'li') out = '\t'.repeat(Math.max(0, (opts.level ?? 1) - 1)) + '- ' + join(node, opts);
+      else if (tag === 'br') out = '\n';
+      else if (tag === 'dt') out = join(node, opts) + '\n';
+      else if (tag === 'dd') out = ': ' + join(node, opts) + '\n';
+      else if (tag === 'thead') {
+        const cells = node.querySelector('tr')?.querySelectorAll(':scope > th, :scope > td').length ?? 0;
+        out = join(node, opts) + '| ' + Array(cells).fill('----').join(' | ') + ' |';
+      } else if (tag === 'tr') {
+        out = '| ' + [...node.children].map(cell => walk(cell, { ...opts, inTable: true })).join(' | ') + ' |';
+      } else if (tag === 'ul' || tag === 'ol' || tag === 'dl') out = join(node, opts, true);
+      else out = join(node, opts);
+      if (tag === 'p' && opts.inTable) return out;
+      if (spaced.has(tag)) return `\n\n${out ?? ''}\n\n`;
+      if (tag === 'thead' || tag === 'tr' || tag === 'li') return `${out ?? ''}\n`;
+      return out ?? '';
+    };
+    try {
+      const body = new DOMParser().parseFromString(html, 'text/html').body;
+      const text = walk(body, {}).trim().replace(/\n\n+/g, '\n\n').replace(/(\n*-\s*\n*)*$/, '');
+      return text.trim() ? text : null;
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  };
+
   // Where the caret of a textarea is drawn, relative to the page: a copy of the textarea's
   // text up to the caret, laid out with the same styles, puts a marker there.
   const caretPoint = editor => {
@@ -931,13 +1028,27 @@
     // Pasted Markdown blocks, or paragraphs split by blank lines, become blocks, as Logseq's
     // `paste-copied-text` makes them, and the block keeps its text, a selection included. Other
     // text, and a paste in a code fence, goes in at the caret. The tests match `list_item` and
-    // `heading` in `blocks.rs`.
+    // `heading` in `blocks.rs`. HTML on the clipboard, such as a list copied from a web page,
+    // is converted to Markdown and takes the plain text's place, as in Logseq; Markdown that
+    // makes no blocks goes in at the caret.
     editor.addEventListener('paste', event => {
-      const text = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
-      if (!text.trim() || inFence(editor.value, editor.selectionStart)) return;
-      if (!/^[ \t]*(?:[-+*]|#+)(?:[ \t]|$)/m.test(text) && !/\n{2,}/.test(text)) return;
-      event.preventDefault();
-      send('paste', editor.value, text);
+      if (inFence(editor.value, editor.selectionStart)) return;
+      const plain = (event.clipboardData?.getData('text/plain') ?? '').replace(/\r\n/g, '\n');
+      const html = event.clipboardData?.getData('text/html') ?? '';
+      const markdown = html.trim() ? htmlMarkdown(html) : null;
+      const text = markdown ?? plain;
+      if (!text.trim()) return;
+      if (/^[ \t]*(?:[-+*]|#+)(?:[ \t]|$)/m.test(text) || /\n{2,}/.test(text)) {
+        event.preventDefault();
+        send('paste', editor.value, text);
+      } else if (markdown != null && markdown !== plain) {
+        // `insertText` keeps the text field's own undo.
+        event.preventDefault();
+        if (!document.execCommand('insertText', false, markdown)) {
+          editor.setRangeText(markdown, editor.selectionStart, editor.selectionEnd, 'end');
+          editor.dispatchEvent(new Event('input'));
+        }
+      }
     });
     editor.addEventListener('input', () => {
       editor.rows = Math.max(1, editor.value.split('\n').length);
