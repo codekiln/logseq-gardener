@@ -2,7 +2,7 @@
 // first paint. It loads plugins, owns same-document navigation and calls plugins in this order:
 // prepare the next page, abort the old page's signal, swap <main>, run lsg's page initializers,
 // notify plugins and fill their {{renderer}} slots, then reveal the fragment. In the live web view, whose page metadata names a
-// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, host.getPage, host.getPageBlocksTree, the property calls, host.registerSlashCommand, host.registerCommandPalette and host.registerBlockContextMenuItem and delivers page changes,
+// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, host.getPage, host.getPageBlocksTree, host.currentPage, host.currentBlock, host.selectedBlocks, the property calls, host.registerSlashCommand, host.registerCommandPalette and host.registerBlockContextMenuItem and delivers page changes,
 // and leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
 // The build trims each line and drops comment lines, so end every statement with a semicolon.
@@ -158,7 +158,7 @@ function hostFor(plugin, state) {
       state.regions.add(element);
       return hold({ element, dispose: () => { element.remove(); state.regions.delete(element); } });
     },
-    ...live && { edit: live.edit, insert: live.insert, remove: live.remove, text: live.text, getPage: live.getPage, getPageBlocksTree: live.getPageBlocksTree, getBlockProperty: live.getBlockProperty, upsertBlockProperty: live.upsertBlockProperty, removeBlockProperty: live.removeBlockProperty, registerSlashCommand(label, callback) {
+    ...live && { edit: live.edit, insert: live.insert, remove: live.remove, text: live.text, getPage: live.getPage, getPageBlocksTree: live.getPageBlocksTree, currentPage: live.currentPage, currentBlock: live.currentBlock, selectedBlocks: live.selectedBlocks, getBlockProperty: live.getBlockProperty, upsertBlockProperty: live.upsertBlockProperty, removeBlockProperty: live.removeBlockProperty, registerSlashCommand(label, callback) {
       const remove = live.command(state, label, callback);
       state.commands.add(remove);
       return remove;

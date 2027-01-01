@@ -26,7 +26,8 @@ picking it saves the block without the typed text and runs the plugin with the b
 item a plugin adds with host.registerBlockContextMenuItem follows Collapse all in the block menu,
 stays out of the selection menu, and runs with the right-clicked block's name. host.getPage and
 host.getPageBlocksTree read another page with its unsaved text, and the open page's blocks with
-names host.edit takes. host.text reads a block's unsaved text in the form
+names host.edit takes. host.currentPage, host.currentBlock and host.selectedBlocks name the page
+shown or the zoomed block, the block being edited and the selected blocks. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer. A third garden checks that a page first-party plugins serve,
@@ -1026,6 +1027,39 @@ def other_pages(lsg, results):
                 assert edited['landed'], edited
                 assert neovim.text == '- first\n- second!\n', neovim.text
                 results['open_page_tree_edits'] = True
+
+                # The current page is the page shown, as host.getPage gives it, and nothing is
+                # edited or selected yet.
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("second!")')
+                shown = page.evaluate('() => Promise.all([window.__host.currentPage(), window.__host.currentBlock(), window.__host.selectedBlocks()])')
+                assert shown[0]['name'] == 'fruit' and shown[1:] == [None, None], shown
+                results['current_page_shown'] = True
+
+                # Blocks selected with Shift and a click come back in page order, and the
+                # current block is the first of them, as in Logseq.
+                lines = lambda blocks: [block['line'] for block in blocks]
+                for line in ('2', '1'):
+                    page.locator(f'main li[data-lsg-line="{line}"]').first.click(position={'x': 200, 'y': 8}, modifiers=['Shift'])
+                page.wait_for_function('() => document.querySelectorAll("main li.selected").length === 2')
+                selected = page.evaluate('() => Promise.all([window.__host.selectedBlocks(), window.__host.currentBlock()])')
+                assert lines(selected[0]) == [1, 2] and selected[1]['line'] == 1, selected
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector("main li.selected")')
+                results['current_selected_blocks'] = True
+
+                # The block being edited is the current block, and host.text reads it; zooming
+                # into it makes it the current page.
+                page.locator('main li[data-lsg-line="2"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_selector('.lsg-live-editor')
+                editing = page.evaluate('() => window.__host.currentBlock()')
+                assert editing['line'] == 2, editing
+                assert page.evaluate('(name) => window.__host.text(name)', editing)['content'] == 'second!'
+                mac = page.evaluate("() => /mac/i.test(navigator.platform)")
+                page.keyboard.press('Meta+Period' if mac else 'Alt+ArrowRight')
+                page.wait_for_selector('.lsg-zoom-root')
+                zoomed = page.evaluate('() => window.__host.currentPage()')
+                assert zoomed['line'] == 2 and 'name' not in zoomed, zoomed
+                results['current_block_editing_and_zoom'] = True
                 assert not errors, errors
                 browser.close()
         finally:
