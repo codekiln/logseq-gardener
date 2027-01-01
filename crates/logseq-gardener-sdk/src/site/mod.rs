@@ -747,8 +747,8 @@ impl PreviewSite<'_> {
     /// the page names, such as its reference fragments, become available from `get`.
     ///
     /// `None` when [`render_text_with`](Self::render_text_with) can't render the text, when
-    /// the text gives no new page that route, when another new page of the text sits under
-    /// it, or when its references would show a query or a deck of the new text.
+    /// the text gives no new page that route, or when the text holds a query or a deck, which
+    /// the new page's references would show with the old text's results.
     pub fn render_new_page(
         &mut self,
         source: &Path,
@@ -824,8 +824,11 @@ struct EditedPage {
     copied: BTreeMap<String, (PathBuf, Vec<u8>)>,
     /// The page with no file the new text gives the route a render asked for: its title, its
     /// HTML and the files it loads.
-    new_page: Option<(String, String, Vec<(String, String)>)>,
+    new_page: Option<NewPage>,
 }
+
+/// A page with no file that new text names: its title, its HTML and the files it loads.
+type NewPage = (String, String, Vec<(String, String)>);
 
 /// Which pages show blocks of which other pages: a block reference `((…))` shows the first
 /// line of a block, and an embed `{{embed …}}` shows a page or a block with its children.

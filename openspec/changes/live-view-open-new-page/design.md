@@ -2,7 +2,7 @@
 
 The live view answers a route the prepared site lacks by asking each open buffer whether its newest text names a new page at that route. `PreviewSite::render_new_page` renders the buffer's page as `render_text` does, and when that render gave a new page the route, draws the new page as preparation draws a page with no file: its linked references and unlinked mentions come from the prepared references with the buffer's text in place of its file. A visit to the route opens the file Logseq would create for the new page's title, as for any page with no file.
 
-The new page still answers 404 until the save when the buffer's text waits for a save, when another new page of the same text sits under it, or when its reference sections would show a query or flashcards.
+The new page still answers 404 until the save when the buffer's text waits for a save, or when the text holds a query or a deck, whose results its references would show from the old text.
 
 ## Context
 
@@ -37,6 +37,12 @@ Alternative: prepare the garden again on the click. It gives the exact answer, b
 
 Alternative: draw the new page empty and wait for the save to fill in its references. Logseq shows the block that names the page in its linked references at once, and that block is usually why the person clicked.
 
+### Build the hierarchy again for a new namespace name
+
+A new page's Hierarchy section lists the pages under it and above it, and the prepared hierarchy holds none of the new pages. When a new title holds a `/`, the render builds the hierarchy again with the new pages as pages with no file, as preparation lists them. A title with no `/` has no hierarchy: no page sits under a page that didn't exist, and a page under it in the same text would hold a `/`.
+
+Alternative: wait for the save on a namespace name. The issue's own example, `Stone2443/Cherry`, is one, and codekiln's garden uses namespaces widely.
+
 ### Redraw the new page as the person types
 
 When a buffer changes, the site thread also redraws each shown route that the prepared site lacks, so the new page's linked references follow the text. When the text no longer names the page, the browser keeps its last drawing until the save, as a waiting page keeps its drawing.
@@ -45,4 +51,5 @@ When a buffer changes, the site thread also redraws each shown route that the pr
 
 - [A rule in `reference_body` changes without the new page's render] → both draw through the same closure, and a one-page-render test compares the new page with a fresh preparation.
 - [Many open buffers make a 404 cost several renders] → a route the prepared site lacks is rare, a render costs about as much as a keystroke, and a buffer whose text names no new page stops at the first check.
-- [Unlinked mentions search every block of the garden for the new title] → the search runs only when a browser asks for the new page, once per render of it.
+- [Unlinked mentions search every block of the garden for the new title, and a namespace name builds the hierarchy again] → both run only when a browser shows the new page, once per render of it.
+- [Two open buffers both name the same new page] → the page shows the first buffer's blocks until the save, since each buffer's render reads the other as saved.

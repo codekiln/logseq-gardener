@@ -4,7 +4,9 @@
 
 `PreviewSite::render_new_page` SHALL take a source path, its new text, other pages' unsaved text and a route, and, when `render_text` with that text gives a new page that route, SHALL answer the new page's title and the bytes a fresh preparation of the garden with the new text serves at that route, as Logseq 0.10.15 opens a page as soon as a block names it ([Logseq/Concept/Logical-Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md)). The page SHALL show the tagged pages, linked references and unlinked mentions that preparation shows, and the files it loads, such as its reference fragments, SHALL become available from `get`. The prepared site SHALL keep serving every other route as prepared.
 
-`render_new_page` SHALL answer nothing when `render_text` answers `PrepareAgain` for the text, when the text gives no new page that route, when another new page of the same text sits under the new page's title, or when the new page's reference sections would show a query or flashcards.
+The page's Hierarchy section SHALL list the new pages of the text as a fresh preparation lists them, such as `Cherry/Pit` on `Cherry` when the text names both.
+
+`render_new_page` SHALL answer nothing when `render_text` answers `PrepareAgain` for the text, when the text gives no new page that route, or when the new text holds a query or a `{{cards}}` deck, whose blocks the new page's references would show with the old text's results.
 
 The page cases Logseq parity lists come out as follows:
 
@@ -24,7 +26,7 @@ The page cases Logseq parity lists come out as follows:
 #### Scenario: A new namespace name
 
 - **WHEN** the new text adds `[[Stone/Cherry]]`, and no page answers to `Stone` or `Stone/Cherry`
-- **THEN** `render_new_page` answers both pages at their routes, each matching the fresh preparation
+- **THEN** `render_new_page` answers both pages at their routes, each with its Hierarchy section, matching the fresh preparation
 
 #### Scenario: A new journal date
 

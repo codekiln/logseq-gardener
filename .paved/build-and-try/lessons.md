@@ -205,3 +205,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The view draws a page from its file, and edits nothing on it, while the page waits for a save: here because another page embeds its blocks, and on a second page because it holds flashcards. Many pages of a real garden do one or the other. The script sent the null version.
 - **Paved way:** Read `version` and `wait` from the page's `<script data-lsg-live>` settings first. To try an edit, write a plain page into the garden's copy under `.try/gardens/`, such as `- a\n\t- b\n`, and open that page. Encode a `source` with a space before you put it in a query.
 - **Link:** [Issue #2445 · Add Logseq's page menu items to More in the live view](https://github.com/codekiln/logseq-gardener/issues/2445)
+
+## 2027-01-01 A new namespace page in a `--lua` try showed no Hierarchy
+
+- **Symptom:** A `mise run nvim:try --garden <logseq-encode-garden> --lua` try typed `[[Stone2452/Cherry]]`, and the live view's new page `Stone2452/Cherry` had no Hierarchy section, though the same page in a test garden had one.
+- **Cause:** logseq-encode-garden sets `:lsg/hierarchy-rows :with-files`, so a Hierarchy lists only pages with a file, and neither `Stone2452` nor `Stone2452/Cherry` has one. A fresh preparation draws the page the same way.
+- **Paved way:** Before you check a page's Hierarchy in a try, read the garden's `:lsg/hierarchy-rows` in `logseq/config.edn`. Compare the live page with a fresh preparation in a one-page-render test rather than with what you expect the section to hold.
+- **Link:** [Issue #2452 · Open a new page from its link in the live view before you save, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2452)

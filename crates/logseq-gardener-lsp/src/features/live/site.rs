@@ -106,6 +106,9 @@ struct State {
     zooms: HashMap<PathBuf, Option<u64>>,
     /// Why the garden can't be prepared, until a preparation succeeds.
     failure: Option<String>,
+    /// The routes the view served a new page at, a page with no file that a buffer's
+    /// unsaved text names, until the garden is prepared again.
+    new_pages: BTreeSet<String>,
     /// The browsers that subscribed while the garden couldn't be prepared: the route, the
     /// serial and the updates of each. They join once the garden is prepared again.
     pending: Vec<(String, u64, Sender<String>)>,
@@ -123,6 +126,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         zooms: HashMap::new(),
         failure: None,
         pending: Vec::new(),
+        new_pages: BTreeSet::new(),
     };
     let mut left_out: BTreeSet<String> = BTreeSet::new();
     loop {
@@ -163,6 +167,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                     started.elapsed().as_millis()
                 );
                 state.failure = None;
+                state.new_pages.clear();
                 // Each browser gets its page as the new preparation draws it. A page that no
                 // browser subscribes to isn't drawn, so the view forgets what it showed: a
                 // browser that subscribes to it later gets the page whole.
@@ -338,10 +343,15 @@ impl State {
                         let _ = reply.send(self.get(site, &route));
                     }
                     ToSite::Page(route, reply) => {
-                        let page = site.page(&route).map(|page| match page {
-                            RoutePage::File(path) => VisitPage::File(path.to_owned()),
-                            RoutePage::Title(title) => VisitPage::Title(title.to_owned()),
-                        });
+                        let page = match site.page(&route) {
+                            Some(RoutePage::File(path)) => Some(VisitPage::File(path.to_owned())),
+                            Some(RoutePage::Title(title)) => {
+                                Some(VisitPage::Title(title.to_owned()))
+                            }
+                            None => self
+                                .new_page(site, &route)
+                                .map(|(title, _)| VisitPage::Title(title)),
+                        };
                         let _ = reply.send(page);
                     }
                     // Only the page Neovim entered last matters: a browser sent to one page
@@ -407,6 +417,10 @@ impl State {
                         routes.insert(route.to_owned());
                     }
                 }
+            }
+            // A new page's references follow the buffers' text.
+            if !redraw.is_empty() {
+                routes.extend(self.new_pages.iter().cloned());
             }
             for route in routes {
                 if self.shown.contains_key(&route) {
@@ -551,9 +565,35 @@ impl State {
                 }
             }
         }
-        let html = String::from_utf8_lossy(&site.get(route)?).into_owned();
+        let html = match site.get(route) {
+            Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            None => {
+                let (_, html) = self.new_page(site, route)?;
+                self.new_pages.insert(route.to_owned());
+                html
+            }
+        };
         let main = Main::of_page(&html, None)?;
         Some((html, main, None, None))
+    }
+
+    /// The title and HTML of the page with no file that an open buffer's newest text gives
+    /// `route`, a route the prepared site lacks, as Logseq opens a page as soon as a block
+    /// names it (issue #2452).
+    fn new_page(&self, site: &mut PreviewSite<'_>, route: &str) -> Option<(String, String)> {
+        for (path, (text, _)) in &self.snapshots {
+            let text = super::blocks::shown_text(text);
+            let unsaved: Vec<(&Path, &str)> = self
+                .snapshots
+                .iter()
+                .filter(|(other, _)| *other != path)
+                .map(|(other, (text, _))| (other.as_path(), text.as_str()))
+                .collect();
+            if let Some((title, bytes)) = site.render_new_page(path, &text, &unsaved, route) {
+                return Some((title, String::from_utf8_lossy(&bytes).into_owned()));
+            }
+        }
+        None
     }
 
     /// The bytes of the file at `route`; a page carries the live view's script.
