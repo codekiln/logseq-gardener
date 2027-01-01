@@ -1,0 +1,1 @@
+- Today we let `Cmd+Shift+A` (`Ctrl+Shift+A` off macOS) select every block on a page in the live view, as Logseq does, so the selection keys can delete, move or copy the whole outline at once. See [Issue #2330 · Select every block on the page with Mod+Shift+A in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2330).
