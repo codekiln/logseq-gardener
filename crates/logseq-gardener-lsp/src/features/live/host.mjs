@@ -1,5 +1,5 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
-// plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text` and the property calls for the host
+// plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree` and the property calls for the host
 // object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
@@ -269,6 +269,29 @@ export default (host) => {
   const upsertBlockProperty = (block, key, value) => changeProperty(block, key, value);
   const removeBlockProperty = (block, key) => changeProperty(block, key, null);
 
+  // Read another page of the garden, or its blocks as a tree, as Logseq's getPage and
+  // getPageBlocksTree do. The server finds the page by its name in lower case, as Logseq does,
+  // and reads each page's unsaved Neovim text. Each answer is frozen through, so a plugin can't
+  // change what another plugin reads. A name that is not a string, a refusal or no answer
+  // gives null.
+  const deepFreeze = (value) => {
+    if (value && typeof value === 'object') {
+      for (const item of Object.values(value)) deepFreeze(item);
+      freeze(value);
+    }
+    return value;
+  };
+  const askPage = async (name, blocks) => {
+    if (typeof name !== 'string' || !name.trim()) return null;
+    const query = `name=${encodeURIComponent(name)}&source=${encodeURIComponent(view.source)}${blocks ? '&blocks=1' : ''}`;
+    const answer = await fetch('/_lsg/live/page?' + query, { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    return deepFreeze((blocks ? answer?.blocks : answer?.page) ?? null);
+  };
+  const getPage = (name) => askPage(name, false);
+  const getPageBlocksTree = (name) => askPage(name, true);
+
   // Add `callback` under `label` to `list`, and return a function that removes it. A label that
   // is empty or not a string, or a callback that is not a function, adds nothing.
   const register = (list, state, label, callback) => {
@@ -325,5 +348,5 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, version: () => view.version };
+  return { edit, insert, remove, text, getPage, getPageBlocksTree, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, slotSignal, version: () => view.version };
 };

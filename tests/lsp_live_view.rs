@@ -3568,3 +3568,206 @@ fn the_block_menu_sets_background_colors_in_one_edit() {
     assert_eq!(reply.status, 400);
     client.shutdown();
 }
+
+/// The answer of `/_lsg/live/page` for `name`, with the blocks when `blocks`, as the page at
+/// `source` asks for it.
+fn page_answer(host: &str, token: &str, name: &str, blocks: bool, source: &str) -> Value {
+    let name: String = name
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                (byte as char).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect();
+    let blocks = if blocks { "&blocks=1" } else { "" };
+    let reply = exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/page?name={name}{blocks}&source={source} HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+#[test]
+fn a_plugin_reads_another_page_as_logseq_finds_it() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :hidden [\"pages/drafts\"]}\n",
+    );
+    let alpha = "status:: active\nalias:: PA\n\n- Tasks\n\t- TODO Write the plan\n\t  id:: 6512A0F4-0000-4000-8000-000000000009\n\t- DONE Pick a name\n\t  due_date:: [[Jan 2nd, 2027]]\n";
+    garden.write("pages/Project Alpha.md", alpha);
+    garden.write(
+        "pages/Project___Beta.md",
+        "- [[Someday]] #reading\n- type:: [[Book]]\n- status:: done\n",
+    );
+    garden.write("pages/Private.md", "public:: false\n\n- secret\n");
+    garden.write("pages/drafts/Draft.md", "- hidden\n");
+    garden.write("pages/Visible.md", "- shown\n");
+    garden.write("journals/2026_12_31.md", "- [[Jan 2nd, 2027]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let page = |name: &str| page_answer(&host, &token, name, false, FRUIT)["page"].clone();
+
+    // A page with a file, in any letter case.
+    let found = page("PROJECT ALPHA");
+    assert_eq!(found["name"], "project alpha", "{found}");
+    assert_eq!(found["originalName"], "Project Alpha");
+    assert_eq!(found["journal?"], false);
+    assert_eq!(
+        found["properties"],
+        json!({ "status": "active", "alias": "PA" })
+    );
+    assert_eq!(found["alias"], json!([{ "name": "pa" }]));
+    assert_eq!(found["file"], json!({ "path": "pages/Project Alpha.md" }));
+
+    // An alias is a page of its own that lists the page naming it.
+    let alias = page("pa");
+    assert_eq!(alias["name"], "pa", "{alias}");
+    assert_eq!(alias["originalName"], "PA");
+    assert_eq!(alias["file"], Value::Null);
+    assert_eq!(alias["alias"], json!([{ "name": "project alpha" }]));
+
+    // Pages with no file: a link, a tag, a property value, a namespace parent, a property
+    // key and a page Logseq creates in every graph.
+    for name in ["someday", "reading", "book", "project", "status", "todo"] {
+        let found = page(name);
+        assert_eq!(found["name"], name, "{name}: {found}");
+        assert_eq!(found["file"], Value::Null, "{name}: {found}");
+    }
+    assert_eq!(page("someday")["originalName"], "Someday");
+    assert_eq!(page("todo")["originalName"], "TODO");
+
+    // A journal with a file and one that only a link names.
+    let journal = page("Dec 31st, 2026");
+    assert_eq!(journal["journal?"], true, "{journal}");
+    assert_eq!(journal["journalDay"], 20_261_231);
+    assert_eq!(journal["file"], json!({ "path": "journals/2026_12_31.md" }));
+    let linked = page("jan 2nd, 2027");
+    assert_eq!(linked["journal?"], true, "{linked}");
+    assert_eq!(linked["journalDay"], 20_270_102);
+    assert_eq!(linked["originalName"], "Jan 2nd, 2027");
+    assert_eq!(linked["file"], Value::Null);
+    // A date spelled in another format names no page; Logseq names the journal by its title.
+    assert_eq!(page("2026-12-31"), Value::Null);
+
+    // `public:: false` hides a page from publishing, not from the editor; `:hidden` leaves a
+    // folder out of the graph.
+    assert_eq!(
+        page("private")["file"],
+        json!({ "path": "pages/Private.md" })
+    );
+    assert_eq!(page("draft"), Value::Null);
+    assert_eq!(
+        page("visible")["file"],
+        json!({ "path": "pages/Visible.md" })
+    );
+    // Logseq keeps a space at either end of a name, so such a name finds no page.
+    assert_eq!(page(" Project Alpha"), Value::Null);
+    assert_eq!(page("nothing names this"), Value::Null);
+    assert_eq!(page("6512a0f4-0000-4000-8000-000000000009"), Value::Null);
+
+    // The tree of another page carries no lines.
+    let answer = page_answer(&host, &token, "project alpha", true, FRUIT);
+    let blocks = answer["blocks"].as_array().unwrap();
+    assert_eq!(blocks[0]["preBlock?"], true, "{answer}");
+    assert_eq!(blocks[1]["content"], "Tasks");
+    let tasks = blocks[1]["children"].as_array().unwrap();
+    assert_eq!(
+        tasks[0]["content"],
+        "TODO Write the plan\nid:: 6512A0F4-0000-4000-8000-000000000009"
+    );
+    assert_eq!(tasks[0]["uuid"], "6512a0f4-0000-4000-8000-000000000009");
+    assert_eq!(
+        tasks[0]["block"],
+        json!({ "uuid": "6512a0f4-0000-4000-8000-000000000009", "line": null, "version": null })
+    );
+    assert_eq!(
+        tasks[1]["properties"],
+        json!({ "dueDate": "[[Jan 2nd, 2027]]" })
+    );
+    assert_eq!(
+        page_answer(&host, &token, "pa", true, FRUIT)["blocks"],
+        json!([])
+    );
+    assert_eq!(
+        page_answer(&host, &token, "someday", true, FRUIT)["blocks"],
+        json!([])
+    );
+    assert_eq!(
+        page_answer(&host, &token, "nothing names this", true, FRUIT)["blocks"],
+        Value::Null
+    );
+
+    // Unsaved text in Neovim counts.
+    let alpha_uri = garden.uri("pages/Project Alpha.md");
+    client.open(
+        &alpha_uri,
+        &alpha.replace("status:: active", "status:: paused"),
+    );
+    assert_eq!(page("project alpha")["properties"]["status"], "paused");
+
+    // The open page's blocks carry names `host.text` and `host.edit` accept.
+    let answer = page_answer(&host, &token, "fruit", true, FRUIT);
+    let second = &answer["blocks"][1];
+    assert_eq!(
+        second["block"],
+        json!({ "uuid": null, "line": 3, "version": 1 }),
+        "{answer}"
+    );
+    let block = exchange(
+        &host,
+        &format!(
+            "GET /_lsg/live/block?source={FRUIT}&line=3&version=1 HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    let text: Value = serde_json::from_str(&block.body).unwrap();
+    assert_eq!(text["text"], second["content"]);
+    client.shutdown();
+}
+
+#[test]
+fn reading_a_page_needs_the_token() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, _) = open_view(&mut client, &uri);
+    let reply = get(&host, "/_lsg/live/page?name=fruit");
+    assert_eq!(reply.status, 403, "{}", reply.body);
+    client.shutdown();
+}
+
+#[test]
+fn today_s_journal_is_a_page_before_anything_names_it() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :journal/page-title-format \"yyyy-MM-dd\"}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let today = std::process::Command::new("date")
+        .arg("+%Y-%m-%d")
+        .output()
+        .unwrap();
+    let today = String::from_utf8(today.stdout).unwrap().trim().to_owned();
+    let found = &page_answer(&host, &token, &today, false, FRUIT)["page"];
+    assert_eq!(found["journal?"], true, "{found}");
+    assert_eq!(found["file"], Value::Null);
+    assert_eq!(
+        page_answer(&host, &token, "1999-01-01", false, FRUIT)["page"],
+        Value::Null
+    );
+    client.shutdown();
+}
