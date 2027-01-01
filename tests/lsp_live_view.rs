@@ -3927,6 +3927,9 @@ fn a_plugin_reads_another_page_as_logseq_finds_it() {
         &alpha_uri,
         &alpha.replace("status:: active", "status:: paused"),
     );
+    // The server reads its messages in order, so once it answers a request it has the
+    // opened text, and the HTTP read below cannot race the notification.
+    client.request("workspace/symbol", json!({"query": ""}));
     assert_eq!(page("project alpha")["properties"]["status"], "paused");
 
     // The open page's blocks carry names `host.text` and `host.edit` accept.
