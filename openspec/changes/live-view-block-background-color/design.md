@@ -32,9 +32,9 @@ Both block menus start with `ui/menu-background-color`, then `ui/menu-heading` (
 
 Logseq passes the value to React's style object, where it stays one property value. A string in an HTML `style` attribute could add other properties, so the renderer drops a value that holds `;`, `{`, `}`, `\`, a quote, `<`, `>` or a control character, none of which a CSS color needs. Values such as `#533e7d` or `rgb(1 2 3 / 50%)` are drawn as written.
 
-### Define the seven highlight colors in the site's outline stylesheet
+### Carry each color's light and dark values in the block's style
 
-`outline.css` defines `--ls-highlight-color-<color>` for the light theme and the dark theme, with the Radix step 5 values Logseq's classic theme uses, following the site's `data-lsg-theme` and `prefers-color-scheme` rules. Naming them as Logseq does lets a garden's `custom.css` written for Logseq change them.
+A built-in color draws `var(--ls-highlight-color-<color>,light-dark(<light>,<dark>))`, with the Radix step 5 values Logseq's classic theme uses. `light-dark()` follows the `color-scheme` the site's theme sets, and naming the variable as Logseq does lets a garden's `custom.css` written for Logseq change it. Defining the variables in the site's stylesheet was rejected: every page carries that stylesheet in its first paint, and the rules grew the largest page past the site's size budget in `docs/parity/budgets.toml`, while a page without a colored block needs none of them.
 
 ### One `background-color` action with the color in the request
 
@@ -51,4 +51,5 @@ The property draws no page and the row edits blocks of a page the view already s
 ## Risks / Trade-offs
 
 - [Other pull requests change the same block menu, such as the template item of #2374.] → The color row is a separate function placed before the heading row, and the server action is a separate branch, so merges touch few shared lines.
+- [A browser older than `light-dark()`, such as Safari before 17.5, draws no built-in color.] → The block's text still shows; only its background is missing.
 - [A value that Logseq would draw but that holds a dropped character, such as a CSS `var(--x;)`, draws no color.] → No CSS color needs those characters.

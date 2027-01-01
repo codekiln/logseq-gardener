@@ -85,15 +85,28 @@ pub(super) fn escape(text: &str) -> String {
 
 /// The style Logseq 0.10.15 gives a block with `background-color:: <value>`: one of Logseq's
 /// built-in colors by its highlight color, any other value as written with white text.
+/// A built-in color falls back to the light and dark values of Logseq's classic theme, so a
+/// garden's `custom.css` can still set `--ls-highlight-color-<color>`, and a page without a
+/// colored block carries no color rules.
 /// `None` for a value with a character that could end the property or the attribute, such as
 /// `;` or `{`, so the value can't add other properties.
 /// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1967-L1974
+/// https://github.com/logseq/logseq/blob/0.10.15/packages/ui/src/vars-classic.css#L19-L25
 fn background_style(value: &str) -> Option<String> {
-    const BUILT_IN: [&str; 7] = ["yellow", "red", "pink", "green", "blue", "purple", "gray"];
+    // Radix step 5 of each hue, light then dark, as Logseq's `--rx-<color>-05`.
+    const BUILT_IN: [(&str, &str, &str); 7] = [
+        ("yellow", "#fef2a4", "#3e3000"),
+        ("red", "#fdd8d8", "#541b1f"),
+        ("pink", "#f9d8ec", "#501b3f"),
+        ("green", "#ccebd7", "#133929"),
+        ("blue", "#cee7fe", "#0f3058"),
+        ("purple", "#eddbf9", "#432155"),
+        ("gray", "#e8e8e8", "#2e2e2e"),
+    ];
     let value = value.trim();
-    if BUILT_IN.contains(&value) {
+    if let Some((color, light, dark)) = BUILT_IN.iter().find(|(color, ..)| *color == value) {
         return Some(format!(
-            "background-color:var(--ls-highlight-color-{value})"
+            "background-color:var(--ls-highlight-color-{color},light-dark({light},{dark}))"
         ));
     }
     (!value.is_empty()
@@ -2211,11 +2224,11 @@ mod tests {
         );
         let html = &rendered.html;
         assert!(
-            html.contains("<span class=\"inline with-bg-color\" style=\"background-color:var(--ls-highlight-color-yellow)\">Buy milk</span>"),
+            html.contains("<span class=\"inline with-bg-color\" style=\"background-color:var(--ls-highlight-color-yellow,light-dark(#fef2a4,#3e3000))\">Buy milk</span>"),
             "{html}"
         );
         assert!(
-            html.contains("<h2 class=\"with-bg-color\" style=\"background-color:var(--ls-highlight-color-blue)\">Plan</h2>"),
+            html.contains("<h2 class=\"with-bg-color\" style=\"background-color:var(--ls-highlight-color-blue,light-dark(#cee7fe,#0f3058))\">Plan</h2>"),
             "{html}"
         );
         assert!(

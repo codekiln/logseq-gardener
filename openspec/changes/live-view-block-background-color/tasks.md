@@ -2,7 +2,7 @@
 
 - [x] 1.1 Read `background-color::` into `OutlineBlock` in `outline.rs`, with a unit test
 - [x] 1.2 Draw the class and style in `render.rs`'s `heading_content` for outline blocks, dropping values that can't be colors, with tests for a built-in color, a hex value, a heading and a refused value
-- [x] 1.3 Define `--ls-highlight-color-*` for both themes in `site/outline.css`
+- [x] 1.3 Give each built-in color Logseq's light and dark values through `light-dark()`, and pad the colored line in `site/outline.css`
 
 ## 2. Set the color from the live view
 
