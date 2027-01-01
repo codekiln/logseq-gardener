@@ -10,11 +10,13 @@
 
 The script plays Neovim with the stand-in from `plugin-browser-test.py`. The checks follow the
 scenarios of the requirements `Open Logseq's block menu with a right-click`, `Pick a block's
-heading from the block menu`, `Pick a block's background color from the block menu` and `Copy blocks as text, OPML or HTML from the block menu`: a right-click on a
+heading from the block menu`, `Pick a block's background color from the block menu`, `Copy blocks as text, OPML or HTML
+from the block menu` and `Make a template from the block menu`: a right-click on a
 bullet selects the block alone and opens the block menu, a right-click on the selection opens
 the selection menu, `Escape` closes the menu, and each item writes to Neovim in one edit or
-copies what Logseq copies, the heading row sets a heading, the color row colors the blocks, and Copy / Export as.. shows and
-copies the blocks as text, OPML or HTML. Prints one JSON line of results.
+copies what Logseq copies, the heading row sets a heading, the color row colors the blocks, Copy /
+Export as.. shows and copies the blocks as text, OPML or HTML, and Make a Template writes a
+template's name. Prints one JSON line of results.
 """
 import argparse
 import importlib.util
@@ -35,7 +37,8 @@ Neovim, parity = shared.Neovim, shared.parity
 ID = '6745a1b2-0000-4000-8000-000000000001'
 TEXT = f'- a\n\t- b\n\t\t- c\n- d\n\t- e\n- f\n  id:: {ID}\n- g\n'
 
-BLOCK_MENU = ['Copy block ref', 'Copy block embed', 'Copy / Export as..', 'Cut', 'Delete selected blocks', 'Make a Flashcard',
+BLOCK_MENU = ['Copy block ref', 'Copy block embed', 'Copy / Export as..', 'Cut', 'Delete selected blocks',
+              'Make a Template', 'Make a Flashcard',
               'Toggle number list', 'Expand all', 'Collapse all']
 SELECTION_MENU = ['Cut', 'Delete selected blocks', 'Copy', 'Copy / Export as..', 'Copy block ref', 'Copy block embed', 'Make a Flashcard',
                   'Toggle number list', 'Rotate the TODO state', 'Expand all', 'Collapse all']
@@ -103,6 +106,7 @@ def main():
         (garden / 'pages').mkdir()
         (garden / 'logseq' / 'config.edn').write_text('{:file/name-format :triple-lowbar}\n')
         (garden / 'pages' / 'Outline.md').write_text(TEXT)
+        (garden / 'pages' / 'Templates.md').write_text('- daily\n  template:: Daily\n')
         uri = (garden / 'pages' / 'Outline.md').as_uri()
         neovim = Neovim(lsg, garden)
         neovim.open(uri, TEXT)
@@ -239,8 +243,12 @@ def main():
             page.keyboard.press('Enter')
             wait_edits(page, neovim, 8)
             assert neovim.text.startswith('- a\n  heading:: true\n'), neovim.text
+            # The view selects the block again once it draws the edit; wait for that, or the
+            # reselect can land after `Escape` and the shift-clicks below extend it.
+            page.wait_for_function(f'() => JSON.stringify(({SELECTED})()) === "[1]"')
             # The selection menu turns off no button, and sets the heading of each block.
             page.keyboard.press('Escape')
+            page.wait_for_function(f'() => ({SELECTED})().length === 0')
             f_line, g_line = line_of(neovim.text, 'f'), line_of(neovim.text, 'g')
             select_f_and_g()
             selection_text = page.locator(f'main li[data-lsg-line="{g_line}"]').first
@@ -250,24 +258,65 @@ def main():
             page.get_by_role('menuitem', name='Heading 1').click()
             wait_edits(page, neovim, 9)
             assert '- # f\n' in neovim.text and '- # g\n' in neovim.text, neovim.text
-            assert page.evaluate(SELECTED) == [f_line, g_line], page.evaluate(SELECTED)
+            page.wait_for_function(f'() => JSON.stringify(({SELECTED})()) === "[{f_line},{g_line}]"')
             page.locator(f'main li[data-lsg-line="{g_line}"]').first.click(position={'x': 200, 'y': 8}, button='right')
             page.get_by_role('menuitem', name='Remove heading').click()
             wait_edits(page, neovim, 10)
             assert '- f\n' in neovim.text and '- g\n' in neovim.text, neovim.text
             results['heading_row'] = True
 
+            # Make a Template: a block without children shows no switch, and a blank name does
+            # nothing.
+            page.keyboard.press('Escape')
+            bullet(page, line_of(neovim.text, 'g')).click(button='right')
+            choose(page, 'Make a Template')
+            form = page.locator('.lsg-live-block-menu .lsg-live-menu-form')
+            form.get_by_role('textbox').wait_for()
+            assert form.get_by_role('switch').count() == 0
+            page.keyboard.type('   ')
+            form.get_by_role('button', name='Submit').click()
+            page.wait_for_timeout(200)  # fixed-wait: checks that nothing is sent
+            assert neovim.edits == 10 and form.is_visible()
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.lsg-live-block-menu', state='detached')
+            # A block with children shows the switch, on. A name another template has, in any
+            # letter case, keeps the form open with Logseq's warning; turning the switch off
+            # writes both properties in one edit.
+            bullet(page, 1).click(button='right')
+            choose(page, 'Make a Template')
+            assert form.get_by_role('switch').is_checked()
+            page.keyboard.type('DAILY')
+            # `Enter` in the field does nothing, as in Logseq; `Tab` reaches Submit.
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(200)  # fixed-wait: checks that nothing is sent
+            assert form.get_by_text('Template already exists!').count() == 0
+            page.keyboard.press('Tab')
+            page.keyboard.press('Tab')
+            page.keyboard.press('Enter')
+            form.get_by_text('Template already exists!').wait_for()
+            assert neovim.edits == 10
+            form.get_by_role('textbox').fill('Outline')
+            form.get_by_role('switch').click()
+            form.get_by_role('button', name='Submit').click()
+            wait_edits(page, neovim, 11)
+            assert neovim.text.startswith(
+                '- a\n  heading:: true\n  template:: Outline\n  template-including-parent:: false\n\t- b\n'), neovim.text
+            page.wait_for_selector('.lsg-live-block-menu', state='detached')
+            results['make_a_template'] = True
+
             # The color row: a swatch colors the selected blocks in one edit, the page draws the
             # color, and Remove background takes it away.
+            page.keyboard.press('Escape')
+            select_f_and_g()
             page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
             page.get_by_role('menuitem', name='Yellow').click()
-            wait_edits(page, neovim, 11)
+            wait_edits(page, neovim, 12)
             assert neovim.text.count('  background-color:: yellow\n') == 2, neovim.text
             page.wait_for_selector('main .with-bg-color')
             assert 'ls-highlight-color-yellow' in page.locator('main .with-bg-color').first.get_attribute('style')
             page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
             page.get_by_role('menuitem', name='Remove background').click()
-            wait_edits(page, neovim, 12)
+            wait_edits(page, neovim, 13)
             assert 'background-color::' not in neovim.text, neovim.text
             results['color_row'] = True
 
@@ -278,7 +327,7 @@ def main():
             page.locator(f'main li[data-lsg-line="{line_of(neovim.text, "g")}"]').first.click(position={'x': 200, 'y': 8}, button='right')
             choose(page, 'Make a Flashcard')
             deadline = time.monotonic() + 10
-            while neovim.edits < 13 and time.monotonic() < deadline:
+            while neovim.edits < 14 and time.monotonic() < deadline:
                 page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which the page can't see
             assert '- f #card\n' in neovim.text and '- g #card\n' in neovim.text, neovim.text
             results['selection_menu_makes_cards'] = True

@@ -3229,6 +3229,69 @@ fn the_block_menu_sets_headings_in_one_edit() {
     client.shutdown();
 }
 
+#[test]
+fn the_block_menu_makes_a_template_with_a_name_no_other_template_has() {
+    let garden = garden();
+    garden.write("pages/Templates.md", "- daily\n  template:: Daily\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- first\n- meeting\n\t- agenda\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // A name another template has, in any letter case, is refused with no edit.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 1, "content": "", "action": "template", "template": "DAILY"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "exists", "{answer}");
+
+    // A block without children gets `template::`, with the name trimmed.
+    let (answer, named) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "", "action": "template", "template": " Start "}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(
+        named,
+        "- first\n  template:: Start\n- meeting\n\t- agenda\n"
+    );
+
+    // The switch turned off also writes `template-including-parent:: false`.
+    let (_, parentless) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &named,
+        json!({"source": FRUIT, "line": 3, "version": 2, "content": "", "action": "template", "template": "Meeting", "including_parent": false}),
+    );
+    assert_eq!(
+        parentless,
+        "- first\n  template:: Start\n- meeting\n  template:: Meeting\n  template-including-parent:: false\n\t- agenda\n"
+    );
+
+    // A blank name or one with a line break is a bad request.
+    for name in ["  ", "a\nb"] {
+        let reply = post_edit(
+            &host,
+            Some(&token),
+            &json!({"source": FRUIT, "line": 1, "version": 3, "content": "", "action": "template", "template": name}),
+        );
+        assert_eq!(reply.status, 400, "{name:?}");
+    }
+    client.shutdown();
+}
+
 fn zoom(client: &mut Client, uri: &str, line: Value) {
     let answer = client.request(
         "workspace/executeCommand",

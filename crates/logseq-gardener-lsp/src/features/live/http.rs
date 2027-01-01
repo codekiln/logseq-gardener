@@ -343,6 +343,12 @@ pub(crate) enum EditAction {
         color: Option<&'static str>,
         others: Vec<usize>,
     },
+    /// Make a Template in the block menu: the template's name, trimmed, and whether the
+    /// template takes in the block itself.
+    Template {
+        name: String,
+        including_parent: bool,
+    },
 }
 
 /// Logseq 0.10.15's built-in block colors, which its color row offers, as `ui/built-in-colors`
@@ -402,6 +408,13 @@ struct EditBody {
     /// For `background-color`, the color to set: one of Logseq's seven or `none`.
     #[serde(default)]
     color: Option<String>,
+    /// For `template`, the template's name.
+    #[serde(default)]
+    template: Option<String>,
+    /// For `template`, `false` when the person turned off "Including the parent block in the
+    /// template?".
+    #[serde(default)]
+    including_parent: Option<bool>,
 }
 
 impl EditBody {
@@ -450,6 +463,16 @@ impl EditBody {
             },
             Some("number-list") => EditAction::NumberList(self.lines.clone().unwrap_or_default()),
             Some("card") => EditAction::Card(self.lines.clone().unwrap_or_default()),
+            Some("template") => {
+                let name = self.template.as_deref()?.trim();
+                if name.is_empty() || name.contains(['\n', '\r']) {
+                    return None;
+                }
+                EditAction::Template {
+                    name: name.to_owned(),
+                    including_parent: self.including_parent.unwrap_or(true),
+                }
+            }
             Some("heading") => EditAction::Heading {
                 to: match self.heading.as_deref()? {
                     "none" => None,
