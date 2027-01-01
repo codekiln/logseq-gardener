@@ -1,0 +1,134 @@
+#!/usr/bin/env -S uv run --quiet --script
+#MISE description="Verify in Chromium that Mod+Enter in the live web view's block editor cycles a task's marker, as Logseq does"
+#USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
+#USAGE flag "-h --help" help="Show task help"
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["playwright==1.60.0"]
+# ///
+"""Check Mod+Enter in the live web view's block editor, with `lsg lsp` and Chromium.
+
+The script plays Neovim with the stand-in from `plugin-browser-test.py`, in a garden with the
+default workflow and one that sets `:preferred-workflow :todo`. The checks follow the scenarios
+of the requirement `Cycle a task's marker from the block editor`: typed text and the marker
+land as one edit and the caret moves past the marker, the todo workflow steps to DOING and
+DONE and back to no marker, and an empty block gets a marker. Prints one JSON line of results.
+"""
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+
+from playwright.sync_api import sync_playwright
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location('plugin_browser_test', HERE / 'plugin-browser-test.py')
+shared = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(shared)
+Neovim, parity = shared.Neovim, shared.parity
+
+# The blocks' lines, from 1: buy milk 1, the empty block 2.
+TEXT = '- buy milk\n- \n'
+
+# The editor's block line, caret and text.
+WHERE = '''() => {
+  const editor = document.activeElement;
+  if (!editor?.classList.contains('lsg-live-editor')) return null;
+  return { line: Number(editor.closest('li').dataset.lsgLine), start: editor.selectionStart,
+           value: editor.value };
+}'''
+
+
+def open_editor(page, line):
+    """Click the block at `line` and put the editor's caret at the end."""
+    page.locator(f'li[data-lsg-line="{line}"]').first.click(position={'x': 40, 'y': 10})
+    page.wait_for_function(f'() => document.activeElement?.closest("li")?.dataset.lsgLine === "{line}"')
+    page.evaluate('() => { const e = document.activeElement; e.setSelectionRange(e.value.length, e.value.length); }')
+
+
+def cycle(page, neovim, edits):
+    """Press Mod+Enter and wait for the edit to land and the editor to open again."""
+    page.keyboard.press('ControlOrMeta+Enter')
+    page.wait_for_function('() => document.activeElement?.classList.contains("lsg-live-editor")'
+                           ' && !document.activeElement.readOnly')
+    assert neovim.edits == edits, (neovim.edits, edits)
+    return page.wait_for_function(f'() => ({WHERE})()?.value !== undefined && ({WHERE})()').json_value()
+
+
+def run(lsg, playwright, garden, config, check):
+    (garden / 'logseq').mkdir()
+    (garden / 'pages').mkdir()
+    (garden / 'logseq' / 'config.edn').write_text(config)
+    (garden / 'pages' / 'Tasks.md').write_text(TEXT)
+    uri = (garden / 'pages' / 'Tasks.md').as_uri()
+    neovim = Neovim(lsg, garden)
+    neovim.open(uri, TEXT)
+    answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+    try:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={'width': 800, 'height': 900})
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(answer['result']['url'], wait_until='load')
+        check(page, neovim)
+        assert not errors, errors
+        assert (garden / 'pages' / 'Tasks.md').read_text() == TEXT, 'the file stays unsaved'
+        browser.close()
+    finally:
+        neovim.stop()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', type=Path, help='lsg binary to run (default: a debug build of this checkout)')
+    args = parser.parse_args()
+    lsg = args.binary or parity.debug_lsg()
+    parity.install_chromium()
+    results = {}
+
+    def default_workflow(page, neovim):
+        # Typed text and the marker land as one edit, and the caret moves past the marker.
+        open_editor(page, 1)
+        page.keyboard.type(' now')
+        where = cycle(page, neovim, 1)
+        assert neovim.text.startswith('- LATER buy milk now\n'), neovim.text
+        assert where['line'] == 1 and where['value'] == 'LATER buy milk now', where
+        assert where['start'] == len('LATER buy milk now'), where
+        results['typed_text_and_marker_in_one_edit'] = True
+
+        # An empty block gets the garden's first marker, and the caret goes after its space.
+        # Down reaches it, since it has no text to click.
+        page.keyboard.press('ArrowDown')
+        page.wait_for_function('() => document.activeElement?.closest("li")?.dataset.lsgLine === "2"')
+        where = cycle(page, neovim, 2)
+        assert neovim.text.endswith('\n- LATER \n'), neovim.text
+        assert where['line'] == 2 and where['start'] == len('LATER '), where
+        results['empty_block_gets_a_marker'] = True
+
+    def todo_workflow(page, neovim):
+        open_editor(page, 1)
+        markers = []
+        for edits in range(1, 5):
+            where = cycle(page, neovim, edits)
+            markers.append(neovim.text.splitlines()[0])
+            assert where['start'] == len(where['value'].split('\n')[0]), where
+        assert markers == ['- TODO buy milk', '- DOING buy milk', '- DONE buy milk', '- buy milk'], markers
+        assert 'CLOCK: [' in neovim.text and '] =>  ' in neovim.text, neovim.text
+        results['todo_workflow_cycles_and_tracks_time'] = True
+
+    # Under ~/.cache, not the RAM-backed temporary folder.
+    cache = Path.home() / '.cache' / 'lsg-tests'
+    cache.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as playwright:
+        for config, check in [
+            ('{:file/name-format :triple-lowbar}\n', default_workflow),
+            ('{:file/name-format :triple-lowbar :preferred-workflow :todo}\n', todo_workflow),
+        ]:
+            with tempfile.TemporaryDirectory(prefix='lsg-live-cycle-', dir=cache) as temp:
+                run(lsg, playwright, Path(temp), config, check)
+    print(json.dumps(results))
+
+
+if __name__ == '__main__':
+    main()

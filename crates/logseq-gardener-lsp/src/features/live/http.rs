@@ -267,6 +267,8 @@ pub(crate) enum EditAction {
         last: usize,
         action: Box<EditAction>,
     },
+    /// `Mod+Enter`: the block's next task state, after its new text.
+    Cycle,
 }
 
 /// The body of an edit request. `action` is `text` when missing, and `rest` is the text after
@@ -335,6 +337,7 @@ impl EditBody {
                 caret: self.caret?,
                 label: self.label.clone()?,
             },
+            Some("cycle") => EditAction::Cycle,
             Some(_) => return None,
         })
     }
