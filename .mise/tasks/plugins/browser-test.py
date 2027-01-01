@@ -566,6 +566,12 @@ SLOT_PLUGIN = '''export default { id: 'slots', apiVersion: 1, setup(host) {
     button.textContent = args.slice(1).join(' ');
     element.append(button);
   });
+  // A slot listener registered anew on each adoption runs once per slot, not twice.
+  window.__nested = 0;
+  host.onPageAdopted(({ signal }) => {
+    const remove = host.onMacroRendererSlotted(() => { window.__nested++; });
+    signal.addEventListener('abort', remove);
+  });
 } };
 '''
 
@@ -624,6 +630,8 @@ def check_slots(browser, prefix, results):
         {'args': [':kanban', 'later'], 'url': following, 'aborted': False},
     ], after
     assert page.locator('main .lsg-renderer button.kanban').all_text_contents() == ['later']
+    nested = page.evaluate('window.__nested')
+    assert nested == 3, nested
     assert not errors, errors
     results['slot_after_navigation'] = True
     context.close()

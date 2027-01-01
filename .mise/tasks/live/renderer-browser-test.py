@@ -9,11 +9,11 @@
 """Check `host.onMacroRendererSlotted` in the live web view, with `lsg lsp` and Chromium.
 
 The script plays Neovim with the stand-in from `plugin-browser-test.py`, and serves a probe in
-place of the sequence-header plugin that draws a button into each `:kanban` slot. The checks
+place of the sequence-header plugin that draws a list into each `:kanban` slot. The checks
 follow the scenarios of the requirement `Renderer slots follow the open page`: every slot is
 filled once when the page opens, a change to a slot's block fills its new slot and ends the old
 one's signal, a change to another block calls nothing, removing a block ends its slots' signals,
-and a click on what the plugin drew leaves the block editor closed. A second page turns on a
+a list item the plugin drew keeps its block, and a click on it leaves the block editor closed. A second page turns on a
 probe written for API version 1, so each change replaces <main>, and checks that each slot is
 filled exactly once per change. Prints one JSON line of results.
 """

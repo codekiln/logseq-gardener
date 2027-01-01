@@ -90,15 +90,21 @@ const fill = (state, elements, listeners = state.slots) => {
   for (const element of elements) {
     const signal = live ? AbortSignal.any([state.ac.signal, live.slotSignal(element)]) : state.ac.signal;
     const value = hold({ element, arguments: hold(slotArguments(element)), block: block(element), page: current(), signal });
-    for (const listener of listeners) call(state, listener, value);
+    for (const listener of [...listeners]) call(state, listener, value);
   }
 };
 // Abort a plugin's page signal and call its onPageAdopted listeners on the current page, then
-// its slot listeners, unless the live view fills the slots from a change itself.
+// its slot listeners, unless the live view fills the slots from a change itself. A slot
+// listener registered during the adoption waits for this fill, so it runs once per slot.
 const adopt = (state, slots = true) => {
   state.ac.abort();
   state.ac = new AbortController();
-  for (const listener of state.listeners) call(state, listener);
+  state.adopting = true;
+  try {
+    for (const listener of state.listeners) call(state, listener);
+  } finally {
+    state.adopting = false;
+  }
   if (slots) fill(state, slotsIn(main()));
 };
 // The name of the block that holds an element: its id:: from the block's #block-<uuid> anchor,
@@ -141,7 +147,7 @@ function hostFor(plugin, state) {
     onMacroRendererSlotted(listener) {
       const entry = (a) => listener(a);
       state.slots.add(entry);
-      fill(state, slotsIn(main()), new Set([entry]));
+      if (!state.adopting) fill(state, slotsIn(main()), new Set([entry]));
       return () => state.slots.delete(entry);
     },
     persistentRegion(localId) {

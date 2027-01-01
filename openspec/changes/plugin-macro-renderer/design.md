@@ -48,7 +48,7 @@ Registering the listener calls it at once for the slots already in `<main>`, as 
 
 ### Fill the slots of changed blocks in the live view
 
-After a change, the live host calls each slot listener for the slots whose nearest block with a line is a changed or added block, with that block's signal, the same signal its `onPageChanged` entry carries. A slot inside a child block belongs to the child, which the change reports separately. When the whole of `<main>` was replaced, every slot is filled again; a slot outside every block, such as one in a linked reference, gets a signal that aborts at the next whole replacement. The host fills slots before it calls `onPageChanged` listeners, so those listeners see the filled slots.
+After a change, the live host calls each slot listener for the slots whose nearest block with a line is a changed or added block, with a signal that aborts when that block's `onPageChanged` signal does. A slot inside a child block belongs to the child, which the change reports separately. When the whole of `<main>` was replaced, every slot is filled again; a slot outside every block, such as one in a linked reference, gets a signal that aborts at the next whole replacement. The host fills slots before it calls `onPageChanged` listeners, so those listeners see the filled slots.
 
 A slot filled when the listener registered, or on adoption, gets a signal that aborts when the plugin's page signal aborts or when its block changes, whichever comes first. When the live view replaces `<main>` for a version 1 plugin and calls its `onPageAdopted` listeners again, the host fills slots once, from the change, not a second time from the adoption.
 
@@ -70,5 +70,6 @@ This change decides no page names: a renderer macro references no page. The pari
 
 ## Risks / Trade-offs
 
-- A plugin that draws into a slot on every call must not assume the slot is new each time on the published site: each adoption brings a new `<main>`, so it is, but a plugin that also listens for changes in the live view gets a new element only for changed blocks. The signal tells it when to stop.
+- On the published site every adoption brings new slots. In the live view only a changed block's slot is new, so a plugin uses the signal to know when a view's work ends.
+- A plugin may register its slot listener inside an `onPageAdopted` listener. The host then waits for the adoption's own fill, so the listener still runs once per slot.
 - `AbortSignal.any`, which combines the page signal with the block's, needs a browser from 2024 or later. The live view targets current browsers; the published host uses it only in the live view.

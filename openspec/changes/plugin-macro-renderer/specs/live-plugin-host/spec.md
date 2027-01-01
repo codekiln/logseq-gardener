@@ -2,7 +2,7 @@
 
 ### Requirement: Renderer slots follow the open page
 
-In the live web view, after a change from the editor, the host SHALL call each `onMacroRendererSlotted` listener once for each slot whose nearest block with a line is a block the change reports as `changed` or `added`, with that block's change-event signal, before it calls `onPageChanged` listeners. When the change replaced all of `<main>`, the host SHALL call the listener once for every slot in `<main>`, and a slot outside every block SHALL get a signal that aborts at the next such replacement. When the host calls a version 1 plugin's `onPageAdopted` listeners again after a change, it SHALL NOT call that plugin's slot listeners a second time for the same slot. A slot filled when the listener registered SHALL get a signal that aborts when its block changes again or is removed, or when the plugin's page signal aborts. A click or a Shift-click inside a slot SHALL neither open the block editor nor select the block, as Logseq 0.10.15 stops a slot's `mousedown` from reaching its block ([`plugins.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/plugins.cljs#L975-L1000)).
+In the live web view, after a change from the editor, the host SHALL call each `onMacroRendererSlotted` listener once for each slot whose nearest block with a line is a block the change reports as `changed` or `added`, with a signal that aborts when that block's change-event signal aborts, before it calls `onPageChanged` listeners. When the change replaced all of `<main>`, the host SHALL call the listener once for every slot in `<main>`, and a slot outside every block SHALL get a signal that aborts at the next such replacement. When the host calls a version 1 plugin's `onPageAdopted` listeners again after a change, it SHALL NOT call that plugin's slot listeners a second time for the same slot. A slot filled when the listener registered SHALL get a signal that aborts when its block changes again or is removed, or when the plugin's page signal aborts. A click or a Shift-click inside a slot SHALL neither open the block editor nor select the block, as Logseq 0.10.15 stops a slot's `mousedown` from reaching its block ([`plugins.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/plugins.cljs#L975-L1000)).
 
 #### Scenario: The slot's block changes
 
@@ -26,5 +26,5 @@ In the live web view, after a change from the editor, the host SHALL call each `
 
 #### Scenario: A click inside a plugin's view
 
-- **WHEN** a plugin drew a button into a slot and the person clicks it
-- **THEN** the button's own handler runs and the block editor stays closed
+- **WHEN** a plugin drew a clickable element, such as a list item with a click handler, into a slot and the person clicks it
+- **THEN** the element's own handler runs and the block editor stays closed
