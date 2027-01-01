@@ -1,0 +1,1 @@
+- Today we fixed `main`'s CI, where a live view test read a page over HTTP before the server had taken in Neovim's unsaved text. See [Issue #2478 · CI fails on main](https://github.com/codekiln/logseq-gardener/issues/2478).
