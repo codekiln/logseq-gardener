@@ -77,13 +77,18 @@ When `render_text` answers `PrepareAgain` for a change, the browser SHALL keep t
 
 #### Scenario: A link to a new page
 
-- **WHEN** the person types `[[Plum]]` and no page is named `Plum`
+- **WHEN** the person types `[[Plum]]`, no page is named `Plum`, and no other file writes `Plum`
+- **THEN** the browser shows the block with the link to `Plum` at once, with no notice that the change waits for a save
+
+#### Scenario: A change that waits for a save
+
+- **WHEN** the person adds `alias:: Pomme` to the page's leading properties
 - **THEN** the browser keeps the previous page and shows a notice that the change shows after a save
 
 #### Scenario: The save shows the change
 
 - **WHEN** the person then saves the page
-- **THEN** the browser shows the block with the link to `Plum` and the notice goes away
+- **THEN** the browser shows the page with the alias and the notice goes away
 
 ### Requirement: Edit a block from the browser
 
