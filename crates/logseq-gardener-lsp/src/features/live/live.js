@@ -1247,14 +1247,15 @@
   // for Mod+Enter, as Logseq's `cycle-todos!` does, where the server leaves a blank block as it
   // is, and the block menu's `card` and `number-list`. None of them moves a block, so the
   // selection finds its blocks again by path.
-  const editSelected = action => {
+  // `more` adds fields to the request, such as the heading the heading row sets.
+  const editSelected = (action, more = {}) => {
     busy = busy.then(async () => {
       const found = selectedLines();
       if (!found) return;
       const { items, lines } = found;
       const paths = items.map(pathOf);
       const body = JSON.stringify({
-        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action,
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action, ...more,
       });
       const result = await ask('/_lsg/live/edit', { method: 'POST', body })
         .then(response => response.json())
@@ -1549,6 +1550,65 @@
     return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, card, numbers, null, expand, collapse];
   };
 
+  // Logseq 0.10.15's heading row, `ui/menu-heading`, at the top of both menus: each button's
+  // word for the edit request, its text and Logseq's title for it.
+  const headingButtons = [
+    ...[1, 2, 3, 4, 5, 6].map(level => ({ word: String(level), text: 'H' + level, title: 'Heading ' + level })),
+    { word: 'auto', text: 'Auto', title: 'Auto heading' },
+    { word: 'none', text: 'H', title: 'Remove heading', struck: true },
+  ];
+  // The heading a block's text names, as the heading row's word: `heading::` first, then the
+  // `#` marks before the first line's text, as `lsg lsp` reads them, and `none` without either.
+  const headingOf = text => {
+    const lines = text.split('\n');
+    for (const line of lines.slice(1)) {
+      const value = /^\s*heading::\s*(\S+)\s*$/i.exec(line)?.[1]?.toLowerCase();
+      if (value === 'true' || value === 'auto') return 'auto';
+      if (/^[1-6]$/.test(value ?? '')) return value;
+    }
+    const marks = /^\s*(?:-[ \t]*)?(#+)[ \t]/.exec(lines[0] ?? '')?.[1];
+    return marks ? String(marks.length) : 'none';
+  };
+  // The row for a menu, as one entry of the menu's list: `Left` and `Right` move between its
+  // buttons. In the block menu, the button for the block's heading is turned off once
+  // `lsg lsp` answers with the block's text, as Logseq turns it off.
+  const headingRow = kind => {
+    const row = Object.assign(document.createElement('li'), { className: 'lsg-live-menu-row' });
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Heading');
+    for (const heading of headingButtons) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', tabIndex: -1, title: heading.title });
+      button.setAttribute('role', 'menuitem');
+      button.setAttribute('aria-label', heading.title);
+      button.dataset.lsgHeading = heading.word;
+      button.append(heading.struck ? Object.assign(document.createElement('s'), { textContent: heading.text }) : heading.text);
+      button.addEventListener('click', event => {
+        event.preventDefault();
+        if (button.disabled) return;
+        closeBlockMenu();
+        editSelected('heading', { heading: heading.word });
+      });
+      button.addEventListener('mouseenter', () => { if (!button.disabled) button.focus(); });
+      row.append(button);
+    }
+    const item = selection[0];
+    if (kind === 'block' && item?.dataset.lsgLine) {
+      const query = new URLSearchParams({ source: state.source, line: item.dataset.lsgLine, version: String(state.version) });
+      ask('/_lsg/live/block?' + query)
+        .then(response => (response.ok ? response.json() : null))
+        .then(answer => {
+          if (typeof answer?.text !== 'string' || !row.isConnected) return;
+          const current = row.querySelector(`[data-lsg-heading="${headingOf(answer.text)}"]`);
+          if (!current) return;
+          const focused = document.activeElement === current;
+          current.disabled = true;
+          if (focused) row.querySelector('button:not(:disabled)')?.focus();
+        })
+        .catch(() => {});
+    }
+    return row;
+  };
+
   // The open block menu, if any.
   let blockMenu = null;
   const closeBlockMenu = () => {
@@ -1563,7 +1623,12 @@
     const menu = Object.assign(document.createElement('ul'), { className: 'lsg-live-menu lsg-live-block-menu' });
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', kind === 'selection' ? 'Selected blocks' : 'Block');
-    const choices = [];
+    const row = headingRow(kind);
+    const separator = Object.assign(document.createElement('li'), { className: 'lsg-live-menu-separator' });
+    separator.setAttribute('role', 'separator');
+    menu.append(row, separator);
+    // The row is one stop for `Up` and `Down`.
+    const choices = [row];
     for (const item of menuItems(kind)) {
       const entry = document.createElement('li');
       if (!item) {
@@ -1587,14 +1652,21 @@
       choices.push(entry);
       menu.append(entry);
     }
+    // Focus a stop: the row's first button that works, or an item.
+    const focusChoice = choice => (choice === row ? row.querySelector('button:not(:disabled)') : choice)?.focus();
     menu.addEventListener('keydown', event => {
       // The page's own keys, such as the selection's, wait while the menu is open.
       event.stopPropagation();
-      const at = choices.indexOf(document.activeElement);
+      const active = document.activeElement;
+      const at = choices.findIndex(choice => choice === active || choice.contains(active));
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         const step = event.key === 'ArrowDown' ? 1 : -1;
-        choices[(at + step + choices.length) % choices.length]?.focus();
-      } else if (event.key === 'Enter' || event.key === ' ') choices[at]?.click();
+        focusChoice(choices[(at + step + choices.length) % choices.length]);
+      } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && choices[at] === row) {
+        const buttons = [...row.querySelectorAll('button:not(:disabled)')];
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        buttons[(buttons.indexOf(active) + step + buttons.length) % buttons.length]?.focus();
+      } else if (event.key === 'Enter' || event.key === ' ') (choices[at] === row ? active : choices[at])?.click();
       else if (event.key === 'Escape' || event.key === 'Tab') closeBlockMenu();
       else return;
       event.preventDefault();
@@ -1607,7 +1679,8 @@
       top: Math.max(window.scrollY, Math.min(y, bottom - menu.offsetHeight)) + 'px',
     });
     blockMenu = menu;
-    choices[0]?.focus();
+    // The first item, as before the row, so `Enter` at once never changes a heading.
+    focusChoice(choices[1] ?? row);
   };
   document.addEventListener('mousedown', event => {
     if (blockMenu && !(event.target instanceof Element && blockMenu.contains(event.target))) closeBlockMenu();

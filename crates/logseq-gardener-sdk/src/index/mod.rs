@@ -133,7 +133,7 @@ pub use embeds::{
     EmbedView,
 };
 pub use favorites::{FavoriteChange, FavoriteEdit, FavoriteRefusal, favorite_edit};
-pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
+pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps, set_headings_at};
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{

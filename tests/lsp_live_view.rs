@@ -3151,3 +3151,80 @@ fn the_block_menu_makes_cards_and_toggles_a_number_list() {
     assert_eq!(answer["result"], "stale", "line 2 is a property line now");
     client.shutdown();
 }
+
+#[test]
+fn the_block_menu_sets_headings_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- first\n- second\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let (answer, level) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        text,
+        json!({"source": FRUIT, "line": 2, "version": 1, "content": "", "action": "heading", "heading": "2"}),
+    );
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(level, "- first\n- ## second\n");
+
+    // Auto heading takes the marks away and writes the property.
+    let (_, auto) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &level,
+        json!({"source": FRUIT, "line": 2, "version": 2, "content": "", "action": "heading", "heading": "auto"}),
+    );
+    assert_eq!(auto, "- first\n- second\n  heading:: true\n");
+
+    // A heading the block has already changes nothing, and answers at once.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 2, "version": 3, "content": "", "action": "heading", "heading": "auto"}),
+    );
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "landed", "{answer}");
+    assert_eq!(answer["version"], 3, "{answer}");
+
+    // A level on the selection replaces one block's property and marks the other, and
+    // Remove heading then takes both away, each in one edit.
+    let (_, marked) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        4,
+        &auto,
+        json!({"source": FRUIT, "line": 1, "lines": [2], "version": 3, "content": "", "action": "heading", "heading": "1"}),
+    );
+    assert_eq!(marked, "- # first\n- # second\n");
+    let (_, removed) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        5,
+        &marked,
+        json!({"source": FRUIT, "line": 1, "lines": [2], "version": 4, "content": "", "action": "heading", "heading": "none"}),
+    );
+    assert_eq!(removed, "- first\n- second\n");
+
+    // A heading the menu doesn't offer is a bad request.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 5, "content": "", "action": "heading", "heading": "7"}),
+    );
+    assert_eq!(reply.status, 400);
+    client.shutdown();
+}

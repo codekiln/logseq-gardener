@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
+use logseq_gardener_sdk::index::Heading;
 use logseq_gardener_sdk::site::Answer;
 use logseq_gardener_sdk::site::serving::{content_type, percent_decode};
 use serde::Deserialize;
@@ -316,6 +317,12 @@ pub(crate) enum EditAction {
     NumberList(Vec<usize>),
     /// Make a Flashcard in the block menu, on the request's block and these others.
     Card(Vec<usize>),
+    /// A button of the block menu's heading row, on the request's block and these others:
+    /// the heading it sets, or `None` for Remove heading.
+    Heading {
+        to: Option<Heading>,
+        others: Vec<usize>,
+    },
 }
 
 /// What Copy block ref or Copy block embed copies, as Logseq 0.10.15 copies it.
@@ -363,6 +370,9 @@ struct EditBody {
     caret: Option<usize>,
     #[serde(default)]
     label: Option<String>,
+    /// For `heading`, the heading to set: `1` to `6`, `auto` or `none`.
+    #[serde(default)]
+    heading: Option<String>,
 }
 
 impl EditBody {
@@ -411,6 +421,13 @@ impl EditBody {
             },
             Some("number-list") => EditAction::NumberList(self.lines.clone().unwrap_or_default()),
             Some("card") => EditAction::Card(self.lines.clone().unwrap_or_default()),
+            Some("heading") => EditAction::Heading {
+                to: match self.heading.as_deref()? {
+                    "none" => None,
+                    word => Some(Heading::from_word(word)?),
+                },
+                others: self.lines.clone().unwrap_or_default(),
+            },
             Some("collapse") => EditAction::Fold {
                 collapsed: true,
                 others: Vec::new(),
