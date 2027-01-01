@@ -323,6 +323,13 @@ function M.setup(opts)
       require("lsg.live").cursor(args.buf)
     end,
   })
+  -- Another window on the same page can zoom another block, and the view follows it.
+  vim.api.nvim_create_autocmd("WinEnter", {
+    group = M.group,
+    callback = function(args)
+      require("lsg.live").zoom(args.buf)
+    end,
+  })
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = M.group,
     callback = function()

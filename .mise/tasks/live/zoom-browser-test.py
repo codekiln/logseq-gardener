@@ -13,7 +13,9 @@ scenarios of the requirement `Zoom into a block and out again in the live view`:
 keeps the editor open, the zoom follows its block as Neovim adds a block above it and changes
 its child, the zoom-out key moves up a level and edits the block that was zoomed, select all
 stays inside the zoom, Back returns to the earlier zooms, a bullet click and a breadcrumb
-link zoom, and a folded block shows its children when zoomed. Prints one JSON
+link zoom, and a folded block shows its children when zoomed. It also follows the requirement
+`Keep the live view and Neovim zoomed into the same block`: a zoom Neovim sends zooms the view,
+after the block editor closes, and a zoom made in the view asks Neovim to zoom. Prints one JSON
 line of results.
 """
 import argparse
@@ -85,6 +87,50 @@ def main():
             mac = page.evaluate('() => /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? "")')
             zoom_in, zoom_out = ('Meta+Period', 'Meta+Comma') if mac else ('Alt+ArrowRight', 'Alt+ArrowLeft')
             wait_shown(page, '1,2,3,4', '')
+
+            # Neovim's window zooms into `b` and out again, and the view follows without asking
+            # Neovim to zoom back.
+            def zoom_from_neovim(line):
+                neovim.request('workspace/executeCommand', {'command': 'lsg.liveZoom', 'arguments': [uri, line]})
+            zoom_from_neovim(2)
+            wait_shown(page, '2,3', '1.1')
+            # The address keeps the page's own path: a zoom's address would otherwise resolve
+            # against the page's `<base>`.
+            assert page.evaluate('() => location.pathname') == '/Outline/', page.url
+            zoom_from_neovim(None)
+            wait_shown(page, '1,2,3,4', '')
+            # While the block editor is open, the view zooms once it closes.
+            page.locator('li[data-lsg-line="2"]').first.click(position={'x': 40, 'y': 10})
+            page.wait_for_function(f'() => ({EDITING})() === "2"')
+            zoom_from_neovim(2)
+            page.wait_for_timeout(300)  # fixed-wait: checks that the view stays still while editing, which no event marks
+            wait_shown(page, '1,2,3,4', '')
+            page.keyboard.press('Escape')
+            wait_shown(page, '2,3', '1.1')
+            page.wait_for_selector('li.selected')
+            page.keyboard.press('Escape')
+            zoom_from_neovim(None)
+            wait_shown(page, '1,2,3,4', '')
+            assert not [r for r in neovim.requests if r[0] == 'lsg/zoom'], neovim.requests
+            results['neovim_zooms_the_view'] = True
+
+            # A bullet click asks Neovim to zoom into its block, and the breadcrumb's page link
+            # to show the whole page.
+            def asked_zooms(count):
+                page.wait_for_function('() => true')
+                for _ in range(100):
+                    zooms = [params for method, params in neovim.requests if method == 'lsg/zoom']
+                    if len(zooms) >= count:
+                        return zooms
+                    page.wait_for_timeout(50)  # fixed-wait: polls the stand-in Neovim, which no browser event marks
+                raise AssertionError(neovim.requests)
+            page.locator('li[data-lsg-line="2"] .bullet').first.click()
+            wait_shown(page, '2,3', '1.1')
+            assert asked_zooms(1)[0] == {'textDocument': {'uri': uri}, 'line': 2}, asked_zooms(1)
+            page.locator('main > .lsg-live-crumb a').first.click()
+            wait_shown(page, '1,2,3,4', '')
+            assert asked_zooms(2)[1] == {'textDocument': {'uri': uri}}, asked_zooms(2)
+            results['the_view_zooms_neovim'] = True
 
             # The zoom key zooms into the edited block, and the editor stays open where the
             # caret was.
