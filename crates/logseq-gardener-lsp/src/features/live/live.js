@@ -361,6 +361,7 @@
     clipboard: 'The browser refused to write the clipboard, so nothing was copied or cut.',
     closed: 'The page is no longer open in Neovim.',
     unsupported: "Undo in the live view needs lsg's Neovim plugin in the editor that has the page open.",
+    asset: 'lsg could not add the file to assets/, so no link was written.',
   };
 
   // Show the result of an edit that did not land beside its block, or above the page.
@@ -469,6 +470,16 @@
       if (result.result === 'landed') { if (result.version != null) await drawn(result.version); }
       else if (result.result !== 'nothing') report(null, result.result);
     }).catch(error => console.error(error));
+  };
+  // The text after an asset's link goes in at `at`, as Logseq's `commands/insert!` writes it
+  // with `concat-without-spaces`: one space between the link and the text before it, unless
+  // that text is blank or ends a line, one space before the text after it, and the caret after
+  // the link.
+  const withLink = (value, at, link) => {
+    const before = value.slice(0, at).replace(/[ \t]+$/, '');
+    const prefix = before + (!before.trim() || before.endsWith('\n') ? '' : ' ') + link;
+    const after = value.slice(at);
+    return { value: after.trim() ? prefix + ' ' + after.replace(/^[ \t]+/, '') : prefix, caret: prefix.length };
   };
   const inFence = (text, at) => (text.slice(0, at).match(/^\s*(```|~~~)/gm) ?? []).length % 2 === 1;
 
@@ -945,6 +956,46 @@
     });
     // Leaving the block keeps its text, as Logseq saves a block when you leave it.
     editor.addEventListener('blur', () => { menu.close(); send(); });
+    // A pasted or dropped file goes into `assets/` and its link in at the caret, one file after
+    // another, as Logseq's `upload-asset` writes them. The link reaches Neovim with the block's
+    // text when the person leaves the block.
+    let adding = Promise.resolve();
+    const addFiles = files => {
+      adding = adding.then(async () => {
+        for (const file of files) {
+          const query = `source=${encodeURIComponent(state.source)}&name=${encodeURIComponent(file.name)}`;
+          const answer = await fetch('/_lsg/live/asset?' + query, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: { 'X-Lsg-Live-Token': state.token },
+            body: file,
+          }).then(response => (response.ok ? response.json() : null)).catch(() => null);
+          if (!answer?.link) { report(item, 'asset'); return; }
+          if (!editor.isConnected || editor.readOnly) return;
+          const next = withLink(editor.value, editor.selectionStart, answer.link);
+          editor.value = next.value;
+          editor.setSelectionRange(next.caret, next.caret);
+          editor.rows = Math.max(1, editor.value.split('\n').length);
+        }
+      });
+    };
+    // A paste takes the clipboard's files only when it holds no text and no HTML, as Logseq's
+    // `editor-on-paste!` does; a screenshot has neither, and a file copied in a file manager
+    // carries its name as text, which is pasted instead.
+    editor.addEventListener('paste', event => {
+      const data = event.clipboardData;
+      if (!data?.files.length || data.getData('text/plain').trim() || data.getData('text/html').trim()) return;
+      event.preventDefault();
+      addFiles([...data.files]);
+    });
+    editor.addEventListener('dragover', event => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    });
+    editor.addEventListener('drop', event => {
+      if (!event.dataTransfer?.files.length) return;
+      event.preventDefault();
+      addFiles([...event.dataTransfer.files]);
+    });
   };
 
   // Remove the selected blocks with their children in one edit, so Neovim records one undo

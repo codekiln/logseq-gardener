@@ -126,7 +126,8 @@ pub(crate) fn serve(listener: TcpListener, shared: Shared) {
     }
 }
 
-/// A request's line, the headers the view reads and its body.
+/// A request's line, the headers the view reads and its body. A file the browser sends to
+/// [`ASSET_ROUTE`] is left unread in `rest`, so it can be copied to disk as it arrives.
 struct Request {
     method: String,
     path: String,
@@ -134,7 +135,12 @@ struct Request {
     host: Option<String>,
     token: Option<String>,
     body: Vec<u8>,
+    length: Option<u64>,
+    rest: Option<BufReader<TcpStream>>,
 }
+
+/// The route that takes a pasted or dropped file's bytes.
+const ASSET_ROUTE: &str = "/_lsg/live/asset";
 
 fn read_request(stream: &TcpStream) -> std::io::Result<Request> {
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -147,7 +153,7 @@ fn read_request(stream: &TcpStream) -> std::io::Result<Request> {
     let (path, query) = (path.to_owned(), query.to_owned());
     let mut host = None;
     let mut token = None;
-    let mut length = 0usize;
+    let mut length = None;
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? <= 2 {
@@ -160,11 +166,24 @@ fn read_request(stream: &TcpStream) -> std::io::Result<Request> {
         match name.trim().to_ascii_lowercase().as_str() {
             "host" => host = Some(value),
             "x-lsg-live-token" => token = Some(value),
-            "content-length" => length = value.parse().unwrap_or(0),
+            "content-length" => length = value.parse::<u64>().ok(),
             _ => {}
         }
     }
-    let mut body = vec![0; length.min(MAX_BODY)];
+    if method == "POST" && path == ASSET_ROUTE {
+        return Ok(Request {
+            method,
+            path,
+            query,
+            host,
+            token,
+            body: Vec::new(),
+            length,
+            rest: Some(reader),
+        });
+    }
+    let size = usize::try_from(length.unwrap_or(0)).unwrap_or(MAX_BODY);
+    let mut body = vec![0; size.min(MAX_BODY)];
     reader.read_exact(&mut body)?;
     Ok(Request {
         method,
@@ -173,6 +192,8 @@ fn read_request(stream: &TcpStream) -> std::io::Result<Request> {
         host,
         token,
         body,
+        length,
+        rest: None,
     })
 }
 
@@ -184,7 +205,7 @@ fn query_value(query: &str, name: &str) -> Option<String> {
 }
 
 fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
-    let request = read_request(&stream)?;
+    let mut request = read_request(&stream)?;
     let method = request.method.as_str();
     // Another host name means a page that resolved some other name to this address.
     if request.host.as_deref() != Some(shared.host.as_str()) {
@@ -204,6 +225,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("POST", "_lsg/live/undo") => undo(&mut stream, shared, &request),
         ("POST", "_lsg/live/visit") => visit(&mut stream, shared, &request),
         ("POST", "_lsg/live/complete") => complete(&mut stream, shared, &request),
+        ("POST", "_lsg/live/asset") => asset(&mut stream, shared, &mut request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
@@ -381,6 +403,113 @@ fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
         result.to_string().as_bytes(),
         "POST",
     )
+}
+
+/// Copy the file a browser pasted or dropped into the garden's `assets/` folder, named as
+/// `lsg.addAsset` names a file, and answer with its `path` and its `link` from the page in the
+/// query's `source`. The query's `name` is the file's name. Copies nothing without the token,
+/// for a `source` that is absolute or leaves the garden, without a `name` or `Content-Length`,
+/// or when the body ends early.
+fn asset(stream: &mut TcpStream, shared: &Shared, request: &mut Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return refuse(stream, request, "403 Forbidden", b"no token\n");
+    }
+    let source = query_value(&request.query, "source").map(PathBuf::from);
+    let name = query_value(&request.query, "name").filter(|name| {
+        let base = name.rsplit(['/', '\\']).next().unwrap_or_default();
+        !base.is_empty()
+    });
+    let (Some(source), Some(name), Some(length)) = (source, name, request.length) else {
+        return refuse(stream, request, "400 Bad Request", b"bad asset\n");
+    };
+    if !inside(&source) {
+        return refuse(stream, request, "400 Bad Request", b"bad source\n");
+    }
+    let Some(rest) = request.rest.take() else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad asset\n",
+            "POST",
+        );
+    };
+    let mut body = Exact {
+        inner: rest.take(length),
+        left: length,
+    };
+    let millis = crate::clock::unix_millis();
+    match crate::features::commands::copy_to_assets(&mut body, &shared.root, &name, millis) {
+        Ok(path) => {
+            let answer = json!({
+                "path": path.to_string_lossy().replace('\\', "/"),
+                "link": logseq_gardener_sdk::pasted_assets::pasted_link(&name, &source, &path),
+            });
+            send(
+                stream,
+                "200 OK",
+                "application/json",
+                answer.to_string().as_bytes(),
+                "POST",
+            )
+        }
+        Err(error) => {
+            eprintln!("lsg lsp: the live view could not add {name} to assets/: {error}");
+            send(
+                stream,
+                "500 Internal Server Error",
+                "text/plain",
+                format!("could not add {name} to assets/: {error}\n").as_bytes(),
+                "POST",
+            )
+        }
+    }
+}
+
+/// Answer a file the view won't copy with `status`. Reads and drops up to [`MAX_BODY`] of the
+/// body first, since closing a connection with its body unread resets it before the browser
+/// reads the answer.
+fn refuse(
+    stream: &mut TcpStream,
+    request: &mut Request,
+    status: &str,
+    text: &[u8],
+) -> std::io::Result<()> {
+    if let (Some(rest), Some(length)) = (request.rest.take(), request.length) {
+        let _ = std::io::copy(
+            &mut rest.take(length.min(MAX_BODY as u64)),
+            &mut std::io::sink(),
+        );
+    }
+    send(stream, status, "text/plain", text, "POST")
+}
+
+/// Whether `path` is relative and stays inside the folder it is relative to.
+fn inside(path: &Path) -> bool {
+    path.components()
+        .all(|part| matches!(part, std::path::Component::Normal(_)))
+        && path.components().next().is_some()
+}
+
+/// A reader of exactly `left` more bytes, which fails when its source ends sooner, so a
+/// connection that drops leaves no partial file.
+struct Exact<R> {
+    inner: R,
+    left: u64,
+}
+
+impl<R: Read> Read for Exact<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.inner.read(buffer)?;
+        if read == 0 && self.left > 0 && !buffer.is_empty() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::UnexpectedEof,
+                format!("the body ended {} bytes early", self.left),
+            ));
+        }
+        self.left -= read as u64;
+        Ok(read)
+    }
 }
 
 /// The body of a click on a task's checkbox.
