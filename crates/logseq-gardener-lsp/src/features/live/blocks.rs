@@ -115,6 +115,23 @@ pub(crate) fn with_collapsed(text: &str, collapsed: bool) -> String {
     lines.join("\n")
 }
 
+/// The page `text` with the fold of each block whose bullet is on one of `starts`, counted
+/// from 1, set as [`with_collapsed`] sets it, as Logseq's `set-blocks-collapsed!` folds
+/// several blocks at once. The blocks change from the last up, so the lines of the blocks
+/// still to change stay where `starts` names them. `None` when a line starts no block.
+pub(crate) fn fold_all(text: &str, starts: &[usize], collapsed: bool) -> Option<String> {
+    let mut starts = starts.to_vec();
+    starts.sort_unstable();
+    starts.dedup();
+    let mut new = text.to_owned();
+    for &line in starts.iter().rev() {
+        let block = own_lines(&new, line)?;
+        let content = with_collapsed(&block.text, collapsed);
+        new = plan(&new, line, &content, &Action::Text)?.0;
+    }
+    Some(new)
+}
+
 /// A block that holds `content`, with `indent` before its bullet and each continuation line
 /// indented two spaces past the bullet, as Logseq writes it, without a final newline.
 pub(crate) fn write_block(indent: &str, content: &str) -> String {
@@ -1289,6 +1306,29 @@ mod tests {
         );
         assert_eq!(edited, "- first\n\t- child\n- second, edited\n- third");
         assert_eq!(own_lines(&edited, 3).unwrap().text, "second, edited");
+    }
+
+    #[test]
+    fn folds_several_blocks_at_once() {
+        let text = "- a\n\t- b\n\t\t- c\n- d\n\t- e\n";
+        let folded = fold_all(text, &[4, 1, 2], true).unwrap();
+        assert_eq!(
+            folded,
+            "- a\n  collapsed:: true\n\t- b\n\t  collapsed:: true\n\t\t- c\n- d\n  collapsed:: true\n\t- e\n"
+        );
+        assert_eq!(fold_all(&folded, &[1, 3, 6], false).unwrap(), text);
+        assert_eq!(
+            fold_all(text, &[1, 1], true)
+                .unwrap()
+                .matches("collapsed")
+                .count(),
+            1
+        );
+        assert_eq!(
+            fold_all(text, &[1, 9], true),
+            None,
+            "line 9 starts no block"
+        );
     }
 
     #[test]

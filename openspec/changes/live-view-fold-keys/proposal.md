@@ -22,7 +22,7 @@ In Logseq, a person folds and unfolds blocks from the keyboard: `Mod+Up` closes 
 
 - `crates/logseq-gardener-lsp/src/features/live/`: `blocks.rs` folds several blocks, `http.rs` and `mod.rs` take `lines` on the fold request and `collapse` and `expand` on the edit request, and `live.js` binds the keys.
 - Tests: unit tests in `blocks.rs`, `tests/lsp_live_view.rs`, and a browser check, `mise run live:fold-keys-browser-test`, run in CI.
-- Docs: `lsg/How-To/See-a-Page-Live-in-a-Browser`, the book's live view lesson and the Outline editing page of the Logseq-Desktop-in-Neovim audit.
+- Docs: `lsg/How-To/See-a-Page-Live-in-a-Browser` and the Outline editing page of the Logseq-Desktop-in-Neovim audit.
 
 ## Citations
 
