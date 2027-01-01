@@ -98,6 +98,8 @@ class Neovim:
         # change; `silent`: answer applied and send nothing.
         self.mode = 'apply'
         self.edits = 0
+        # Every other request the server sent, such as `lsg/zoom`, as `(method, params)`.
+        self.requests = []
         threading.Thread(target=self.listen, daemon=True).start()
         root = garden.as_uri()
         self.request('initialize', {
@@ -147,6 +149,7 @@ class Neovim:
 
     def server_request(self, message):
         if message['method'] != 'workspace/applyEdit':
+            self.requests.append((message['method'], message.get('params')))
             self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': None})
             return
         self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': {'applied': True}})

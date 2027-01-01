@@ -2,8 +2,9 @@
 -- the page from the unsaved buffer, redraws it as you type, and sends a block you edit in the
 -- browser back to the buffer. The buffer's `lsg lsp` starts the view the first time it is asked
 -- and stops it when it exits. Once this Neovim has opened the view, the view follows each page
--- you enter and marks the block under the cursor, and a link you click in the browser opens its
--- page here, unless `live_follow` in `setup()` or the `lsg_live_follow` switch is off.
+-- you enter, marks the block under the cursor and zooms as the current window zooms, and a link
+-- you click or a zoom you make in the browser reaches this Neovim, unless `live_follow` in
+-- `setup()` or the `lsg_live_follow` switch is off.
 local M = {}
 
 -- The ids of the clients this Neovim opened the live view through. Only these tell the view which
@@ -45,15 +46,51 @@ local function block_start(bufnr, lnum)
   return 1
 end
 
+-- The first line of the zoomed block last sent for each buffer, or false for the whole page.
+local sent_zoom = {}
+-- True while this Neovim zooms as the browser asked, so the window it switches to, still unzoomed,
+-- sends nothing.
+local applying = false
+
+-- The first line of the block the current window zooms into, or false for the whole page.
+local function zoom_line()
+  return require("lsg.zoom").range(vim.api.nvim_get_current_win()) or false
+end
+
+-- Tell the live view which block the current window zooms into, or that it shows the whole page,
+-- so the browser zooms the same way. Sends only when that changed for the buffer, so a cursor
+-- move or a window change that keeps the zoom sends nothing.
+---@param bufnr? integer
+function M.zoom(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  if next(M.opened) == nil or bufnr ~= vim.api.nvim_get_current_buf() then
+    return
+  end
+  local client = not applying and following_client(bufnr, "lsg.liveZoom")
+  if not client then
+    return
+  end
+  local line = zoom_line()
+  if sent_zoom[bufnr] == line then
+    return
+  end
+  sent_zoom[bufnr] = line
+  client:request("workspace/executeCommand", {
+    command = "lsg.liveZoom",
+    arguments = { vim.uri_from_bufnr(bufnr), line or vim.NIL },
+  }, function() end, bufnr)
+end
+
 -- Tell the live view which block of the current buffer's page holds the cursor, so the browser
--- marks it and keeps it in view. Sends only when the cursor is in another block than last time,
--- so typing inside a block sends nothing.
+-- marks it and keeps it in view, and which block the window zooms into. Sends only when the
+-- cursor is in another block than last time, so typing inside a block sends nothing.
 ---@param bufnr? integer
 function M.cursor(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   if next(M.opened) == nil or bufnr ~= vim.api.nvim_get_current_buf() then
     return
   end
+  M.zoom(bufnr)
   -- The client first, so a buffer with no `lsg lsp`, such as a large log file, reads no lines.
   local client = following_client(bufnr, "lsg.liveCursor")
   if not client then
@@ -85,6 +122,7 @@ function M.follow(bufnr)
     arguments = { vim.uri_from_bufnr(bufnr) },
   }, function() end, bufnr)
   sent[bufnr] = nil
+  sent_zoom[bufnr] = nil
   M.cursor(bufnr)
 end
 
@@ -106,8 +144,10 @@ function M.set_follow(on)
     M.follow()
     return
   end
-  -- The view forgets the cursor lines it remembered, so a page the browser opens while
-  -- following is off is not marked or scrolled.
+  -- The view forgets the cursor lines and zooms it remembered, so a page the browser opens while
+  -- following is off is not marked, scrolled or zoomed. Each zoom goes again once following
+  -- comes back.
+  sent_zoom = {}
   for id in pairs(M.opened) do
     local client = vim.lsp.get_client_by_id(id)
     if client and server.offers(client, "lsg.liveCursor") then
@@ -135,6 +175,51 @@ function M.undo(params)
     vim.cmd(params.redo and "silent! redo" or "silent! undo")
   end)
   return { applied = vim.api.nvim_buf_get_changedtick(bufnr) ~= tick }
+end
+
+-- Answer the live view's `lsg/zoom` request: the person zoomed the page of
+-- `params.textDocument.uri` in the browser, into the block on `params.line`, or out to the whole
+-- page when it has no line. The current window zooms when it shows the page, else the first window
+-- of the tab page that shows it, else the current window after it opens the page. The zoom counts
+-- as sent, so it doesn't go back to the browser.
+---@param params { textDocument: { uri: string }, line: integer? }
+---@return { applied: boolean }
+function M.zoom_request(params)
+  local uri = params and params.textDocument and params.textDocument.uri
+  if not uri then
+    return { applied = false }
+  end
+  local bufnr = vim.uri_to_bufnr(uri)
+  local win = vim.api.nvim_get_current_win()
+  if vim.api.nvim_win_get_buf(win) ~= bufnr then
+    win = nil
+    for _, other in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.api.nvim_win_get_buf(other) == bufnr then
+        win = other
+        break
+      end
+    end
+  end
+  applying = true
+  local ok, err = pcall(function()
+    if not win then
+      -- A window with `winfixbuf` refuses the page, and the zoom stays in the browser.
+      win = vim.api.nvim_get_current_win()
+      vim.fn.bufload(bufnr)
+      vim.bo[bufnr].buflisted = true
+      vim.api.nvim_win_set_buf(win, bufnr)
+    end
+    local line = params.line ~= vim.NIL and params.line or nil
+    require("lsg.zoom").zoom_to(win, line)
+  end)
+  applying = false
+  if not ok then
+    return { applied = false, message = tostring(err) }
+  end
+  if win == vim.api.nvim_get_current_win() then
+    sent_zoom[bufnr] = zoom_line()
+  end
+  return { applied = true }
 end
 
 -- Open the buffer's page in the live view.
@@ -167,6 +252,7 @@ function M.open(bufnr)
     M.opened[client.id] = true
     vim.schedule(function()
       sent[bufnr] = nil
+      sent_zoom[bufnr] = nil
       M.cursor(bufnr)
       local _, open_err = vim.ui.open(result.url)
       if open_err then

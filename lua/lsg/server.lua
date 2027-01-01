@@ -201,6 +201,10 @@ function M.setup(config)
       ["lsg/undo"] = function(_, params)
         return require("lsg.live").undo(params)
       end,
+      -- A zoom in the live view asks this Neovim to zoom the window that shows the page.
+      ["lsg/zoom"] = function(_, params)
+        return require("lsg.live").zoom_request(params)
+      end,
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
         local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)
         require("lsg.embed").refresh(ctx.client_id)

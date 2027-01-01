@@ -81,8 +81,9 @@ pub(crate) enum ToMain {
     },
     /// The person clicked a link to this page in the browser, or a block of it: the editor that
     /// leads the view opens it while following is on, with the cursor on the block when the
-    /// visit names one.
-    Visit(VisitPage, Option<VisitBlock>),
+    /// visit names one. With `true`, the person zoomed in the browser instead, into the block
+    /// or out to the whole page, and the editor zooms the same way.
+    Visit(VisitPage, Option<VisitBlock>, bool),
     /// Undo the last change to the buffer of `path`, or redo it, in the editor that made
     /// `version`; the reply is the result.
     Undo {
@@ -743,6 +744,9 @@ struct VisitBody {
     route: String,
     line: Option<usize>,
     version: Option<i32>,
+    /// The person zoomed into the block, or out to the whole page with no `line`.
+    #[serde(default)]
+    zoom: bool,
 }
 
 /// Tell the main loop which page the person clicked a link to, and answer at once: the browser
@@ -772,7 +776,7 @@ fn visit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io:
                 .line
                 .zip(body.version)
                 .map(|(line, version)| VisitBlock { line, version });
-            let _ = shared.main.send(ToMain::Visit(page, block));
+            let _ = shared.main.send(ToMain::Visit(page, block, body.zoom));
         }
         Some(None) => {}
         // The garden is being prepared again; the browser still loads the page.

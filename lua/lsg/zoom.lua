@@ -208,23 +208,65 @@ local function refold(win)
   end)
 end
 
--- Show only the block under the cursor and its children in the current window. In a zoomed
--- window this zooms into a child, as Logseq does.
-function M.zoom_in()
-  local win = vim.api.nvim_get_current_win()
+-- Zoom `win` into the block that holds line `lnum`. Returns false when no block holds it.
+local function zoom_at(win, lnum)
   local buf = vim.api.nvim_win_get_buf(win)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local starts = outline.outline(lines)
-  local k = block_at(starts, vim.api.nvim_win_get_cursor(win)[1])
+  local k = block_at(starts, lnum)
   if not k then
-    vim.notify("Lsg: the cursor is above the page's first block", vim.log.levels.WARN)
-    return
+    return false
   end
   local zoom = zoom_of(win)
   local mark = vim.api.nvim_buf_set_extmark(buf, ns, starts[k].lnum - 1, 0, { id = zoom and zoom.mark or nil })
   zoomed[win] = { buf = buf, mark = mark }
   cache[win] = nil
   refold(win)
+  return true
+end
+
+-- Show the whole page in `win` again.
+local function unzoom(win)
+  local zoom = zoom_of(win)
+  if zoom then
+    vim.api.nvim_buf_del_extmark(zoom.buf, ns, zoom.mark)
+  end
+  zoomed[win] = nil
+  cache[win] = nil
+  refold(win)
+end
+
+-- Show only the block under the cursor and its children in the current window. In a zoomed
+-- window this zooms into a child, as Logseq does.
+function M.zoom_in()
+  local win = vim.api.nvim_get_current_win()
+  if not zoom_at(win, vim.api.nvim_win_get_cursor(win)[1]) then
+    vim.notify("Lsg: the cursor is above the page's first block", vim.log.levels.WARN)
+    return
+  end
+  require("lsg.live").zoom()
+end
+
+-- Zoom `win` into the block on line `lnum`, or out to the whole page when `lnum` is nil, as the
+-- live view asks. The cursor stays where it is when the zoom shows it, and otherwise moves to
+-- the zoomed block's first line.
+---@param win integer
+---@param lnum integer?
+function M.zoom_to(win, lnum)
+  if not lnum then
+    if zoom_of(win) then
+      unzoom(win)
+    end
+    return
+  end
+  if not zoom_at(win, lnum) then
+    return
+  end
+  local first, last = M.range(win)
+  local cursor = vim.api.nvim_win_get_cursor(win)[1]
+  if first and (cursor < first or cursor > last) then
+    vim.api.nvim_win_set_cursor(win, { first, 0 })
+  end
 end
 
 -- Zoom out of the current window's block to its parent block, or to the whole page when the
@@ -241,12 +283,12 @@ function M.zoom_out()
   local parent = parent_of(outline_of.starts, outline_of.k)
   if parent then
     vim.api.nvim_buf_set_extmark(zoom.buf, ns, outline_of.starts[parent].lnum - 1, 0, { id = zoom.mark })
+    cache[win] = nil
+    refold(win)
   else
-    vim.api.nvim_buf_del_extmark(zoom.buf, ns, zoom.mark)
-    zoomed[win] = nil
+    unzoom(win)
   end
-  cache[win] = nil
-  refold(win)
+  require("lsg.live").zoom()
 end
 
 -- Whether the fold at line `lnum` of `win` belongs to the zoom, so it says nothing about
