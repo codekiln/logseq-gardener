@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.305](https://github.com/codekiln/logseq-gardener/compare/v0.0.304...v0.0.305) - 2027-01-01
+
+### Added
+
+- *(live)* let a live view plugin add a command to the palette (#2335) (#2360)
+
 ## [0.0.304](https://github.com/codekiln/logseq-gardener/compare/v0.0.303...v0.0.304) - 2027-01-01
 
 - Fixed the live view keeping a page's old blocks after every block was deleted: the page now shows one empty block to click into, as Logseq does (#2356)
