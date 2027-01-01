@@ -162,15 +162,25 @@ class Neovim:
         """Change the buffer as Neovim would: `range_` and its new text, or the whole text."""
         if range_ is None:
             self.text = text
-            change = {'text': text}
+            changes = [{'text': text}]
         else:
             lines = self.text.split('\n')
             offset = lambda position: sum(len(line) + 1 for line in lines[:position['line']]) + position['character']
             self.text = self.text[:offset(range_['start'])] + text + self.text[offset(range_['end']):]
-            change = {'range': range_, 'text': text}
+            changes = [{'range': range_, 'text': text}]
+            # Neovim applies an edit after the buffer's last line by adding an empty line,
+            # writing the edit over the newline before it, and removing the extra line again.
+            after_last = range_['start'] == range_['end'] == {'line': len(lines) - 1, 'character': 0}
+            if after_last and lines[-1] == '' and len(lines) > 1 and text.endswith('\n'):
+                end = {'line': len(lines) - 2, 'character': len(lines[-2])}
+                extra = len(lines) - 1 + text.count('\n')
+                changes = [{'range': {'start': end, 'end': {'line': len(lines) - 1, 'character': 0}},
+                            'text': '\n' + text + '\n'},
+                           {'range': {'start': {'line': extra, 'character': 0},
+                                      'end': {'line': extra + 1, 'character': 0}}, 'text': ''}]
         self.version += 1
         self.notify('textDocument/didChange', {'textDocument': {'uri': self.uri, 'version': self.version},
-                                                'contentChanges': [change]})
+                                                'contentChanges': changes})
 
     def save(self, path):
         """Write the buffer to `path` and tell the server, as `:w` in Neovim does."""
@@ -706,6 +716,17 @@ def slash_command(lsg, results):
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("!")')
                 assert neovim.text.endswith('!\n'), neovim.text
                 results['slash_command_error_contained'] = True
+
+                # A command adds a block under the page's last block, which Neovim reports as
+                # added at the end of the line before.
+                page.evaluate('window.__step = null')
+                type_in(4, ' /step')
+                page.locator('.lsg-live-menu li', has_text='Add a step').dispatch_event('mousedown')
+                page.wait_for_function('() => window.__step')
+                step = page.evaluate('window.__step')
+                assert step['landed'], (step, neovim.text)
+                assert neovim.text.endswith('- third ! \n\t- TODO next step\n'), neovim.text
+                results['slash_command_inserts_under_the_last_block'] = True
                 assert not errors, errors
                 browser.close()
         finally:
