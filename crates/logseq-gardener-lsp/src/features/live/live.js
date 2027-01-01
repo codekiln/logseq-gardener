@@ -1223,17 +1223,18 @@
     }).catch(error => console.error(error));
   };
 
-  // Mod+Enter moves each selected block to its next task state in one edit, so Neovim records
-  // one undo step, as Logseq's `cycle-todos!` does. The server leaves a blank block as it is. A marker change keeps every block's place in the outline, so the selection finds
-  // its blocks again by path.
-  const cycleSelection = () => {
+  // An edit of the selected blocks in one request, so Neovim records one undo step: `cycle`
+  // for Mod+Enter, as Logseq's `cycle-todos!` does, where the server leaves a blank block as it
+  // is, and the block menu's `card` and `number-list`. None of them moves a block, so the
+  // selection finds its blocks again by path.
+  const editSelected = action => {
     busy = busy.then(async () => {
       const found = selectedLines();
       if (!found) return;
       const { items, lines } = found;
       const paths = items.map(pathOf);
       const body = JSON.stringify({
-        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action: 'cycle',
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '', action,
       });
       const result = await ask('/_lsg/live/edit', { method: 'POST', body })
         .then(response => response.json())
@@ -1243,6 +1244,21 @@
       select(paths.map(path => itemAt(main(), path)), grew);
     }).catch(error => console.error(error));
   };
+  const cycleSelection = () => editSelected('cycle');
+
+  // A clipboard write started now, during the key press or click, with a promise of the text,
+  // as Safari allows a write only then. `settle` gives the text or refuses it, and `written`
+  // resolves once the clipboard holds it.
+  const clipboardLater = () => {
+    let settle;
+    const text = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+    text.catch(() => {});
+    const written = typeof ClipboardItem === 'function' && navigator.clipboard?.write
+      ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(value => new Blob([value], { type: 'text/plain' })) })])
+      : text.then(value => navigator.clipboard.writeText(value));
+    written.catch(() => {});
+    return { settle, written };
+  };
 
   // Mod+C copies the selected blocks with their children as a Markdown outline, as Logseq's
   // `copy-selection-blocks` does, and Mod+X then removes them as Backspace does, in the same
@@ -1251,13 +1267,7 @@
   // refused write removes nothing.
   const copySelection = cut => {
     let next = null;
-    let settle;
-    const text = new Promise((resolve, reject) => { settle = { resolve, reject }; });
-    text.catch(() => {});
-    const written = typeof ClipboardItem === 'function' && navigator.clipboard?.write
-      ? navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(value => new Blob([value], { type: 'text/plain' })) })])
-      : text.then(value => navigator.clipboard.writeText(value));
-    written.catch(() => {});
+    const { settle, written } = clipboardLater();
     busy = busy.then(async () => {
       const found = selectedLines();
       if (!found) { settle.reject(new Error('nothing selected')); return; }
@@ -1304,8 +1314,10 @@
     const item = target.closest('li[data-lsg-line]');
     if (item && outline()?.contains(item)) event.preventDefault();
   }, true);
-  // Any other click clears the selection, as in Logseq.
+  // Any other click clears the selection, as in Logseq, except a click in the block menu,
+  // whose items act on the selection.
   document.addEventListener('click', event => {
+    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu')) return;
     if (!event.shiftKey && selection.length) select([]);
   }, true);
 
@@ -1426,6 +1438,182 @@
     }
     // A `t` right after a `t` is the site's `t t`, not the start of `t o`.
     pressedT = key === 't' && !(pressedT && Date.now() - pressedT <= 1000) ? Date.now() : 0;
+  });
+
+  // The block menu's Copy block ref and Copy block embed: `lsg lsp` writes an `id::` line on
+  // each selected block that has none, in one edit, and answers with the text Logseq's
+  // `copy-block-refs` or `copy-block-embeds` copies. The ids are written before the copy, as
+  // Logseq writes them, so a refused clipboard leaves them written.
+  const copyReferences = embed => {
+    const { settle, written } = clipboardLater();
+    busy = busy.then(async () => {
+      const found = selectedLines();
+      if (!found) { settle.reject(new Error('nothing selected')); return; }
+      const { items, lines } = found;
+      const paths = items.map(pathOf);
+      const body = JSON.stringify({
+        source: state.source, line: lines[0], lines: lines.slice(1), version: state.version, content: '',
+        action: embed ? 'embeds' : 'references',
+      });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      if (result.result !== 'landed' || typeof result.text !== 'string') {
+        settle.reject(new Error(result.result));
+        report(items[0], result.result);
+        return;
+      }
+      settle.resolve(result.text);
+      try { await written; } catch { report(items[0], 'clipboard'); }
+      await drawn(result.version);
+      select(paths.map(path => itemAt(main(), path)), grew);
+    }).catch(error => console.error(error));
+  };
+
+  // Expand all and Collapse all: each selected block and the blocks of the page's own outline
+  // under it, in one fold request, as Logseq's `expand-all!` and `collapse-all!` do. Collapse
+  // all closes the open ones with children, and Expand all opens the closed ones, reading a
+  // block the view opened around Neovim's cursor as closed, as the fold keys do.
+  const foldAll = collapsed => foldBlocks(() => {
+    const under = new Set(selection.flatMap(item => (item.isConnected ? own(item) : [])));
+    return [...under].filter(item => (collapsed ? hasChildren(item) && !closedInFile(item) : closedInFile(item)));
+  }, collapsed);
+
+  // A key as the menu shows it: Mod is ⌘ on macOS and Ctrl elsewhere.
+  const keyLabel = key => key.replace('Mod+', mac ? '⌘' : 'Ctrl+');
+  // A block's own bullet, which the site's outline script puts inside the fold's summary when
+  // the block has children.
+  const bulletOf = item => item.querySelector(':scope > .bullet, :scope > details > summary > .bullet');
+  // Whether the page has the site's right sidebar, which opens on a wide window only.
+  const hasSidebar = () => document.querySelector('[data-lsg-right-toggle]') != null
+    && (window.matchMedia?.('(min-width: 640px)').matches ?? true);
+
+  // The items of Logseq 0.10.15's block menu, `block-context-menu-content`, for a right-click
+  // on a bullet, or of its selection menu, `custom-context-menu-content`, in Logseq's order and
+  // with its labels. `null` draws a line between groups. Each item acts on the selection. A
+  // plugin's items go at the end of the block menu, where Logseq draws them.
+  const menuItems = kind => {
+    const copyRefs = { label: 'Copy block ref', run: () => copyReferences(false) };
+    const copyEmbeds = { label: 'Copy block embed', run: () => copyReferences(true) };
+    const cut = { label: 'Cut', key: 'Mod+X', run: () => copySelection(true) };
+    const remove = { label: 'Delete selected blocks', key: 'Backspace', run: removeSelection };
+    const card = { label: 'Make a Flashcard', run: () => editSelected('card') };
+    const numbers = { label: 'Toggle number list', run: () => editSelected('number-list') };
+    const expand = { label: 'Expand all', run: () => foldAll(false) };
+    const collapse = { label: 'Collapse all', run: () => foldAll(true) };
+    if (kind === 'selection') {
+      return [cut, remove, { label: 'Copy', key: 'Mod+C', run: () => copySelection(false) }, copyRefs, copyEmbeds, null,
+        card, numbers, { label: 'Rotate the TODO state', key: 'Mod+Enter', run: cycleSelection }, null,
+        expand, collapse];
+    }
+    const sidebar = hasSidebar() ? [{
+      label: 'Open in sidebar',
+      key: 'Shift+click',
+      // The site's shell shows a block in the right sidebar on a Shift-click of its bullet.
+      run: () => {
+        const bullet = selection[0] && bulletOf(selection[0]);
+        bullet?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, view: window }));
+      },
+    }, null] : [];
+    return [...sidebar, copyRefs, copyEmbeds, cut, remove, null, card, numbers, null, expand, collapse];
+  };
+
+  // The open block menu, if any.
+  let blockMenu = null;
+  const closeBlockMenu = () => {
+    blockMenu?.remove();
+    blockMenu = null;
+  };
+  // Draw the menu at the page position `x`, `y`, kept inside the window, with the focus on its
+  // first item. `Up` and `Down` move, `Enter` or a click chooses, and `Escape`, `Tab` or a
+  // click elsewhere closes it.
+  const openBlockMenu = (kind, x, y) => {
+    closeBlockMenu();
+    const menu = Object.assign(document.createElement('ul'), { className: 'lsg-live-menu lsg-live-block-menu' });
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', kind === 'selection' ? 'Selected blocks' : 'Block');
+    const choices = [];
+    for (const item of menuItems(kind)) {
+      const entry = document.createElement('li');
+      if (!item) {
+        entry.setAttribute('role', 'separator');
+        entry.className = 'lsg-live-menu-separator';
+        menu.append(entry);
+        continue;
+      }
+      entry.setAttribute('role', 'menuitem');
+      entry.tabIndex = -1;
+      entry.append(Object.assign(document.createElement('span'), { className: 'lsg-live-menu-label', textContent: item.label }));
+      if (item.key) {
+        entry.append(Object.assign(document.createElement('span'), { className: 'lsg-live-menu-detail', textContent: keyLabel(item.key) }));
+      }
+      entry.addEventListener('click', event => {
+        event.preventDefault();
+        closeBlockMenu();
+        item.run();
+      });
+      entry.addEventListener('mouseenter', () => entry.focus());
+      choices.push(entry);
+      menu.append(entry);
+    }
+    menu.addEventListener('keydown', event => {
+      // The page's own keys, such as the selection's, wait while the menu is open.
+      event.stopPropagation();
+      const at = choices.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        choices[(at + step + choices.length) % choices.length]?.focus();
+      } else if (event.key === 'Enter' || event.key === ' ') choices[at]?.click();
+      else if (event.key === 'Escape' || event.key === 'Tab') closeBlockMenu();
+      else return;
+      event.preventDefault();
+    });
+    document.body.append(menu);
+    const right = window.scrollX + document.documentElement.clientWidth;
+    const bottom = window.scrollY + document.documentElement.clientHeight;
+    Object.assign(menu.style, {
+      left: Math.max(window.scrollX, Math.min(x, right - menu.offsetWidth)) + 'px',
+      top: Math.max(window.scrollY, Math.min(y, bottom - menu.offsetHeight)) + 'px',
+    });
+    blockMenu = menu;
+    choices[0]?.focus();
+  };
+  document.addEventListener('mousedown', event => {
+    if (blockMenu && !(event.target instanceof Element && blockMenu.contains(event.target))) closeBlockMenu();
+  }, true);
+  window.addEventListener('blur', closeBlockMenu);
+  window.addEventListener('resize', closeBlockMenu);
+
+  // A right-click on the bullet of a block of the page's own outline selects the block alone
+  // and opens the block menu, as Logseq's `block-content-on-context-menu` does. Any other
+  // right-click while blocks are selected opens the selection menu. Other right-clicks, such as
+  // on a block of an embed, keep the browser's menu.
+  document.addEventListener('contextmenu', event => {
+    const target = event.target;
+    if (!(target instanceof Element) || state.version == null || !state.source) return;
+    if (blockMenu?.contains(target)) { event.preventDefault(); return; }
+    const bullet = target.closest('.bullet');
+    const item = bullet?.closest('li');
+    const x = event.pageX, y = event.pageY;
+    if (item?.dataset.lsgLine && outline()?.contains(item)) {
+      event.preventDefault();
+      const editor = document.querySelector('.lsg-live-editor');
+      if (!editor) { select([item]); openBlockMenu('block', x, y); return; }
+      // The editor's text is sent first, as Logseq saves a block before the menu acts on it.
+      const path = pathOf(item);
+      editor.blur();
+      busy.then(() => {
+        const found = item.isConnected ? item : itemAt(main(), path);
+        if (!found) return;
+        select([found]);
+        openBlockMenu('block', x, y);
+      });
+      return;
+    }
+    if (selection.length && !bullet && main()?.contains(target)) {
+      event.preventDefault();
+      openBlockMenu('selection', x, y);
+    }
   });
 
   // A click on a block's text, away from its links and controls, edits the block, and moves

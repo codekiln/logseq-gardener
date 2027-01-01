@@ -173,6 +173,11 @@ jobs:
       - run: mise run live:fold-keys-browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium, with lsg lsp, that a right-click on a bullet or the selection opens
+      # Logseq's block menu in the live web view, and that its items write to Neovim.
+      - run: mise run live:block-menu-browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
       # Check in Chromium, with lsg lsp, that a file pasted or dropped in the live web view's
       # block editor lands in assets/ with its link at the caret.
       - run: mise run live:asset-browser-test
