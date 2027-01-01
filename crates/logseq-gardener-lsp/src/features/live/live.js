@@ -1606,7 +1606,7 @@
 
   // A right-click on the bullet of a block of the page's own outline selects the block alone
   // and opens the block menu, as Logseq's `block-content-on-context-menu` does. Any other
-  // right-click while blocks are selected opens the selection menu. Other right-clicks, such as
+  // right-click in the window while blocks are selected opens the selection menu, as in Logseq. Other right-clicks, such as
   // on a block of an embed, keep the browser's menu.
   document.addEventListener('contextmenu', event => {
     const target = event.target;
@@ -1620,17 +1620,21 @@
       const editor = document.querySelector('.lsg-live-editor');
       if (!editor) { select([item]); openBlockMenu('block', x, y); return; }
       // The editor's text is sent first, as Logseq saves a block before the menu acts on it.
+      // The editor's blur handler starts the send after files still on their way, a step
+      // later, so the wait for `busy` starts after it.
       const path = pathOf(item);
       editor.blur();
-      busy.then(() => {
+      (async () => {
+        await new Promise(resolve => setTimeout(resolve));
+        await busy;
         const found = item.isConnected ? item : itemAt(main(), path);
         if (!found) return;
         select([found]);
         openBlockMenu('block', x, y);
-      });
+      })().catch(error => console.error(error));
       return;
     }
-    if (selection.length && !bullet && main()?.contains(target)) {
+    if (selection.length && !bullet) {
       event.preventDefault();
       openBlockMenu('selection', x, y);
     }

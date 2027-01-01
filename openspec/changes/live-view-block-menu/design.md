@@ -5,7 +5,7 @@
 Logseq 0.10.15 draws two menus in [`content.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L32-L108):
 
 - `block-context-menu-content`, on a right-click of a bullet. Logseq first makes that block the only selected block. Its items: a row of background colors, a row of headings, Open in sidebar, Copy block ref, Copy block embed, Copy block URL (desktop app only), Copy as, Cut, Delete, Make a Template, Make a Flashcard (Preview Card on a card), Toggle number list, Expand all, Collapse all, the plugins' items, and two developer items.
-- `custom-context-menu-content`, on any other right-click while blocks are selected. Its items: the color and heading rows, Cut, Delete, Copy, Copy as, Copy block refs, Copy block embeds, Make a Flashcard, Toggle number list, Rotate the TODO state, Expand all and Collapse all.
+- `custom-context-menu-content`, on any other right-click while blocks are selected. Its items: the color and heading rows, Cut, Delete, Copy, Copy as, Copy block ref, Copy block embed, Make a Flashcard, Toggle number list, Rotate the TODO state, Expand all and Collapse all.
 
 The handlers, in [`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs) and [`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L780-L807):
 
@@ -43,13 +43,13 @@ The live view serves the site's shell, whose right sidebar shows a block when th
 
 As in Logseq, the block becomes the only selected block, and the items act on the selection. Cut, Delete and Copy then run the selection's own code, and the menu shows the selection's keys beside them. A right-click away from a bullet with no selection, or on a block of an embed, keeps the browser's menu.
 
-### Four new edit actions, each on a list of blocks
+### New edit actions, each on a list of blocks
 
 The edit request already takes `lines` for the other selected blocks with `remove` and `cycle`. The new actions take it the same way:
 
 - `reference`, `references` and `embeds` read each block's id from the buffer, give a block without one a new id, write every new `id::` line in one edit, and answer with `text`, the clipboard's text, built by `BlockReferences` as `lsg.blockReference` builds it. The block menu sends `reference` and copies `((id))`, as Logseq's `copy-block-ref!` does; the selection menu sends `references` and copies Logseq's outline of `- ((id))` lines, even for one selected block, as `copy-block-refs` does. When every block already has an id, the answer comes at once with no edit. The browser starts the clipboard write while the click is still being handled, with a promise of the text, as the selection's copy does for Safari.
 - `number-list` toggles the numbered list on the blocks as `lsg.toggleNumberList` does for a range, with the same rule: any numbered block turns the list off for all.
-- `card` adds ` #card` to the end of the first line of each block that doesn't name the `card` page, by `#card`, `[[card]]` or a `tags::` value. A block whose first line is empty becomes `- #card`.
+- `card` adds ` #card` to the end of the first line of each block that doesn't name the `card` page, by `#card`, `[[card]]` or a `tags::` value. A block whose first line is empty becomes `- #card`, where Logseq writes a space before the tag; both draw the same.
 
 A separate request for each was considered and rejected: the edit request already carries the version check, the pending-edit bookkeeping and the redraw, and the new actions need all three.
 
