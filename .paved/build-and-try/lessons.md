@@ -156,3 +156,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** `:wait()` blocks Neovim's event loop, so the `workspace/applyEdit` requests that `lsg lsp` sent while the browser ran waited unanswered until the script had printed the buffer.
 - **Paved way:** Start the browser script with a callback, `vim.system(cmd, opts, function(result) done = result end)`, and wait with `vim.wait(timeout, function() return done ~= nil end)`, which keeps answering the language server.
 - **Link:** [Issue #2334 · Find and run the live view's commands in a palette with Mod+Shift+P, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2334)
+
+## 2027-01-01 A palette command changed the first selected block and settled the second as stale
+
+- **Symptom:** In a `--lua` try, a plugin's palette command run on two selected blocks called `host.upsertBlockProperty` on each name in `blocks`. The first landed; the second settled as `stale`, although `mise run live:palette-browser-test` had passed.
+- **Cause:** A block name without a `uuid` holds only for the page version it comes from. The first edit made a new version, so the second name was old. The browser test only checked the names the callback received, not edits made with each of them.
+- **Paved way:** When a try or test has a plugin act on several blocks, give the blocks `id::` properties or change one block, and check every result, not only the first. Read with `host.text` freely: reads make no new version.
+- **Link:** [Issue #2364 · Let a live view plugin change several blocks from names of one page version](https://github.com/codekiln/logseq-gardener/issues/2364)

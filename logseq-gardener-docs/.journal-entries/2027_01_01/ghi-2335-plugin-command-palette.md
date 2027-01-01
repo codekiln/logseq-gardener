@@ -1,0 +1,1 @@
+- A site plugin in the live view can now add its own command to the `Cmd+Shift+P` palette, with a key of its own, as Logseq's `registerCommandPalette` does; a key the view already uses stays with the view. See [Issue #2335 · Let a live view plugin add a command to the palette, as Logseq's registerCommandPalette does](https://github.com/codekiln/logseq-gardener/issues/2335).

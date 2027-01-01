@@ -65,6 +65,8 @@ The commands decide no page that `lsg` knows, so the page cases of [`.claude/rul
 - [A plugin removes its command while the palette lists it.] → The palette reads the commands each time it opens, and running a removed command does nothing.
 - [Sibling changes in the same `live.js`, such as [Issue #2331](https://github.com/codekiln/logseq-gardener/issues/2331) and [Issue #2341](https://github.com/codekiln/logseq-gardener/issues/2341).] → The change stays in the palette's code, one new key listener, and one line in the editor's setup, so merges stay small.
 
+- [A command that changes several selected blocks gets `stale` after its first edit, because a name without a `uuid` holds for one page version.] → The reference says so; [Issue #2364](https://github.com/codekiln/logseq-gardener/issues/2364) tracks changing several blocks in one command.
+
 ## Migration Plan
 
 No migration. The host API stays at version `1`; a plugin that doesn't call the new member works as before.

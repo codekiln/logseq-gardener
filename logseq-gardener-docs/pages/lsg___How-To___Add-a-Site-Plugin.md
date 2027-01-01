@@ -164,7 +164,8 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			    },
 			  };
 			  ```
-			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert`, `remove` and `registerSlashCommand` and the results they settle with.
+			- `host.registerCommandPalette` adds a command to the command palette that `Cmd+Shift+P` opens, with a key if you give one. Your callback receives the edited block's name as `block`, or the selected blocks' names as `blocks`.
+			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert`, `remove`, `registerSlashCommand` and `registerCommandPalette` and the results they settle with.
 		- ### Publish with plugins from Rust
 		  collapsed:: true
 			- If you publish from a Rust program, set `SiteOptions::plugins` to the manifest paths. To run build-time code inside a Rust program instead of a separate process, add an in-process plugin to `SiteOptions::build_plugins`, as [[lsg/Ref/Build-Plugin-Protocol]] describes.
