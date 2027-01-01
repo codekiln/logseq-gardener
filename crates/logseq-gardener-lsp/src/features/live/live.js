@@ -1591,6 +1591,7 @@
     { id: 'editor/cut', name: 'Cut', keys: ['mod+x'], where: [SELECTION] },
     { id: 'editor/select-up', name: 'Select content above', keys: ['shift+up'], where: [SELECTION] },
     { id: 'editor/select-down', name: 'Select content below', keys: ['shift+down'], where: [SELECTION] },
+    { id: 'editor/select-all-blocks', name: 'Select all blocks', keys: ['mod+shift+a'], where: [EDITOR, SELECTION, PAGE] },
     { id: 'editor/insert-link', name: 'HTML Link', keys: ['mod+l'], where: [EDITOR] },
     { id: 'editor/undo', name: 'Undo', keys: ['mod+z'], where: [EDITOR, SELECTION, PAGE] },
     { id: 'editor/redo', name: 'Redo', keys: ['mod+shift+z', 'mod+y'], where: [EDITOR, SELECTION, PAGE] },

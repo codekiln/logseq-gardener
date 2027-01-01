@@ -27,7 +27,7 @@ Each built-in command runs by sending a `keydown` for its key to the block edito
 
 ### List Logseq's palette commands, not its editing-only keys
 
-Logseq's palette leaves out the keys of `:shortcut.handler/block-editing-only`, such as bold, italics, highlight and strikethrough, so the view's palette leaves them out too. The issue asks for the formatting keys; `HTML Link` is the one Logseq lists. The view lists `Select content above` and `Select content below`, Logseq's names for `Shift+Up` and `Shift+Down`, which extend the selection; Logseq's `Select block above` is `Alt+Up`, a key the view doesn't have. `Search commands` itself is left out. `Select all blocks` joins the list when [Issue #2330](https://github.com/codekiln/logseq-gardener/issues/2330) adds its key.
+Logseq's palette leaves out the keys of `:shortcut.handler/block-editing-only`, such as bold, italics, highlight and strikethrough, so the view's palette leaves them out too. The issue asks for the formatting keys; `HTML Link` is the one Logseq lists. The view lists `Select content above` and `Select content below`, Logseq's names for `Shift+Up` and `Shift+Down`, which extend the selection; Logseq's `Select block above` is `Alt+Up`, a key the view doesn't have. `Search commands` itself is left out. `Select all blocks` is listed with the key [Issue #2330](https://github.com/codekiln/logseq-gardener/issues/2330) added.
 
 ### List only the commands that act here
 

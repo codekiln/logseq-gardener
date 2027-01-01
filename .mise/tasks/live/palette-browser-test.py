@@ -104,7 +104,7 @@ def main():
             # reverse order of their Logseq ids.
             open_palette(page)
             names = page.evaluate(NAMES)
-            assert names == ['Undo', 'Toggle open blocks (collapse or expand all blocks)', 'Redo', 'Expand', 'Collapse'], names
+            assert names == ['Undo', 'Toggle open blocks (collapse or expand all blocks)', 'Select all blocks', 'Redo', 'Expand', 'Collapse'], names
             results['page_lists_its_commands'] = True
 
             # Mod+Shift+P closes the palette again.
