@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.325](https://github.com/codekiln/logseq-gardener/compare/v0.0.324...v0.0.325) - 2027-01-02
 
-### Added
-
-- delete a page from Neovim and the live view (#2497) (#2503)
+- Added `\D` and `:Lsg delete` to delete the page you're on, as Logseq's Delete page does: it asks first, moves the file to `logseq/.recycle/` and keeps the links to the page (#2503)
+- Added Delete page to the live view's More and to the page title's right-click menu (#2503)
 
 ## [0.0.324](https://github.com/codekiln/logseq-gardener/compare/v0.0.323...v0.0.324) - 2027-01-02
 
