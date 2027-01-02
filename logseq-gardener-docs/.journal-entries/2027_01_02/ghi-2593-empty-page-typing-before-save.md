@@ -1,0 +1,1 @@
+- Today the live view let you keep typing on a new page before its file is saved, as Logseq does: the page shows each block you type while Neovim's buffer holds it, where before it took one edit and then waited for `:w`. See [Issue #2593 · Keep typing on a new page in the live view before its file is saved, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2593).

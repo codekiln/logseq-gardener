@@ -21,10 +21,6 @@ use super::page::Main;
 const NEW_PAGE_GONE: &str =
     "No open page links to this page now, so it shows as it was until you save.";
 
-/// Why an empty page the browser shows doesn't show the text of its file's buffer: the file
-/// isn't saved yet, so the garden has no page for it to draw the text on.
-const EMPTY_PAGE_WAITS: &str = "This page shows your text after you save it in Neovim.";
-
 /// How long the garden must be quiet after a change on disk before it is prepared again, as
 /// `lsg preview` waits.
 const QUIET: Duration = Duration::from_millis(150);
@@ -616,8 +612,8 @@ impl State {
         if let Some(path) = self.source_of(site, route) {
             let (text, version) = self.snapshots[&path].clone();
             // A buffer for an empty page's file, which isn't saved yet: its one empty block
-            // takes edits, and once the buffer holds text, the page waits for the save that
-            // gives the file a page.
+            // takes edits, and once the buffer holds text, the page draws the text as a page
+            // of that file, so each later edit lands as on any page (issue #2593).
             if let Some(title) = &empty_page
                 && site.route(&path).is_none()
             {
@@ -628,9 +624,27 @@ impl State {
                     let main = Main::of_page(&html, Some(&text))?;
                     return Some((html, main, Some(version), None));
                 }
-                // The block takes no edit now, so it shows no hint to click.
-                let main = Main::of_page(&html, None)?;
-                return Some((html, main, None, Some(EMPTY_PAGE_WAITS.to_owned())));
+                let shown = super::blocks::shown_text(&text).into_owned();
+                let unsaved: Vec<(&Path, &str)> = self
+                    .snapshots
+                    .iter()
+                    .filter(|(other, _)| **other != path)
+                    .map(|(other, (text, _))| (other.as_path(), text.as_str()))
+                    .collect();
+                match site.render_unsaved_page(&path, title, route, &shown, &unsaved) {
+                    Ok(bytes) => {
+                        let html = String::from_utf8_lossy(&bytes).into_owned();
+                        let main = Main::of_page(&html, Some(&shown))?;
+                        return Some((html, main, Some(version), None));
+                    }
+                    Err(reason) => {
+                        // The block takes no edit now, so it shows no hint to click.
+                        let main = Main::of_page(&html, None)?;
+                        let waiting =
+                            format!("This change shows after you save the page: {reason}.");
+                        return Some((html, main, None, Some(waiting)));
+                    }
+                }
             }
             // A page with no blocks draws as one empty block to click into, as in Logseq.
             let empty = text.trim().is_empty();

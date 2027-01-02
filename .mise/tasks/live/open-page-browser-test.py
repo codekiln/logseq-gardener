@@ -14,7 +14,7 @@ scenarios of the requirements `Opening a page from a plugin` and `Opening a page
 the sidebar from a plugin`: a page opens by its name in another letter case and tells the
 view about the visit, Back returns, `replaceState` leaves no history entry, an anchor becomes
 the block's fragment, an alias opens the page that lists it, a name no page has opens an empty
-page whose block takes typing once Neovim holds the page's file, another route warns and goes
+page whose blocks take typing, before the save, once Neovim holds the page's file, another route warns and goes
 nowhere, and the sidebar shows a page, a block of another page by its uuid
 and a block of the page shown by its name. Prints one JSON line of results.
 """
@@ -164,6 +164,25 @@ def main():
             shared.wait_until(page, lambda: neovim.edits >= 1, 'the typed block in the buffer')
             assert neovim.text == '- ripe', neovim.text
             results['empty_page_takes_typing'] = True
+
+            # The page draws the unsaved text, and its blocks keep taking edits before the save,
+            # as Logseq lets a person keep typing on a new page.
+            page.wait_for_function('''() => [...document.querySelectorAll('main li[data-lsg-line="1"]')]
+              .some((item) => item.textContent.includes("ripe") && !item.classList.contains("lsg-empty-page"))''')
+            page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+            page.wait_for_function('() => document.activeElement?.classList.contains("lsg-live-editor")')
+            page.keyboard.press('End')
+            page.keyboard.type(' quince')
+            page.keyboard.press('Enter')
+            neovim.wait_edits(page, 2)
+            assert neovim.text == '- ripe quince\n-', neovim.text
+            page.wait_for_function('() => document.activeElement?.classList.contains("lsg-live-editor")')
+            page.keyboard.type('soft')
+            page.keyboard.press('Escape')
+            shared.wait_until(page, lambda: 'soft' in neovim.text, 'the second block in the buffer')
+            assert neovim.text.startswith('- ripe quince\n- soft'), neovim.text
+            page.wait_for_function('() => document.querySelector("main").textContent.includes("soft")')
+            results['empty_page_keeps_typing'] = True
 
             # Another route warns under the plugin's id and goes nowhere.
             start(pear)
