@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.327](https://github.com/codekiln/logseq-gardener/compare/v0.0.326...v0.0.327) - 2027-01-02
+
+- Added `host.createPage` for live view plugins, which makes a page as Logseq's `createPage` does and opens it in Neovim and the browser (#2515)
+
 ## [0.0.326](https://github.com/codekiln/logseq-gardener/compare/v0.0.325...v0.0.326) - 2027-01-02
 
 - Added `host.provideStyle` for live view plugins, so a plugin can restyle the page, such as showing finished tasks without a line through (#2498)
