@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.330](https://github.com/codekiln/logseq-gardener/compare/v0.0.329...v0.0.330) - 2027-01-02
+
+- Added a settings form for live view plugins: run `Settings: <plugin id>` from the command palette, or call `host.showSettingsUI()` from the plugin, to change its settings without editing `~/.logseq/settings/<plugin id>.json` (#2506)
+
 ## [0.0.329](https://github.com/codekiln/logseq-gardener/compare/v0.0.328...v0.0.329) - 2027-01-02
 
 - Added renaming a page in the live view by clicking its title, as in Logseq: Neovim renames the file and its links, and the browser follows the page (#2528)
