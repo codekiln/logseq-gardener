@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.329](https://github.com/codekiln/logseq-gardener/compare/v0.0.328...v0.0.329) - 2027-01-02
+
+### Added
+
+- *(live)* rename a page by editing its title in the live view (#2522) (#2528)
+
 ## [0.0.328](https://github.com/codekiln/logseq-gardener/compare/v0.0.327...v0.0.328) - 2027-01-02
 
 ### Added
