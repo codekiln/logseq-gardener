@@ -2448,19 +2448,22 @@
   };
   // Draw the menu at the page position `x`, `y`, kept inside the window, with the focus on its
   // first item. `Up` and `Down` move, `Enter` or a click chooses, and `Escape`, `Tab` or a
-  // click elsewhere closes it.
-  const openBlockMenu = (kind, x, y) => {
+  // click elsewhere closes it. The `page` menu, which a right-click on the page's title opens,
+  // has no color or heading rows and brings its own items.
+  const openBlockMenu = (kind, x, y, items = menuItems(kind)) => {
     closeBlockMenu();
     const menu = Object.assign(document.createElement('ul'), { className: 'lsg-live-menu lsg-live-block-menu' });
     menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', kind === 'selection' ? 'Selected blocks' : 'Block');
-    const rows = [colorRow(), headingRow(kind)];
-    const separator = Object.assign(document.createElement('li'), { className: 'lsg-live-menu-separator' });
-    separator.setAttribute('role', 'separator');
-    menu.append(...rows, separator);
+    menu.setAttribute('aria-label', { selection: 'Selected blocks', page: 'Page' }[kind] ?? 'Block');
+    const rows = kind === 'page' ? [] : [colorRow(), headingRow(kind)];
+    if (rows.length) {
+      const separator = Object.assign(document.createElement('li'), { className: 'lsg-live-menu-separator' });
+      separator.setAttribute('role', 'separator');
+      menu.append(...rows, separator);
+    }
     // Each row is one stop for `Up` and `Down`.
     const choices = [...rows];
-    for (const item of menuItems(kind)) {
+    for (const item of items) {
       const entry = document.createElement('li');
       if (!item) {
         entry.setAttribute('role', 'separator');
@@ -3120,6 +3123,28 @@
         report(null, 'refused');
       });
     });
+    // A right-click on the page's title opens the same items at the pointer, as Logseq's
+    // `page-title-custom-context-menu-content` lists `page-menu` there, before it looks at the
+    // selection. Each entry clicks More's own, so both menus run one handler. The browser's
+    // menu stays while zoomed or with no page state, when More has no page items.
+    // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L328-L359
+    document.addEventListener('contextmenu', event => {
+      const target = event.target;
+      const title = main()?.querySelector(':scope > h1');
+      if (!(target instanceof Element) || !title?.contains(target) || page == null || zoomed != null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const x = event.pageX, y = event.pageY;
+      (async () => {
+        drawPlugins();
+        await refresh();
+        if (page == null || zoomed != null) return;
+        // More's page items and the site's View as slides, in More's order, as More would show them.
+        const entries = [...more.querySelectorAll('[data-lsg-live-page],[data-lsg-slides]')]
+          .filter(entry => !entry.hidden && getComputedStyle(entry).display !== 'none');
+        openBlockMenu('page', x, y, entries.map(entry => ({ label: entry.textContent, run: () => entry.click() })));
+      })().catch(error => console.error(error));
+    }, true);
     refresh();
   };
 
