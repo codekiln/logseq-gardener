@@ -1298,11 +1298,20 @@ pub(crate) fn insert_tree(
     Some((rejoin(&lines, trailing), index + 1))
 }
 
-/// The ids on the `id::` property lines of `text`, in lower case.
+/// The ids on the `id::` property lines of `text`, in lower case, outside code fences.
 pub(crate) fn ids(text: &str) -> Vec<String> {
-    text.split('\n')
-        .filter_map(|line| {
-            let rest = line.trim_start().strip_prefix("id::")?;
+    let lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+    let fenced = fenced_lines(&lines);
+    lines
+        .iter()
+        .zip(fenced)
+        .filter(|(line, fenced)| !fenced && !fence(line))
+        .filter_map(|(line, _)| {
+            let body = line.trim_start();
+            let rest = body
+                .strip_prefix("- ")
+                .unwrap_or(body)
+                .strip_prefix("id::")?;
             let id = rest.trim();
             (!id.is_empty()).then(|| id.to_lowercase())
         })
@@ -2597,8 +2606,9 @@ mod tests {
     #[test]
     fn the_ids_of_a_page_are_read_from_its_id_lines() {
         assert_eq!(
-            ids("- a\n  id:: 6512A0F4-0000\n\t- b\n\t  id::\n- c"),
-            vec!["6512a0f4-0000".to_owned()]
+            ids("- a\n  id:: 6512A0F4-0000\n\t- b\n\t  id::\n- c\n  ```\n  id:: fenced\n  ```"),
+            vec!["6512a0f4-0000".to_owned()],
+            "a line in a code fence holds no id"
         );
     }
 

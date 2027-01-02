@@ -51,18 +51,22 @@ export const writeProperty = (content, key, value) => {
 // A Logseq `insertBatchBlock` tree, one block or a list of `{ content, properties, children }`,
 // as the blocks of the live view's `batch` edit: each block's depth below the tree's top and
 // its text, with its `properties` written as property lines, as Logseq 0.10.15's
-// `insert-properties` writes them: a key in lower case with spaces as `-`, and a list value as
-// page references joined by `, `. Without `keepUUID` no block keeps an `id`, as Logseq's
-// `paste-block-cleanup` drops it. Null when the tree holds no block, a block's `content` is not
-// a string, or a value would take more than one line.
+// `insert-properties` writes them: a key in lower case, and a list value as page references
+// joined by `, `. A key's spaces become `-`, where Logseq would write a key with
+// spaces that no parser reads as a property. Without `keepUUID` no block keeps an `id`, as
+// Logseq's `paste-block-cleanup` drops it. Null when the tree holds no block, a block's
+// `content` is not a string, a value would take more than one line, or a kept `id` is not a
+// UUID.
 // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2080-L2096
+const UUID_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const batchBlocks = (batch, keepUUID = false) => {
   const out = [];
   const reference = (item) => `[[${String(item).trim().replace(/^\[\[(.*)\]\]$/, '$1')}]]`;
   const walk = (block, depth) => {
     if (!block || typeof block !== 'object' || typeof block.content !== 'string') return false;
     let content = block.content.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
-    if (!keepUUID) content = writeProperty(content, 'id', null);
+    // Logseq's `remove-property` drops the first `id::` line wherever it is.
+    if (!keepUUID) content = content.split('\n').filter((line, at, lines) => at !== lines.findIndex((l) => /^\s*id::/i.test(l))).join('\n');
     const properties = block.properties && typeof block.properties === 'object' ? block.properties : {};
     for (const [key, value] of Object.entries(properties)) {
       const name = propertyKey(String(key).toLowerCase().replaceAll(' ', '-'));
@@ -71,6 +75,9 @@ export const batchBlocks = (batch, keepUUID = false) => {
       if (/[\r\n]/.test(text)) return false;
       content = writeProperty(content, name, text);
     }
+    // Logseq refuses an id that is not a UUID.
+    const id = keepUUID ? readProperty(content, 'id') : null;
+    if (id !== null && !UUID_FORM.test(id)) return false;
     out.push({ depth, content });
     const children = Array.isArray(block.children) ? block.children : [];
     return children.every((child) => walk(child, depth + 1));

@@ -170,10 +170,11 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  | no `sibling` | as the block's first children when it has children, and after the block when it has none |
 			- `before` without `sibling` changes nothing, as in Logseq. Leaving `sibling` out differs from `sibling: false`, as it does in Logseq.
 			- The whole tree is one edit of the Neovim buffer, so one `u` in Neovim takes all of it out. The buffer stays unsaved.
-			- Each block's `properties` become property lines under its first line, written as `upsertBlockProperty` writes one. A key goes in lower case with its spaces as `-`, and a list value becomes page references joined by `, `, so `{ tags: ['book', 'later'] }` writes `tags:: [[book]], [[later]]`.
-			- Without `keepUUID`, no block keeps an `id`, from `properties` or from an `id::` line in `content`, as Logseq drops it. With `keepUUID: true`, each `id` stays, and the call changes nothing and settles with `{ landed: false, reason: 'refused' }` when a block on the page already has one of the ids or the batch holds one twice. Logseq checks every page of the graph; the live web view checks the page it shows.
+			- Each block's `properties` become property lines under its first line, written as `upsertBlockProperty` writes one. A key goes in lower case, and a list value becomes page references joined by `, `, so `{ tags: ['book', 'later'] }` writes `tags:: [[book]], [[later]]`. A space in a key becomes `-`, so `Due Date` writes `due-date::`; Logseq writes `due date::`, which it then doesn't read as a property.
+			- Without `keepUUID`, no block keeps an `id`, from `properties` or from an `id::` line in `content`, as Logseq drops it. With `keepUUID: true`, each `id` stays. The call changes nothing and settles with `{ landed: false, reason: 'refused' }` when an `id` isn't a UUID, when a block on the page already has it, or when the batch holds it twice. Logseq checks every page of the graph; the live web view checks the page it shows.
 			- `insertBatch` settles as `insert` does, and with `{ landed: true, blocks }` it names each new top-level block, with its `uuid` when `keepUUID` kept its `id`. A batch with no block, or a block whose `content` isn't a string, settles with `{ landed: false, reason: 'refused' }`.
-			- Logseq answers `nil`, and Logseq keeps only the first block when a block's `content` holds several; `insertBatch` writes `content` as `insert` does.
+			- A line in `content` that starts with `- ` becomes a child of the block, as it does with `insert`. Logseq keeps only the block's first line then.
+- Logseq copies a numbered list's numbering onto the new blocks; `insertBatch` doesn't yet.
 			- ```js
 			  host.registerSlashCommand?.('Add a reading list', async ({ block }) => {
 			    await host.insertBatch(block, [

@@ -2103,6 +2103,20 @@ fn a_plugin_inserts_a_tree_of_blocks_in_one_edit() {
                 "to": "after", "tree": []}),
     );
     assert_eq!(reply.status, 400);
+
+    // So is a tree whose depths make no outline.
+    for tree in [
+        json!([{"depth": 1, "content": "x"}]),
+        json!([{"depth": 0, "content": "x"}, {"depth": 2, "content": "y"}]),
+    ] {
+        let reply = post_edit(
+            &host,
+            Some(&token),
+            &json!({"source": FRUIT, "line": 1, "version": 2, "content": "", "action": "batch",
+                    "to": "after", "tree": tree}),
+        );
+        assert_eq!(reply.status, 400, "{tree}");
+    }
     client.shutdown();
 }
 

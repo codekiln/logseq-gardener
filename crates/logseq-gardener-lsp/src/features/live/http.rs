@@ -542,6 +542,21 @@ struct TreeBlock {
     content: String,
 }
 
+/// The blocks of a `batch` edit with their depths, or `None` when they make no outline: none
+/// at all, a first block below the top, or a block more than one level below the one before.
+fn outline_tree(tree: &[TreeBlock]) -> Option<Vec<(usize, String)>> {
+    let mut deepest = 0;
+    let mut out = Vec::with_capacity(tree.len());
+    for block in tree {
+        if block.depth > deepest {
+            return None;
+        }
+        deepest = block.depth + 1;
+        out.push((block.depth, block.content.clone()));
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 impl EditBody {
     fn action(&self) -> Option<EditAction> {
         let action = self.own_action()?;
@@ -577,13 +592,7 @@ impl EditBody {
                     "auto" => blocks::Batch::Auto,
                     _ => return None,
                 },
-                tree: self
-                    .tree
-                    .as_ref()
-                    .filter(|tree| !tree.is_empty())?
-                    .iter()
-                    .map(|block| (block.depth, block.content.clone()))
-                    .collect(),
+                tree: outline_tree(self.tree.as_deref()?)?,
                 keep_ids: self.keep_ids,
             },
             Some("remove") => EditAction::Remove(self.lines.clone().unwrap_or_default()),

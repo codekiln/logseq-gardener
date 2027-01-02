@@ -587,6 +587,8 @@ test('a batch keeps an id only with keepUUID', async () => {
   const block = { content: `Read\nid:: ${UUID}`, properties: { id: 'other' } };
   assert.deepEqual(batchBlocks([block]), [{ depth: 0, content: 'Read' }]);
   assert.deepEqual(batchBlocks([{ content: 'Read', properties: { id: UUID } }], true), [{ depth: 0, content: `Read\nid:: ${UUID}` }]);
+  assert.deepEqual(batchBlocks([{ content: `Read\nnote\nid:: ${UUID}` }]), [{ depth: 0, content: 'Read\nnote' }], 'an id:: line anywhere goes');
+  assert.equal(batchBlocks([{ content: 'Read', properties: { id: 'not-a-uuid' } }], true), null, 'a kept id must be a UUID');
 });
 
 test('a batch without blocks, or with a block that has no text, is refused', async () => {
