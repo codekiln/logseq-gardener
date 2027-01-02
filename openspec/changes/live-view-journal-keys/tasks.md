@@ -7,7 +7,7 @@
 ## 2. Browser
 
 - [x] 2.1 Bind `g n`, `g p` and `g t` in `live.js`, outside text fields, when journals are on
-- [x] 2.2 List the keys in the palette, the Help card and the site search's commands beside `g j`
+- [x] 2.2 List the keys in the palette and in the site search's commands beside `g j`
 
 ## 3. Checks
 
