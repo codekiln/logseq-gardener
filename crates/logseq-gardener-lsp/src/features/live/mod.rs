@@ -744,7 +744,9 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         }
         ToMain::Visit(page, block, zoom) => visit(hub, page, block, zoom),
         ToMain::Address { name, uuid, reply } => {
-            let _ = reply.send(address(&hub.shared.index, name.as_deref(), uuid.as_deref()));
+            let root = hub.shared.paths.root().to_path_buf();
+            let found = address(&hub.shared.index, &root, name.as_deref(), uuid.as_deref());
+            let _ = reply.send(found);
         }
         ToMain::Journal { page, step, reply } => {
             let _ = reply.send(journal(hub, page.as_ref(), step));
@@ -893,9 +895,14 @@ fn journal(
 /// Where a plugin's `host.openPage` or `host.openInSidebar` goes, as `ToMain::Address` says.
 /// A page name goes where a link to it leads, as `gd` follows it: an alias to the page that
 /// lists it. A journal title in the garden's format finds its day even when nothing names
-/// it, since Logseq shows an empty journal for it.
+/// it, since Logseq shows an empty journal for it. Any other name no page has goes to the
+/// file a link to it opens, titled as given, since Logseq's page view adds such a page and
+/// shows it empty. A name whose file is already there but finds no page, such as a file in a
+/// `:hidden` folder, goes nowhere, so an empty page never stands in for a file.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L405-L460
 fn address(
     index: &logseq_gardener_sdk::index::GardenIndex,
+    root: &std::path::Path,
     name: Option<&str>,
     uuid: Option<&str>,
 ) -> Option<(std::path::PathBuf, String)> {
@@ -914,11 +921,18 @@ fn address(
                     == logseq_gardener_sdk::page_names::lookup_key(name)
         });
     let Some(found) = pages::find(index, name, clock::today()) else {
-        let date = journal?;
-        return Some((
-            index.journal_destination(date).path,
-            index.journal_title(date),
-        ));
+        if let Some(date) = journal {
+            return Some((
+                index.journal_destination(date).path,
+                index.journal_title(date),
+            ));
+        }
+        let title = name.trim();
+        let path = index.new_page_path(title)?;
+        if title.is_empty() || root.join(&path).exists() {
+            return None;
+        }
+        return Some((path, title.to_owned()));
     };
     let title = found.page["originalName"].as_str()?.to_owned();
     // A page with a file is that file, even when others share its title.

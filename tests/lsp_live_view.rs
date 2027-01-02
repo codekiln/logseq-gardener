@@ -4560,24 +4560,141 @@ fn a_plugin_opens_a_page_where_a_link_to_it_leads() {
     serves(&route("name=jan%202nd,%202027"));
     assert!(serves(&route("name=Dec%2030th,%202026")).contains("Dec 30th, 2026"));
 
-    // Names that find nothing: a date spelled in another format, a hidden page, a name no
-    // page has, and a uuid no block has.
-    for query in [
-        "name=2026-12-31",
-        "name=draft",
-        "name=nothing%20names%20this",
-        "uuid=6512a0f4-0000-4000-8000-000000000010",
+    // A name no page has goes to an empty page titled as given, as Logseq's page view adds
+    // the page and shows it empty: a date spelled in another format, a page `:hidden` keeps
+    // out of the index, a page Logseq creates in every graph, titled as Logseq spells it, and
+    // any other name. The same
+    // name in another letter case goes to the same page.
+    for (query, title) in [
+        ("name=2026-12-31", "2026-12-31"),
+        ("name=draft", "draft"),
+        ("name=todo", "TODO"),
+        ("name=Nothing%20names%20this", "Nothing names this"),
     ] {
-        assert_eq!(route(query), Value::Null, "{query}");
+        let body = serves(&route(query));
+        assert!(
+            body.contains(&format!("<h1>{title}</h1>")),
+            "{query}: {body}"
+        );
+        assert!(body.contains("lsg-empty-page"), "{query}: {body}");
     }
+    assert_eq!(
+        route("name=nothing%20NAMES%20this"),
+        route("name=Nothing%20names%20this")
+    );
+    // A uuid no block has finds nothing.
+    assert_eq!(
+        route("uuid=6512a0f4-0000-4000-8000-000000000010"),
+        Value::Null
+    );
 
-    // A property key's page, which the live view draws; the pages Logseq creates in every
-    // graph have no page in the live view until something names them.
+    // A property key's page, which the live view draws.
     serves(&route("name=type"));
-    assert_eq!(route("name=todo"), Value::Null);
     // The address needs the token.
     let reply = get(&host, "/_lsg/live/address?name=fruit");
     assert_eq!(reply.status, 403, "{}", reply.body);
+    client.shutdown();
+}
+
+#[test]
+fn an_empty_page_takes_its_first_block_once_neovim_holds_its_file() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // A plugin's `host.openPage("Quince")`, a name no page has: the page is empty, and
+    // its block takes no edit while no buffer holds the file.
+    let quince = address(&host, &token, "name=Quince")
+        .as_str()
+        .expect("a route")
+        .to_owned();
+    let page = get(&host, &quince);
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert!(page.body.contains("<h1>Quince</h1>"), "{}", page.body);
+    assert!(page.body.contains("lsg-empty-page"), "{}", page.body);
+    assert_eq!(self::settings(&page.body)["source"], Value::Null);
+
+    // The browser goes there as a click does, and Neovim opens the file a link to the page
+    // opens, unwritten.
+    assert_eq!(visit(&host, Some(&token), &quince).status, 204);
+    settled(&host, &token, &mut client);
+    let file = garden.uri("pages/Quince.md");
+    assert_eq!(shown(&client), std::slice::from_ref(&file));
+    assert!(!garden.path("pages/Quince.md").exists());
+    client.open(&file, "");
+
+    // With the buffer open, the empty block takes the first line of the file.
+    let deadline = std::time::Instant::now() + client::TIMEOUT;
+    let page = loop {
+        let page = get(&host, &quince);
+        if self::settings(&page.body)["source"].is_string() {
+            break page;
+        }
+        assert!(std::time::Instant::now() < deadline, "{}", page.body);
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let shown_settings = self::settings(&page.body);
+    assert_eq!(shown_settings["source"], "pages/Quince.md");
+    assert!(
+        page.body
+            .contains("<li data-lsg-line=\"1\" class=\"lsg-empty-page\">"),
+        "{}",
+        page.body
+    );
+    let version = shown_settings["version"].as_i64().expect("a version");
+    let serial = shown_settings["serial"].as_u64().unwrap();
+    let page_updates = updates(&host, quince.trim_start_matches('/'), serial);
+
+    // Typing in the block writes the buffer, as Logseq writes the page's file.
+    let edit =
+        json!({"source": "pages/Quince.md", "line": 1, "version": version, "content": "ripe"});
+    let sent = {
+        let host = host.clone();
+        let token = token.clone();
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0]["edits"][0];
+    let new_text = change["newText"].as_str().unwrap();
+    assert_eq!(new_text, "- ripe", "{request}");
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": file, "version": 2},
+            "contentChanges": [{"range": change["range"], "text": new_text}],
+        }),
+    );
+    let result: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(result["result"], "landed", "{result}");
+
+    // Until the save, the page says where the text went.
+    let update = loop {
+        let update = next(&page_updates);
+        if update.get("wait").is_some_and(Value::is_string) {
+            break update;
+        }
+    };
+    assert!(
+        update["wait"].as_str().unwrap().contains("save"),
+        "{update}"
+    );
+
+    // Once saved, the file's page takes the empty page's address.
+    garden.write("pages/Quince.md", "- ripe\n");
+    client.files_changed(&[(&file, 1)]);
+    let deadline = std::time::Instant::now() + client::TIMEOUT;
+    loop {
+        let page = get(&host, &quince);
+        if page.body.contains("ripe") {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "{}", page.body);
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(route_of(&host, &garden, "pages/Quince.md"), quince);
     client.shutdown();
 }
 
@@ -5006,10 +5123,11 @@ fn a_plugin_makes_a_page_as_logseq_creates_it() {
     assert_eq!(page.status, 200, "{}", page.body);
     assert!(page.body.contains("Meeting"), "{}", page.body);
 
-    // A page without properties still opens in Neovim, and has no route.
+    // A page without properties opens in Neovim, and the browser goes to its empty page,
+    // as Logseq shows the new page with one empty block.
     client.server_requests.clear();
     let answer = create_page(&host, &token, &json!({ "name": "Reading List" }));
-    assert_eq!(answer["route"], Value::Null, "{answer}");
+    let route = answer["route"].as_str().expect("a route").to_owned();
     settled(&host, &token, &mut client);
     assert_eq!(
         shown(&client),
@@ -5017,5 +5135,9 @@ fn a_plugin_makes_a_page_as_logseq_creates_it() {
         "{answer}"
     );
     assert!(!garden.path("pages/Reading List.md").exists());
+    let page = get(&host, &route);
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert!(page.body.contains("<h1>Reading List</h1>"), "{}", page.body);
+    assert!(page.body.contains("lsg-empty-page"), "{}", page.body);
     client.shutdown();
 }

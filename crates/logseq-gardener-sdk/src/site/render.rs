@@ -16,7 +16,7 @@ const MAX_DEPTH: usize = 64;
 
 /// The same bytes for every block, so the bullets compress to almost nothing;
 /// `lsg-outline.js` resolves the block from the bullet's position.
-const BULLET: &str = "<a class=\"bullet\" href=\"#\"></a>";
+pub(crate) const BULLET: &str = "<a class=\"bullet\" href=\"#\"></a>";
 /// The text Logseq shows under the names in its "Invalid property names" warning.
 const INVALID_PROPERTY_HELP: &str = "Property name begins with a non-numeric character and can contain alphanumeric characters and . * + ! - _ ? $ % & = < >. If -, + or . are the first character, the second character (if any) must be non-numeric.";
 
