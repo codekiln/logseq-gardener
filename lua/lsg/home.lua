@@ -78,9 +78,10 @@ function M.show(answer, client)
 end
 
 -- Opens the graph's home page. `client` is the graph's client, for a buffer no client is attached
--- to, such as the dashboard.
+-- to, such as the dashboard. `done` runs once the home page shows.
 ---@param client? vim.lsp.Client
-function M.open(client)
+---@param done? fun()
+function M.open(client, done)
   client = client or server.client(0) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     -- Before any page is open, such as at Neovim's start in a garden's folder, start the garden's
@@ -104,6 +105,9 @@ function M.open(client)
     end
     vim.schedule(function()
       M.show(answer, client)
+      if done then
+        done()
+      end
     end)
   end, 0)
 end

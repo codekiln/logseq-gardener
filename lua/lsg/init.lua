@@ -42,6 +42,9 @@ M.defaults = {
     -- adds or removes the page with no picker, and has no key by default.
     favorites = "<localleader>F",
     favorite_toggle = false,
+    -- D for delete, with Shift for the bigger step, as lower-case `d` marks a task done: Logseq's
+    -- Delete page, which asks first, moves the file to `logseq/.recycle/` and keeps the links.
+    delete_page = "<localleader>D",
     search = "<localleader>/",
     -- k, as Logseq's own `mod+k` opens its search: the text of every block in the graph.
     blocks = "<localleader>k",

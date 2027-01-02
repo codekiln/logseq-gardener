@@ -3740,7 +3740,39 @@ fn more_favorites_the_page_and_makes_it_public_or_private() {
     );
     assert_eq!(reply.status, 400);
     assert_eq!(page_menu_item(&host, None, "favorite").status, 403);
-    assert_eq!(page_menu_item(&host, Some(&token), "delete").status, 400);
+    assert_eq!(page_menu_item(&host, Some(&token), "erase").status, 400);
+    client.shutdown();
+}
+
+#[test]
+fn more_deletes_the_page_through_the_editor() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // Delete page asks the editor that holds the page to delete it, as the plugin's `\D`
+    // does after its question, so the buffer closes with the file.
+    client.server_requests.clear();
+    let reply = page_menu_item(&host, Some(&token), "delete");
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer, json!({"result": "landed"}));
+    let params = client.wait_for_server_request("lsg/deletePage");
+    assert_eq!(params, json!({"textDocument": {"uri": uri}}));
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.deletePage", "arguments": [params]}),
+    );
+    assert!(!garden.path(FRUIT).exists());
+    client.close(&uri);
+
+    // With no editor holding the page, the view says so and asks no editor.
+    client.server_requests.clear();
+    let reply = page_menu_item(&host, Some(&token), "delete");
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["result"], "closed", "{answer}");
     client.shutdown();
 }
 

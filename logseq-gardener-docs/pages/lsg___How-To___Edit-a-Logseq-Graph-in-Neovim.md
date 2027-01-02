@@ -84,6 +84,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg recent` | Pick one of the last 15 pages you opened in the graph, by title, newest first, as Logseq's Recent list shows them |
 				  | `:Lsg hierarchy` | Pick a page under this page |
 				  | `:Lsg favorites [toggle]` | Pick a favorite page, with a first row that adds or removes this page; `toggle` adds or removes it without the picker |
+				  | `:Lsg delete` | Delete this page after asking, as Logseq's Delete page does: its file moves to `logseq/.recycle/` and links to it stay |
 				  | `:Lsg graph [journals]` | Pick a page linked to or from this page, as Logseq's Page graph draws them; `journals` adds the journals that link to it |
 				  | `:Lsg search [namespace]` | Search the text of this page and every page under it, or of the namespace you name |
 				  | `:Lsg blocks [words]` | Search the text of every block, each shown with its page and parent blocks, starting with the words you give |

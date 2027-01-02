@@ -1,7 +1,7 @@
 //! Logseq 0.10.15's page items in the live view's More menu: the page's state that labels
 //! them, the `public::` edit that Make public and Make private send through the edit route,
-//! and the items that act through the editor holding the page, Add to favorites and the two
-//! that open the page's file or folder.
+//! and the items that act through the editor holding the page, Add to favorites, Delete page
+//! and the two that open the page's file or folder.
 //! https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L60-L175
 
 use std::path::Path;
@@ -17,11 +17,17 @@ use crate::server::Hub;
 /// saves `logseq/config.edn` after the edit, as Logseq writes the file at once.
 pub(crate) const FAVORITE_REQUEST: &str = "lsg/favorite";
 
+/// The request that asks the editor holding a page to delete it, once the person said Yes in
+/// the browser: lsg's Neovim plugin runs its `lsg.deletePage` and closes the page's buffer.
+pub(crate) const DELETE_REQUEST: &str = "lsg/deletePage";
+
 /// An item of the page menu that acts through the editor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PageItem {
     /// Add to favorites or Unfavorite.
     Favorite,
+    /// Delete page.
+    Delete,
     /// Open with default app.
     OpenFile,
     /// Open in directory.
@@ -32,6 +38,7 @@ impl PageItem {
     pub(crate) fn from_word(word: &str) -> Option<Self> {
         match word {
             "favorite" => Some(Self::Favorite),
+            "delete" => Some(Self::Delete),
             "open-file" => Some(Self::OpenFile),
             "open-folder" => Some(Self::OpenFolder),
             _ => None,
@@ -195,15 +202,20 @@ pub(crate) fn state(hub: &mut Hub, path: &Path) -> Value {
 
 /// Run `item` on the page at `path` through the editor that holds it. `closed` when no editor
 /// holds the page, `refused` when the request could not be made, and `no-open` when the editor
-/// does not open documents. Add to favorites asks the editor and answers at once, as a zoom
-/// does.
+/// does not open documents. Add to favorites and Delete page ask the editor and answer at
+/// once, as a zoom does.
 pub(crate) fn run(hub: &mut Hub, path: &Path, item: PageItem) -> Value {
     let Some((session, uri)) = holder(hub, path) else {
         return json!({ "result": "closed" });
     };
     hub.view(session, |server| match item {
-        PageItem::Favorite => {
-            server.request_raw(FAVORITE_REQUEST, json!({ "textDocument": { "uri": uri } }));
+        PageItem::Favorite | PageItem::Delete => {
+            let request = if item == PageItem::Favorite {
+                FAVORITE_REQUEST
+            } else {
+                DELETE_REQUEST
+            };
+            server.request_raw(request, json!({ "textDocument": { "uri": uri } }));
             json!({ "result": "landed" })
         }
         PageItem::OpenFile | PageItem::OpenFolder => {

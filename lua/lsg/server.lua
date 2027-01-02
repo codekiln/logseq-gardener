@@ -210,6 +210,18 @@ function M.setup(config)
         end
         return vim.empty_dict()
       end,
+      -- Delete page in the live view's More asks this Neovim to delete the page, as `\D` does,
+      -- once the person said Yes in the browser, so the page's buffer closes with its file.
+      ["lsg/deletePage"] = function(_, params)
+        local uri = params and params.textDocument and params.textDocument.uri
+        if uri then
+          local bufnr = vim.uri_to_bufnr(uri)
+          vim.schedule(function()
+            require("lsg.commands").delete_page(bufnr, true)
+          end)
+        end
+        return vim.empty_dict()
+      end,
       -- A zoom in the live view asks this Neovim to zoom the window that shows the page.
       ["lsg/zoom"] = function(_, params)
         return require("lsg.live").zoom_request(params)
