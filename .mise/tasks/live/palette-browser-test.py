@@ -81,6 +81,12 @@ PLUGIN_COMMANDS = '''export default { id: 'sequence-header', apiVersion: 1, setu
   host.registerCommandPalette({ key: 'taken', label: 'Takes a view key', keybinding: { binding: 'mod+enter' } }, () => window.__calls.push('taken'));
   host.registerCommandPalette({ key: 'broken', label: 'Broken palette command' }, () => { throw new Error('broken on purpose'); });
   host.registerCommandPalette({ key: 'gone', label: 'Gone command' }, () => {})();
+  // Keys with no palette entry, as Logseq's registerCommandShortcut binds them.
+  window.__shortcuts = [];
+  host.registerCommandShortcut('mod+shift+y', (event) => window.__shortcuts.push(event), { label: 'Hidden shortcut' });
+  host.registerCommandShortcut({ mode: 'editing', binding: 'mod+shift+u' }, (event) => window.__shortcuts.push(event), { key: 'edit-key' });
+  host.registerCommandShortcut('mod+shift+w', () => window.__shortcuts.push('window key'));
+  host.registerCommandShortcut('mod+shift+k', () => window.__shortcuts.push('removed'))();
 } };'''
 # It registers once sequence-header has, since the two plugins load in either order.
 SECOND = '''export default { id: 'page-maturity', apiVersion: 1, setup(host) {
@@ -121,7 +127,7 @@ def plugin_commands(lsg, results, cache):
                        lambda route: route.fulfill(body=SECOND, content_type='text/javascript'))
             page.goto(answer['result']['url'], wait_until='load')
             page.wait_for_function('window.__host')
-            page.wait_for_function('window.logseqGardenerLiveHost.palette().length === 4')
+            page.wait_for_function('window.logseqGardenerLiveHost.palette().length === 6')
             mac = page.evaluate('() => /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? "")')
             mod = 'Cmd' if mac else 'Ctrl'
 
@@ -201,6 +207,28 @@ def plugin_commands(lsg, results, cache):
             open_palette(page)
             page.keyboard.press('Escape')
             results['plugin_command_error_contained'] = True
+
+            # A shortcut runs from its key where its mode lets it, and the palette doesn't list it.
+            open_palette(page, 'hidden')
+            assert 'Hidden shortcut' not in page.evaluate(NAMES), page.evaluate(NAMES)
+            page.keyboard.press('Escape')
+            page.wait_for_function('() => !document.querySelector(".lsg-live-palette")')
+            page.keyboard.press('ControlOrMeta+Shift+KeyY')
+            page.wait_for_function('() => window.__shortcuts.length === 1')
+            call = page.evaluate('window.__shortcuts[0]')
+            assert call['key'] == '$shortcut$mod_shift_y' and call['label'] == 'Hidden shortcut', call
+            assert call['block'] is None and [b['line'] for b in call['blocks']] == [2, 3], call
+            page.keyboard.press('ControlOrMeta+Shift+KeyU')
+            page.keyboard.press('ControlOrMeta+Shift+KeyK')
+            page.wait_for_timeout(200)  # fixed-wait: a key that runs nothing leaves no event to wait for
+            assert page.evaluate('window.__shortcuts.length') == 1, page.evaluate('window.__shortcuts')
+            open_editor(page, 1)
+            page.keyboard.press('ControlOrMeta+Shift+KeyU')
+            page.wait_for_function('() => window.__shortcuts.length === 2')
+            call = page.evaluate('window.__shortcuts[1]')
+            assert call['key'] == 'edit-key' and call['block']['line'] == 1, call
+            assert any('sequence-header' in w and 'mod+shift+w' in w for w in warnings), warnings
+            results['plugin_shortcut_runs_without_a_palette_entry'] = True
 
             assert not errors, errors
             assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'

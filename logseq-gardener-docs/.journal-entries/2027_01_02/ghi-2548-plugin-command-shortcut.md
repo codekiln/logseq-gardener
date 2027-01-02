@@ -1,0 +1,1 @@
+- Today a live view plugin can bind a key that runs its code without adding a command to the palette, with `host.registerCommandShortcut`, as Logseq's `registerCommandShortcut` does. See [Issue #2548 · Let a live view plugin bind a key without a palette entry, as Logseq's registerCommandShortcut does](https://github.com/codekiln/logseq-gardener/issues/2548).

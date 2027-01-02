@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `shortcut` for `host.registerCommandShortcut`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -102,6 +102,12 @@ export const keyForm = (text, mac = onMac()) => {
     return [...['mod', 'ctrl', 'meta', 'alt', 'shift'].filter((part) => has.has(part)), { arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', esc: 'escape', return: 'enter' }[key] ?? key].join('+');
   }).join(' ');
 };
+// Text in snake case as the `snake-case` package that Logseq's `safeSnakeCase` uses writes it:
+// split at each lower-to-upper case change and at each run of other characters, lower-cased,
+// and joined with `_`, so `mod+shift+w` becomes `mod_shift_w`.
+export const snakeCase = (text) => String(text)
+  .replace(/([a-z0-9])([A-Z])/g, '$1\0$2').replace(/([A-Z])([A-Z][a-z])/g, '$1\0$2')
+  .replace(/[^A-Za-z0-9]+/g, '\0').split('\0').filter(Boolean).map((part) => part.toLowerCase()).join('_');
 // The keys that move the caret or delete text in the block editor with any modifier.
 const EDITING_KEYS = new Set(['up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown', 'backspace', 'delete']);
 // Why a plugin can't have `key`, or null when it can. The editor types a key without Mod or
@@ -372,7 +378,7 @@ export default (host) => {
     },
     // The plugins' palette commands, for live.js's palette and keys. `run` takes the block
     // editor's saved block as `element`, or the selected blocks as `elements`.
-    palette: () => paletteCommands.map(({ id, label, keys, mode, run }) => freeze({ id, label, keys, mode, run })),
+    palette: () => paletteCommands.map(({ id, label, keys, mode, listed, run }) => freeze({ id, label, keys, mode, listed, run })),
     // The ids of the plugins with a settings schema, for the palette's Settings commands.
     settingsPlugins: () => [...records.values()].filter((record) => record.schema.length).map((record) => record.id),
     // A plugin's settings for live.js's settings form: its schema, the settings it reads now,
@@ -1029,9 +1035,11 @@ export default (host) => {
 
   // Add a command to the command palette, as Logseq's registerCommandPalette does, with its
   // `keybinding` as its keys, less any key `keyRefusal` refuses.
-  const palette = (state, { key, label, keybinding } = {}, callback) => {
+  // `listed` false leaves the command out of the palette, as Logseq's `palette: false` does,
+  // and registers nothing when no key is left, since the command could never run.
+  const palette = (state, { key, label, keybinding } = {}, callback, listed = true) => {
     const id = state.plugin.id;
-    if (typeof key !== 'string' || !key || typeof label !== 'string' || !label || typeof callback !== 'function') return () => {};
+    if (typeof key !== 'string' || !key || typeof label !== 'string' || (listed && !label) || typeof callback !== 'function') return () => {};
     const warn = (...message) => console.warn(`lsg plugin ${id}:`, ...message);
     const mac = onMac();
     const asked = (mac && keybinding?.mac) || keybinding?.binding;
@@ -1041,13 +1049,14 @@ export default (host) => {
     for (const text of [asked].flat().filter((text) => typeof text === 'string' && text.trim())) {
       const form = keyForm(text, mac);
       const refusal = keyRefusal(form, own, taken);
-      if (refusal) warn(`"${label}" can't have ${refusal}, ${text}; registered without it`);
+      if (refusal) warn(`"${label || key}" can't have ${refusal}, ${text}; ${listed ? 'registered without it' : 'left unbound'}`);
       else if (!keys.includes(form)) keys.push(form);
     }
     const mode = ['editing', 'non-editing'].includes(keybinding?.mode) ? keybinding.mode : 'global';
-    const entry = { id: `plugin.${id}/${key}`, label, keys, mode };
+    if (!listed && !keys.length) return () => {};
+    const entry = { id: `plugin.${id}/${key}`, label, keys, mode, listed };
     if (paletteCommands.some((command) => command.id === entry.id)) {
-      warn(`a palette command with the key "${key}" exists; "${label}" not registered`);
+      warn(`a palette command with the key "${key}" exists; "${label || key}" not registered`);
       return () => {};
     }
     entry.run = ({ element = null, elements = [] } = {}) => {
@@ -1064,5 +1073,15 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, pageMenuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, showMsg, closeMsg, extend, version: () => view.version };
+  // Bind a key with no palette entry, as Logseq's registerCommandShortcut does: a string is a
+  // `global` key, and the command's key is `opts.key` or `$shortcut$` plus the binding in snake case.
+  const shortcut = (state, keybinding, callback, opts = {}) => {
+    const binding = typeof keybinding === 'string' ? { mode: 'global', binding: keybinding } : keybinding;
+    if (!binding?.binding || typeof callback !== 'function') return () => {};
+    const key = typeof opts?.key === 'string' && opts.key ? opts.key : '$shortcut$' + snakeCase(String(binding.binding));
+    const label = typeof opts?.label === 'string' ? opts.label : '';
+    return palette(state, { key, label, keybinding: binding }, callback, false);
+  };
+
+  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, shortcut, menuItem, pageMenuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, showMsg, closeMsg, extend, version: () => view.version };
 };
