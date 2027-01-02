@@ -353,6 +353,47 @@ test('palette commands keep the keys they may take and run with the block names'
   }
 });
 
+test('a shortcut key is Logseq\'s snake case of its binding', async () => {
+  const { snakeCase } = await load();
+  assert.equal(snakeCase('mod+shift+w'), 'mod_shift_w');
+  assert.equal(snakeCase('mod+Shift+W'), 'mod_shift_w');
+  assert.equal(snakeCase('mod+a,mod+b'), 'mod_a_mod_b');
+  assert.equal(snakeCase('insertWeather'), 'insert_weather');
+});
+
+test('shortcuts bind keys the palette leaves out, and register nothing without a key', async () => {
+  await live('Plants');
+  window.logseqGardenerLive.ownKeys = ['mod+enter'];
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  const calls = [];
+  const core = { block: () => null, call: (state, run, value) => run(value), active: [] };
+  const { default: setup } = await load();
+  const mod = setup(core);
+  const one = { plugin: { id: 'one' } };
+  try {
+    const remove = mod.shortcut(one, 'mod+shift+w', (value) => calls.push(value));
+    mod.shortcut(one, { mode: 'editing', binding: 'mod+alt+w' }, () => {}, { key: 'weather', label: 'Insert weather' });
+    assert.equal(mod.shortcut(one, 'mod+enter', () => {})(), undefined);
+    assert.equal(mod.shortcut(one, 'mod+shift+w', () => {})(), undefined);
+    assert.equal(mod.shortcut(one, '', () => {})(), undefined);
+    assert.equal(mod.shortcut(one, 'mod+shift+x', 'not a function')(), undefined);
+    const listed = window.logseqGardenerLiveHost.palette();
+    assert.deepEqual(listed.map(({ id, label, keys, mode, listed: shown }) => ({ id, label, keys, mode, shown })), [
+      { id: 'plugin.one/$shortcut$mod_shift_w', label: '', keys: ['mod+shift+w'], mode: 'global', shown: false },
+      { id: 'plugin.one/weather', label: 'Insert weather', keys: ['mod+alt+w'], mode: 'editing', shown: false },
+    ]);
+    assert.equal(warnings.length, 2);
+    listed[0].run();
+    assert.deepEqual(calls, [{ key: '$shortcut$mod_shift_w', label: '', block: null, blocks: [] }]);
+    remove();
+    assert.deepEqual(window.logseqGardenerLiveHost.palette().map((command) => command.id), ['plugin.one/weather']);
+  } finally {
+    console.warn = warn;
+  }
+});
+
 // The current page, the block being edited and the selected blocks, which live.js reports
 // through `focus` and the host names with `block`.
 async function focused(focus, current = { id: 'project alpha', title: 'Project Alpha', url: '/project-alpha' }) {

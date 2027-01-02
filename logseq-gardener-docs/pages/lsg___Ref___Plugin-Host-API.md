@@ -73,6 +73,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `removeBlockProperty(block, key)` | Only in the live web view: asks Neovim to remove one property of a block, as Logseq's `removeBlockProperty` does. A published site has no `removeBlockProperty`. |
 		  | `registerSlashCommand(label, callback)` | Only in the live web view: adds a command to the block editor's `/` menu, as Logseq's `registerSlashCommand` does. Returns a function that removes the command. A published site has no `registerSlashCommand`. |
 		  | `registerCommandPalette({ key, label, keybinding }, callback)` | Only in the live web view: adds a command to the command palette, optionally with a key, as Logseq's `registerCommandPalette` does. Returns a function that removes the command. A published site has no `registerCommandPalette`. |
+		  | `registerCommandShortcut(keybinding, callback, opts)` | Only in the live web view: binds a key to `callback` without adding a command to the command palette, as Logseq's `registerCommandShortcut` does. Returns a function that removes the key. A published site has no `registerCommandShortcut`. |
 		  | `registerBlockContextMenuItem(label, callback)` | Only in the live web view: adds an item to the menu a right-click on a block's bullet opens, as Logseq's `registerBlockContextMenuItem` does. Returns a function that removes the item. A published site has no `registerBlockContextMenuItem`. |
 		  | `registerPageMenuItem(label, callback)` | Only in the live web view: adds an item to the page items in More, as Logseq's `registerPageMenuItem` adds one to the page menu. Returns a function that removes the item. A published site has no `registerPageMenuItem`. |
 		  | `registerUIItem(type, { key, template })` | Only in the live web view: draws a button from an HTML template in the header, for `toolbar`, or beside the page title, for `pagebar`, as Logseq's `registerUIItem` does. Returns a function that removes the item. A published site has no `registerUIItem`. |
@@ -342,7 +343,17 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				- is a key the live view uses, such as `mod+enter`, or a browser key, such as `mod+s` or `mod+w`.
 				- is a key an earlier command already has, from your plugin or another.
 			- A second command with the same `key` from the same plugin is not registered, and the host logs a warning.
-			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id. Logseq's `registerCommandShortcut`, a key without a palette entry, isn't in `lsg` yet.
+			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
+		- ### registerCommandShortcut
+			- `registerCommandShortcut(keybinding, callback, opts)` binds a key to `callback` in the live web view without adding a command to the palette, as Logseq 0.10.15's [`registerCommandShortcut`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.user.ts#L164-L191) does. Use it for a key that should just run your code. It returns a function that removes the key:
+				- ```js
+				  host.registerCommandShortcut?.('mod+shift+y', async ({ block }) => {
+				    if (block) await host.upsertBlockProperty(block, 'checked', 'true');
+				  }, { label: 'Mark checked' });
+				  ```
+			- `keybinding` is a key, such as `mod+shift+y`, which works everywhere, or an object `{ mode, binding, mac }` read as `registerCommandPalette` reads its `keybinding`. The key follows the same rules: the same modes, `mod`, `mac`, the same keys left unbound with a warning, and nothing while you type in a text field other than the block editor.
+			- `callback` receives `{ key, label, block, blocks }`, as a palette command's does. `opts.label` sets `label`, and `opts.key` sets `key`. Without `opts.key`, the key is `$shortcut$` followed by the binding in snake case, such as `$shortcut$mod_shift_y`, as in Logseq, and a palette command of yours with the same key collides with it.
+			- When the host leaves every key unbound, it logs a warning under your plugin's id and binds nothing, since the command has no other way to run. Logseq's own example, `mod+shift+w`, is the browser's key that closes the window, so the live view leaves it to the browser; pick a key the view and the browser don't use.
 		- ### registerBlockContextMenuItem
 			- `registerBlockContextMenuItem(label, callback)` adds an item named `label` to the block menu, the menu that opens when you right-click a block's bullet in the live web view, as Logseq 0.10.15's [`registerBlockContextMenuItem`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L587) does. It returns a function that removes the item.
 			- The block menu lists the plugins' items after Collapse all, in the order they were added, where [Logseq draws them](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L274-L281). The menu for several selected blocks has no plugin items, as in Logseq.

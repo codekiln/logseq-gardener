@@ -14,8 +14,8 @@ The shortcuts decide no page that `lsg` knows, so the page cases of Logseq parit
 
 #### Scenario: A string key runs the callback
 
-- **WHEN** a plugin calls `host.registerCommandShortcut('mod+shift+w', callback)` and the person presses `Mod+Shift+W` on the page with no block edited or selected
-- **THEN** the callback runs once with `key` `$shortcut$mod_shift_w`, `block` `null` and empty `blocks`
+- **WHEN** a plugin calls `host.registerCommandShortcut('mod+shift+y', callback)` and the person presses `Mod+Shift+Y` on the page with no block edited or selected
+- **THEN** the callback runs once with `key` `$shortcut$mod_shift_y`, `block` `null` and empty `blocks`
 
 #### Scenario: The palette doesn't list the shortcut
 
@@ -24,13 +24,13 @@ The shortcuts decide no page that `lsg` knows, so the page cases of Logseq parit
 
 #### Scenario: A shortcut for editing only
 
-- **WHEN** a plugin registers `{ mode: 'editing', binding: 'mod+shift+w' }` and the person presses `Mod+Shift+W` in the block editor, then on the page with no block edited
+- **WHEN** a plugin registers `{ mode: 'editing', binding: 'mod+shift+u' }` and the person presses `Mod+Shift+U` in the block editor, then on the page with no block edited
 - **THEN** the callback runs from the block editor with the edited block's name, and the key on the page does nothing
 
 #### Scenario: A key the view uses
 
-- **WHEN** a plugin calls `host.registerCommandShortcut('mod+enter', callback)`
-- **THEN** the host logs a warning under the plugin's id, registers nothing, and `Mod+Enter` in the block editor rotates the task marker as before
+- **WHEN** a plugin calls `host.registerCommandShortcut('mod+enter', callback)`, or `host.registerCommandShortcut('mod+shift+w', callback)` as Logseq's weather example does
+- **THEN** the host logs a warning under the plugin's id and registers nothing; `Mod+Enter` in the block editor rotates the task marker as before, and `Mod+Shift+W` stays the browser's key that closes the window
 
 #### Scenario: Removing the shortcut
 

@@ -23,4 +23,3 @@ The host passed to `setup` SHALL provide `apiVersion` (`1`), `document`, `baseUR
 
 - **WHEN** a plugin calls `host.block` on an element inside a published block that carries a `#block-<uuid>` anchor, and on an element inside a block without one
 - **THEN** it receives the block's `uuid` with `line` and `version` `null` for the first, and `null` for the second
-

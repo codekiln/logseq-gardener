@@ -3102,7 +3102,8 @@
     return [mod && 'mod', mac && event.ctrlKey && 'ctrl', !mac && event.metaKey && 'meta', event.altKey && 'alt', event.shiftKey && 'shift', key]
       .filter(Boolean).join('+');
   };
-  // The plugins' palette commands, each acting where its mode lets its key work in Logseq.
+  // The plugins' palette commands and key-only shortcuts, each acting where its mode lets its
+  // key work in Logseq. The palette lists only the commands whose `listed` isn't false.
   // Each plugin with a settings schema also gets a command that opens its settings form.
   const pluginCommands = () => [...(window.logseqGardenerLiveHost?.palette?.() ?? []).map(command => ({
     id: command.id, name: command.label, keys: command.keys, plugin: command,
@@ -3134,7 +3135,7 @@
   // The commands that act where the palette opened, filtered by Logseq's fuzzy score on the
   // lowercased query and name, at most twenty, best first, as Logseq's `fuzzy-search` keeps them.
   const paletteItems = (where, query) => {
-    const here = [...commands, ...pluginCommands()].sort(byId).filter(command => command.where.includes(where));
+    const here = [...commands, ...pluginCommands().filter(command => command.plugin?.listed !== false)].sort(byId).filter(command => command.where.includes(where));
     const text = query.trim().toLowerCase();
     if (!text) return here;
     return here.map(command => ({ command, score: fuzzyScore(text, command.name.toLowerCase()) }))

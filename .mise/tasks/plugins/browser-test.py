@@ -1306,7 +1306,7 @@ def main():
                 assert page.evaluate(f"!document.getElementById('block-{BLOCK}').closest('details:not([open])')")
                 results['fragment_after_adoption'] = True
 
-                # A published host names a block by its id:: and offers no edit, text, slash or palette command, block or page menu item, message or button.
+                # A published host names a block by its id:: and offers no edit, text, slash or palette command, shortcut, block or page menu item, message or button.
                 published = page.evaluate(f'''() => {{
                   const anchor = document.getElementById('block-{BLOCK}');
                   return {{
@@ -1316,7 +1316,7 @@ def main():
                     edit: 'edit' in window.__host,
                     text: 'text' in window.__host,
                     slash: 'registerSlashCommand' in window.__host,
-                    palette: 'registerCommandPalette' in window.__host,
+                    palette: 'registerCommandPalette' in window.__host || 'registerCommandShortcut' in window.__host,
                     menu: 'registerBlockContextMenuItem' in window.__host,
                     pageMenu: 'registerPageMenuItem' in window.__host,
                     message: 'showMsg' in window.__host || 'closeMsg' in window.__host,
