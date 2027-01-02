@@ -19,7 +19,8 @@ refuses a stale name, follows an id:: to its new line, and settles as stale or t
 Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
 puts it and names it, and host.remove takes a block with its children. host.moveBlock moves a
 block with its children to each place Logseq's moveBlock puts it. host.insertBatch adds a tree
-of blocks with its properties where Logseq's insertBatchBlock puts it, as one edit. host.upsertBlockProperty,
+of blocks with its properties where Logseq's insertBatchBlock puts it, as one edit. host.setBlockCollapsed
+folds, opens and toggles a block, and leaves a block without children open. host.upsertBlockProperty,
 host.getBlockProperty and host.removeBlockProperty set, read and remove one property where
 Logseq writes it. Names of one page version stay usable after an edit of another block, typing
 in another block or a child added under the block, and go stale when the block itself changed. A command a plugin adds
@@ -531,6 +532,7 @@ def main():
     insert_and_remove(lsg, results)
     move_block(lsg, results)
     insert_batch(lsg, results)
+    fold_block(lsg, results)
     ui_items(lsg, results)
     block_properties(lsg, results)
     slash_command(lsg, results)
@@ -1117,7 +1119,10 @@ def insert_batch(lsg, results):
     it, with its properties, as one edit of the unsaved buffer."""
     text = '- a\n- b\n\t- b1\n- c\n'
     uuid = '6512a0f4-0000-4000-8000-000000000007'
-    with tempfile.TemporaryDirectory(prefix='lsg-live-batch-') as temp:
+    # Under ~/.cache, not the RAM-backed temporary folder.
+    cache = Path.home() / '.cache' / 'lsg-tests'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='lsg-live-batch-', dir=cache) as temp:
         garden = Path(temp)
         (garden / 'logseq').mkdir()
         (garden / 'pages').mkdir()
@@ -1183,6 +1188,80 @@ def insert_batch(lsg, results):
                 assert again == {'landed': False, 'reason': 'refused'}, again
                 assert neovim.edits == asked
                 results['insert_batch_refuses_id'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+def fold_block(lsg, results):
+    """A plugin folds, opens and toggles a block with host.setBlockCollapsed, through the fold
+    request the arrow sends, and a block without children stays open, as in Logseq."""
+    uuid = '6512a0f4-0000-4000-8000-000000000031'
+    text = f'- Plants\n  id:: {uuid}\n\t- Water\n- Seeds\n'
+    # Under ~/.cache, not the RAM-backed temporary folder.
+    cache = Path.home() / '.cache' / 'lsg-tests'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='lsg-live-fold-', dir=cache) as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+                fold = '([uuid, flag]) => window.__host.setBlockCollapsed(uuid, flag)'
+
+                folded = page.evaluate(fold, [uuid, True])
+                assert folded == {'landed': True, 'block': {'uuid': uuid, 'line': 1, 'version': 2}}, folded
+                assert neovim.text == f'- Plants\n  id:: {uuid}\n  collapsed:: true\n\t- Water\n- Seeds\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                page.wait_for_function('window.logseqGardenerLive.version >= 2')
+                results['fold_block'] = True
+
+                toggled = page.evaluate(fold, [uuid, 'toggle'])
+                assert toggled['landed'], toggled
+                assert neovim.text == text, neovim.text
+                page.wait_for_function('window.logseqGardenerLive.version >= 3')
+                again = page.evaluate(fold, [uuid, {'flag': 'toggle'}])
+                assert again['landed'], again
+                assert 'collapsed:: true' in neovim.text, neovim.text
+                page.wait_for_function('window.logseqGardenerLive.version >= 4')
+                opened = page.evaluate(fold, [uuid, {'flag': False}])
+                assert opened['landed'] and neovim.text == text, (opened, neovim.text)
+                page.wait_for_function('window.logseqGardenerLive.version >= 5')
+                results['fold_block_toggle'] = True
+
+                # Seeds has no children: nothing changes and Neovim is asked for nothing.
+                asked = neovim.edits
+                seeds = page.evaluate('''() => window.__host.setBlockCollapsed(window.__host.block(
+                  [...document.querySelectorAll('main li[data-lsg-line]')].find((li) => li.textContent.trim().startsWith('Seeds'))), true)''')
+                assert seeds['landed'], seeds
+                assert neovim.text == text and neovim.edits == asked, neovim.text
+                results['fold_block_without_children'] = True
+
+                stale = page.evaluate('() => window.__host.setBlockCollapsed({ uuid: null, line: 1, version: 1 }, true)')
+                assert stale == {'landed': False, 'reason': 'stale'}, stale
+                results['fold_block_stale'] = True
                 assert not errors, errors
                 browser.close()
         finally:

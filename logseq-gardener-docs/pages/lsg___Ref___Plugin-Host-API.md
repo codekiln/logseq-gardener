@@ -60,6 +60,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
 		  | `moveBlock(src, target, options)` | Only in the live web view: asks Neovim to move a block with its children, as Logseq's `moveBlock` does. A published site has no `moveBlock`. |
 		  | `insertBatch(block, batch, options)` | Only in the live web view: asks Neovim to add a tree of blocks in one edit, as Logseq's `insertBatchBlock` does. A published site has no `insertBatch`. |
+		  | `setBlockCollapsed(block, flag)` | Only in the live web view: asks Neovim to fold or open a block, as Logseq's `setBlockCollapsed` does. A published site has no `setBlockCollapsed`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
 		  | `createPage(name, properties, options)` | Only in the live web view: makes a page, as Logseq's `createPage` does, and opens it unless `options.redirect` is `false`. A published site has no `createPage`. |
@@ -202,6 +203,24 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			    // A page's properties come first as a block of their own, which doesn't move.
 			    const blocks = ((await host.getPageBlocksTree(page)) ?? []).filter((block) => !block['preBlock?']);
 			    if (blocks.length > 1) await host.moveBlock(blocks[0].block, blocks.at(-1).block);
+			  });
+			  ```
+		- ### setBlockCollapsed
+			- `setBlockCollapsed(block, flag)` folds or opens a block, as Logseq 0.10.15's [`setBlockCollapsed`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L728-L739) does. `block` is a block's name, or its `uuid` as a string. `flag` is what Logseq takes:
+				- | `flag` | The block |
+				  | --- | --- |
+				  | `true`, or `{ flag: true }` | folds |
+				  | `false`, or `{ flag: false }` | opens |
+				  | `'toggle'`, or `{ flag: 'toggle' }` | opens when its text holds `collapsed:: true`, and folds otherwise |
+			- As in Logseq, any other value that JavaScript reads as true folds the block, and a missing `flag` opens it.
+			- The call makes the same change as a click on the block's arrow: Neovim's buffer gains `collapsed:: true` after the block's properties, or loses its `collapsed::` line, and stays unsaved. The block folds in the browser once the change arrives.
+			- `setBlockCollapsed` settles as `edit` does, and with `{ landed: true, block }` it names the block in the version that holds the fold. A block that already has the fold settles with `landed: true` and changes nothing.
+			- A block without children stays open and the call still settles with `landed: true`, as Logseq folds only a block with children. Logseq also folds a query block without children; `lsg` doesn't yet, the same as for the arrow.
+			- ```js
+			  host.registerPageMenuItem?.('Fold every finished task', async ({ page }) => {
+			    for (const block of (await host.getPageBlocksTree(page)) ?? []) {
+			      if (/^DONE /.test(block.content)) await host.setBlockCollapsed(block.block, true);
+			    }
 			  });
 			  ```
 		- ### Block properties

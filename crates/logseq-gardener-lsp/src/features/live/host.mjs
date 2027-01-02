@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -559,6 +559,29 @@ export default (host) => {
     return freeze({ landed: true, blocks: freeze(blocks) });
   };
 
+  // Fold or open a block, as Logseq 0.10.15's setBlockCollapsed does: `flag` is `true`,
+  // `false`, `'toggle'` or `{ flag }` holding one of them, and any other truthy value folds.
+  // The block is read with `text`, which follows its name to the page's latest version and
+  // gives its `collapsed::` line for `'toggle'`, and the fold goes out as the request a click on
+  // the arrow sends, under the name `text` returned, so `lsg lsp` writes the line and a change
+  // since the read settles as stale. `lsg lsp` leaves a block without children open, as
+  // Logseq's `collapse-block!` does.
+  const setBlockCollapsed = async (block, opts) => {
+    const flag = opts && typeof opts === 'object' ? opts.flag : opts;
+    const read = await text(nameOf(block));
+    if (!read.found) return settle(read.reason);
+    const collapsed = flag === 'toggle' ? readProperty(read.content, 'collapsed') !== 'true' : Boolean(flag);
+    const answer = await fetch('/_lsg/live/fold', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: view.source, line: read.block.line, version: read.block.version, collapsed }),
+    }).then((response) => response.json()).catch(() => ({ result: 'refused' }));
+    if (answer.result !== 'landed') return settle(answer.result);
+    const uuid = nameOf(block)?.uuid ?? null;
+    return freeze({ landed: true, block: freeze({ uuid, line: answer.line ?? read.block.line, version: answer.version }) });
+  };
+
   // Read, set and remove one property of a block, as Logseq's getBlockProperty,
   // upsertBlockProperty and removeBlockProperty do. Each reads the block with `text`, and a
   // change writes the new text with `edit` under the name `text` returned, so it settles as
@@ -955,7 +978,7 @@ export default (host) => {
     if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
   };
 
-  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
+  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
   // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
@@ -963,6 +986,7 @@ export default (host) => {
     moveBlock: { enumerable: true, value: (src, target, options) => moveBlock(id, src, target, options) },
     insertBatch: { enumerable: true, value: insertBatch },
     renamePage: { enumerable: true, value: (oldName, newName) => renamePage(id, oldName, newName) },
+    setBlockCollapsed: { enumerable: true, value: setBlockCollapsed },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     // Open and close the plugin's settings form, as Logseq's showSettingsUI and hideSettingsUI
     // open and close its settings panel. live.js draws the form.
