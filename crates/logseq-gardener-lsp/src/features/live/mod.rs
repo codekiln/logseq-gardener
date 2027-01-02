@@ -636,6 +636,10 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         } => {
             let _ = reply.send(page(hub, &name, blocks, source.as_deref()));
         }
+        ToMain::Namespace { name, tree, reply } => {
+            let today = crate::clock::today();
+            let _ = reply.send(pages::namespace(&hub.shared.index, &name, today, tree));
+        }
         ToMain::Export {
             path,
             line,
