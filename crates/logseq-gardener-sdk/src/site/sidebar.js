@@ -477,12 +477,9 @@
       else add({ type: 'contents' });
       return;
     }
-    // A page or block card a script asks for, such as a live view plugin's openInSidebar.
-    if ((request?.type === 'page' || request?.type === 'block') && typeof request.route === 'string') {
-      const route = routeAt(request.route);
-      add(request.type === 'page' ? { type: 'page', route } : { type: 'block', route, block: String(request.block) });
-      return;
-    }
+    // A page or block card a script asks for, { type, route, block }, such as a live view
+    // plugin's openInSidebar.
+    if (request?.route) return add({ ...request, route: routeAt(request.route) });
     const card = request?.target && target(request);
     if (card) add(card);
   };
