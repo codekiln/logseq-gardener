@@ -3943,6 +3943,222 @@ fn the_title_reports_an_edit_the_editor_refused() {
     client.shutdown();
 }
 
+/// Rename the page `page` to `name` as a plugin's `host.renamePage` does, with `Fruit` shown.
+fn plugin_rename(host: &str, token: &str, page: &str, name: &str) -> Value {
+    plugin_rename_from(host, token, FRUIT, page, name)
+}
+
+/// [`plugin_rename`] with the page at `source` shown.
+fn plugin_rename_from(host: &str, token: &str, source: &str, page: &str, name: &str) -> Value {
+    let reply = post(
+        host,
+        "rename",
+        Some(token),
+        &json!({"source": source, "page": page, "name": name, "run": true}),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+/// Rename `page` to `name` from a plugin, play Neovim applying the edit, and answer the
+/// browser's answer and the edit.
+fn plugin_rename_through_the_editor(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    page: &str,
+    name: &str,
+) -> (Value, Value) {
+    client.held.insert("workspace/applyEdit".to_owned());
+    client.server_requests.clear();
+    let sent = {
+        let (host, token, page, name) = (
+            host.to_owned(),
+            token.to_owned(),
+            page.to_owned(),
+            name.to_owned(),
+        );
+        std::thread::spawn(move || plugin_rename(&host, &token, &page, &name))
+    };
+    let edit = client.wait_for_server_request("workspace/applyEdit")["edit"].clone();
+    client.apply_edit(&edit);
+    client.answer("workspace/applyEdit", json!({"applied": true}));
+    (sent.join().unwrap(), edit)
+}
+
+#[test]
+fn a_plugin_renames_a_page_no_buffer_holds() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "- apple\n");
+    garden.write("pages/Apple___Red.md", "- red\n");
+    garden.write("pages/Orchard.md", "- [[Apple]] and [[Apple/Red]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // The view's Neovim renames the page, its namespace child and every link in one edit,
+    // with no question, and the browser stays on the page it shows.
+    let (answer, edit) =
+        plugin_rename_through_the_editor(&mut client, &host, &token, "apple", "Pear");
+    assert_eq!(answer, json!({"result": "landed"}), "{edit}");
+    assert!(!garden.path("pages/Apple.md").exists());
+    assert_eq!(garden.read("pages/Pear.md"), "- apple\n");
+    assert_eq!(garden.read("pages/Pear___Red.md"), "- red\n");
+    assert_eq!(
+        garden.read("pages/Orchard.md"),
+        "- [[Pear]] and [[Pear/Red]]\n"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn a_plugin_renames_the_page_the_view_shows() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "- [[Fruit]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+
+    // The rename takes the shown page's address away, so the browser goes to the new one.
+    let (answer, _) = plugin_rename_through_the_editor(&mut client, &host, &token, "FRUIT", "Pear");
+    assert_eq!(
+        answer,
+        json!({"result": "landed", "route": format!("/{}", route.replace("Fruit", "Pear"))})
+    );
+    assert_eq!(garden.read("pages/Pear.md"), TEXT);
+    assert_eq!(garden.read("pages/Apple.md"), "- [[Pear]]\n");
+    client.shutdown();
+}
+
+#[test]
+fn a_plugin_renaming_a_namespace_parent_follows_the_shown_child() {
+    let garden = garden();
+    let child = "pages/Tree___Fruit.md";
+    garden.write(child, TEXT);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(child);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+
+    // The parent has no file, and its child, which the view shows, gets a new file name, so
+    // the browser goes to the child's new address.
+    client.held.insert("workspace/applyEdit".to_owned());
+    let sent = {
+        let (host, token) = (host.clone(), token.clone());
+        std::thread::spawn(move || plugin_rename_from(&host, &token, child, "tree", "Plant"))
+    };
+    let edit = client.wait_for_server_request("workspace/applyEdit")["edit"].clone();
+    client.apply_edit(&edit);
+    client.answer("workspace/applyEdit", json!({"applied": true}));
+    let answer = sent.join().unwrap();
+    assert_eq!(garden.read("pages/Plant___Fruit.md"), TEXT);
+    let to = answer["route"].as_str().unwrap_or_default();
+    assert!(
+        to.contains("Plant") && to != format!("/{route}"),
+        "{answer} from {route}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn a_plugin_renames_a_page_only_links_name() {
+    let garden = garden();
+    garden.write("pages/Orchard.md", "- [[Apple]] #apple\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let (answer, _) = plugin_rename_through_the_editor(&mut client, &host, &token, "Apple", "Pear");
+    assert_eq!(answer, json!({"result": "landed"}));
+    assert_eq!(garden.read("pages/Orchard.md"), "- [[Pear]] #Pear\n");
+    assert!(!garden.path("pages/Pear.md").exists());
+    client.shutdown();
+}
+
+#[test]
+fn a_plugin_renames_a_page_logseq_makes_by_its_references() {
+    let garden = garden();
+    garden.write("pages/Orchard.md", "- TODO pick [[TODO]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let (answer, edit) =
+        plugin_rename_through_the_editor(&mut client, &host, &token, "todo", "Chore");
+    // The link changes as `textDocument/rename` plans it, and the task marker stays.
+    assert_eq!(answer, json!({"result": "landed"}), "{edit}");
+    assert_eq!(garden.read("pages/Orchard.md"), "- TODO pick [[Chore]]\n");
+    client.shutdown();
+}
+
+#[test]
+fn a_plugin_merges_a_page_into_another() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "- apple\n");
+    garden.write("pages/Pear.md", "- pear\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // Logseq merges with no question, and so does the plugin's rename.
+    let (answer, _) = plugin_rename_through_the_editor(&mut client, &host, &token, "Apple", "pear");
+    assert_eq!(answer, json!({"result": "landed"}));
+    assert!(!garden.path("pages/Apple.md").exists());
+    let pear = garden.read("pages/Pear.md");
+    assert!(pear.contains("pear") && pear.contains("apple"), "{pear}");
+    client.shutdown();
+}
+
+#[test]
+fn a_plugin_s_rename_is_refused_without_asking_the_editor() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "alias:: Pomme\n\n- apple\n");
+    garden.write("pages/Secret.md", "- secret\n");
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :hidden [\"pages/Secret.md\"]}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    client.server_requests.clear();
+
+    let refused = |page: &str, name: &str, reason: &str| {
+        let answer = plugin_rename(&host, &token, page, name);
+        assert_eq!(answer["result"], "refused", "{answer}");
+        let message = answer["message"].as_str().unwrap();
+        assert!(message.contains(reason), "{answer}");
+    };
+    // A name no page has, an alias, an empty name and a journal date.
+    refused("Banana", "Pear", "no page");
+    refused("Pomme", "Pear", "alias");
+    refused("Apple", "  ", "empty");
+    refused("Apple", "2026-12-31", "journal date");
+    // A page `:hidden` hides finds no page, as `host.getPage` finds none.
+    refused("Secret", "Pear", "no page");
+    // The same name changes nothing.
+    assert_eq!(
+        plugin_rename(&host, &token, "apple", "Apple"),
+        json!({"result": "same"})
+    );
+    assert!(apply_edits(&client).is_empty());
+    client.shutdown();
+}
+
 #[test]
 fn more_deletes_the_page_through_the_editor() {
     let garden = garden();
