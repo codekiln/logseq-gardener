@@ -16,7 +16,7 @@
 
 #![allow(dead_code)]
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -432,6 +432,11 @@ pub struct Client {
     /// The answer to give a server request, by method: the response's `result` or `error`
     /// member, such as `{"result": {"applied": true}}`.
     pub answers: HashMap<String, Value>,
+    /// The methods whose requests wait for [`Client::answer`] instead of an answer at once,
+    /// so a test can act first, such as apply an edit before it says so.
+    pub held: HashSet<String>,
+    /// The requests [`Client::held`] kept waiting that no [`Client::answer`] has answered yet.
+    waiting: VecDeque<Value>,
 }
 
 impl Client {
@@ -511,6 +516,8 @@ impl Client {
             notifications: VecDeque::new(),
             server_requests: Vec::new(),
             answers: HashMap::new(),
+            held: HashSet::new(),
+            waiting: VecDeque::new(),
         }
     }
 
@@ -616,6 +623,10 @@ impl Client {
     /// with its method's entry in `answers` or `null`, and queue a notification.
     fn keep(&mut self, message: Value) {
         match (message.get("id"), message.get("method")) {
+            (Some(_), Some(method)) if method.as_str().is_some_and(|m| self.held.contains(m)) => {
+                self.waiting.push_back(message.clone());
+                self.server_requests.push(message);
+            }
             (Some(id), Some(method)) => {
                 let mut answer = method
                     .as_str()
@@ -630,6 +641,18 @@ impl Client {
             (None, Some(_)) => self.notifications.push_back(message),
             _ => {}
         }
+    }
+
+    /// Answer the oldest request with `method` that [`Client::held`] kept waiting, with the
+    /// response's `result`.
+    pub fn answer(&mut self, method: &str, result: Value) {
+        let at = self
+            .waiting
+            .iter()
+            .position(|request| request["method"] == method)
+            .unwrap_or_else(|| panic!("no {method} waits for an answer"));
+        let id = self.waiting.remove(at).unwrap()["id"].clone();
+        self.send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
     }
 
     /// Take the oldest notification with `method`, waiting for it when none has arrived.

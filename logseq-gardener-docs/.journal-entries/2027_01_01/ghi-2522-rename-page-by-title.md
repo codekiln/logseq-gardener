@@ -1,0 +1,1 @@
+- Today we let you rename a page from the live view by clicking its title, as in Logseq: after Logseq's question, Neovim renames the file and the links, and the browser follows the page. See [Issue #2522 · Rename a page by editing its title in the live view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2522).
