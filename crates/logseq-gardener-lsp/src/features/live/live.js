@@ -3123,15 +3123,16 @@
   // answer. Logseq shows no page menu for a block's page, so they are absent while zoomed.
   // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L60-L175
   reasons['no-open'] = "The editor that has the page open can't open files.";
-  // Logseq 0.10.15's `delete-page-dialog`: its question, then Cancel and Yes, with the focus
-  // on Yes. Answers true for Yes, and false for Cancel, `Escape` or a click outside.
+  // Logseq 0.10.15's confirm dialog, as `delete-page-dialog` and the page title's rename draw
+  // it: the question, then Cancel and Yes, with the focus on Yes. Answers true for Yes, and
+  // false for Cancel, `Escape` or a click outside.
   // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L31-L53
-  const confirmDelete = () => new Promise(resolve => {
+  const confirmDialog = text => new Promise(resolve => {
     const back = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     const box = Object.assign(document.createElement('div'), { className: 'lsg-live-export lsg-live-confirm' });
     box.setAttribute('role', 'alertdialog');
     box.setAttribute('aria-modal', 'true');
-    const question = Object.assign(document.createElement('h3'), { id: 'lsg-live-confirm-question', textContent: 'Are you sure you want to delete this page and its file?' });
+    const question = Object.assign(document.createElement('h3'), { id: 'lsg-live-confirm-question', textContent: text });
     box.setAttribute('aria-labelledby', question.id);
     const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel' });
     const yes = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Yes' });
@@ -3212,6 +3213,8 @@
         console.error(error);
         page = null;
       }
+      // The title shows a pointer where a click renames the page.
+      document.documentElement.toggleAttribute('data-lsg-live-title', page != null && !page.journal);
       label();
     };
     // Before the shell's own click handler opens the menu.
@@ -3228,7 +3231,7 @@
         try { await navigator.clipboard.writeText(url); } catch { report(null, 'clipboard'); }
         return;
       }
-      if (item === 'delete' && !await confirmDelete()) return;
+      if (item === 'delete' && !await confirmDialog('Are you sure you want to delete this page and its file?')) return;
       let answer;
       if (item === 'public') {
         // Logseq saves the block being edited before a menu acts, so the editor's text goes
@@ -3283,6 +3286,100 @@
           .filter(entry => !entry.hidden && getComputedStyle(entry).display !== 'none');
         openBlockMenu('page', x, y, entries.map(entry => ({ label: entry.textContent, run: () => entry.click() })));
       })().catch(error => console.error(error));
+    }, true);
+    // A click on the page's title turns it into an input, as Logseq's `page-title` does, except
+    // with Shift, on a journal, while zoomed, or on a page no Neovim buffer holds. `Enter` or
+    // leaving the input acts on the name as Logseq's `blur-fn` does: the same name closes the
+    // input, an empty one warns, and any other asks Logseq's question before `lsg lsp` sends the
+    // rename to Neovim. Cancel, an empty name and a refused one put the old name back in the
+    // input; `Escape` puts it back and closes the input.
+    // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L242-L356
+    const renameTitle = title => {
+      const old = page.name;
+      const shown = [...title.childNodes];
+      const input = Object.assign(document.createElement('input'), { type: 'text', value: old, className: 'lsg-live-title-input', autocomplete: 'off' });
+      input.setAttribute('aria-label', 'Page name');
+      title.replaceChildren(input);
+      input.focus();
+      input.setSelectionRange(old.length, old.length);
+      let acting = false;
+      let closed = false;
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        if (title.isConnected) title.replaceChildren(...shown);
+      };
+      const putBack = () => {
+        input.value = old;
+        input.focus();
+      };
+      const send = async (name, run) => (await ask('/_lsg/live/rename', {
+        method: 'POST',
+        body: JSON.stringify({ source: state.source, name, run }),
+      })).json();
+      const act = async () => {
+        if (acting || closed) return;
+        acting = true;
+        try {
+          let name = input.value.trim();
+          // Logseq takes off double quotes around the name.
+          if (name.length > 1 && name.startsWith('"') && name.endsWith('"')) name = name.slice(1, -1);
+          if (name === old) { close(); return; }
+          if (name === '') {
+            showMsg('Illegal page name!', 'warning', { timeout: 6000 });
+            putBack();
+            return;
+          }
+          const check = await send(name, false);
+          if (check.result === 'refused') {
+            showMsg(check.message ?? reasons.refused, 'warning', { timeout: 6000 });
+            putBack();
+            return;
+          }
+          if (check.result !== 'landed') { close(); report(null, check.result); return; }
+          if (check.kind === 'same') { close(); return; }
+          const question = check.kind === 'merge'
+            ? `Page “${name}” already exists, merge to it?`
+            : `Do you really want to change the page name to “${name}”?`;
+          if (!await confirmDialog(question)) { putBack(); return; }
+          const answer = await send(name, true);
+          if (answer.result === 'landed' && answer.route) {
+            title.textContent = name;
+            closed = true;
+            state.go(answer.route);
+            return;
+          }
+          close();
+          if (answer.result === 'refused' && answer.message) showMsg(answer.message, 'warning', { timeout: 6000 });
+          else if (answer.result !== 'landed') report(null, answer.result);
+        } catch (error) {
+          console.error(error);
+          close();
+          report(null, 'refused');
+        } finally {
+          acting = false;
+        }
+      };
+      input.addEventListener('keydown', event => {
+        if (event.isComposing) return;
+        if (event.key === 'Enter') { event.preventDefault(); act(); }
+      });
+      input.addEventListener('keyup', event => {
+        if (event.key === 'Escape' && !acting) close();
+      });
+      input.addEventListener('blur', () => {
+        // The question's dialog takes the focus while `act` waits for the answer.
+        if (!acting) act();
+      });
+    };
+    document.addEventListener('click', event => {
+      const target = event.target;
+      if (event.button !== 0 || event.shiftKey || !(target instanceof Element) || target.closest('input')) return;
+      const title = main()?.querySelector(':scope > h1');
+      if (!title?.contains(target) || page == null || page.journal || zoomed != null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      renameTitle(title);
     }, true);
     refresh();
   };
