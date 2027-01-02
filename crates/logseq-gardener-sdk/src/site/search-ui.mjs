@@ -118,6 +118,10 @@ const COMMANDS = Object.freeze([
   ['gh', 'Go to home', 'g h'],
   ['ga', 'Go to all pages', 'g a', '[data-lsg-all-pages]'],
   ['gj', 'Go to journals', 'g j', '[data-lsg-journals-link]'],
+  // The live view marks the page when its journal keys work.
+  ['gn', 'Go to next journal', 'g n', '[data-lsg-live-journals]'],
+  ['gp', 'Go to previous journal', 'g p', '[data-lsg-live-journals]'],
+  ['gt', 'Go to tomorrow', 'g t', '[data-lsg-live-journals]'],
 ]);
 const ROWS = 5;
 const svg = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;

@@ -75,6 +75,10 @@
     ga: () => go('[data-lsg-all-pages]'),
     gj: () => go('[data-lsg-journals-link]'),
     gg: () => go('[data-lsg-graph-shortcut]'),
+    // The live view's journal keys; the published site has no such function, so they do nothing.
+    gn: () => window.logseqGardenerLiveJournal?.('next'),
+    gp: () => window.logseqGardenerLiveJournal?.('previous'),
+    gt: () => window.logseqGardenerLiveJournal?.('tomorrow'),
     gf: flash,
     tc: flash,
   };

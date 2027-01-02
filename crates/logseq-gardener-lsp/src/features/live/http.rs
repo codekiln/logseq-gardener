@@ -98,6 +98,14 @@ pub(crate) enum ToMain {
     /// visit names one. With `true`, the person zoomed in the browser instead, into the block
     /// or out to the whole page, and the editor zooms the same way.
     Visit(VisitPage, Option<VisitBlock>, bool),
+    /// The person pressed `g n`, `g p` or `g t` on `page`, the page the browser shows, if it
+    /// is one: the reply is the journal's file and title, or `None` when journals are off.
+    /// While following is on, the editor that leads the view opens the journal.
+    Journal {
+        page: Option<VisitPage>,
+        step: JournalStep,
+        reply: Sender<Option<(PathBuf, String)>>,
+    },
     /// Undo the last change to the buffer of `path`, or redo it, in the editor that made
     /// `version`; the reply is the result.
     Undo {
@@ -123,6 +131,15 @@ pub(crate) enum ToMain {
         collapsed: bool,
         reply: Sender<Value>,
     },
+}
+
+/// The journal key a person pressed: `g n`, `g p` or `g t`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum JournalStep {
+    Next,
+    Previous,
+    Tomorrow,
 }
 
 /// A page a browser visits: its file, relative to the garden root, or the title of a page
@@ -263,6 +280,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("POST", "_lsg/live/fold") => fold(&mut stream, shared, &request),
         ("POST", "_lsg/live/undo") => undo(&mut stream, shared, &request),
         ("POST", "_lsg/live/visit") => visit(&mut stream, shared, &request),
+        ("POST", "_lsg/live/journal") => journal(&mut stream, shared, &request),
         ("POST", "_lsg/live/complete") => complete(&mut stream, shared, &request),
         ("POST", "_lsg/live/asset") => asset(&mut stream, shared, &mut request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
@@ -903,6 +921,65 @@ fn visit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io:
         None => eprintln!("lsg lsp: the live view was too busy to open {route} in the editor"),
     }
     send(stream, "204 No Content", "text/plain", b"", "POST")
+}
+
+#[derive(Deserialize)]
+struct JournalBody {
+    route: String,
+    step: JournalStep,
+}
+
+/// Work out the journal a journal key opens, let the main loop open it in the editor, and
+/// answer with the journal's route for the browser to load, or `null` when there is none.
+fn journal(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<JournalBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad journal\n",
+            "POST",
+        );
+    };
+    let wait = Duration::from_secs(5);
+    let (reply, answer) = channel();
+    let page = shared
+        .site
+        .send(ToSite::Page(site_route(&body.route), reply))
+        .ok()
+        .and_then(|()| answer.recv_timeout(wait).ok())
+        .flatten();
+    let (reply, answer) = channel();
+    let journal = shared
+        .main
+        .send(ToMain::Journal {
+            page,
+            step: body.step,
+            reply,
+        })
+        .ok()
+        .and_then(|()| answer.recv_timeout(wait).ok())
+        .flatten();
+    let route = journal.and_then(|(path, title)| {
+        let (reply, answer) = channel();
+        shared
+            .site
+            .send(ToSite::Journal { path, title, reply })
+            .ok()
+            .and_then(|()| answer.recv_timeout(wait).ok())
+            .flatten()
+    });
+    let answer = json!({ "route": route.map(|route| format!("/{route}")) }).to_string();
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        answer.as_bytes(),
+        "POST",
+    )
 }
 
 /// The site's route for a path the browser asks for, such as `Pear/` for `/Pear/index.html`.
