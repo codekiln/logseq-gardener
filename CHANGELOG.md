@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.339](https://github.com/codekiln/logseq-gardener/compare/v0.0.338...v0.0.339) - 2027-01-02
+
+### Added
+
+- *(live)* open an empty page for a name no page has (#2559) (#2590)
+
 ## [0.0.338](https://github.com/codekiln/logseq-gardener/compare/v0.0.337...v0.0.338) - 2027-01-02
 
 - Added `host.openPage`, `host.pushState` and `host.replaceState` so a live view plugin can go to a page, as Logseq's `logseq.App.pushState` does (#2560)
