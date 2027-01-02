@@ -165,10 +165,8 @@ function hostFor(plugin, state) {
       currentPage: live.currentPage,
       edit: live.edit,
       getBlockProperty: live.getBlockProperty,
-      getCurrentGraph: live.getCurrentGraph,
       getPage: live.getPage,
       getPageBlocksTree: live.getPageBlocksTree,
-      getUserConfigs: live.getUserConfigs,
       insert: live.insert,
       registerBlockContextMenuItem(label, callback) {
         const remove = live.menuItem(state, label, callback);

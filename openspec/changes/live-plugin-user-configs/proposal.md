@@ -23,7 +23,6 @@ None.
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/garden_settings.rs`: the two new settings.
-- `crates/logseq-gardener-lsp/src/features/live/`: `host.mjs` (the calls) and `http.rs` (the route).
-- `crates/logseq-gardener-sdk/src/site/host.mjs`: hands the calls to each plugin.
+- `crates/logseq-gardener-lsp/src/features/live/`: `host.mjs` (the calls, added through `extend`) and `http.rs` (the route).
 - Tests: `tests/lsp_live_view.rs` and `tests/live-host-user-configs.test.cjs`.
 - Docs: `logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md`.

@@ -10,7 +10,8 @@
 // in `extend`'s properties, or in the host object in crates/logseq-gardener-sdk/src/site/host.mjs,
 // and put its tests in a test file of its own, such as tests/live-host-<call>.test.cjs. Then two
 // pull requests that each add a call change different lines, unless their names sort next to
-// each other.
+// each other. Prefer `extend` for a call that needs nothing from the site's host: every
+// published site with a plugin loads that host, and `mise run parity:budgets` caps its size.
 const freeze = Object.freeze;
 
 // A block's property lines, as Logseq 0.10.15's `simplified-property?` and `insert-property`
@@ -1099,8 +1100,10 @@ export default (host) => {
   const extend = (target, id, state) => Object.defineProperties(target, {
     closeMsg: { enumerable: true, value: closeMsg },
     createPage: { enumerable: true, value: createPage },
+    getCurrentGraph: { enumerable: true, value: getCurrentGraph },
     getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
     getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
+    getUserConfigs: { enumerable: true, value: getUserConfigs },
     // Close the plugin's settings form, as Logseq's hideSettingsUI closes its settings panel.
     hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
     insertAtEditingCursor: { enumerable: true, value: insertAtEditingCursor },
@@ -1209,10 +1212,8 @@ export default (host) => {
     edit,
     extend,
     getBlockProperty,
-    getCurrentGraph,
     getPage,
     getPageBlocksTree,
-    getUserConfigs,
     insert,
     loadSettings,
     menuItem,

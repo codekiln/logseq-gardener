@@ -44,6 +44,7 @@ Logseq 0.10.15's `get_user_configs` ([api.cljs](https://github.com/logseq/logseq
 - **Reuse `GardenSettings`.** The route answers each value from `GardenSettings::read`, so a plugin sees the same workflow and date format that `lsg lsp` uses for `<localleader>t` and journal titles. `:preferred-format` and `:start-of-week` join `GardenSettings` with Logseq's defaults.
 - **The browser answers the theme and the language.** `lsg` keeps neither setting. The theme is the one `lsg-theme.js` draws, `light` or `dark`, and the language is `navigator.language`.
 - **`path` holds the full folder.** The live view listens on `127.0.0.1` and answers only requests with its token, so the folder never leaves the computer. A plugin that writes a file path, such as a link to an asset, needs it. Alternative: answer only the folder's name. That breaks plugins that build paths as Logseq gives them.
+- **Add the calls through `extend`.** The live host module's `extend` adds them to each plugin's host, so the site's host module, which every published site with a plugin loads, doesn't grow. `mise run parity:budgets` caps that module at 4,000 bytes gzipped, and listing the calls there went over it.
 - **One route for both calls.** Both calls read the same file, so one answer holds both, and a plugin that calls both makes two small requests.
 
 ## Risks / Trade-offs

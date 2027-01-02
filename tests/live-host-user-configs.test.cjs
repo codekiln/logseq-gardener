@@ -33,7 +33,9 @@ async function setup({ answer = { configs: CONFIGS, graph: GRAPH }, ok = true, t
     return { ok, json: async () => answer };
   };
   const { default: make } = await import(url);
-  return { calls: make({ active: [] }), asked };
+  const calls = {};
+  make({ active: [] }).extend(calls, 'configs', { commands: new Set() });
+  return { calls, asked };
 }
 
 test("getUserConfigs answers the garden's settings with the theme and the language", async () => {

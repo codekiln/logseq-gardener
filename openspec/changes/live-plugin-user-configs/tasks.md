@@ -8,7 +8,7 @@
 
 ## 3. Browser
 
-- [x] 3.1 Add `getUserConfigs` and `getCurrentGraph` to the live host module and to the site host's live calls, each on its own line in its alphabetical place
+- [x] 3.1 Add `getUserConfigs` and `getCurrentGraph` through the live host module's `extend`, each on its own line in its alphabetical place, so the published site's host stays within its size budget
 
 ## 4. Checks
 
