@@ -1,6 +1,6 @@
 ## Decision
 
-`host.openPage(name, { anchor, replace })` asks `GET /_lsg/live/open?name=` for the address of the page the name finds, then does what a click on a link to that page does: it tells `POST /_lsg/live/visit`, so Neovim opens the page while following is on, and loads the address, keeping the Back button's history unless `replace` asks otherwise. `host.openInSidebar(target)` adds a page or block card to the right sidebar, as a Shift-click adds one. `host.pushState` and `host.replaceState` take Logseq's arguments and call `openPage` for the `page` route.
+`host.openPage(name, { anchor, replace })` asks `GET /_lsg/live/address?name=` for the address of the page the name finds, then does what a click on a link to that page does: it tells `POST /_lsg/live/visit`, so Neovim opens the page while following is on, and loads the address, keeping the Back button's history unless `replace` asks otherwise. `host.openInSidebar(target)` adds a page or block card to the right sidebar, as a Shift-click adds one. `host.pushState` and `host.replaceState` take Logseq's arguments and call `openPage` for the `page` route.
 
 ## Context
 
@@ -25,7 +25,7 @@ In the live view a click on a link to another page posts the address to `/_lsg/l
 
 ## Decisions
 
-- **Go as a click goes.** The browser posts the address to `/_lsg/live/visit` and loads it, the path a link click takes, so following, the `leaving` guard against Neovim's echo, and the Back button all behave the same. Alternative: have `lsg lsp` open the page in Neovim and let following move the browser. That works only while following is on.
+- **Go as a click goes.** The browser posts the address to `/_lsg/live/visit` and loads it, the path a link click takes, so following, the Back button, and the guard that keeps Neovim's page change from sending the browser elsewhere all behave the same. Alternative: have `lsg lsp` open the page in Neovim and let following move the browser. That works only while following is on.
 - **The server finds the page, and the site names its address.** `lsg lsp` finds the page as `host.getPage` does, so the parity cases match, and takes its destination as `gd` does, which for an alias is the page that lists it. The site thread then gives the destination's address the way the journal keys do: its file's address, the address of a page with no file, or an empty journal page for a journal day with neither. A journal title in the garden's format finds that day's journal even when nothing names it, because Logseq shows an empty journal for it too.
 - **An alias goes to the page that lists it.** Logseq's `pushState` with an alias shows the alias's own page, whose blocks are empty and whose references include the listing page's. The live view has no page for an alias, and a link to the alias leads to the listing page, so the call goes there too. This is the same case `renamePage` refuses, because a rename must name a page of its own; going to a page needs none.
 - **An anchor becomes the address's fragment.** Logseq scrolls to the element whose id the anchor names, such as `ls-block-<uuid>`. The site marks a block with an `id::` as `block-<uuid>`, so `ls-block-<uuid>` becomes `#block-<uuid>`, and any other anchor is kept as it is.

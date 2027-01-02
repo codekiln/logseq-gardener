@@ -53,9 +53,10 @@ pub(crate) enum ToSite {
     /// Following was turned off, or another editor leads: forget every cursor line, and tell
     /// each browser to drop its mark.
     ForgetCursors,
-    /// The route of the journal at `path`, titled `title`, that a journal key opens: its
-    /// page, or an empty journal page when no file or name gives it one; `None` when another
-    /// page holds the route.
+    /// The route of the page at `path`, titled `title`, that a journal key or a plugin's
+    /// `host.openPage` opens: its file's page, the page of that title with no file, or an
+    /// empty journal page when `title` is a journal's that no file or name gives a page;
+    /// `None` when there is none, or when another page holds the empty journal's route.
     Journal {
         path: PathBuf,
         title: String,

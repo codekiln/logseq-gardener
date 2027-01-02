@@ -7,7 +7,7 @@ A Logseq plugin that takes the person to a page, such as one that opens a random
 - The live view's plugin host gains `host.openPage(name, { anchor, replace })`, which goes to the page the name finds the way a click on a link to it goes there: Neovim opens the page too while following is on, and the browser's Back button returns. `replace` goes there without a new history entry, as Logseq's `replaceState` does.
 - The host gains `host.pushState(route, params, query)` and `host.replaceState(route, params, query)` with Logseq's arguments, so a plugin's calls carry over unchanged. They support the `page` route only; any other route logs a warning under the plugin's id and goes nowhere.
 - The host gains `host.openInSidebar(target)`, which opens a page or a block in the right sidebar the way Shift-click does. `target` is a page name, a block's uuid or a block name, as the other block calls name blocks.
-- A new route, `GET /_lsg/live/open`, answers with the address of the page a name finds, or of the page that holds a block's uuid. The route finds pages as `host.getPage` does, so the Logseq parity cases for which pages exist apply.
+- A new route, `GET /_lsg/live/address`, answers with the address of the page a name finds, or of the page that holds a block's uuid. The route finds pages as `host.getPage` does, so the Logseq parity cases for which pages exist apply.
 - The right sidebar's script takes a page or block card from a script, as well as from a Shift-click, and the site's shell passes such a request on.
 - Docs: `lsg/Ref/Plugin-Host-API`. The Logseq Desktop in Neovim audit covers what a person does in Logseq, not the plugin API, so it has no row to change.
 

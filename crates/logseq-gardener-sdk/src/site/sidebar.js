@@ -1,6 +1,6 @@
 // Logseq's right sidebar: cards for pages and blocks beside the current page. lsg-shell.js
 // loads this file on first use and passes it each request: 'toggle', 'contents', 'restore',
-// {type: 'slides'} from View as slides, or a Shift-click event. Cards fetch published page files; nothing loads before use.
+// {type: 'slides'} from View as slides, a page or block card from a script, or a Shift-click event. Cards fetch published page files; nothing loads before use.
 (() => {
   if (window.logseqGardenerSidebar) return;
   const KEY = 'logseq-gardener-right-sidebar';
@@ -475,6 +475,12 @@
       const has = state.cards.find(card => card.type === 'contents');
       if (has && state.open) remove([has]);
       else add({ type: 'contents' });
+      return;
+    }
+    // A page or block card a script asks for, such as a live view plugin's openInSidebar.
+    if ((request?.type === 'page' || request?.type === 'block') && typeof request.route === 'string') {
+      const route = routeAt(request.route);
+      add(request.type === 'page' ? { type: 'page', route } : { type: 'block', route, block: String(request.block) });
       return;
     }
     const card = request?.target && target(request);
