@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.334](https://github.com/codekiln/logseq-gardener/compare/v0.0.333...v0.0.334) - 2027-01-02
 
-### Added
-
-- *(live)* let a live view plugin fold a block (#2544) (#2554)
+- Added `host.setBlockCollapsed` so a live view plugin can fold, unfold or toggle a block, as Logseq's `setBlockCollapsed` does (#2554)
 
 ## [0.0.333](https://github.com/codekiln/logseq-gardener/compare/v0.0.332...v0.0.333) - 2027-01-02
 
