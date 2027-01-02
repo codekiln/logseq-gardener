@@ -66,6 +66,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `getEditingBlockContent()` | Only in the live web view: the block editor's text, unsaved typing included, as Logseq's `getEditingBlockContent` does. A published site has no `getEditingBlockContent`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
+		  | `getUserConfigs()` | Only in the live web view: the garden's settings, such as its date format and its `TODO` or `LATER`, as Logseq's `getUserConfigs` answers them. A published site has no `getUserConfigs`. |
+		  | `getCurrentGraph()` | Only in the live web view: the graph's address, its folder's name and its folder, as Logseq's `getCurrentGraph` answers them. A published site has no `getCurrentGraph`. |
 		  | `createPage(name, properties, options)` | Only in the live web view: makes a page, as Logseq's `createPage` does, and opens it unless `options.redirect` is `false`. A published site has no `createPage`. |
 		  | `renamePage(oldName, newName)` | Only in the live web view: asks Neovim to rename a page and every link to it, as Logseq's `renamePage` does. A published site has no `renamePage`. |
 		  | `openPage(name, { anchor, replace })` | Only in the live web view: goes to a page, as Logseq's `pushState('page', { name })` does. A published site has no `openPage`. |
@@ -340,6 +342,31 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- `currentBlock()` settles with the block whose editor is open. When no editor is open, it settles with the first selected block, as Logseq does, and with `null` when nothing is selected either.
 			- `selectedBlocks()` settles with the selected blocks in page order, or with `null` when no block is selected. You select blocks with `Escape` in the editor, `Shift+Up` and `Shift+Down`, or a Shift-click.
 			- Logseq gives each block's whole entity, with its content and children. `lsg` gives the name; read the text with `text(block)`.
+		- ### The garden's settings
+			- `getUserConfigs()` and `getCurrentGraph()` tell a plugin how the garden is set up, as Logseq 0.10.15's [`getUserConfigs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L95-L110) and [`getCurrentGraph`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L147-L153) do. Each returns a promise, and settles with `null` when `lsg lsp` gives no answer:
+				- ```js
+				  host.registerSlashCommand?.('Add a task', async ({ block }) => {
+				    const { preferredTodo } = await host.getUserConfigs();
+				    await host.insert({ block, content: `${preferredTodo} ` });
+				  });
+				  ```
+			- `lsg lsp` reads `logseq/config.edn` on each call, so a setting you change shows in the next one. Where the file has no value, each key takes Logseq's default:
+				- | Key | Source | Default |
+				  | --- | --- | --- |
+				  | `preferredFormat` | `:preferred-format`, in lower case | `markdown` |
+				  | `preferredWorkflow` | `:preferred-workflow`: `now` when it names `now` or `NOW`, `todo` otherwise | `now` |
+				  | `preferredTodo` | `LATER` for the `now` workflow, `TODO` for `todo` | `LATER` |
+				  | `preferredDateFormat` | `:journal/page-title-format` | `MMM do, yyyy` |
+				  | `preferredStartOfWeek` | `:start-of-week`, a day from `0` for Monday to `6` for Sunday | `6` |
+				  | `showBrackets` | `:ui/show-brackets?` | `true` |
+				  | `enabledJournals` | `:feature/enable-journals?` | `true` |
+				  | `enabledFlashcards` | `:feature/enable-flashcards?` | `true` |
+				  | `currentGraph` | the graph's address, `logseq_local_` and the garden's folder | |
+				  | `preferredThemeMode` | the theme the view draws, `light` or `dark` | |
+				  | `preferredLanguage` | the browser's language, such as `en-US` | |
+				  | `me` | always `null`, since `lsg` has no signed-in user | |
+			- Logseq also reads the older `:date-formatter` key when `:journal/page-title-format` is missing; `lsg` doesn't yet, anywhere. [Issue #2591](https://github.com/codekiln/logseq-gardener/issues/2591) tracks it.
+			- `getCurrentGraph()` settles with `{ url, name, path }`: the same address as `currentGraph`, the name of the garden's folder, and the full folder, such as `/home/ada/notes`. The live view answers only on your own computer, so the folder doesn't leave it.
 		- ### registerSlashCommand
 			- `registerSlashCommand(label, callback)` adds a command named `label` to the `/` menu of the live web view's block editor, as Logseq 0.10.15's [`registerSlashCommand`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.user.ts#L286-L299) does with a callback. It returns a function that removes the command.
 			- The menu lists the plugins' commands after `lsg`'s own, and keeps only those that match the text you type after the `/`, the same way it matches `lsg`'s own commands.

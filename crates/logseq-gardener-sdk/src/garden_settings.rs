@@ -85,6 +85,12 @@ pub struct GardenSettings {
     pub filename_format: FilenameFormat,
     /// `:preferred-workflow`: the marker a block without one gets from "Toggle TODO".
     pub task_workflow: TaskWorkflow,
+    /// `:preferred-format`, in lower case without its `:`, such as `markdown` or `org`: the
+    /// format Logseq writes a new page in. `markdown` when unset.
+    pub preferred_format: String,
+    /// `:start-of-week`: the day a week starts on, from 0 for Monday to 6 for Sunday, as
+    /// Logseq's date picker reads it. 6 when unset or not a day number.
+    pub start_of_week: i64,
     /// `:feature/enable-timetracking?`: Logseq writes `CLOCK:` lines as a task starts and
     /// ends. On unless the key is `false`.
     pub timetracking: bool,
@@ -172,6 +178,8 @@ impl Default for GardenSettings {
             comma_separated_properties: Vec::new(),
             filename_format: FilenameFormat::Legacy,
             task_workflow: TaskWorkflow::Now,
+            preferred_format: "markdown".to_owned(),
+            start_of_week: 6,
             timetracking: true,
             logical_outdenting: false,
             clock_seconds: true,
@@ -298,6 +306,23 @@ impl GardenSettings {
                             TaskWorkflow::Todo
                         };
                     }
+                    continue;
+                }
+                ":preferred-format" => {
+                    if let Form::Atom(name) | Form::Str(name) = value
+                        && name != "nil"
+                        && !name.trim_start_matches(':').is_empty()
+                    {
+                        settings.preferred_format = name.trim_start_matches(':').to_lowercase();
+                    }
+                    continue;
+                }
+                ":start-of-week" => {
+                    settings.start_of_week = match value {
+                        Form::Atom(ref v) => v.parse().ok().filter(|day| (0..=6).contains(day)),
+                        _ => None,
+                    }
+                    .unwrap_or(6);
                     continue;
                 }
                 ":property/separated-by-commas" => {
@@ -1408,6 +1433,28 @@ mod tests {
         );
         assert_eq!(template(r#"{:default-templates {:journals ""}}"#), None);
         assert_eq!(template(r#"{:default-templates {:journals nil}}"#), None);
+    }
+
+    #[test]
+    fn the_format_and_week_settings_follow_logseq() {
+        let read = |text: &str| {
+            let settings = GardenSettings::parse(text).0;
+            (settings.preferred_format, settings.start_of_week)
+        };
+        assert_eq!(read("{}"), ("markdown".to_owned(), 6));
+        assert_eq!(
+            read("{:preferred-format :Org :start-of-week 0}"),
+            ("org".to_owned(), 0)
+        );
+        assert_eq!(
+            read(r#"{:preferred-format "Markdown" :start-of-week 3}"#),
+            ("markdown".to_owned(), 3)
+        );
+        assert_eq!(
+            read("{:preferred-format nil :start-of-week 7}"),
+            ("markdown".to_owned(), 6)
+        );
+        assert_eq!(read(r#"{:start-of-week "1"}"#).1, 6);
     }
 
     #[test]

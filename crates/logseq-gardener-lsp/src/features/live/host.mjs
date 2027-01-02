@@ -643,6 +643,26 @@ export default (host) => {
   const getPage = (name) => askPage(name, false);
   const getPageBlocksTree = (name) => askPage(name, true);
 
+  // The garden's settings and its graph, as Logseq 0.10.15's getUserConfigs and getCurrentGraph
+  // answer them. The server reads logseq/config.edn on each call, so a changed setting shows
+  // in the next one; the browser adds the theme the view draws and its own language, since lsg
+  // keeps neither setting. Each settles with null when the server gives no answer.
+  const askConfigs = () => fetch('/_lsg/live/configs', { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null);
+  const themeMode = () => {
+    const drawn = window.logseqGardenerTheme?.appearance?.();
+    if (drawn === 'dark' || drawn === 'light') return drawn;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  };
+  const getUserConfigs = async () => {
+    const answer = await askConfigs();
+    if (!answer?.configs) return null;
+    const language = typeof navigator === 'undefined' ? null : navigator.language ?? null;
+    return deepFreeze({ preferredLanguage: language, preferredThemeMode: themeMode(), ...answer.configs });
+  };
+  const getCurrentGraph = async () => deepFreeze((await askConfigs())?.graph ?? null);
+
   // Make a page, as Logseq 0.10.15's createPage does: the server answers with the page the
   // name finds, or writes the new page's file when `properties` give it one, and with
   // `redirect` opens it in Neovim and names its route, which the browser then goes to. The
@@ -1189,8 +1209,10 @@ export default (host) => {
     edit,
     extend,
     getBlockProperty,
+    getCurrentGraph,
     getPage,
     getPageBlocksTree,
+    getUserConfigs,
     insert,
     loadSettings,
     menuItem,
