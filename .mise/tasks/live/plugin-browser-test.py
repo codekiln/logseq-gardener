@@ -38,7 +38,7 @@ host.edit takes, so a read, a change to part of it and an edit back keep every o
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer; a settings plugin there reads, writes and hears its file in
 ~/.logseq/settings, and its settings form, opened from the palette, draws each kind of
-schema item, saves each change and follows the file. A third garden checks that a page first-party plugins serve,
+schema item with its Markdown description cleaned, saves each change and follows the file. A third garden checks that a page first-party plugins serve,
 with `maturity::` and a podcast recording, redraws before a save, and that each plugin gets its
 adoption call again with the page's new metadata. Prints one JSON line of results.
 """
@@ -690,13 +690,14 @@ def check_garden_plugin(lsg, results):
 
 
 SCHEMA = [
-    {'key': 'tag', 'type': 'string', 'title': 'Tag', 'description': 'The tag of a board', 'default': 'kanban'},
+    {'key': 'tag', 'type': 'string', 'title': 'Tag', 'description': 'The tag of a **board**. See [boards](https://example.com/boards).', 'default': 'kanban'},
     {'key': 'columns', 'type': 'number', 'title': 'Columns', 'default': 3},
     {'key': 'look', 'type': 'heading', 'title': 'Look', 'description': 'How boards look'},
     {'key': 'compact', 'type': 'boolean', 'title': 'Compact', 'default': False},
     {'key': 'theme', 'type': 'enum', 'title': 'Theme', 'enumChoices': ['light', 'dark'], 'default': 'light'},
     {'key': 'lanes', 'type': 'enum', 'title': 'Lanes', 'enumPicker': 'checkbox', 'enumChoices': ['todo', 'doing', 'done'], 'default': ['todo']},
-    {'key': 'colors', 'type': 'object', 'title': 'Colors', 'default': {'done': 'green'}},
+    {'key': 'colors', 'type': 'object', 'title': 'Colors', 'default': {'done': 'green'},
+     'description': 'Edit `colors` by hand.<script>window.__described = 1</script><img src="javascript:window.__described = 2" onerror="window.__described = 3">'},
     {'key': 'notes', 'type': 'string', 'title': 'Notes', 'inputAs': 'textarea', 'default': ''},
     {'key': 'odd', 'type': 'date-range', 'title': 'Odd'},
 ]
@@ -734,6 +735,17 @@ def settings_form(page, settings_file, errors, results):
     expect(rows.nth(7).locator('textarea')).to_have_count(1)
     expect(rows.nth(8)).to_have_text('#Not Handled#odd')
     results['settings_form_draws_schema'] = True
+
+    # A description is Markdown, drawn as cleaned HTML, as Logseq's panel draws it.
+    described = rows.nth(0).locator('.lsg-live-settings-description')
+    expect(described.locator('strong')).to_have_text('board')
+    expect(described.locator('a')).to_have_attribute('href', 'https://example.com/boards')
+    expect(described.locator('a')).to_have_attribute('target', '_blank')
+    unsafe = rows.nth(6).locator('.lsg-live-settings-description')
+    expect(unsafe.locator('code')).to_have_text('colors')
+    expect(unsafe.locator('script, [onerror], [src^=javascript]')).to_have_count(0)
+    assert page.evaluate('() => window.__described') is None
+    results['settings_form_draws_markdown'] = True
 
     # Each change saves its key; a text box saves after a second without typing, as text.
     tag.fill('projects')
