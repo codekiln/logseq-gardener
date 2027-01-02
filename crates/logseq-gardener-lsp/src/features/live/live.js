@@ -3146,8 +3146,19 @@
     const keys = event => {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (event.type !== 'keydown') return;
-      if (event.key === 'Escape') done(false);
+      // A held key, such as the `Enter` that asked the question, answers nothing.
+      if (event.type !== 'keydown' || event.repeat) return;
+      if (event.key === 'Escape') {
+        // The `Escape` that closes the dialog ends there, so its key up reaches no input.
+        const swallow = up => {
+          if (up.key !== 'Escape') return;
+          up.preventDefault();
+          up.stopImmediatePropagation();
+          window.removeEventListener('keyup', swallow, true);
+        };
+        window.addEventListener('keyup', swallow, true);
+        done(false);
+      }
       else if (event.key === 'Tab') (document.activeElement === yes ? cancel : yes).focus();
       else if (event.key === 'Enter' || event.key === ' ') done(document.activeElement === yes);
     };
@@ -3309,7 +3320,9 @@
         closed = true;
         if (title.isConnected) title.replaceChildren(...shown);
       };
+      // A redraw of the page can replace the title, and the input with it.
       const putBack = () => {
+        if (!input.isConnected) { closed = true; return; }
         input.value = old;
         input.focus();
       };
@@ -3343,13 +3356,16 @@
             : `Do you really want to change the page name to “${name}”?`;
           if (!await confirmDialog(question)) { putBack(); return; }
           const answer = await send(name, true);
-          if (answer.result === 'landed' && answer.route) {
-            title.textContent = name;
+          if (answer.result === 'landed') {
             closed = true;
-            state.go(answer.route);
+            if (title.isConnected) title.textContent = name;
+            if (answer.route) state.go(answer.route);
+            else showMsg('Neovim renamed the page. Open it again from Neovim with \\V to see it here.', 'warning', { timeout: 6000 });
             return;
           }
           close();
+          // The index changed between the question and the answer.
+          if (answer.result === 'same') return;
           if (answer.result === 'refused' && answer.message) showMsg(answer.message, 'warning', { timeout: 6000 });
           else if (answer.result !== 'landed') report(null, answer.result);
         } catch (error) {
@@ -3372,14 +3388,19 @@
         if (!acting) act();
       });
     };
+    // The page's state is asked again at each click, so the input holds the title Neovim has now.
     document.addEventListener('click', event => {
       const target = event.target;
       if (event.button !== 0 || event.shiftKey || !(target instanceof Element) || target.closest('input')) return;
       const title = main()?.querySelector(':scope > h1');
-      if (!title?.contains(target) || page == null || page.journal || zoomed != null) return;
+      if (!title?.contains(target) || zoomed != null) return;
       event.preventDefault();
       event.stopPropagation();
-      renameTitle(title);
+      (async () => {
+        await refresh();
+        if (page == null || page.journal || zoomed != null || !title.isConnected || title.querySelector('input')) return;
+        renameTitle(title);
+      })().catch(error => console.error(error));
     }, true);
     refresh();
   };

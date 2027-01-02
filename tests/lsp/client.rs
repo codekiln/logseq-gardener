@@ -435,6 +435,8 @@ pub struct Client {
     /// The methods whose requests wait for [`Client::answer`] instead of an answer at once,
     /// so a test can act first, such as apply an edit before it says so.
     pub held: HashSet<String>,
+    /// The requests [`Client::held`] kept waiting that no [`Client::answer`] has answered yet.
+    waiting: VecDeque<Value>,
 }
 
 impl Client {
@@ -515,6 +517,7 @@ impl Client {
             server_requests: Vec::new(),
             answers: HashMap::new(),
             held: HashSet::new(),
+            waiting: VecDeque::new(),
         }
     }
 
@@ -621,6 +624,7 @@ impl Client {
     fn keep(&mut self, message: Value) {
         match (message.get("id"), message.get("method")) {
             (Some(_), Some(method)) if method.as_str().is_some_and(|m| self.held.contains(m)) => {
+                self.waiting.push_back(message.clone());
                 self.server_requests.push(message);
             }
             (Some(id), Some(method)) => {
@@ -639,16 +643,15 @@ impl Client {
         }
     }
 
-    /// Answer the newest request with `method` that [`Client::held`] kept waiting, with the
+    /// Answer the oldest request with `method` that [`Client::held`] kept waiting, with the
     /// response's `result`.
     pub fn answer(&mut self, method: &str, result: Value) {
-        let id = self
-            .server_requests
+        let at = self
+            .waiting
             .iter()
-            .rev()
-            .find(|request| request["method"] == method)
-            .unwrap_or_else(|| panic!("the server sent no {method}"))["id"]
-            .clone();
+            .position(|request| request["method"] == method)
+            .unwrap_or_else(|| panic!("no {method} waits for an answer"));
+        let id = self.waiting.remove(at).unwrap()["id"].clone();
         self.send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
     }
 

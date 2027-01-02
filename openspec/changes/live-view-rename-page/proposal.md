@@ -19,7 +19,7 @@ In Logseq 0.10.15 a person renames a page by clicking its title and typing a new
 
 ## Impact
 
-- `crates/logseq-gardener-lsp/src/features/live/`: a new `rename.rs`, a route in `http.rs`, the pending edit in `mod.rs`, and the title editor in `live.js` and `live.css`.
+- `crates/logseq-gardener-lsp/src/features/live/`: a new `rename.rs`, a route in `http.rs`, the waiting renames in `mod.rs`, and the title editor in `live.js` and `live.css`.
 - `crates/logseq-gardener-lsp/src/features/live/page_menu.rs`: the page state says whether the page is a journal, whose title Logseq doesn't let a person edit.
 - Tests: `tests/lsp_live_view.rs` and a new `.mise/tasks/live/rename-browser-test.py`.
 - Docs: the rename row on the Links and Pages audit page, the How To for the live view, and a journal entry.

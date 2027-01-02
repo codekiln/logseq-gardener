@@ -188,6 +188,8 @@ pub(super) fn response(server: &mut Server, response: &Response) -> bool {
         super::disk_changed(server);
         renaming.settle("landed");
     } else {
+        // The page stays, so no merge waits for its file to go.
+        server.session.merge = None;
         renaming.settle("refused");
     }
     true

@@ -12,7 +12,8 @@ The script plays Neovim with the stand-in from `plugin-browser-test.py`, which h
 advertises the `rename` and `delete` file operations and applies a rename's whole workspace
 edit to the garden, reopening the renamed page's buffer under its new name. The checks follow
 the scenarios of the requirement `Rename a page by editing its title`: the same name closes
-the input, an empty name warns and puts the old name back, Cancel and `Escape` change nothing,
+the input, an empty name warns and puts the old name back, Cancel and `Escape`, in the input
+and in the dialog, change nothing,
 Yes renames the page and its links and goes to the renamed page, a name another page has
 merges into that page, and a journal's title opens no input. Prints one JSON line of results.
 """
@@ -164,6 +165,13 @@ def main():
             page.wait_for_selector('.lsg-live-confirm')
             assert page.evaluate(DIALOG) == ['Do you really want to change the page name to “Pears”?', 'Yes'], page.evaluate(DIALOG)
             page.click('.lsg-live-confirm button:text("Cancel")')
+            page.wait_for_function('() => !document.querySelector(".lsg-live-confirm")')
+            assert page.evaluate(INPUT) == ['Pear', True], page.evaluate(INPUT)
+            # `Escape` in the dialog answers as Cancel does, and leaves the input open.
+            page.fill('main > h1 > input', 'Pears')
+            page.keyboard.press('Enter')
+            page.wait_for_selector('.lsg-live-confirm')
+            page.keyboard.press('Escape')
             page.wait_for_function('() => !document.querySelector(".lsg-live-confirm")')
             assert page.evaluate(INPUT) == ['Pear', True], page.evaluate(INPUT)
             page.keyboard.press('Escape')

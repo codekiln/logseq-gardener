@@ -14,7 +14,7 @@ In the live view, a click on the page's title SHALL replace the title with an in
 
 `Escape` in the input SHALL put the old name back and close the input.
 
-Yes SHALL send the name with `POST /_lsg/live/rename` and `run: true`. `lsg lsp` SHALL plan the rename again, send its workspace edit to the editor session that holds the page's buffer as one `workspace/applyEdit`, and answer the browser once the editor answers. When the editor applied the edit, the answer SHALL name the address of the renamed page, or of the page it merged into, and the browser SHALL go to that address. When the editor refuses the edit, does not answer in time, or no longer holds the page, the view SHALL say so and the input SHALL close with the old name. After a merge, the editor SHALL show the page the renamed page merged into once the renamed page's file is gone, as after `textDocument/rename`.
+Yes SHALL send the name with `POST /_lsg/live/rename` and `run: true`. `lsg lsp` SHALL plan the rename again, send its workspace edit to the editor session that holds the page's buffer as one `workspace/applyEdit`, and answer the browser once the editor answers. When the editor applied the edit, the answer SHALL name the address of the renamed page, or of the page it merged into, and the browser SHALL go to that address. When the editor refuses the edit, does not answer in time, or no longer holds the page, the view SHALL say so and the input SHALL close with the old name. When the editor applied the edit and the view can't name the new page's address, the view SHALL say that Neovim renamed the page and ask the person to open it again from Neovim. After a merge, the editor SHALL show the page the renamed page merged into once the renamed page's file is gone, as after `textDocument/rename`.
 
 The page cases of Logseq parity:
 
@@ -53,7 +53,7 @@ The page cases of Logseq parity:
 
 #### Scenario: Cancel
 
-- **WHEN** the person renames `Pear` to `Pears` and answers Cancel
+- **WHEN** the person renames `Pear` to `Pears` and answers Cancel, or presses `Escape` in the dialog
 - **THEN** the input holds `Pear` with the focus, and no request goes to the editor
 
 #### Scenario: Escape
