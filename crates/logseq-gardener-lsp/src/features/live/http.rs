@@ -500,8 +500,9 @@ struct EditBody {
     target: Option<usize>,
     #[serde(default)]
     to: Option<String>,
-    /// For `drop` with `follow`, the version the target's line belongs to, when it differs
-    /// from the request's `version`.
+    /// For `drop`, the version the target's line belongs to, when it differs from the
+    /// request's `version`. It applies only with `follow`; without it the target's line is read
+    /// in `version`.
     #[serde(default)]
     target_version: Option<i32>,
     /// Whether to follow a block named in an older version to the latest one, as a plugin's

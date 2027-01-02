@@ -170,7 +170,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- `moveBlock` moves blocks only within the page the live web view shows. A `uuid` of a block on another page moves nothing, settles with `{ landed: false, reason: 'refused' }` and logs a warning with your plugin's id in the browser's console.
 			- ```js
 			  host.registerPageMenuItem?.('Move the first block to the end', async ({ page }) => {
-			    const blocks = (await host.getPageBlocksTree(page)) ?? [];
+			    // A page's properties come first as a block of their own, which doesn't move.
+			    const blocks = ((await host.getPageBlocksTree(page)) ?? []).filter((block) => !block['preBlock?']);
 			    if (blocks.length > 1) await host.moveBlock(blocks[0].block, blocks.at(-1).block);
 			  });
 			  ```

@@ -7,7 +7,7 @@ A Logseq plugin that reorders blocks, such as one that sorts a list of tasks or 
 - The live view's plugin host gains `host.moveBlock(src, target, { before, children })`, which names blocks as `host.getBlockProperty` does: a uuid, or a name from `host.block`.
 - The host sends the `drop` edit the live view's drag already sends, with `top`, `nested` or `sibling` for Logseq's three places, so the move is one edit and one undo step in Neovim.
 - The server follows the target's name through later changes, as it already follows the moved block's.
-- A block the page shown doesn't hold, such as one on another page, moves nothing and logs a warning under the plugin's id.
+- A block that isn't on the page the live view shows, such as one on another page, moves nothing and logs a warning under the plugin's id.
 - Docs: `lsg/Ref/Plugin-Host-API`. The Logseq Desktop in Neovim audit covers what a person does in Logseq, not the plugin API, so it has no row to change.
 
 ## Capabilities

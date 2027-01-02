@@ -1385,8 +1385,13 @@ fn a_plugin_move_follows_both_names_to_the_latest_version() {
     client.request("lsg/status", Value::Null);
     let stale = json!({"source": FRUIT, "line": 5, "version": shown + 3, "follow": true,
         "content": "", "action": "drop", "target": 4, "target_version": shown + 2, "to": "sibling"});
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
     let reply: Value = serde_json::from_str(&post_edit(&host, Some(&token), &stale).body).unwrap();
     assert_eq!(reply["result"], "stale", "{reply}");
+    client.request("lsg/status", Value::Null);
+    assert_eq!(applied_edits(&client), 0, "Neovim is not asked");
     assert!(edited.contains("- a!"));
     client.shutdown();
 }

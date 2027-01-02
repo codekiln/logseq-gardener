@@ -11,7 +11,7 @@ What Logseq 0.10.15 does:
 - `outliner-core/move-blocks` does nothing when the target is one of the moved blocks or inside one.
 - When either uuid finds no block, `move-blocks` gets `nil` and does nothing.
 
-So `before` on a target that is not the first block in its list still puts the block right before the target, which is what `lsg`'s `top` already does for any target. A drag sends `top` only for a first block, as Logseq's drag does, but the server's `top` already puts the block right before any target, so it needs no change. I checked this in Logseq's source at the `0.10.15` tag, not in the app.
+So `before` puts the block right before any target, first in its list or not. `lsg`'s `top` already does this, even though a drag sends `top` only for a first block, so the server needs no change. I checked this in Logseq's source at the `0.10.15` tag, not in the app.
 
 ## Goals / Non-Goals
 
