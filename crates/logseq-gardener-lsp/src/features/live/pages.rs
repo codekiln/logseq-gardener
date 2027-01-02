@@ -10,7 +10,7 @@
 
 use std::path::PathBuf;
 
-use logseq_gardener_sdk::index::{GardenIndex, IndexedDocument, NamespacePage};
+use logseq_gardener_sdk::index::{GardenIndex, IndexedDocument, NamespacePage, PageId};
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use logseq_gardener_sdk::page_names::{built_in_page_title, has_outer_space, lookup_key};
 use serde_json::{Map, Value, json};
@@ -162,19 +162,25 @@ pub(crate) fn namespace(index: &GardenIndex, name: &str, today: JournalDate, tre
     }
 }
 
-/// One page below a namespace, as `host.getPage` returns it, plus `namespace`. A page whose
-/// file has its name as the title is read from that file, which spares a namespace of
-/// thousands of pages a search of every file for each one.
+/// One page below a namespace, as `host.getPage` returns it, plus `namespace`. `find` searches
+/// every file for a name, which makes a namespace of thousands of pages take seconds, so a
+/// page whose file has its name as the title is read from that file, and a page with no file
+/// takes the spelling the namespace's row gives it. Only an alias, or a title several files
+/// share, goes through `find`.
 fn namespace_page(index: &GardenIndex, row: &NamespacePage, today: JournalDate) -> Value {
     let key = lookup_key(&row.name);
-    let document = row
-        .path
-        .as_deref()
-        .and_then(|path| index.document(path))
+    let document = row.path.as_deref().and_then(|path| index.document(path));
+    let titled = document
         .filter(|document| document.title.as_deref().map(lookup_key).as_deref() == Some(&*key));
-    let mut page = match document {
-        Some(document) => document_page(document, &key, &row.name).page,
-        None => find(index, &row.name, today)
+    let shared = matches!(index.page_id(&row.name), PageId::Ambiguous(_));
+    let mut page = match (titled, document) {
+        (Some(document), _) => document_page(document, &key, &row.name).page,
+        (None, None) if !shared => {
+            let journal = parse_journal_reference(&row.name, index.journal_formats())
+                .filter(|date| lookup_key(&index.journal_title(*date)) == key);
+            page_value(&key, &row.name, journal, Map::new(), Vec::new(), None)
+        }
+        _ => find(index, &row.name, today)
             .map(|found| found.page)
             .unwrap_or_else(|| unwritten(index, &row.name)),
     };

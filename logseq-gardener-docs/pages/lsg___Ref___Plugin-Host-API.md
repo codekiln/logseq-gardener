@@ -68,6 +68,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
 		  | `getUserConfigs()` | Only in the live web view: the garden's settings, such as its date format and its `TODO` or `LATER`, as Logseq's `getUserConfigs` answers them. A published site has no `getUserConfigs`. |
 		  | `getCurrentGraph()` | Only in the live web view: the graph's address, its folder's name and its folder, as Logseq's `getCurrentGraph` answers them. A published site has no `getCurrentGraph`. |
+		  | `getPagesFromNamespace(ns)` | Only in the live web view: lists every page below a namespace, as Logseq's `getPagesFromNamespace` does. A published site has no `getPagesFromNamespace`. |
+		  | `getPagesTreeFromNamespace(ns)` | Only in the live web view: lists the pages below a namespace as a tree, as Logseq's `getPagesTreeFromNamespace` does. A published site has no `getPagesTreeFromNamespace`. |
 		  | `createPage(name, properties, options)` | Only in the live web view: makes a page, as Logseq's `createPage` does, and opens it unless `options.redirect` is `false`. A published site has no `createPage`. |
 		  | `renamePage(oldName, newName)` | Only in the live web view: asks Neovim to rename a page and every link to it, as Logseq's `renamePage` does. A published site has no `renamePage`. |
 		  | `openPage(name, { anchor, replace })` | Only in the live web view: goes to a page, as Logseq's `pushState('page', { name })` does. A published site has no `openPage`. |
@@ -288,6 +290,20 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				- `block`, a block name. On the page the view shows, while Neovim has that page open, the name carries the block's line and the page's version, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls. On any other page, and for the block before the first bullet, its `line` and `version` are `null`, because the host can change only the bulleted blocks of the page the view shows.
 			- The text before the page's first bullet, usually the page's properties, is a first block with `"preBlock?": true`, as in Logseq.
 			- Both settle with `null` when `name` is not a string, is a uuid, or the live view's server doesn't answer. Logseq also finds a page by its database id or uuid; `lsg` gives pages neither.
+		- ### Pages in a namespace
+			- `getPagesFromNamespace(ns)` and `getPagesTreeFromNamespace(ns)` list the pages below a namespace, as Logseq 0.10.15's [`getPagesFromNamespace`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L787-L791) and [`getPagesTreeFromNamespace`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L793-L797) do. They list the pages the `{{namespace}}` hover in Neovim lists:
+				- ```js
+				  host.onMacroRendererSlotted(async ({ element, arguments: [, ns] }) => {
+				    const pages = (await host.getPagesFromNamespace?.(ns)) ?? [];
+				    const books = pages.filter((page) => page.properties.type === 'book');
+				    element.textContent = `${books.length} of ${pages.length} pages are books`;
+				  });
+				  ```
+			- `getPagesFromNamespace` lists every page below `ns`, at every level, not only its children, as in Logseq: for `Books`, both `Books/Fiction` and `Books/Fiction/Dune`. Each page comes before the pages below it.
+			- `getPagesTreeFromNamespace` lists the pages directly below `ns`, each with `children`, the pages directly below it, in the same form. A page with nothing below it has an empty `children`. Each level is sorted by name, ignoring letter case, as in Logseq.
+			- Each page has the shape `getPage` gives, plus `namespace`, which names the page directly above it as `{ name }`, in lower case. Logseq gives a database id there instead.
+			- As in Logseq, the list includes a namespace parent with no file, such as `Books` when only `Books/Dune` has a file, and a page that only a link, a tag or a property value names. `ns` is matched in any letter case. A page with `public:: false` is listed, and a page in a folder `:hidden` leaves out of the graph is not.
+			- Both settle with an empty list for a name with nothing below it, or a name no page has, as in Logseq, and with `null` when `ns` is not a string or the live view's server doesn't answer.
 		- ### Make a page
 			- `createPage(name, properties, options)` makes a page, as Logseq 0.10.15's [`createPage`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L555-L570) does, and settles with the page in the shape `getPage` gives, or with `null`:
 				- ```js
