@@ -121,8 +121,8 @@ struct State {
     /// The routes the view served a new page at, a page with no file that a buffer's
     /// unsaved text names, until the garden is prepared again.
     new_pages: BTreeSet<String>,
-    /// The titles of the empty journal pages the view drew, by route, until the garden is
-    /// prepared again.
+    /// The titles of the empty journal pages the view drew, by route, until a preparation gives
+    /// the route a page.
     empty_journals: HashMap<String, String>,
     /// Whether the garden's journals are on, as `:feature/enable-journals?` says.
     journals: bool,
@@ -187,7 +187,11 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                 );
                 state.failure = None;
                 state.new_pages.clear();
-                state.empty_journals.clear();
+                // An empty journal stays until its own file gives it a page; the page is drawn
+                // again when a browser asks for it.
+                state
+                    .empty_journals
+                    .retain(|route, _| site.page(route).is_none());
                 state.journals = settings.features.journals;
                 // Each browser gets its page as the new preparation draws it. A page that no
                 // browser subscribes to isn't drawn, so the view forgets what it showed: a
@@ -597,11 +601,18 @@ impl State {
         }
         let html = match site.get(route) {
             Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
-            None => {
-                let (_, html) = self.new_page(site, route)?;
-                self.new_pages.insert(route.to_owned());
-                html
-            }
+            None => match self.empty_journals.get(route).cloned() {
+                // A preparation for another file's save forgot the empty journal's drawing.
+                Some(title) => {
+                    site.render_empty_journal(&title)?;
+                    String::from_utf8_lossy(&site.get(route)?).into_owned()
+                }
+                None => {
+                    let (_, html) = self.new_page(site, route)?;
+                    self.new_pages.insert(route.to_owned());
+                    html
+                }
+            },
         };
         let main = Main::of_page(&html, None)?;
         Some((html, main, None, None))

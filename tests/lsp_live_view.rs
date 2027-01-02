@@ -4142,7 +4142,10 @@ fn journal_keys_open_the_next_previous_and_tomorrows_journal() {
     assert!(page.body.contains("data-lsg-live"), "{}", page.body);
 
     // The empty page is a journal too, so `g p` from it returns to the day before.
-    assert_eq!(journal_key(&host, &token, &empty, "previous"), json!(walked));
+    assert_eq!(
+        journal_key(&host, &token, &empty, "previous"),
+        json!(walked)
+    );
     assert!(journal_key(&host, &token, &walked, "previous").is_string());
 
     // A page that is no journal counts from today.
@@ -4163,6 +4166,31 @@ fn journal_keys_open_the_next_previous_and_tomorrows_journal() {
     assert!(journal_key(&host, &token, &walked, "next").is_string());
     settled(&host, &token, &mut client);
     assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // Saving another page keeps the empty journal, which still counts as its day.
+    garden.write("pages/Pear.md", "- ripe\n");
+    client.files_changed(&[(&garden.uri("pages/Pear.md"), 1)]);
+    let pear = garden.path("pages/Pear.md");
+    let deadline = std::time::Instant::now() + client::TIMEOUT;
+    while get(
+        &host,
+        &format!("/_lsg/open?file={}", pear.to_string_lossy()),
+    )
+    .status
+        != 302
+    {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the garden was not prepared again"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let page = get(&host, &empty);
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert_eq!(
+        journal_key(&host, &token, &empty, "previous"),
+        json!(walked)
+    );
 
     // Once saved, the journal's page takes the empty page's address.
     garden.write("journals/2026_12_31.md", "- rested\n");

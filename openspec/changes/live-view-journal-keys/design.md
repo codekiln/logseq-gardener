@@ -23,13 +23,13 @@ In the live view, a click on a link posts `/_lsg/live/visit`, and the browser lo
 
 ## Decisions
 
-- **The server works out the day.** The browser knows only a route. `lsg lsp` knows the journal date of each page and the garden's journal settings, so it answers with the route, and the browser needs no date code. This follows [My/Principle/Simplify/Prefer Standards and Defaults](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Prefer%20Standards%20and%20Defaults.md): one place decides the day for Neovim and the browser.
-- **Share `lsg.openJournal`'s code.** The journal's path, its template and `window/showDocument` come from the function the command runs, split so the view passes a date. The journal opens in Neovim exactly as `\jn` opens it.
+- **The server works out the day.** The browser knows only a route. `lsg lsp` knows the journal date of each page and the garden's journal settings, so it answers with the route, and the browser needs no date code. One place then decides the day for Neovim and the browser.
+- **Share `lsg.openJournal`'s code.** The journal's path, its template and `window/showDocument` come from the function the command runs, split so the view passes a date. The journal opens in Neovim exactly as `:Lsg journal next` opens it.
 - **The browser moves itself.** A `follow` from Neovim would not move the browser with following off, and would race the key. Loading the answered route matches the link click, which already ignores the follow for the page it is loading.
-- **An empty journal page, not an editable one.** Drawing the unsaved buffer of a file the garden doesn't hold needs the prepared site to take a new source, a larger change. The empty page uses the same drawing as a page with no file, at the route `lsg publish` gives the journal's title, so the save's new preparation serves the real page at the same address.
+- **An empty journal page, not an editable one.** Drawing the unsaved buffer of a file the garden doesn't hold needs the prepared site to take a new source, a larger change. The empty page uses the same drawing as a page with no file, at the route `lsg publish` gives the journal's title, so the save's new preparation serves the real page at the same address. A preparation for another file's save keeps the empty page and draws it again when a browser asks for it.
 - **Journals off means no keys.** The live page's settings carry whether journals are on. The keys, the palette entries and the search commands appear only then, and the route answers nothing when they are off.
 
 ## Risks / Trade-offs
 
-- [Another page later links to the empty journal] → The view keeps the empty drawing until the save prepares the garden again, as it does for a new page.
+- [Another page later links to the empty journal] → The view keeps the empty drawing until a preparation gives the journal's route a page.
 - [The journal's title route is taken by another page] → The view answers no route, and the browser stays, while Neovim still opens the journal.

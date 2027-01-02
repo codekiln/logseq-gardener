@@ -1,6 +1,6 @@
 ## Why
 
-A person who reads their journals in Logseq walks from day to day with `g n` and `g p`, and jumps to tomorrow with `g t` ([config.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L460-L467)). Neovim already does this with `lsg.openJournal` ([Issue #986 · Open the next or previous day's journal from lsg lsp](https://github.com/codekiln/logseq-gardener/issues/986)), but the live view has no key for it, so a Logseq habit fails in the browser ([Issue #2491 · Go to the next or previous journal with g n and g p, and to tomorrow with g t, in the live view](https://github.com/codekiln/logseq-gardener/issues/2491)). The view also can't show a journal that has no file yet, which is most of the days a person walks to.
+A person who reads their journals in Logseq walks from day to day with `g n` and `g p`, and jumps to tomorrow with `g t` ([config.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L460-L467)). Neovim already does this with `lsg.openJournal` ([Issue #986 · Open the next or previous day's journal from lsg lsp](https://github.com/codekiln/logseq-gardener/issues/986)), but the live view has no key for it, so a Logseq habit fails in the browser ([Issue #2491 · Go to the next or previous journal with g n and g p, and to tomorrow with g t, in the live view](https://github.com/codekiln/logseq-gardener/issues/2491)). The view also can't show a day that has no journal file.
 
 ## What Changes
 
