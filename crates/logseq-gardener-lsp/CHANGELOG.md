@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.330](https://github.com/codekiln/logseq-gardener/compare/v0.0.329...v0.0.330) - 2027-01-02
+
+### Added
+
+- *(live)* change a live view plugin's settings in a form (#2492) (#2506)
+
 ## [0.0.329](https://github.com/codekiln/logseq-gardener/compare/v0.0.328...v0.0.329) - 2027-01-02
 
 ### Added
