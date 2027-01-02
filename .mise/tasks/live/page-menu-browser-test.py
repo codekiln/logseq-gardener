@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run --quiet --script
-#MISE description="Verify in Chromium that More in the live web view shows Logseq's page items and that each one acts on the page through Neovim"
+#MISE description="Verify in Chromium that More and a right-click on the title in the live web view show Logseq's page items and that each one acts on the page through Neovim"
 #USAGE flag "--binary <path>" help="lsg binary to run (default: a debug build of this checkout)"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -14,8 +14,9 @@ announces `window/showDocument`, answers `lsg/favorite` as lsg's plugin does by 
 the requirements of `live-web-view` for the page items: More shows them in Logseq's order and
 labels, Make public writes `public:: true` through the buffer, Add to favorites writes
 `:favorites` and turns into Unfavorite, Copy page URL copies Logseq's address, Open with
-default app and Open in directory ask the editor to open the file and its folder, and a zoomed
-view shows only the site's items. Prints one JSON line of results.
+default app and Open in directory ask the editor to open the file and its folder, a right-click
+on the page's title opens the same items at the pointer, even over a selection, and a zoomed view
+shows only the site's items and keeps the browser's menu on the title. Prints one JSON line of results.
 """
 import argparse
 import importlib.util
@@ -80,6 +81,19 @@ class Neovim(shared.Neovim):
         super().server_request(message)
 
 
+# The labels of the menu a right-click on the title opens.
+TITLE_MENU = '''() => [...document.querySelectorAll('.lsg-live-block-menu[aria-label="Page"] [role=menuitem] .lsg-live-menu-label')]
+  .map(label => label.textContent)'''
+SELECTED = '''() => document.querySelectorAll('main li.selected').length'''
+
+
+def open_title_menu(page):
+    """Right-click the page's title and return the labels of the menu it opens."""
+    page.click('main > h1', button='right')
+    page.wait_for_selector('.lsg-live-block-menu[aria-label="Page"]')
+    return page.evaluate(TITLE_MENU)
+
+
 def open_more(page):
     """Open More and wait for the page items, or for the site's items alone when zoomed."""
     page.click('[data-lsg-more]')
@@ -132,8 +146,28 @@ def main():
                                  'Open with default app', 'Make public'], shown
             assert 'Toggle theme' in shown, shown
             results['items_in_logseq_order'] = True
+            page.keyboard.press('Escape')
+
+            # A right-click on the title opens the same page items at the pointer, without the
+            # site's theme items, and `Escape` closes it.
+            shown = open_title_menu(page)
+            assert shown == ['Add to favorites', 'Copy page URL', 'View as slides', 'Open in directory',
+                             'Open with default app', 'Make public'], shown
+            page.keyboard.press('Escape')
+            page.wait_for_selector('.lsg-live-block-menu', state='detached')
+            # It opens over a selection too, where another right-click opens the selection menu.
+            page.locator('li[data-lsg-line="1"] .bullet').first.click(button='right')
+            page.wait_for_selector('.lsg-live-block-menu[aria-label="Block"]')
+            page.keyboard.press('Escape')
+            assert page.evaluate(SELECTED) == 1
+            assert open_title_menu(page)[0] == 'Add to favorites'
+            page.keyboard.press('Escape')
+            page.keyboard.press('Escape')
+            page.wait_for_function(f'() => ({SELECTED})() === 0')
+            results['title_menu'] = True
 
             # Make public writes `public:: true` above the outline, in one edit.
+            open_more(page)
             page.click('[data-lsg-live-page="public"]')
             wait_for(lambda: neovim.edits == 1, neovim.edits)
             assert neovim.text == 'public:: true\n' + TEXT, neovim.text
@@ -158,6 +192,16 @@ def main():
             copied = page.evaluate('() => navigator.clipboard.readText()')
             assert copied == f'logseq://graph/{garden.name}?page=Big%20Pear', copied
             results['copy_page_url'] = True
+
+            # An item of the title's menu does what More's does: Unfavorite takes the page out.
+            assert open_title_menu(page)[0] == 'Unfavorite'
+            page.click('.lsg-live-block-menu[aria-label="Page"] [role=menuitem]:has-text("Unfavorite")')
+            wait_for(lambda: '"Big Pear"' not in config.read_text(), config.read_text())
+            page.wait_for_selector('.lsg-live-block-menu', state='detached')
+            page.wait_for_timeout(200)  # fixed-wait: the plugin's config save has no event the page can see
+            assert open_title_menu(page)[0] == 'Add to favorites'
+            page.keyboard.press('Escape')
+            results['title_menu_runs_item'] = True
 
             # The two opening items ask the editor to open the file and its folder.
             for item, target in [('open-file', uri), ('open-folder', (garden / 'pages').as_uri())]:
@@ -189,6 +233,16 @@ def main():
             shown = page.evaluate(SHOWN)
             assert not any(label in shown for label in ['Unfavorite', 'Copy page URL', 'Make private']), shown
             results['zoomed_shows_site_items'] = True
+            page.keyboard.press('Escape')
+            # Zoomed, a right-click on the title keeps the browser's menu.
+            kept = page.evaluate('''() => {
+              const title = document.querySelector('main > h1');
+              const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window });
+              return title.dispatchEvent(event);
+            }''')
+            page.wait_for_timeout(200)  # fixed-wait: the menu would open after the state request
+            assert kept and page.locator('.lsg-live-block-menu').count() == 0
+            results['zoomed_keeps_browser_menu'] = True
 
             assert not errors, errors
             browser.close()
