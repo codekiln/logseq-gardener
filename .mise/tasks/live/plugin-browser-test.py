@@ -873,7 +873,7 @@ def settings_form(page, settings_file, errors, results):
     page.evaluate('(schema) => window.__settingsHost.useSettingsSchema(schema)', SCHEMA)
     wait_until(page, lambda: json.loads(settings_file.read_text()).get('compact') is False, 'the defaults reach the file')
     page.locator('main').click(position={'x': 5, 'y': 5})
-    page.keyboard.press('Control+Shift+P')
+    page.keyboard.press('ControlOrMeta+Shift+P')
     page.keyboard.type('Settings')
     option = page.locator('.lsg-live-palette-list li', has_text='Settings: settings-probe')
     expect(option).to_have_count(1)
@@ -922,7 +922,7 @@ def settings_form(page, settings_file, errors, results):
     assert {key: saved[key] for key in ('tag', 'columns', 'compact', 'theme', 'lanes')} == {
         'tag': 'projects', 'columns': '5', 'compact': True, 'theme': 'dark', 'lanes': ['todo', 'done']}, saved
     # The page's keys wait while the form has the focus.
-    tag.press('Control+Shift+a')
+    tag.press('ControlOrMeta+Shift+a')
     expect(page.locator('main li.selected')).to_have_count(0)
     results['settings_form_saves'] = True
 

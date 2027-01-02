@@ -76,9 +76,9 @@ def grouped_dialog(browser, base, site):
     expect(options.nth(4)).to_have_attribute('aria-selected', 'true')
     page.keyboard.press('ArrowDown')
     expect(options.nth(0)).to_have_attribute('aria-selected', 'true')
-    page.keyboard.press('Control+p')
+    page.keyboard.press('Control+p')  # control-key: search takes Ctrl+P on a Mac too, as Logseq's does
     expect(options.nth(4)).to_have_attribute('aria-selected', 'true')
-    page.keyboard.press('Control+n')
+    page.keyboard.press('Control+n')  # control-key: search takes Ctrl+N on a Mac too, as Logseq's does
     expect(options.nth(0)).to_have_attribute('aria-selected', 'true')
     expect(page.locator('.lsg-search-hint')).to_contain_text('Trigger')
     # Enter on a command closes search and runs it.
@@ -185,7 +185,7 @@ def grouped_dialog(browser, base, site):
     field.fill('tmux')
     page.keyboard.press('Escape')
     page.keyboard.press('Escape')
-    page.keyboard.press('Control+k')
+    page.keyboard.press('ControlOrMeta+k')
     expect(dialog).to_be_visible()
     # fixed-wait: checks that the dialog stays open, which no event can signal.
     page.wait_for_timeout(100)
@@ -313,7 +313,7 @@ def main():
                 expect(trigger).to_be_visible()
                 assert not any('lsg-search-manifest' in url or 'lsg-search-engine-' in url or ('lsg-search-' in url and url.endswith('.json')) for url in requests)
                 trigger.focus()
-                page.keyboard.press('Control+k')
+                page.keyboard.press('ControlOrMeta+k')
                 field = page.locator('#lsg-search-input')
                 expect(field).to_be_focused()
                 field.fill('needle')
@@ -360,7 +360,7 @@ def main():
                 page.keyboard.press('a')
                 expect(page.locator('#lsg-search-dialog')).to_be_visible()
                 expect(field).to_have_value('needlega')
-                page.keyboard.press('Control+k')
+                page.keyboard.press('ControlOrMeta+k')
                 expect(field).to_be_focused()
                 page.keyboard.press('Escape')
                 expect(field).to_have_value('')
@@ -613,11 +613,11 @@ def main():
                 page.route('**/lsg-search-ui-*.mjs*', lambda route: held.append(route))
                 page.goto(base + '/index.html')
                 page.evaluate("const input=document.createElement('input');input.id='page-input';const next=document.createElement('button');next.id='page-next';next.textContent='Next';document.body.append(input,next)")
-                # The starter shows the button once it listens for Control+k.
+                # The starter shows the button once it listens for Mod+k.
                 expect(page.locator('[data-lsg-search]')).to_be_visible()
                 page.locator('#page-input').focus()
-                page.keyboard.press('Control+k')
-                wait_until(page, lambda: held, 'Control+k requested the search module')
+                page.keyboard.press('ControlOrMeta+k')
+                wait_until(page, lambda: held, 'Mod+k requested the search module')
                 page.keyboard.press('Escape')
                 page.keyboard.type('ordinary')
                 expect(page.locator('#page-input')).to_have_value('ordinary')
