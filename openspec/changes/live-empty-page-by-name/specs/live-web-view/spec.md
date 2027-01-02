@@ -65,10 +65,10 @@ The journal on screen is the page the route shows, by these cases:
 
 When a journal key, a plugin's `host.openPage` or a plugin's `host.createPage` goes to a name that no file or name gives a page, the live view SHALL draw an empty page, as Logseq 0.10.15's page view adds the page to its database with no file and shows it with one empty block and the hint "Click here to edit..." ([page.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L113-L148), [page.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L405-L460)).
 
-- The page SHALL show the title as given, one empty block with that hint, and the sections a page with no blocks shows, such as its unlinked references. A journal title in the garden's format SHALL draw a journal page.
+- The page SHALL show the title as given and one empty block with that hint. A journal title in the garden's format SHALL draw a journal page.
 - The page SHALL be at the route publishing gives the title, so the page the file makes once saved takes the same address. The same name in another letter case SHALL go to the same page. When another page holds that route, no empty page SHALL be drawn.
-- The page SHALL stay until a preparation gives its route a page, as the save of its file does; a preparation for another file's save SHALL keep it.
-- The page's file SHALL be the file a link to the name opens. While a Neovim buffer holds that file and the buffer is empty, the empty block SHALL be the buffer's first line: typing in it SHALL write the buffer, as typing in a block of any page does, and Logseq writes the page's file. Once the buffer holds text, the page SHALL keep its drawing and say that the text shows after the save, because the garden has no page to draw the text on until the file exists. While no buffer holds the file, the block SHALL take no edit.
+- The page SHALL stay until a preparation gives its route or its file a page, as the save of its file does; a preparation for another file's save SHALL keep it. The same name in another letter case SHALL make its file the one that call opens.
+- The page's file SHALL be the file a link to the name opens. While a Neovim buffer holds that file and the buffer is empty, the empty block SHALL be the buffer's first line: typing in it SHALL write the buffer, as typing in a block of any page does, and Logseq writes the page's file. Once the buffer holds text, the page SHALL keep its drawing without the hint and say that the text shows after the save, because the garden has no page to draw the text on until the file exists. While no buffer holds the file, the block SHALL take no edit.
 - A visit to the page, such as the one `host.openPage` makes, SHALL open its file in Neovim while following is on, as a visit to a journal with no file does.
 
 The page cases of Logseq parity:
@@ -101,5 +101,5 @@ The page cases of Logseq parity:
 
 #### Scenario: No buffer holds the file
 
-- **WHEN** following is off and the browser shows the empty page `Quince`
+- **WHEN** the browser shows the empty page `Quince` before Neovim holds `pages/Quince.md`
 - **THEN** the empty block takes no edit, and no file is written

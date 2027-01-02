@@ -897,8 +897,9 @@ fn journal(
 /// lists it. A journal title in the garden's format finds its day even when nothing names
 /// it, since Logseq shows an empty journal for it. Any other name no page has goes to the
 /// file a link to it opens, titled as given, since Logseq's page view adds such a page and
-/// shows it empty. A name whose file is already there but finds no page, such as a file in a
-/// `:hidden` folder, goes nowhere, so an empty page never stands in for a file.
+/// shows it empty. A name whose file is already there but finds no page, such as
+/// `pages/Secret.md` when `:hidden` lists it, goes nowhere, so an empty page never stands in
+/// for a file.
 /// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L405-L460
 fn address(
     index: &logseq_gardener_sdk::index::GardenIndex,

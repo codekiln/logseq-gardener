@@ -4506,7 +4506,7 @@ fn a_plugin_opens_a_page_where_a_link_to_it_leads() {
     let garden = garden();
     garden.write(
         "logseq/config.edn",
-        "{:file/name-format :triple-lowbar :hidden [\"pages/drafts\"]}\n",
+        "{:file/name-format :triple-lowbar :hidden [\"pages/drafts\" \"pages/Secret.md\"]}\n",
     );
     garden.write(
         "pages/Project Alpha.md",
@@ -4518,6 +4518,7 @@ fn a_plugin_opens_a_page_where_a_link_to_it_leads() {
     );
     garden.write("pages/Private.md", "public:: false\n\n- secret\n");
     garden.write("pages/drafts/Draft.md", "- hidden\n");
+    garden.write("pages/Secret.md", "- hidden\n");
     garden.write("journals/2026_12_31.md", "- [[Jan 2nd, 2027]]\n");
     let mut client = Client::start(&garden, Options::default());
     let uri = garden.uri(FRUIT);
@@ -4558,7 +4559,9 @@ fn a_plugin_opens_a_page_where_a_link_to_it_leads() {
     // shows as an empty journal.
     assert!(serves(&route("name=Dec%2031st,%202026")).contains("Jan 2nd, 2027"));
     serves(&route("name=jan%202nd,%202027"));
-    assert!(serves(&route("name=Dec%2030th,%202026")).contains("Dec 30th, 2026"));
+    let empty_journal = serves(&route("name=Dec%2030th,%202026"));
+    assert!(empty_journal.contains("Dec 30th, 2026"), "{empty_journal}");
+    assert!(empty_journal.contains("lsg-empty-page"), "{empty_journal}");
 
     // A name no page has goes to an empty page titled as given, as Logseq's page view adds
     // the page and shows it empty: a date spelled in another format, a page `:hidden` keeps
@@ -4582,6 +4585,9 @@ fn a_plugin_opens_a_page_where_a_link_to_it_leads() {
         route("name=nothing%20NAMES%20this"),
         route("name=Nothing%20names%20this")
     );
+    // A name whose file is at the path a link to it opens, but that `:hidden` keeps out of
+    // the index, finds nothing, so no empty page stands in for the file.
+    assert_eq!(route("name=Secret"), Value::Null);
     // A uuid no block has finds nothing.
     assert_eq!(
         route("uuid=6512a0f4-0000-4000-8000-000000000010"),

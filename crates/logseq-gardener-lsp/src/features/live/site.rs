@@ -205,9 +205,11 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                 state.new_pages.clear();
                 // An empty page stays until its own file gives it a page; the page is drawn
                 // again when a browser asks for it.
-                state
-                    .empty_pages
-                    .retain(|route, _| site.page(route).is_none());
+                // A saved file whose page lands at another address, such as a title the file
+                // name can't hold, ends the empty page too.
+                state.empty_pages.retain(|route, (_, file)| {
+                    site.page(route).is_none() && site.route(file).is_none()
+                });
                 state.journals = settings.features.journals;
                 // Each browser gets its page as the new preparation draws it. A page that no
                 // browser subscribes to isn't drawn, so the view forgets what it showed: a
@@ -619,12 +621,14 @@ impl State {
             if let Some(title) = &empty_page
                 && site.route(&path).is_none()
             {
-                let html = with_empty_page_hint(&self.empty_page(site, route, title)?);
+                let html = self.empty_page(site, route, title)?;
                 if text.trim().is_empty() {
+                    let html = with_empty_page_hint(&html);
                     let text = super::blocks::shown_text(&text).into_owned();
                     let main = Main::of_page(&html, Some(&text))?;
                     return Some((html, main, Some(version), None));
                 }
+                // The block takes no edit now, so it shows no hint to click.
                 let main = Main::of_page(&html, None)?;
                 return Some((html, main, None, Some(EMPTY_PAGE_WAITS.to_owned())));
             }
@@ -685,11 +689,14 @@ impl State {
             return Some(route.to_owned());
         }
         let key = logseq_gardener_sdk::page_names::lookup_key(title);
-        if let Some((route, _)) = self
+        // The same name in another letter case goes to the same page, whose file becomes the
+        // one this call opens in Neovim.
+        if let Some((route, (_, file))) = self
             .empty_pages
-            .iter()
+            .iter_mut()
             .find(|(_, (other, _))| logseq_gardener_sdk::page_names::lookup_key(other) == key)
         {
+            path.clone_into(file);
             return Some(route.clone());
         }
         let route = site.render_empty_page(title)?;
