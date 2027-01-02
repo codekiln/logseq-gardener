@@ -1349,6 +1349,53 @@ fn a_fold_key_writes_every_fold_and_the_typed_text_in_one_edit() {
     client.shutdown();
 }
 
+#[test]
+fn a_plugin_move_follows_both_names_to_the_latest_version() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = "- a\n- b\n\t- b1\n- c\n";
+    client.open(&uri, text);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let shown = settings["version"].as_u64().unwrap();
+
+    // The person types a block above both after the plugin read their names.
+    let typed = client.replace(&uri, 2, text, "- a\n", "- top\n- a\n");
+    client.request("lsg/status", Value::Null);
+
+    // moveBlock(b, a, { before: true }): b, named in the new version, goes right before a,
+    // named in the shown one, with its child, as one edit.
+    let (result, moved) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        3,
+        &typed,
+        json!({"source": FRUIT, "line": 3, "version": shown + 1, "follow": true, "content": "",
+            "action": "drop", "target": 1, "target_version": shown, "to": "top"}),
+    );
+    assert_eq!(moved, "- top\n- b\n\t- b1\n- a\n- c\n");
+    assert_eq!(result["result"], "landed", "{result}");
+    assert_eq!(result["line"], 2, "the moved block's new line");
+
+    // A target whose own lines changed since its name is stale, and nothing moves.
+    let edited = client.replace(&uri, 4, &moved, "- a\n", "- a!\n");
+    client.request("lsg/status", Value::Null);
+    let stale = json!({"source": FRUIT, "line": 5, "version": shown + 3, "follow": true,
+        "content": "", "action": "drop", "target": 4, "target_version": shown + 2, "to": "sibling"});
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
+    let reply: Value = serde_json::from_str(&post_edit(&host, Some(&token), &stale).body).unwrap();
+    assert_eq!(reply["result"], "stale", "{reply}");
+    client.request("lsg/status", Value::Null);
+    assert_eq!(applied_edits(&client), 0, "Neovim is not asked");
+    assert!(edited.contains("- a!"));
+    client.shutdown();
+}
+
 /// Post `edit` from the browser, apply the `workspace/applyEdit` it makes to `text` as Neovim
 /// would, send the change as buffer version `version`, and return the edit's result and the
 /// new text.

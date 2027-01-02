@@ -17,7 +17,8 @@ change while the other keeps its signal, change events name changed, added and r
 with signals that end with them, block names carry the id:: and the line, and host.edit lands,
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
 Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
-puts it and names it, and host.remove takes a block with its children. host.upsertBlockProperty,
+puts it and names it, and host.remove takes a block with its children. host.moveBlock moves a
+block with its children to each place Logseq's moveBlock puts it. host.upsertBlockProperty,
 host.getBlockProperty and host.removeBlockProperty set, read and remove one property where
 Logseq writes it. Names of one page version stay usable after an edit of another block, typing
 in another block or a child added under the block, and go stale when the block itself changed. A command a plugin adds
@@ -526,6 +527,7 @@ def main():
             neovim.stop()
     check_garden_plugin(lsg, results)
     insert_and_remove(lsg, results)
+    move_block(lsg, results)
     block_properties(lsg, results)
     slash_command(lsg, results)
     block_menu_item(lsg, results)
@@ -764,6 +766,89 @@ def insert_and_remove(lsg, results):
                 assert stale == [{'landed': False, 'reason': 'stale'}] * 2, stale
                 assert neovim.edits == asked
                 results['insert_remove_stale'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+def move_block(lsg, results):
+    """A plugin moves a block with its children with host.moveBlock, to each of the three places
+    Logseq's moveBlock puts it, as one edit of the unsaved buffer."""
+    text = '- a\n- b\n\t- b1\n- c\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-move-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                warnings = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('console', lambda message: message.type == 'warning' and warnings.append(message.text))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+                # Name two blocks by the start of their first lines, as the page shows them once
+                # it shows `version`, and move the first with the options.
+                move = '''async ([src, target, options, version]) => {
+                  while (window.logseqGardenerLive.version < version) await new Promise((done) => setTimeout(done, 20));
+                  const items = [...document.querySelectorAll('main li[data-lsg-line]')];
+                  const name = (text) => window.__host.block(items.find((li) => li.textContent.trim().startsWith(text)));
+                  return window.__host.moveBlock(name(src), name(target), options);
+                }'''
+
+                # before: right before the target, at its level.
+                top = page.evaluate(move, ['c', 'a', {'before': True}, 1])
+                assert top == {'landed': True, 'block': {'uuid': None, 'line': 1, 'version': 2}}, top
+                assert neovim.text == '- c\n- a\n- b\n\t- b1\n', neovim.text
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                results['move_block_before'] = True
+
+                # children: first among the target's children.
+                nested = page.evaluate(move, ['c', 'b', {'children': True}, 2])
+                assert nested['landed'], nested
+                assert neovim.text == '- a\n- b\n\t- c\n\t- b1\n', neovim.text
+                results['move_block_children'] = True
+
+                # Neither: just after the target and its children, taking its own children along.
+                after = page.evaluate(move, ['a', 'b', {}, 3])
+                assert after == {'landed': True, 'block': {'uuid': None, 'line': 4, 'version': 4}}, after
+                assert neovim.text == '- b\n\t- c\n\t- b1\n- a\n', neovim.text
+                results['move_block_after'] = True
+
+                # A target inside the moved block moves nothing and asks Neovim for nothing.
+                asked = neovim.edits
+                inside = page.evaluate(move, ['b', 'c', {}, 4])
+                assert inside['landed'], inside
+                assert neovim.text == '- b\n\t- c\n\t- b1\n- a\n', neovim.text
+                assert neovim.edits == asked
+                results['move_block_into_itself'] = True
+
+                # A block the page doesn't show, such as one on another page, moves nothing and
+                # warns under the plugin's id.
+                elsewhere = page.evaluate('''async () => window.__host.moveBlock('6512a0f4-0000-4000-8000-000000000099',
+                  window.__host.block(document.querySelector('main li[data-lsg-line]')))''')
+                assert elsewhere == {'landed': False, 'reason': 'refused'}, elsewhere
+                assert neovim.edits == asked
+                assert any('moveBlock moves only blocks on the page' in warning for warning in warnings), warnings
+                results['move_block_other_page'] = True
                 assert not errors, errors
                 browser.close()
         finally:

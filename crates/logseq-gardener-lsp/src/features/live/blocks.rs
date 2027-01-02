@@ -2767,6 +2767,12 @@ mod tests {
             "a top drop goes before the first block"
         );
         assert_eq!(
+            drop_blocks("- a\n\t- a1\n- b\n- c\n", &[4], 3, Drop::Top),
+            Some(("- a\n\t- a1\n- c\n- b\n".to_owned(), 3)),
+            "a top drop on a block with a sibling above goes right before it, as moveBlock's \
+             before does"
+        );
+        assert_eq!(
             drop("- a\n\t- a1\n- b\n\t- b1\n", &[3], 1, Drop::Nested).as_deref(),
             Some("- a\n\t- b\n\t\t- b1\n\t- a1\n"),
             "a nested drop goes first among the target's children, one level in"
