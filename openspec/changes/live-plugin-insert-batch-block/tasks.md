@@ -11,7 +11,7 @@
 
 - [x] 3.1 In `tests/lsp_live_view.rs`: a batch lands as one edit with its indentation, and an `id` already on the page is refused without a request
 - [x] 3.2 In `live:plugin-browser-test`: the placements, properties, `keepUUID` and the names the promise settles with
-- [ ] 3.3 Try it with `mise run nvim:try --garden <copy>` on a copy of logseq-encode-garden, including one undo
+- [x] 3.3 Try it with `mise run nvim:try --garden <copy>` on a copy of logseq-encode-garden, including one undo
 
 ## 4. Docs
 
