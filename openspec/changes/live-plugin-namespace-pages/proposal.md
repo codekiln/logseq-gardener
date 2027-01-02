@@ -22,7 +22,7 @@ A Logseq plugin that works with a namespace, such as one that lists every page u
 - `crates/logseq-gardener-lsp/src/features/live/pages.rs`: the namespace's pages in `host.getPage`'s shape.
 - `crates/logseq-gardener-lsp/src/features/live/http.rs` and `mod.rs`: a `GET /_lsg/live/namespace` route.
 - `crates/logseq-gardener-lsp/src/features/live/host.mjs` and `crates/logseq-gardener-sdk/src/site/host.mjs`: the two host calls.
-- Tests: unit tests in `pages.rs`, integration tests in `tests/lsp_live_view.rs` and a node test file of the call's own.
+- Tests: a unit test in `pages.rs`, integration tests in `tests/lsp_live_view.rs` and a node test file of the call's own.
 - Docs: `lsg/Ref/Plugin-Host-API`.
 
 ## Citations

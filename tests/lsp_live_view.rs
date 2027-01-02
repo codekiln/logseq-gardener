@@ -4526,6 +4526,7 @@ fn a_plugin_lists_the_pages_in_a_namespace_as_logseq_does() {
         "- [[Books/Dune Messiah]]\n- #[[Books/Emma]]\n- read:: [[Books/Ulysses]]\n",
     );
     garden.write("journals/2026_12_31.md", "- a day\n");
+    garden.write("pages/Films___Noir___Laura.md", "- 1944\n");
     let mut client = Client::start(&garden, Options::default());
     let uri = garden.uri(FRUIT);
     client.open(&uri, TEXT);
@@ -4559,6 +4560,8 @@ fn a_plugin_lists_the_pages_in_a_namespace_as_logseq_does() {
     assert_eq!(dune["namespace"], json!({ "name": "books/fiction" }));
     assert_eq!(pages[2]["namespace"], json!({ "name": "books" }));
     assert_eq!(pages[0]["originalName"], "Books/Dune Messiah");
+    assert_eq!(pages[1]["originalName"], "Books/Emma");
+    assert_eq!(pages[5]["originalName"], "Books/Ulysses");
     for link in [&pages[0], &pages[1], &pages[5]] {
         assert_eq!(link["file"], Value::Null, "{link}");
     }
@@ -4584,8 +4587,13 @@ fn a_plugin_lists_the_pages_in_a_namespace_as_logseq_does() {
     assert_eq!(tree[2]["children"][0]["children"], json!([]));
     assert_eq!(tree[0]["children"], json!([]));
 
-    // A namespace parent with no file lists what is below it.
+    // A namespace parent with no file lists what is below it, and is listed itself.
     assert_eq!(names(&flat("books/fiction")), ["books/fiction/dune"]);
+    let films = flat("films");
+    assert_eq!(names(&films), ["films/noir", "films/noir/laura"], "{films}");
+    assert_eq!(films[0]["file"], Value::Null, "{films}");
+    assert_eq!(films[0]["originalName"], "Films/Noir");
+    assert_eq!(films[0]["namespace"], json!({ "name": "films" }));
 
     // A page with nothing below it, a name no page has, a journal and a name with a space at
     // either end each list nothing.

@@ -1,8 +1,8 @@
 ## 1. Server
 
-- [x] 1.1 Add `pages::namespace` in `live/pages.rs`: the pages `namespace_tree` lists, each in `host.getPage`'s shape with `namespace`, flat or as a tree with `children`, with unit tests for depth, order, link-only names, namespace parents with no file and an unknown name
+- [x] 1.1 Add `pages::namespace` in `live/pages.rs`: the pages `namespace_tree` lists, each in `host.getPage`'s shape with `namespace`, flat or as a tree with `children`, with a unit test for how `nest` builds the tree
 - [x] 1.2 Add `ToMain::Namespace` and `GET /_lsg/live/namespace` behind the live view's token
-- [x] 1.3 Add integration tests in `tests/lsp_live_view.rs` for the cases the spec lists
+- [x] 1.3 Add integration tests in `tests/lsp_live_view.rs` for depth, order, link-only names, namespace parents with no file, hidden pages, a journal and an unknown name
 
 ## 2. Host
 

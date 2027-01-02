@@ -162,9 +162,9 @@ pub(crate) fn namespace(index: &GardenIndex, name: &str, today: JournalDate, tre
     }
 }
 
-/// One page below a namespace, as `host.getPage` returns it, plus `namespace`. `find` searches
-/// every file for a name, which makes a namespace of thousands of pages take seconds, so a
-/// page whose file has its name as the title is read from that file, and a page with no file
+/// One page below a namespace, as `host.getPage` returns it, plus `namespace`. `find` reads
+/// every file's title for each name it looks up, so a page whose file has its name as the
+/// title is read from that file, and a page with no file
 /// takes the spelling the namespace's row gives it. Only an alias, or a title several files
 /// share, goes through `find`.
 fn namespace_page(index: &GardenIndex, row: &NamespacePage, today: JournalDate) -> Value {
