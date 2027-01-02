@@ -2872,6 +2872,14 @@
     }).catch(() => {});
   });
 
+  // A page a plugin's host.createPage made: the browser goes to it, and the view is leaving
+  // for it, so Neovim opening the page sends the browser nowhere else.
+  state.go = route => {
+    leaving = route;
+    setTimeout(() => { leaving = null; }, 5000);
+    location.assign(route);
+  };
+
   // `g n`, `g p` and `g t`, which the site's shell reads as it reads `g j`, while the garden's
   // journals are on. `lsg lsp` picks the journal, as Logseq's `go-to-next-journal!`,
   // `go-to-prev-journal!` and `go-to-tomorrow!` do, and opens it in Neovim while following is

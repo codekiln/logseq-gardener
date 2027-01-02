@@ -716,6 +716,23 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         ToMain::Journal { page, step, reply } => {
             let _ = reply.send(journal(hub, page.as_ref(), step));
         }
+        ToMain::CreatePage {
+            name,
+            properties,
+            redirect,
+            first_block,
+            format,
+            reply,
+        } => {
+            let made = NewPage {
+                name: &name,
+                properties: &properties,
+                redirect,
+                first_block,
+                format: format.as_deref(),
+            };
+            let _ = reply.send(create_page(hub, &made));
+        }
         ToMain::PageMenu { path, item, reply } => {
             let answer = match item {
                 Some(item) => page_menu::run(hub, &path, item),
@@ -896,6 +913,87 @@ fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>, zoom: bool) 
             ));
         }
     });
+}
+
+/// A plugin's `host.createPage` call, with Logseq's arguments.
+struct NewPage<'a> {
+    name: &'a str,
+    properties: &'a serde_json::Map<String, Value>,
+    redirect: bool,
+    first_block: bool,
+    format: Option<&'a str>,
+}
+
+/// Make a page as Logseq 0.10.15's `createPage` does, and answer with the page, or `null`, and
+/// with the new page's file and title when the browser should go to it. A name that finds a
+/// page answers with that page and changes nothing. Otherwise the page's file is written when
+/// the call gives properties, as Logseq writes it about a second later, and read into the
+/// index at once. With `redirect`, the editor that leads the view opens the file, as a click
+/// on a link to the page does. Nothing is written over a file or an editor's buffer.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L555-L570
+fn create_page(hub: &mut Hub, call: &NewPage) -> (Value, Option<(std::path::PathBuf, String)>) {
+    let refused = (Value::Null, None);
+    let today = clock::today();
+    let title = pages::created_title(call.name);
+    let index = &hub.shared.index;
+    if let Some(found) =
+        pages::find(index, call.name, today).or_else(|| pages::find(index, &title, today))
+    {
+        return (found.page, None);
+    }
+    if title.is_empty()
+        || call
+            .format
+            .is_some_and(|format| !format.eq_ignore_ascii_case("markdown"))
+    {
+        return refused;
+    }
+    let Some(path) = index.new_page_path(&title) else {
+        return refused;
+    };
+    let root = hub.shared.paths.root().to_path_buf();
+    let held = hub
+        .sessions
+        .values()
+        .any(|session| !session.uris_of(&path).is_empty());
+    if held || root.join(&path).exists() {
+        return refused;
+    }
+    let lines = pages::property_lines(call.properties);
+    if let Some(text) = pages::new_page_text(&lines, call.first_block) {
+        let file = root.join(&path);
+        let written = file
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| {
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&file)
+            })
+            .and_then(|mut out| std::io::Write::write_all(&mut out, text.as_bytes()));
+        if let Err(error) = written {
+            hub.view(hub.first(), |server| {
+                server.log(&format!(
+                    "the live view cannot write {}: {error}",
+                    path.display()
+                ));
+            });
+            return refused;
+        }
+        hub.view(hub.first(), |server| {
+            crate::features::watch::changed(server, std::iter::once(file).collect());
+        });
+    }
+    let page = pages::find(&hub.shared.index, &title, today).map_or_else(
+        || pages::unwritten(&hub.shared.index, &title),
+        |found| found.page,
+    );
+    if !call.redirect {
+        return (page, None);
+    }
+    visit(hub, VisitPage::File(path.clone()), None, false);
+    (page, Some((path, title)))
 }
 
 /// An empty range at the start of the text of the block on `line`, counted from 1, of `text`:

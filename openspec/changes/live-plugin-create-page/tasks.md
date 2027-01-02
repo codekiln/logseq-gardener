@@ -6,7 +6,7 @@
 
 ## 2. Browser
 
-- [ ] 2.1 Add `host.createPage` to the live module and pass it through the shared host
+- [ ] 2.1 Add `host.createPage` to the live module through `extend`, leaving the shared host module within its size budget
 - [ ] 2.2 Go to the new page's route from `live.js`, marked as the page the view is leaving for
 
 ## 3. Checks

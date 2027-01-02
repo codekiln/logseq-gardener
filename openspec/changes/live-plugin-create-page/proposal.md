@@ -22,9 +22,8 @@ None.
 
 ## Impact
 
-- `crates/logseq-gardener-lsp/src/features/live/`: `host.mjs` (the call), `http.rs` (a `POST /_lsg/live/create-page` request), `mod.rs` and `pages.rs` (finding or making the page, writing the file), `site.rs` (the new page's route once the site is prepared again), `live.js` (going to the route).
+- `crates/logseq-gardener-lsp/src/features/live/`: `host.mjs` (the call, added through `extend`, so the published host module keeps its size budget), `http.rs` (a `POST /_lsg/live/create-page` request), `mod.rs` and `pages.rs` (finding or making the page, writing the file), `site.rs` (the new page's route once the site is prepared again), `live.js` (going to the route).
 - `crates/logseq-gardener-lsp/src/features/watch.rs`: reads the new file into the index at once.
-- `crates/logseq-gardener-sdk/src/site/host.mjs`: passes the call through in the live view.
 - Tests: `tests/lsp_live_view.rs`, `.mise/tasks/live/plugin-browser-test.py`.
 - Docs: `logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md`.
 

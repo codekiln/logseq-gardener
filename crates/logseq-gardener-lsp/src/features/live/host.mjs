@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -339,6 +339,31 @@ export default (host) => {
   const getPage = (name) => askPage(name, false);
   const getPageBlocksTree = (name) => askPage(name, true);
 
+  // Make a page, as Logseq 0.10.15's createPage does: the server answers with the page the
+  // name finds, or writes the new page's file when `properties` give it one, and with
+  // `redirect` opens it in Neovim and names its route, which the browser then goes to. The
+  // promise settles with the page, in getPage's shape, or null.
+  const createPage = async (name, properties, options) => {
+    if (typeof name !== 'string' || !name.trim()) return null;
+    const { redirect, createFirstBlock, format } = options && typeof options === 'object' ? options : {};
+    const body = {
+      name,
+      properties: properties && typeof properties === 'object' && !Array.isArray(properties) ? properties : {},
+      ...typeof redirect === 'boolean' && { redirect },
+      ...typeof createFirstBlock === 'boolean' && { createFirstBlock },
+      ...format != null && { format: String(format) },
+    };
+    const answer = await fetch('/_lsg/live/create-page', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+    // The plugin reads the answer before the browser leaves for the new page.
+    if (answer?.route && answer.route !== location.pathname) setTimeout(() => view.go?.(answer.route), 0);
+    return deepFreeze(answer?.page ?? null);
+  };
+
   // The page shown, the block being edited and the selected blocks, as Logseq's
   // getCurrentPage, getCurrentBlock and getSelectedBlocks answer. live.js tells which blocks
   // these are; each comes back as the name host.block gives. A zoomed view's current page is
@@ -509,10 +534,11 @@ export default (host) => {
     state.styles.set(key ?? Symbol('style'), element);
   };
 
-  // Give a plugin's host object the settings and message calls and provideStyle, before the
+  // Give a plugin's host object createPage, the settings and message calls and provideStyle, before the
   // host freezes it. `useSettingsSchema` and `provideStyle` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
+    createPage: { enumerable: true, value: createPage },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     showMsg: { enumerable: true, value: showMsg },
     closeMsg: { enumerable: true, value: closeMsg },

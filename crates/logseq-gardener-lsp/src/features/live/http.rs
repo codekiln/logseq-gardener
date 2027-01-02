@@ -121,6 +121,18 @@ pub(crate) enum ToMain {
         item: Option<PageItem>,
         reply: Sender<Value>,
     },
+    /// Make the page `name`, as a plugin's `host.createPage` asks: answer with the page `name`
+    /// finds, or write the new page's file when `properties` give it one, and open the page
+    /// in the editor that leads the view with `redirect`. The reply is the page, or `null`,
+    /// and the new page's file and title when the browser should go to it.
+    CreatePage {
+        name: String,
+        properties: serde_json::Map<String, Value>,
+        redirect: bool,
+        first_block: bool,
+        format: Option<String>,
+        reply: Sender<(Value, Option<(PathBuf, String)>)>,
+    },
     /// Add `collapsed:: true` to that block and to the blocks on `lines`, or remove their
     /// `collapsed::` lines, in one edit; the reply is the edit's result.
     Fold {
@@ -286,6 +298,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
         ("GET", "_lsg/live/page") => page(&mut stream, shared, &request),
+        ("POST", "_lsg/live/create-page") => create_page(&mut stream, shared, &request),
         ("GET", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "GET"),
         ("POST", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "POST"),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
@@ -1105,6 +1118,87 @@ fn page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
             "GET",
         ),
     }
+}
+
+/// The body of a `host.createPage` call, with Logseq's argument names.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreatePageBody {
+    name: String,
+    #[serde(default)]
+    properties: Option<Value>,
+    #[serde(default)]
+    redirect: Option<bool>,
+    #[serde(default)]
+    create_first_block: Option<bool>,
+    #[serde(default)]
+    format: Option<Value>,
+}
+
+/// Make a page for a plugin's `host.createPage`, and answer with the page and, when the
+/// browser should go to it, its route. The route waits for the site to be prepared again after
+/// the new file, so it exists when the browser asks for it.
+fn create_page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<CreatePageBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad page\n",
+            "POST",
+        );
+    };
+    let properties = match body.properties {
+        Some(Value::Object(properties)) => properties,
+        _ => serde_json::Map::new(),
+    };
+    // A format that is not text, such as a number, is no format Logseq writes either.
+    let format = body
+        .format
+        .filter(|format| !format.is_null())
+        .map(|format| match format {
+            Value::String(format) => format,
+            other => other.to_string(),
+        });
+    let wait = Duration::from_secs(5);
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::CreatePage {
+        name: body.name,
+        properties,
+        redirect: body.redirect.unwrap_or(true),
+        first_block: body.create_first_block.unwrap_or(true),
+        format,
+        reply,
+    });
+    let Some((page, go)) = asked.ok().and_then(|()| answer.recv_timeout(wait).ok()) else {
+        return send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"busy\n",
+            "POST",
+        );
+    };
+    let route = go.and_then(|(path, title)| {
+        let (reply, answer) = channel();
+        shared
+            .site
+            .send(ToSite::Created { path, title, reply })
+            .ok()
+            .and_then(|()| answer.recv_timeout(wait).ok())
+            .flatten()
+    });
+    let answer = json!({ "page": page, "route": route.map(|route| format!("/{route}")) });
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        answer.to_string().as_bytes(),
+        "POST",
+    )
 }
 
 /// The body of a settings write: the plugin, the tag of the file the browser read, and the

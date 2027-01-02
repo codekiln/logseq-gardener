@@ -221,7 +221,7 @@ pub(crate) fn server_event(hub: &mut Hub, first: notify::Result<notify::Event>) 
 /// Bring the index, the published diagnostics and the client's inlay hints up to date with
 /// absolute paths that were created, changed or deleted. A path beneath `assets/` changes
 /// only the diagnostics of the documents that link to it.
-fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
+pub(crate) fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     // Logseq reads nothing beneath a folder or file whose name starts with a dot, such as
     // `.git`.
     let paths: BTreeSet<PathBuf> = paths
