@@ -2339,7 +2339,8 @@
     // Each row's way of showing a new value, by key, for a change made elsewhere.
     const shows = new Map();
     const head = item => element('h2', {}, element('code', { textContent: String(item.key ?? '') }), ' › ', element('strong', { textContent: String(item.title ?? '') }));
-    const describe = item => element('p', { className: 'lsg-live-settings-description', textContent: String(item.description ?? '') });
+    // Each description is Markdown, drawn as cleaned HTML, as Logseq's panel draws it.
+    const describe = item => element('div', { className: 'lsg-live-settings-description' }, form.describe(item.description));
     const schema = form.schema.filter(item => item && typeof item === 'object');
     const settings = form.settings();
     if (!schema.length) box.append(element('p', { className: 'lsg-live-settings-none', textContent: 'No Settings Schema!' }));

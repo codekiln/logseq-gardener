@@ -545,3 +545,30 @@ test('showSettingsUI and hideSettingsUI open and close the view\'s form for the 
   assert.equal(target.hideSettingsUI(), undefined);
   assert.deepEqual(calls, [['show', 'kanban'], ['hide', 'kanban']]);
 });
+
+test('a settings description draws its Markdown as marked does in Logseq', async () => {
+  const { markdownHtml } = await load();
+  assert.equal(
+    markdownHtml('Use **bold**, *it*, ~~gone~~ and `code`. See [docs](https://example.com "Docs") or https://example.com/a.'),
+    '<p>Use <strong>bold</strong>, <em>it</em>, <del>gone</del> and <code>code</code>. See <a href="https://example.com" title="Docs">docs</a> or <a href="https://example.com/a">https://example.com/a</a>.</p>\n',
+  );
+  assert.equal(markdownHtml('one\ntwo  \nthree'), '<p>one\ntwo<br>\nthree</p>\n');
+  assert.equal(markdownHtml('- a\n- b\n  more\n\n3. three'), '<ul>\n<li>a</li>\n<li>b\nmore</li>\n</ul>\n<ol start="3">\n<li>three</li>\n</ol>\n');
+  assert.equal(markdownHtml('- a\n\n- b'), '<ul>\n<li>\n<p>a</p>\n</li>\n<li>\n<p>b</p>\n</li>\n</ul>\n');
+  assert.equal(markdownHtml('## Look\n\n> quoted\n\n```js\n1 < 2\n```\n\n---'), '<h2>Look</h2>\n<blockquote>\n<p>quoted</p>\n</blockquote>\n<pre><code class="language-js">1 &lt; 2\n</code></pre>\n<hr>\n');
+  assert.equal(markdownHtml('snake_case_name, \\*plain\\* and ![logo](logo.png) <me@example.com>'), '<p>snake_case_name, *plain* and <img src="logo.png" alt="logo"> <a href="mailto:me@example.com">me@example.com</a></p>\n');
+});
+
+test('a settings description keeps its own HTML for the cleaner, and escapes its text', async () => {
+  const { markdownHtml } = await load();
+  assert.equal(markdownHtml('Press <kbd>Ctrl</kbd> & go'), '<p>Press <kbd>Ctrl</kbd> &amp; go</p>\n');
+  assert.equal(markdownHtml('a < b > c'), '<p>a &lt; b &gt; c</p>\n');
+  assert.equal(markdownHtml('[x](javascript:alert("1"))'), '<p><a href="javascript:alert(&quot;1&quot;)">x</a></p>\n');
+  assert.equal(markdownHtml(42), '');
+});
+
+test('the cleaner keeps only web and mail addresses', async () => {
+  const { safeAddress } = await load();
+  for (const address of ['https://example.com', 'http://x', 'mailto:me@example.com', 'logo.png', '/a', '#top', '?q=1']) assert.equal(safeAddress(address), true, address);
+  for (const address of ['javascript:alert(1)', ' JavaScript:x', 'java\tscript:x', 'data:text/html,x', 'vbscript:x', 'file:///etc']) assert.equal(safeAddress(address), false, address);
+});

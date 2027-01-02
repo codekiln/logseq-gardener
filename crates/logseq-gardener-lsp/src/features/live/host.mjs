@@ -111,6 +111,172 @@ export const parseSettings = (text) => {
   }
 };
 
+// A settings item's `description` as HTML, as Logseq 0.10.15's `markdown-to-html` makes it with
+// `marked`, for the Markdown descriptions use: paragraphs, ATX headings, lists, quotes, fenced
+// and indented code, rules and inline HTML; and inline code, bold, italics, strikethrough,
+// links, images, autolinks and hard line breaks. Other Markdown shows as its text. The result
+// still holds the description's own HTML: draw it only through `cleanHtml`.
+// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/plugin.cljs#L42-L48
+const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const escapeAttr = (text) => escapeHtml(text).replaceAll("'", '&#39;');
+const fence = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
+const heading = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+const rule = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const quote = /^ {0,3}> ?/;
+const item = /^( {0,3})([-*+]|\d{1,9}[.)])([ \t]+|$)/;
+const htmlBlock = /^ {0,3}<\/?(?:address|article|aside|blockquote|details|div|dl|figure|h[1-6]|hr|ol|p|pre|section|summary|table|ul)(?:[\s/>]|$)/i;
+const blank = (line) => !line.trim();
+const opensBlock = (line) => fence.test(line) || heading.test(line) || rule.test(line) || quote.test(line) || item.test(line) || htmlBlock.test(line);
+
+const inline = (src) => {
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const rest = src.slice(i);
+    let m;
+    if ((m = /^\\([!-/:-@[-`{-~])/.exec(rest))) out += escapeHtml(m[1]);
+    else if ((m = /^(?: {2,}|\\)\n/.exec(rest))) out += '<br>\n';
+    else if ((m = /^(`+)(?!`)([\s\S]*?[^`])\1(?!`)/.exec(rest))) {
+      const code = m[2].replace(/\n/g, ' ');
+      out += `<code>${escapeHtml(/^ .* $/.test(code) && code.trim() ? code.slice(1, -1) : code)}</code>`;
+    } else if ((m = /^<((?:https?|mailto):[^\s<>]*)>/i.exec(rest))) out += `<a href="${escapeAttr(m[1])}">${escapeHtml(m[1])}</a>`;
+    else if ((m = /^<([\w.+-]+@[\w-]+(?:\.[\w-]+)+)>/.exec(rest))) out += `<a href="mailto:${escapeAttr(m[1])}">${escapeHtml(m[1])}</a>`;
+    else if ((m = /^(?:<!--[\s\S]*?-->|<\/?[A-Za-z][\w-]*(?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>)/.exec(rest))) out += m[0];
+    else if ((m = /^(!?)\[((?:[^[\]\\]|\\.|\[[^[\]]*\])*)\]\(\s*(?:<([^<>\n]*)>|([^\s()]*(?:\([^\s()]*\)[^\s()]*)*))(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)/.exec(rest))) {
+      const [, bang, text, angled, bare, t1, t2] = m;
+      const href = escapeAttr((angled ?? bare ?? '').replace(/\\([!-/:-@[-`{-~])/g, '$1'));
+      const title = t1 ?? t2;
+      const titled = title != null ? ` title="${escapeAttr(title)}"` : '';
+      out += bang ? `<img src="${href}" alt="${escapeAttr(text)}"${titled}>` : `<a href="${href}"${titled}>${inline(text)}</a>`;
+    } else if ((m = /^(\*\*|__)(?=\S)([\s\S]*?\S)\1(?![*_])/.exec(rest)) && (m[1] === '**' || !/\w/.test(src[i + m[0].length] ?? ''))) out += `<strong>${inline(m[2])}</strong>`;
+    else if ((m = /^(\*|_)(?=[^\s*_])([\s\S]*?[^\s\\])\1(?!\1)/.exec(rest)) && (m[1] === '*' || (!/\w/.test(src[i - 1] ?? '') && !/\w/.test(src[i + m[0].length] ?? '')))) out += `<em>${inline(m[2])}</em>`;
+    else if ((m = /^~~(?=\S)([\s\S]*?\S)~~/.exec(rest))) out += `<del>${inline(m[1])}</del>`;
+    else if (!/\w/.test(src[i - 1] ?? '') && (m = /^(?:https?:\/\/|www\.)[^\s<]*[^\s<.,:;"')\]!?*_~]/i.exec(rest))) {
+      out += `<a href="${escapeAttr(/^www\./i.test(m[0]) ? 'http://' + m[0] : m[0])}">${escapeHtml(m[0])}</a>`;
+    } else {
+      m = /^[\s\S][^\\`<![*_~hHwW\n ]*/.exec(rest);
+      out += escapeHtml(m[0]);
+    }
+    i += m[0].length;
+  }
+  return out;
+};
+
+const blocks = (lines) => {
+  let out = '';
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    let m;
+    if (blank(line)) { i++; continue; }
+    if ((m = fence.exec(line))) {
+      const close = new RegExp(`^ {0,3}${m[1][0]}{${m[1].length},}\\s*$`);
+      const body = [];
+      for (i++; i < lines.length && !close.test(lines[i]); i++) body.push(lines[i]);
+      i++;
+      const language = m[2] ? ` class="language-${escapeAttr(m[2])}"` : '';
+      out += `<pre><code${language}>${escapeHtml(body.join('\n'))}${body.length ? '\n' : ''}</code></pre>\n`;
+    } else if ((m = heading.exec(line))) {
+      out += `<h${m[1].length}>${inline(m[2] ?? '')}</h${m[1].length}>\n`;
+      i++;
+    } else if (rule.test(line)) {
+      out += '<hr>\n';
+      i++;
+    } else if (/^(?: {4}|\t)/.test(line)) {
+      const body = [];
+      while (i < lines.length && (/^(?: {4}|\t)/.test(lines[i]) || (blank(lines[i]) && lines.slice(i).some((l) => !blank(l)) && /^(?: {4}|\t)/.test(lines.slice(i).find((l) => !blank(l)))))) body.push(lines[i++].replace(/^(?: {4}|\t)/, ''));
+      out += `<pre><code>${escapeHtml(body.join('\n'))}\n</code></pre>\n`;
+    } else if (quote.test(line)) {
+      const body = [];
+      while (i < lines.length && !blank(lines[i]) && (quote.test(lines[i]) || !opensBlock(lines[i]))) body.push(lines[i++].replace(quote, ''));
+      out += `<blockquote>\n${blocks(body)}</blockquote>\n`;
+    } else if ((m = item.exec(line))) {
+      const ordered = /\d/.test(m[2]);
+      const marker = m[2].slice(-1);
+      const start = ordered && parseInt(m[2], 10) !== 1 ? ` start="${parseInt(m[2], 10)}"` : '';
+      const items = [];
+      let loose = false;
+      let gap = false;
+      while (i < lines.length) {
+        const im = item.exec(lines[i]);
+        if (!im || /\d/.test(im[2]) !== ordered || im[2].slice(-1) !== marker) break;
+        if (gap) loose = true;
+        const indent = im[0].length;
+        const body = [lines[i].slice(indent)];
+        gap = false;
+        for (i++; i < lines.length; i++) {
+          const next = lines[i];
+          if (blank(next)) { body.push(''); gap = true; continue; }
+          const lead = next.match(/^ */)[0].length;
+          if (lead >= indent) { if (gap) loose = true; body.push(next.slice(indent)); gap = false; continue; }
+          if (!gap && !opensBlock(next)) { body.push(next.trim()); continue; }
+          break;
+        }
+        while (body.length && blank(body[body.length - 1])) body.pop();
+        items.push(body);
+      }
+      const tag = ordered ? 'ol' : 'ul';
+      const drawn = items.map((body) => {
+        const html = blocks(body);
+        return loose ? `<li>\n${html}</li>\n` : `<li>${html.replace(/^<p>([\s\S]*?)<\/p>\n/, '$1').replace(/\n<p>([\s\S]*?)<\/p>\n/g, '\n$1')}</li>\n`;
+      });
+      out += `<${tag}${start}>\n${drawn.join('')}</${tag}>\n`;
+    } else if (htmlBlock.test(line)) {
+      const body = [];
+      while (i < lines.length && !blank(lines[i])) body.push(lines[i++]);
+      out += body.join('\n') + '\n';
+    } else {
+      const body = [line.trim()];
+      for (i++; i < lines.length && !blank(lines[i]) && !opensBlock(lines[i]); i++) body.push(lines[i].replace(/^\s+/, ''));
+      out += `<p>${inline(body.join('\n').replace(/\s+$/, ''))}</p>\n`;
+    }
+  }
+  return out;
+};
+
+export const markdownHtml = (markdown) => (typeof markdown === 'string' ? blocks(markdown.replace(/\r\n?/g, '\n').split('\n')) : '');
+
+// The elements and attributes a description's HTML may keep, as DOMPurify's defaults keep them in
+// Logseq's panel, less what could run code, change the page or leave the view. An element not on
+// the list gives way to its content, except the ones whose content is code or markup, which go
+// with their content. An address must be http, https, mailto or relative.
+// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/plugins_settings.cljs#L9-L19
+const keptElements = new Set(['a', 'abbr', 'b', 'blockquote', 'br', 'code', 'dd', 'del', 'details', 'div', 'dl', 'dt', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'ins', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 's', 'samp', 'small', 'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul']);
+const droppedElements = new Set(['script', 'style', 'template', 'iframe', 'frame', 'frameset', 'object', 'embed', 'noscript', 'noembed', 'noframes', 'svg', 'math', 'textarea', 'select', 'title', 'xmp', 'head']);
+const keptAttributes = { a: ['href', 'title'], img: ['src', 'alt', 'title', 'width', 'height'], abbr: ['title'], ol: ['start'], td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan'] };
+export const safeAddress = (address) => {
+  const bare = String(address).replace(/[\u0000-\u0020\u007f-\u009f]/g, '');
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(bare);
+  return !scheme || ['http', 'https', 'mailto'].includes(scheme[1].toLowerCase());
+};
+// `html` as a fragment of `doc` that holds only the kept elements and attributes. Links open in a
+// new tab, since following one in the view's own tab would leave the page.
+export const cleanHtml = (html, doc = document) => {
+  const parsed = new DOMParser().parseFromString(`<!DOCTYPE html><body>${html}`, 'text/html');
+  const copy = (from, to) => {
+    for (const node of from.childNodes) {
+      if (node.nodeType === 3) { to.append(doc.createTextNode(node.data)); continue; }
+      if (node.nodeType !== 1) continue;
+      const tag = node.localName;
+      if (droppedElements.has(tag)) continue;
+      if (!keptElements.has(tag)) { copy(node, to); continue; }
+      const element = doc.createElement(tag);
+      for (const name of keptAttributes[tag] ?? []) {
+        const value = node.getAttribute(name);
+        if (value == null || ((name === 'href' || name === 'src') && !safeAddress(value))) continue;
+        element.setAttribute(name, value);
+      }
+      if ((tag === 'code' || tag === 'pre') && /^language-[\w+#.-]+$/.test(node.getAttribute('class') ?? '')) element.className = node.getAttribute('class');
+      if (tag === 'a' && element.hasAttribute('href')) { element.target = '_blank'; element.rel = 'noopener noreferrer'; }
+      copy(node, element);
+      to.append(element);
+    }
+  };
+  const fragment = doc.createDocumentFragment();
+  copy(parsed.body, fragment);
+  return fragment;
+};
+
 export default (host) => {
   const view = window.logseqGardenerLive;
   // The signal of each block a change event named, by the block's element.
@@ -179,6 +345,8 @@ export default (host) => {
       return freeze({
         id,
         schema: deepCopy(record.schema),
+        // An item's `description`, drawn as Logseq's panel draws it: Markdown, cleaned.
+        describe: (description) => cleanHtml(markdownHtml(String(description ?? ''))),
         settings: () => record.view,
         save: (key, value) => updateSettings(id, { [key]: value }),
         listen: (listener) => onSettingsChanged(id, listener),

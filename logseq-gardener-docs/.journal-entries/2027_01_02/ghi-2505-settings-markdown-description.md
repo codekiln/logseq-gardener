@@ -1,0 +1,1 @@
+- Today the live view's plugin settings form started drawing each setting's description as Markdown, with links, code and emphasis formatted as Logseq's panel shows them, and with scripts and unsafe links left out. See [Issue #2505 · Draw a live view plugin setting's Markdown description in the settings form](https://github.com/codekiln/logseq-gardener/issues/2505).

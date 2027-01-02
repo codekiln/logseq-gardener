@@ -340,7 +340,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 					- `object`: its value as JSON, and where the settings file is, because the browser can't open the file for the person.
 					- `heading`: a heading with no value.
 				- Each change saves its key as `updateSettings` does, so your `onSettingsChanged` listener hears it. A text box saves a second after the person stops typing, as Logseq's does, and saves its text: a `number` item you read back after an edit holds a string such as `"5"`, as it does in Logseq. A save that fails shows an error notice that names the key.
-				- The form shows a description as text. Logseq draws its Markdown; [Issue #2505 · Draw a live view plugin setting's Markdown description in the settings form](https://github.com/codekiln/logseq-gardener/issues/2505) tracks that.
+				- Write each `description` in Markdown. The form draws its links, code, emphasis, lists and the inline HTML you write, such as `<kbd>`, as Logseq's panel does, and a link opens in a new tab. The form leaves out scripts, styles, event handlers and any address that isn't a web, mail or relative address, so a description can't run code.
 		- ### In the live web view
 			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
 			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:
