@@ -37,7 +37,8 @@ the browser to the new page. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer; a settings plugin there reads, writes and hears its file in
-~/.logseq/settings. A third garden checks that a page first-party plugins serve,
+~/.logseq/settings, and its settings form, opened from the palette, draws each kind of
+schema item, saves each change and follows the file. A third garden checks that a page first-party plugins serve,
 with `maturity::` and a podcast recording, redraws before a save, and that each plugin gets its
 adoption call again with the page's new metadata. Prints one JSON line of results.
 """
@@ -682,9 +683,96 @@ def check_garden_plugin(lsg, results):
                 assert page.evaluate('() => window.__settingsHeard.map((heard) => heard.tag)') == ['projects', 'people']
                 assert not errors, errors
                 results['garden_plugin_settings'] = True
+                settings_form(page, settings_file, errors, results)
                 browser.close()
         finally:
             neovim.stop()
+
+
+SCHEMA = [
+    {'key': 'tag', 'type': 'string', 'title': 'Tag', 'description': 'The tag of a board', 'default': 'kanban'},
+    {'key': 'columns', 'type': 'number', 'title': 'Columns', 'default': 3},
+    {'key': 'look', 'type': 'heading', 'title': 'Look', 'description': 'How boards look'},
+    {'key': 'compact', 'type': 'boolean', 'title': 'Compact', 'default': False},
+    {'key': 'theme', 'type': 'enum', 'title': 'Theme', 'enumChoices': ['light', 'dark'], 'default': 'light'},
+    {'key': 'lanes', 'type': 'enum', 'title': 'Lanes', 'enumPicker': 'checkbox', 'enumChoices': ['todo', 'doing', 'done'], 'default': ['todo']},
+    {'key': 'colors', 'type': 'object', 'title': 'Colors', 'default': {'done': 'green'}},
+    {'key': 'notes', 'type': 'string', 'title': 'Notes', 'inputAs': 'textarea', 'default': ''},
+    {'key': 'odd', 'type': 'date-range', 'title': 'Odd'},
+]
+
+
+def settings_form(page, settings_file, errors, results):
+    """The palette's Settings command opens the plugin's settings form, which draws each kind
+    of schema item as Logseq's panel does, saves each change to the file, follows a change
+    another program makes, reports a save that fails, and closes with Escape or hideSettingsUI."""
+    page.evaluate('(schema) => window.__settingsHost.useSettingsSchema(schema)', SCHEMA)
+    wait_until(page, lambda: json.loads(settings_file.read_text()).get('compact') is False, 'the defaults reach the file')
+    page.locator('main').click(position={'x': 5, 'y': 5})
+    page.keyboard.press('Control+Shift+P')
+    page.keyboard.type('Settings')
+    option = page.locator('.lsg-live-palette-list li', has_text='Settings: settings-probe')
+    expect(option).to_have_count(1)
+    page.keyboard.press('Enter')
+    form = page.locator('.lsg-live-settings[role=dialog]')
+    expect(form).to_have_count(1)
+    expect(page.locator('.lsg-live-palette')).to_have_count(0)
+    rows = form.locator('.lsg-live-settings-item')
+    assert rows.evaluate_all('(rows) => rows.map((row) => row.dataset.type)') == [item['type'] for item in SCHEMA]
+    expect(rows.nth(0).locator('h2')).to_have_text('tag › Tag')
+    expect(rows.nth(0)).to_contain_text('The tag of a board')
+    tag = rows.nth(0).locator('input[type=text]')
+    expect(tag).to_have_value('people')
+    expect(rows.nth(0).locator('input')).to_be_focused()
+    expect(rows.nth(1).locator('input[type=number]')).to_have_value('3')
+    expect(rows.nth(2).locator('h2')).to_have_text('Look')
+    expect(rows.nth(3).locator('input[role=switch]')).not_to_be_checked()
+    expect(rows.nth(4).locator('select')).to_have_value('light')
+    assert rows.nth(5).locator('input[type=checkbox]').evaluate_all('(boxes) => boxes.map((box) => box.checked)') == [True, False, False]
+    expect(rows.nth(6).locator('pre')).to_have_text(json.dumps({'done': 'green'}, indent=2))
+    expect(rows.nth(6)).to_contain_text('~/.logseq/settings/settings-probe.json')
+    expect(rows.nth(7).locator('textarea')).to_have_count(1)
+    expect(rows.nth(8)).to_have_text('#Not Handled#odd')
+    results['settings_form_draws_schema'] = True
+
+    # Each change saves its key; a text box saves after a second without typing, as text.
+    tag.fill('projects')
+    rows.nth(1).locator('input').fill('5')
+    rows.nth(3).locator('input').check()
+    rows.nth(4).locator('select').select_option('dark')
+    rows.nth(5).locator('input[value=done]').check()
+    # Each text box waits a second after its own last change, so both saves must arrive.
+    wait_until(page, lambda: (lambda now: now.get('tag') == 'projects' and now.get('columns') == '5' and now.get('lanes') == ['todo', 'done'])(json.loads(settings_file.read_text())), 'the text boxes save')
+    saved = json.loads(settings_file.read_text())
+    assert {key: saved[key] for key in ('tag', 'columns', 'compact', 'theme', 'lanes')} == {
+        'tag': 'projects', 'columns': '5', 'compact': True, 'theme': 'dark', 'lanes': ['todo', 'done']}, saved
+    # The page's keys wait while the form has the focus.
+    tag.press('Control+Shift+a')
+    expect(page.locator('main li.selected')).to_have_count(0)
+    results['settings_form_saves'] = True
+
+    # A change another program makes shows in the form.
+    settings_file.write_text(json.dumps({**saved, 'compact': False, 'theme': 'light'}, indent=2))
+    expect(rows.nth(3).locator('input')).not_to_be_checked()
+    expect(rows.nth(4).locator('select')).to_have_value('light')
+    results['settings_form_follows_file'] = True
+
+    # A save that fails shows an error notice that names the key.
+    settings_file.write_text('not json')
+    page.wait_for_function('() => Object.keys(window.__settingsHost.settings).length === 0 || window.__settingsHost.settings.tag === "kanban"')
+    rows.nth(3).locator('input').check()
+    expect(page.locator('.lsg-live-toast[data-status=error]')).to_contain_text("couldn't save compact")
+    assert settings_file.read_text() == 'not json'
+    results['settings_form_reports_failure'] = True
+
+    page.keyboard.press('Escape')
+    expect(form).to_have_count(0)
+    page.evaluate('() => window.__settingsHost.showSettingsUI()')
+    expect(form).to_have_count(1)
+    page.evaluate('() => window.__settingsHost.hideSettingsUI()')
+    expect(form).to_have_count(0)
+    assert not errors, errors
+    results['settings_form_opens_and_closes'] = True
 
 
 def insert_and_remove(lsg, results):

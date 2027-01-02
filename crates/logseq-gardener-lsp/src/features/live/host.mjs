@@ -169,6 +169,21 @@ export default (host) => {
     // The plugins' palette commands, for live.js's palette and keys. `run` takes the block
     // editor's saved block as `element`, or the selected blocks as `elements`.
     palette: () => paletteCommands.map(({ id, label, keys, mode, run }) => freeze({ id, label, keys, mode, run })),
+    // The ids of the plugins with a settings schema, for the palette's Settings commands.
+    settingsPlugins: () => [...records.values()].filter((record) => record.schema.length).map((record) => record.id),
+    // A plugin's settings for live.js's settings form: its schema, the settings it reads now,
+    // a save of one key, as Logseq's form sets one key, and a listener for later changes.
+    settingsForm(id) {
+      const record = records.get(id);
+      if (!record) return null;
+      return freeze({
+        id,
+        schema: deepCopy(record.schema),
+        settings: () => record.view,
+        save: (key, value) => updateSettings(id, { [key]: value }),
+        listen: (listener) => onSettingsChanged(id, listener),
+      });
+    },
     // The labels of the plugins' block menu items, which live.js reads when the menu opens.
     menuItems: () => menuItems.map((item) => item.label),
     // Run the block menu item at `index`, if it still has `label`, with the name of the block
@@ -556,13 +571,17 @@ export default (host) => {
     state.styles.set(key ?? Symbol('style'), element);
   };
 
-  // Give a plugin's host object createPage, moveBlock, the settings and message calls and provideStyle, before the
+  // Give a plugin's host object createPage, moveBlock, the settings calls, showSettingsUI and hideSettingsUI, the message calls and provideStyle, before the
   // host freezes it. `useSettingsSchema` and `provideStyle` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
     createPage: { enumerable: true, value: createPage },
     moveBlock: { enumerable: true, value: (src, target, options) => moveBlock(id, src, target, options) },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
+    // Open and close the plugin's settings form, as Logseq's showSettingsUI and hideSettingsUI
+    // open and close its settings panel. live.js draws the form.
+    showSettingsUI: { enumerable: true, value: () => void view.showSettings?.(id) },
+    hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
     showMsg: { enumerable: true, value: showMsg },
     closeMsg: { enumerable: true, value: closeMsg },
     settings: { enumerable: true, get: () => settings(id) },

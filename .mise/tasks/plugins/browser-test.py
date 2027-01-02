@@ -1320,12 +1320,13 @@ def main():
                     menu: 'registerBlockContextMenuItem' in window.__host,
                     pageMenu: 'registerPageMenuItem' in window.__host,
                     message: 'showMsg' in window.__host || 'closeMsg' in window.__host,
+                    settingsForm: 'showSettingsUI' in window.__host || 'hideSettingsUI' in window.__host,
                     remover: typeof window.__removeChanged,
                     changed: Boolean(window.__changed),
                   }};
                 }}''')
                 assert published == {'named': {'uuid': BLOCK, 'line': None, 'version': None}, 'unnamed': None,
-                                      'title': None, 'edit': False, 'text': False, 'slash': False, 'palette': False, 'menu': False, 'pageMenu': False, 'message': False, 'remover': 'function', 'changed': False}, published
+                                      'title': None, 'edit': False, 'text': False, 'slash': False, 'palette': False, 'menu': False, 'pageMenu': False, 'message': False, 'settingsForm': False, 'remover': 'function', 'changed': False}, published
                 results['published_block_names'] = True
                 now = playing(page)
                 assert now['kept'] and now['recording'] == 'three' and not now['paused'], now
