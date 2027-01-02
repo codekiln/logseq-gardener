@@ -1,14 +1,13 @@
 ## 1. Host
 
-- [ ] 1.1 In the SDK's `site/host.mjs`, add `provideStyle` to the shared host: a `<style>` element per call, placed before the `custom.css` link, a keyed replace within the plugin, and removal with the plugin's regions
-- [ ] 1.2 Tests in `tests/live-host.test.cjs` for the place before `custom.css`, the keyed replace, two plugins with one key, an empty style, chaining and the removal when `setup` throws
+- [x] 1.1 In the SDK's `site/host.mjs`, add `provideStyle` to the shared host: a `<style>` element per call, placed before the `custom.css` link, a keyed replace within the plugin, and removal with the plugin's regions
 
-## 2. End to end
+## 2. Checks in Chromium
 
-- [ ] 2.1 Check in Chromium, in `plugins:browser-test`, that a provided style survives navigation and that `custom.css` wins a tie
-- [ ] 2.2 Try a plugin that provides the finished-task style in `mise run nvim:try` on a copy of logseq-encode-garden
+- [x] 2.1 In `plugins:browser-test`, a published garden with `custom.css` and plugins that provide styles: the place before `custom.css`, the tie `custom.css` wins, the finished-task example, the keyed replace, two plugins with one key, an empty style, chaining, the removal when `setup` throws, and the styles after navigation
+- [x] 2.2 In `live:plugin-browser-test`, a garden plugin listed in `:lsg/live-plugins` provides a style in the live view: it sits just before `custom.css`, which wins the tie, and stays after a change from Neovim
 
 ## 3. Docs
 
-- [ ] 3.1 Document the call on `lsg/Ref/Plugin-Host-API`, with the finished-task example
-- [ ] 3.2 Add the journal entry file and the pull request's Changelog bullet
+- [x] 3.1 Document the call on `lsg/Ref/Plugin-Host-API`, with the finished-task example
+- [x] 3.2 Add the journal entry file and the pull request's Changelog bullet

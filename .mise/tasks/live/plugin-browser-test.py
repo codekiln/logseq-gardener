@@ -543,11 +543,18 @@ SETTINGS_PROBE = """export default { id: 'settings-probe', apiVersion: 1, setup(
 } };
 """
 
+# Provides a style with the same selector as the garden's custom.css, which should win the tie.
+STYLE_PROBE = """export default { id: 'style-probe', apiVersion: 1, setup(host) {
+  host.provideStyle({ key: 'title', style: 'main h1 { color: rgb(255, 0, 0); }' });
+} };
+"""
+
 
 def check_garden_plugin(lsg, results):
     """A garden's own Clear-button plugin, listed in :lsg/live-plugins, empties a block in
     the buffer. A second garden plugin reads its settings from ~/.logseq/settings before
-    setup, writes them and hears a change another program makes."""
+    setup, writes them and hears a change another program makes. A third provides a style, which
+    goes before the garden's custom.css and stays after a change from Neovim."""
     fixture = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'plugins' / 'scratch-clear'
     text = '- first\n- Scratch: buy pears\n- third\n'
     with tempfile.TemporaryDirectory(prefix='lsg-live-garden-plugins-') as temp:
@@ -561,9 +568,14 @@ def check_garden_plugin(lsg, results):
         (garden / 'plugins' / 'settings-probe' / 'probe.mjs').write_text(SETTINGS_PROBE)
         (garden / 'plugins' / 'settings-probe' / 'lsg-plugin.json').write_text(json.dumps(
             {'id': 'settings-probe', 'apiVersion': 1, 'version': '1.0.0', 'module': 'probe.mjs', 'activation': 'after-load'}))
+        (garden / 'plugins' / 'style-probe').mkdir(parents=True)
+        (garden / 'plugins' / 'style-probe' / 'probe.mjs').write_text(STYLE_PROBE)
+        (garden / 'plugins' / 'style-probe' / 'lsg-plugin.json').write_text(json.dumps(
+            {'id': 'style-probe', 'apiVersion': 1, 'version': '1.0.0', 'module': 'probe.mjs', 'activation': 'after-load'}))
+        (garden / 'logseq' / 'custom.css').write_text('main h1 { color: rgb(0, 128, 0); }\n')
         (garden / 'logseq' / 'config.edn').write_text(
             '{:file/name-format :triple-lowbar :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"'
-            ' "plugins/settings-probe/lsg-plugin.json"]}\n')
+            ' "plugins/settings-probe/lsg-plugin.json" "plugins/style-probe/lsg-plugin.json"]}\n')
         (garden / 'pages' / 'Notes.md').write_text(text)
         home = garden / 'home'
         settings_file = home / '.logseq' / 'settings' / 'settings-probe.json'
@@ -590,6 +602,18 @@ def check_garden_plugin(lsg, results):
                 expect(button).to_have_count(1)
                 assert not errors, errors
                 results['garden_plugin_clears_block'] = True
+
+                # The probe's style sits just before custom.css, which wins the tie, and stays
+                # after the change the Clear button made.
+                page.wait_for_function("() => document.querySelector('style[data-lsg-plugin-style=\"style-probe\"]')")
+                after = page.evaluate("""() => {
+                  const style = document.querySelector('style[data-lsg-plugin-style="style-probe"]');
+                  const next = style.nextElementSibling;
+                  return { key: style.dataset.lsgStyleKey, next: next?.getAttribute('href')?.split('?')[0],
+                    color: getComputedStyle(document.querySelector('main h1')).color };
+                }""")
+                assert after == {'key': 'title', 'next': 'custom.css', 'color': 'rgb(0, 128, 0)'}, after
+                results['garden_plugin_style'] = True
 
                 # The probe read its file before setup, and the schema's default fills a
                 # missing key.

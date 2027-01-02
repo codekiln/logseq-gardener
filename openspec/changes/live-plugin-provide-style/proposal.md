@@ -23,7 +23,7 @@ None.
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/site/host.mjs`: the call, where its `<style>` elements go, and their removal.
-- Tests: `tests/live-host.test.cjs`.
+- Tests: `.mise/tasks/plugins/browser-test.py` and `.mise/tasks/live/plugin-browser-test.py`.
 - Docs: `logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md`.
 
 ## Citations

@@ -25,7 +25,10 @@ requests no plugin code. Another turns on page-maturity: a page's stage shows un
 description as accessible text, the label follows navigation and Back, and a page without a stage requests
 no plugin code. Another garden holds {{renderer}} macros and a plugin that fills them: the
 plugin draws into its slot with the macro's arguments and the block's name, a slot no plugin fills
-stays empty, and the next page's slot gets a new call while the old signals end. Another garden turns on ableton-set: a Set page shows one column per track with
+stays empty, and the next page's slot gets a new call while the old signals end. Another garden has a custom.css
+and plugins that call host.provideStyle: each style sits before custom.css, which wins a tie, a
+keyed call replaces its style, the calls chain, a failed setup leaves no style, and the styles stay
+across navigation. Another garden turns on ableton-set: a Set page shows one column per track with
 the group's track inside the group, each column links to its track page, keyboard focus reaches the
 links, the outline stays below, a phone scrolls the tracks and not the page, the dark theme applies,
 and a track page or a page that is not a Set requests no plugin code. A fourth garden checks that a video, View as slides, a flashcard review,
@@ -637,6 +640,127 @@ def check_slots(browser, prefix, results):
     context.close()
 
 
+STYLE_PAGES = {
+    'Styles___Tasks.md': '- DONE Water the plants\n- See [[Styles/Next]]\n',
+    'Styles___Next.md': '- DONE Feed the cat\n',
+}
+# The garden's custom.css and a plugin rule with the same selector: custom.css should win.
+STYLE_CSS = 'main h1 { color: rgb(0, 128, 0); }\n'
+# Two plugins that provide styles and hand their hosts to the test, and one that provides a
+# style and then throws.
+STYLE_PLUGINS = {
+    'restyle': '''export default { id: 'restyle', apiVersion: 1, setup(host) {
+  window.__restyle = host;
+  host.provideStyle('.done { text-decoration: none; }')
+    .provideStyle({ key: 'theme', style: 'main h1 { color: rgb(255, 0, 0); }' });
+} };
+''',
+    'restyle-two': '''export default { id: 'restyle-two', apiVersion: 1, setup(host) {
+  window.__restyleTwo = host;
+  host.provideStyle({ key: 'theme', style: 'main p { margin-top: 0; }' });
+} };
+''',
+    'restyle-broken': '''export default { id: 'restyle-broken', apiVersion: 1, setup(host) {
+  host.provideStyle('main { outline: 1px solid red; }');
+  window.__brokenRan = true;
+  throw new Error('fixture setup failure');
+} };
+''',
+}
+# Each stylesheet link and provided style in the head, in order: a link as its file name, a
+# style as `<plugin>:<key>:<css>`.
+STYLE_HEAD = '''() => [...document.head.querySelectorAll('link[rel=stylesheet], style[data-lsg-plugin-style]')]
+  .map((node) => node.tagName === 'LINK' ? node.getAttribute('href').split('?')[0]
+    : `${node.dataset.lsgPluginStyle}:${node.dataset.lsgStyleKey ?? ''}:${node.textContent}`)'''
+# Calls provideStyle again: a keyed replace, an empty style and chaining.
+STYLE_AGAIN = '''() => {
+  const before = document.querySelector('style[data-lsg-plugin-style="restyle"][data-lsg-style-key="theme"]');
+  const back = window.__restyle.provideStyle({ key: 'theme', style: 'main h1 { color: blue; }' })
+    .provideStyle('  ').provideStyle({ key: 'theme', style: '' });
+  const after = document.querySelectorAll('style[data-lsg-plugin-style="restyle"][data-lsg-style-key="theme"]');
+  return { chained: back === window.__restyle, one: after.length === 1 && after[0] === before,
+    text: after[0].textContent, count: document.querySelectorAll('style[data-lsg-plugin-style]').length,
+    other: document.querySelector('style[data-lsg-plugin-style="restyle-two"]').textContent };
+}'''
+
+
+def build_styles(binary, temp):
+    """A garden with a custom.css and plugins that call host.provideStyle, published to temp/site-styles."""
+    garden = temp / 'styles'
+    (garden / 'pages').mkdir(parents=True)
+    (garden / 'logseq').mkdir()
+    (garden / 'logseq' / 'config.edn').write_text('{:publishing/all-pages-public? true}\n', encoding='utf-8')
+    for name, text in STYLE_PAGES.items():
+        (garden / 'pages' / name).write_text(text, encoding='utf-8')
+    css = temp / 'styles.css'
+    css.write_text(STYLE_CSS, encoding='utf-8')
+    plugins = []
+    for plugin_id, module in STYLE_PLUGINS.items():
+        folder = temp / 'style-plugins' / plugin_id
+        folder.mkdir(parents=True)
+        (folder / 'plugin.mjs').write_text(module, encoding='utf-8')
+        (folder / 'lsg-plugin.json').write_text(json.dumps({
+            'id': plugin_id, 'apiVersion': 1, 'version': '1', 'module': 'plugin.mjs', 'activation': 'after-load'}),
+            encoding='utf-8')
+        plugins += ['--plugin', str(folder / 'lsg-plugin.json')]
+    output = temp / 'site-styles'
+    subprocess.run([str(binary), 'publish', '--graph', str(garden), '--output', str(output),
+                    '--filename-format', 'triple-lowbar', '--include', 'Styles', '--stylesheet', str(css), *plugins],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return output
+
+
+def check_styles(browser, prefix, results):
+    """host.provideStyle: the place before custom.css, keys, chaining, removal and navigation."""
+    tasks, following = route('Styles/Tasks'), route('Styles/Next')
+    context = browser.new_context()
+    page = context.new_page()
+    errors, warnings = [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('console', lambda message: message.type == 'warning' and warnings.append(message.text))
+    page.goto(prefix + tasks, wait_until='load')
+    page.wait_for_function('window.__restyle && window.__restyleTwo && window.__brokenRan')
+    page.wait_for_function("document.querySelectorAll('style[data-lsg-plugin-style]').length === 3")
+    order = page.evaluate(STYLE_HEAD)
+    provided = [entry for entry in order if not entry.endswith('.css')]
+    # Each plugin's styles sit after lsg-site.css and before custom.css; a failed setup leaves none.
+    assert order.index('lsg-site.css') < order.index(provided[0]), order
+    assert order.index(provided[-1]) < order.index('custom.css'), order
+    assert sorted(provided) == sorted([
+        'restyle::.done { text-decoration: none; }',
+        'restyle:theme:main h1 { color: rgb(255, 0, 0); }',
+        'restyle-two:theme:main p { margin-top: 0; }',
+    ]), provided
+    assert any('lsg plugin restyle-broken' in w for w in warnings), warnings
+    results['style_before_custom_css'] = True
+    # The finished task shows without a line through, and custom.css wins the tie.
+    decoration = page.evaluate("getComputedStyle(document.querySelector('main .done')).textDecorationLine")
+    assert decoration == 'none', decoration
+    color = page.evaluate("getComputedStyle(document.querySelector('main h1')).color")
+    assert color == 'rgb(0, 128, 0)', color
+    results['style_applies'] = True
+    # A keyed call replaces its own plugin's style in place, an empty style adds nothing, and the
+    # calls chain.
+    again = page.evaluate(STYLE_AGAIN)
+    assert again == {'chained': True, 'one': True, 'text': 'main h1 { color: blue; }', 'count': 3,
+                     'other': 'main p { margin-top: 0; }'}, again
+    # Styles without a key add up, in the order of the calls.
+    page.evaluate("window.__restyle.provideStyle('a { color: red; }').provideStyle('a { color: green; }')")
+    order = page.evaluate(STYLE_HEAD)
+    red, green = order.index('restyle::a { color: red; }'), order.index('restyle::a { color: green; }')
+    assert red < green < order.index('custom.css'), order
+    results['style_keys'] = True
+    # The styles stay across same-document navigation.
+    follow(page, following)
+    decoration = page.evaluate("getComputedStyle(document.querySelector('main .done')).textDecorationLine")
+    assert decoration == 'none', decoration
+    count = page.evaluate("document.querySelectorAll('style[data-lsg-plugin-style]').length")
+    assert count == 5, count
+    assert not errors, errors
+    results['style_after_navigation'] = True
+    context.close()
+
+
 def build_maturity(binary, temp):
     """A garden that turns on page-maturity in its config.edn, published to temp/site-maturity."""
     garden = temp / 'maturity'
@@ -1192,6 +1316,7 @@ def main():
         sequence = build_sequence(args.binary, temp)
         maturity = build_maturity(args.binary, temp)
         slots = build_slots(args.binary, temp)
+        styles = build_styles(args.binary, temp)
         live_set = build_set(args.binary, temp)
         features = build_features(args.binary, temp)
         installable = build_installable(args.binary, temp)
@@ -1414,6 +1539,7 @@ def main():
                 check_sequence_header(browser, sequence, f'{base}/{sequence.name}/', args.screenshots, results)
                 check_page_maturity(browser, maturity, f'{base}/{maturity.name}/', args.screenshots, results)
                 check_slots(browser, f'{base}/{slots.name}/', results)
+                check_styles(browser, f'{base}/{styles.name}/', results)
                 check_ableton_set(browser, live_set, f'{base}/{live_set.name}/', args.screenshots, results)
                 check_page_features(browser, f'{base}/{features.name}/', results)
                 check_installable(browser, installable, install_base, root_base, results)
