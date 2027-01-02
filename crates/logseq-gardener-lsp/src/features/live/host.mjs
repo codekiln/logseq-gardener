@@ -1118,6 +1118,8 @@ export default (host) => {
     getCurrentGraph: { enumerable: true, value: getCurrentGraph },
     getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
     getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
+    getPagesFromNamespace: { enumerable: true, value: getPagesFromNamespace },
+    getPagesTreeFromNamespace: { enumerable: true, value: getPagesTreeFromNamespace },
     getUserConfigs: { enumerable: true, value: getUserConfigs },
     // Close the plugin's settings form, as Logseq's hideSettingsUI closes its settings panel.
     hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
