@@ -4841,7 +4841,11 @@ fn an_empty_page_takes_its_first_block_once_neovim_holds_its_file() {
     let shown_settings = self::settings(&page.body);
     assert_eq!(shown_settings["version"], 2, "{}", page.body);
     assert_eq!(shown_settings["wait"], Value::Null, "{}", page.body);
-    assert!(!page.body.contains("class=\"lsg-empty-page\""), "{}", page.body);
+    assert!(
+        !page.body.contains("class=\"lsg-empty-page\""),
+        "{}",
+        page.body
+    );
     client.server_requests.clear();
     let edit =
         json!({"source": "pages/Quince.md", "line": 1, "version": 2, "content": "ripe quince"});
