@@ -1,0 +1,1 @@
+- Today we moved the requirements for deleting a page from Neovim and the live view into the main specs, and archived the `delete-page` change. See [Issue #2507 · Sync and archive delete-page after #2503 merges](https://github.com/codekiln/logseq-gardener/issues/2507).
