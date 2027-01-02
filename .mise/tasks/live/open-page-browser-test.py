@@ -13,8 +13,9 @@ The script plays Neovim with the stand-in from `plugin-browser-test.py`. The che
 scenarios of the requirements `Opening a page from a plugin` and `Opening a page or block in
 the sidebar from a plugin`: a page opens by its name in another letter case and tells the
 view about the visit, Back returns, `replaceState` leaves no history entry, an anchor becomes
-the block's fragment, an alias opens the page that lists it, a name no page has and another
-route warn and go nowhere, and the sidebar shows a page, a block of another page by its uuid
+the block's fragment, an alias opens the page that lists it, a name no page has opens an empty
+page whose block takes typing once Neovim holds the page's file, another route warns and goes
+nowhere, and the sidebar shows a page, a block of another page by its uuid
 and a block of the page shown by its name. Prints one JSON line of results.
 """
 import argparse
@@ -33,6 +34,18 @@ parity = shared.parity
 
 UUID = '6512a0f4-0000-4000-8000-000000000009'
 TEXT = '- a pear\n- b\n'
+
+
+class Neovim(shared.Neovim):
+    """The stand-in Neovim, announcing `window/showDocument`, so the server asks it to open
+    the page the browser goes to."""
+
+    def request(self, method, params):
+        if method == 'initialize':
+            params['capabilities']['window'] = {'showDocument': {'support': True}}
+        return super().request(method, params)
+
+
 SIDEBAR = '(text) => [...document.querySelectorAll(".lsg-right-sidebar")].some(side => side.textContent.includes(text))'
 
 
@@ -58,7 +71,7 @@ def main():
             + ''.join(f'- filler {n}\n' for n in range(60))
             + f'- the core\n  id:: {UUID}\n')
         (garden / 'pages' / 'Fruit.md').write_text('- [[Pomme]]\n')
-        neovim = shared.Neovim(lsg, garden)
+        neovim = Neovim(lsg, garden)
         uri = (garden / 'pages' / 'Pear.md').as_uri()
         neovim.open(uri, TEXT)
         answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
@@ -124,14 +137,41 @@ def main():
             assert page.evaluate('location.hash') == f'#block-{UUID}', page.url
             results['alias_and_anchor'] = True
 
-            # A name no page has and another route warn under the plugin's id and go nowhere.
+            # A name no page has opens an empty page titled as given, as Logseq's page view
+            # does, and Neovim opens the file a link to the page opens.
             start(pear)
-            for call in ['window.__host.openPage("nothing names this")', 'window.__host.pushState("all-pages")']:
-                before = len(warnings)
-                assert page.evaluate(f'() => {call}') is False, call
-                assert page.url == pear, page.url
-                assert len(warnings) == before + 1 and 'sequence-header' in warnings[-1], warnings
-            results['unknown_name_warns'] = True
+            neovim.requests.clear()
+            with page.expect_navigation():
+                opened = page.evaluate('() => window.__host.openPage("Nothing names this")')
+            assert opened is True, opened
+            page.wait_for_function('() => document.querySelector("main > h1")?.textContent === "Nothing names this"')
+            hint = page.evaluate('''() => getComputedStyle(
+              document.querySelector("main li.lsg-empty-page"), "::after").content''')
+            assert hint == '"Click here to edit..."', hint
+            shared.wait_until(page, lambda: any(method == 'window/showDocument' for method, _ in neovim.requests),
+                       'Neovim opening the empty page')
+            shown = [params['uri'] for method, params in neovim.requests if method == 'window/showDocument']
+            assert shown[-1].endswith('/pages/Nothing%20names%20this.md'), shown
+            results['unknown_name_opens_an_empty_page'] = True
+
+            # Once Neovim holds the file, typing in the empty block writes the buffer.
+            neovim.open(shown[-1], '')
+            page.wait_for_selector('li.lsg-empty-page[data-lsg-line="1"]')
+            page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+            page.wait_for_function('() => document.activeElement?.classList.contains("lsg-live-editor")')
+            page.keyboard.type('ripe')
+            page.keyboard.press('Escape')
+            shared.wait_until(page, lambda: neovim.edits >= 1, 'the typed block in the buffer')
+            assert neovim.text == '- ripe', neovim.text
+            results['empty_page_takes_typing'] = True
+
+            # Another route warns under the plugin's id and goes nowhere.
+            start(pear)
+            before = len(warnings)
+            assert page.evaluate('() => window.__host.pushState("all-pages")') is False
+            assert page.url == pear, page.url
+            assert len(warnings) == before + 1 and 'sequence-header' in warnings[-1], warnings
+            results['other_route_warns'] = True
 
             # The sidebar: a page by its name, while the view stays on Pear.
             assert page.evaluate('() => window.__host.openInSidebar("apple")') is True

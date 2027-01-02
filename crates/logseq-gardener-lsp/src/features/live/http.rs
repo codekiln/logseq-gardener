@@ -1057,7 +1057,7 @@ fn journal(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::i
         let (reply, answer) = channel();
         shared
             .site
-            .send(ToSite::Journal { path, title, reply })
+            .send(ToSite::Address { path, title, reply })
             .ok()
             .and_then(|()| answer.recv_timeout(wait).ok())
             .flatten()
@@ -1226,12 +1226,12 @@ fn address(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::i
         );
     };
     // The site names the address as it names a journal key's: the file's, a page with no
-    // file's, or an empty journal page's.
+    // file's, or an empty page's.
     let route = found.and_then(|(path, title)| {
         let (reply, answer) = channel();
         shared
             .site
-            .send(ToSite::Journal { path, title, reply })
+            .send(ToSite::Address { path, title, reply })
             .ok()
             .and_then(|()| answer.recv_timeout(wait).ok())
             .flatten()

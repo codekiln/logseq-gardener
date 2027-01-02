@@ -1,0 +1,1 @@
+- Today a live view plugin that opens or creates a page no file or link names lands on an empty page with one block to type in, as in Logseq, instead of staying where it was. See [Issue #2559 · Show an empty page when a plugin opens or creates a page no file or link names](https://github.com/codekiln/logseq-gardener/issues/2559).

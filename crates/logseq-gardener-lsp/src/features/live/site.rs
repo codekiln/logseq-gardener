@@ -21,6 +21,10 @@ use super::page::Main;
 const NEW_PAGE_GONE: &str =
     "No open page links to this page now, so it shows as it was until you save.";
 
+/// Why an empty page the browser shows doesn't show the text of its file's buffer: the file
+/// isn't saved yet, so the garden has no page for it to draw the text on.
+const EMPTY_PAGE_WAITS: &str = "This page shows your text after you save it in Neovim.";
+
 /// How long the garden must be quiet after a change on disk before it is prepared again, as
 /// `lsg preview` waits.
 const QUIET: Duration = Duration::from_millis(150);
@@ -54,10 +58,10 @@ pub(crate) enum ToSite {
     /// each browser to drop its mark.
     ForgetCursors,
     /// The route of the page at `path`, titled `title`, that a journal key or a plugin's
-    /// `host.openPage` opens: its file's page, the page of that title with no file, or an
-    /// empty journal page when `title` is a journal's that no file or name gives a page;
-    /// `None` when there is none, or when another page holds the empty journal's route.
-    Journal {
+    /// `host.openPage` or `host.createPage` opens: its file's page, the page of that title
+    /// with no file, or an empty page when no file or name gives `title` a page; `None` when
+    /// another page holds the empty page's route.
+    Address {
         path: PathBuf,
         title: String,
         reply: Sender<Option<String>>,
@@ -130,9 +134,9 @@ struct State {
     /// The routes the view served a new page at, a page with no file that a buffer's
     /// unsaved text names, until the garden is prepared again.
     new_pages: BTreeSet<String>,
-    /// The titles of the empty journal pages the view drew, by route, until a preparation gives
-    /// the route a page.
-    empty_journals: HashMap<String, String>,
+    /// The title and the file of each empty page the view drew, by route, until a preparation
+    /// gives the route a page, as the save of that file does.
+    empty_pages: HashMap<String, (String, PathBuf)>,
     /// Whether the garden's journals are on, as `:feature/enable-journals?` says.
     journals: bool,
     /// The browsers that subscribed while the garden couldn't be prepared: the route, the
@@ -156,7 +160,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         pending: Vec::new(),
         created: Vec::new(),
         new_pages: BTreeSet::new(),
-        empty_journals: HashMap::new(),
+        empty_pages: HashMap::new(),
         journals: true,
     };
     let mut left_out: BTreeSet<String> = BTreeSet::new();
@@ -199,11 +203,13 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                 );
                 state.failure = None;
                 state.new_pages.clear();
-                // An empty journal stays until its own file gives it a page; the page is drawn
+                // An empty page stays until its own file gives it a page; the page is drawn
                 // again when a browser asks for it.
-                state
-                    .empty_journals
-                    .retain(|route, _| site.page(route).is_none());
+                // A saved file whose page lands at another address, such as a title the file
+                // name can't hold, ends the empty page too.
+                state.empty_pages.retain(|route, (_, file)| {
+                    site.page(route).is_none() && site.route(file).is_none()
+                });
                 state.journals = settings.features.journals;
                 // Each browser gets its page as the new preparation draws it. A page that no
                 // browser subscribes to isn't drawn, so the view forgets what it showed: a
@@ -221,7 +227,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                     state.subscribe(Some(site), route, serial, events);
                 }
                 for (path, title, reply) in std::mem::take(&mut state.created) {
-                    let _ = reply.send(created_route(site, &path, &title));
+                    let _ = reply.send(state.page_route(site, &path, &title));
                 }
                 changed = state.answer(site, events);
             },
@@ -250,12 +256,6 @@ fn garden_plugins(root: &Path) -> Result<Vec<PathBuf>, String> {
 
 /// The route of a page a plugin made: its file's, or the route a name gives a page with no
 /// file.
-fn created_route(site: &PreviewSite<'_>, path: &Path, title: &str) -> Option<String> {
-    site.route(path)
-        .or_else(|| site.fileless_route(title))
-        .map(str::to_owned)
-}
-
 fn clashing_title(error: &logseq_gardener_sdk::site::SiteError) -> Option<String> {
     use logseq_gardener_sdk::page_urls::PageUrlError;
     use logseq_gardener_sdk::site::SiteError;
@@ -303,7 +303,7 @@ impl State {
             ToSite::Page(_, reply) => {
                 let _ = reply.send(None);
             }
-            ToSite::Journal { reply, .. } => {
+            ToSite::Address { reply, .. } => {
                 let _ = reply.send(None);
             }
             ToSite::Created { path, title, reply } => self.created.push((path, title, reply)),
@@ -400,8 +400,8 @@ impl State {
                             Some(RoutePage::Title(title)) => {
                                 Some(VisitPage::Title(title.to_owned()))
                             }
-                            None => match self.empty_journals.get(&route) {
-                                Some(title) => Some(VisitPage::Title(title.clone())),
+                            None => match self.empty_pages.get(&route) {
+                                Some((title, _)) => Some(VisitPage::Title(title.clone())),
                                 None => self
                                     .new_page(site, &route)
                                     .map(|(title, _)| VisitPage::Title(title)),
@@ -409,21 +409,21 @@ impl State {
                         };
                         let _ = reply.send(page);
                     }
-                    ToSite::Journal { path, title, reply } => {
-                        let _ = reply.send(self.journal_route(site, &path, &title));
+                    ToSite::Address { path, title, reply } => {
+                        let _ = reply.send(self.page_route(site, &path, &title));
                     }
                     ToSite::Created { path, title, reply } => {
                         if changed_at.is_some() {
                             self.created.push((path, title, reply));
                         } else {
-                            let _ = reply.send(created_route(site, &path, &title));
+                            let _ = reply.send(self.page_route(site, &path, &title));
                         }
                     }
                     // Only the page Neovim entered last matters: a browser sent to one page
                     // leaves before it could hear of the next. The follow remembers how many
                     // of the batch's subscriptions came before it.
                     ToSite::Follow(path) => {
-                        if let Some(route) = site.route(&path).map(str::to_owned) {
+                        if let Some(route) = self.route_of(site, &path) {
                             follow = Some((route, subscriptions.len()));
                         }
                     }
@@ -470,7 +470,7 @@ impl State {
             // a browser that subscribes after a change learns of it from the serial.
             let mut routes: BTreeSet<String> = redraw
                 .iter()
-                .filter_map(|path| site.route(path).map(str::to_owned))
+                .filter_map(|path| self.route_of(site, path))
                 .collect();
             // A page that embeds may show a whole page of a changed buffer.
             if !redraw.is_empty() {
@@ -499,14 +499,14 @@ impl State {
             }
             // A cursor line goes out after the redraw, so a new block is there to mark.
             for path in cursors {
-                if let Some(route) = site.route(&path).map(str::to_owned) {
+                if let Some(route) = self.route_of(site, &path) {
                     let line = self.cursors[&path];
                     self.send(&route, json!({ "cursor": line }));
                 }
             }
             // A zoom goes out after the redraw too, so the block it names is drawn.
             for path in zooms {
-                if let Some(route) = site.route(&path).map(str::to_owned) {
+                if let Some(route) = self.route_of(site, &path) {
                     let line = self.zooms[&path];
                     self.send(&route, json!({ "zoom": line }));
                 }
@@ -571,14 +571,14 @@ impl State {
         if let Some((_, line)) = self
             .cursors
             .iter()
-            .find(|(path, _)| site.route(path) == Some(route.as_str()))
+            .find(|(path, _)| self.route_of(site, path).as_ref() == Some(&route))
         {
             let _ = events.send(json!({ "cursor": line }).to_string());
         }
         if let Some((_, line)) = self
             .zooms
             .iter()
-            .find(|(path, _)| site.route(path) == Some(route.as_str()))
+            .find(|(path, _)| self.route_of(site, path).as_ref() == Some(&route))
         {
             // A page that opened at a zoom's address keeps it: the browser reads `remembered`.
             let _ = events.send(json!({ "zoom": line, "remembered": true }).to_string());
@@ -589,8 +589,19 @@ impl State {
     fn source_of(&self, site: &PreviewSite<'_>, route: &str) -> Option<PathBuf> {
         self.snapshots
             .keys()
-            .find(|path| site.route(path) == Some(route))
+            .find(|path| self.route_of(site, path).as_deref() == Some(route))
             .cloned()
+    }
+
+    /// The route of the page of the file at `path`: the prepared site's, or the empty page's
+    /// the view drew for the file before it was saved.
+    fn route_of(&self, site: &PreviewSite<'_>, path: &Path) -> Option<String> {
+        site.route(path).map(str::to_owned).or_else(|| {
+            self.empty_pages
+                .iter()
+                .find(|(_, (_, file))| file == path)
+                .map(|(route, _)| route.clone())
+        })
     }
 
     /// Render the page at `route`: from its buffer when one is open, else from the prepared
@@ -601,8 +612,26 @@ impl State {
         site: &mut PreviewSite<'_>,
         route: &str,
     ) -> Option<(String, Main, Option<i32>, Option<String>)> {
+        let empty_page = self.empty_pages.get(route).map(|(title, _)| title.clone());
         if let Some(path) = self.source_of(site, route) {
             let (text, version) = self.snapshots[&path].clone();
+            // A buffer for an empty page's file, which isn't saved yet: its one empty block
+            // takes edits, and once the buffer holds text, the page waits for the save that
+            // gives the file a page.
+            if let Some(title) = &empty_page
+                && site.route(&path).is_none()
+            {
+                let html = self.empty_page(site, route, title)?;
+                if text.trim().is_empty() {
+                    let html = with_empty_page_hint(&html);
+                    let text = super::blocks::shown_text(&text).into_owned();
+                    let main = Main::of_page(&html, Some(&text))?;
+                    return Some((html, main, Some(version), None));
+                }
+                // The block takes no edit now, so it shows no hint to click.
+                let main = Main::of_page(&html, None)?;
+                return Some((html, main, None, Some(EMPTY_PAGE_WAITS.to_owned())));
+            }
             // A page with no blocks draws as one empty block to click into, as in Logseq.
             let empty = text.trim().is_empty();
             let text = super::blocks::shown_text(&text).into_owned();
@@ -630,28 +659,27 @@ impl State {
                 }
             }
         }
+        if let Some(title) = &empty_page {
+            let html = with_empty_page_hint(&self.empty_page(site, route, title)?);
+            let main = Main::of_page(&html, None)?;
+            return Some((html, main, None, None));
+        }
         let html = match site.get(route) {
             Some(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
-            None => match self.empty_journals.get(route).cloned() {
-                // A preparation for another file's save forgot the empty journal's drawing.
-                Some(title) => {
-                    site.render_empty_journal(&title)?;
-                    String::from_utf8_lossy(&site.get(route)?).into_owned()
-                }
-                None => {
-                    let (_, html) = self.new_page(site, route)?;
-                    self.new_pages.insert(route.to_owned());
-                    html
-                }
-            },
+            None => {
+                let (_, html) = self.new_page(site, route)?;
+                self.new_pages.insert(route.to_owned());
+                html
+            }
         };
         let main = Main::of_page(&html, None)?;
         Some((html, main, None, None))
     }
 
-    /// The route of the journal at `path`, titled `title`: the page of its file, the page a
-    /// name gives it, or an empty journal page, drawn once until the garden is prepared again.
-    fn journal_route(
+    /// The route of the page at `path`, titled `title`, that a journal key or a plugin's
+    /// `host.openPage` or `host.createPage` goes to: the page of its file, the page a name
+    /// gives it, or an empty page, drawn once until the garden is prepared again.
+    fn page_route(
         &mut self,
         site: &mut PreviewSite<'_>,
         path: &Path,
@@ -660,16 +688,34 @@ impl State {
         if let Some(route) = site.route(path).or_else(|| site.fileless_route(title)) {
             return Some(route.to_owned());
         }
-        if let Some((route, _)) = self
-            .empty_journals
-            .iter()
-            .find(|(_, other)| *other == title)
+        let key = logseq_gardener_sdk::page_names::lookup_key(title);
+        // The same name in another letter case goes to the same page, whose file becomes the
+        // one this call opens in Neovim.
+        if let Some((route, (_, file))) = self
+            .empty_pages
+            .iter_mut()
+            .find(|(_, (other, _))| logseq_gardener_sdk::page_names::lookup_key(other) == key)
         {
+            path.clone_into(file);
             return Some(route.clone());
         }
-        let route = site.render_empty_journal(title)?;
-        self.empty_journals.insert(route.clone(), title.to_owned());
+        let route = site.render_empty_page(title)?;
+        self.empty_pages
+            .insert(route.clone(), (title.to_owned(), path.to_owned()));
         Some(route)
+    }
+
+    /// The HTML of the empty page at `route`, titled `title`, drawn again when a preparation
+    /// for another file's save forgot it.
+    fn empty_page(&self, site: &mut PreviewSite<'_>, route: &str, title: &str) -> Option<String> {
+        let bytes = match site.get(route) {
+            Some(bytes) => bytes,
+            None => {
+                site.render_empty_page(title)?;
+                site.get(route)?
+            }
+        };
+        Some(String::from_utf8_lossy(&bytes).into_owned())
     }
 
     /// The title and HTML of the page with no file that an open buffer's newest text gives
