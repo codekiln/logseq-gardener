@@ -2046,6 +2046,67 @@ fn a_plugin_inserts_and_removes_blocks_in_the_buffer() {
 }
 
 #[test]
+fn a_plugin_inserts_a_tree_of_blocks_in_one_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // `first` has a child, so with `sibling` left out the tree becomes its first children.
+    let (result, text) = outline_edit(
+        &mut client,
+        &host,
+        &token,
+        &uri,
+        2,
+        TEXT,
+        json!({"source": FRUIT, "line": 1, "version": 1, "content": "", "action": "batch",
+               "to": "auto", "keep_ids": true,
+               "tree": [{"depth": 0, "content": "x\nid:: 6512a0f4-0000-4000-8000-000000000009"},
+                        {"depth": 1, "content": "y"},
+                        {"depth": 0, "content": "z"}]}),
+    );
+    assert_eq!(
+        text,
+        "- first\n\t- x\n\t  id:: 6512a0f4-0000-4000-8000-000000000009\n\t\t- y\n\t- z\n\t- child\n- second\n  continued\n- third\n"
+    );
+    assert_eq!(result, json!({"result": "landed", "line": 2, "version": 2}));
+
+    // With keepUUID, an id already on the page refuses the edit before Neovim hears of it.
+    client
+        .server_requests
+        .retain(|request| request["method"] != "workspace/applyEdit");
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 2, "content": "", "action": "batch",
+                "to": "after", "keep_ids": true,
+                "tree": [{"depth": 0, "content": "again\nid:: 6512A0F4-0000-4000-8000-000000000009"}]}),
+    );
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result["result"], "refused");
+    assert!(
+        client
+            .server_requests
+            .iter()
+            .all(|request| request["method"] != "workspace/applyEdit"),
+        "Neovim receives no edit"
+    );
+
+    // An empty tree is a bad edit.
+    let reply = post_edit(
+        &host,
+        Some(&token),
+        &json!({"source": FRUIT, "line": 1, "version": 2, "content": "", "action": "batch",
+                "to": "after", "tree": []}),
+    );
+    assert_eq!(reply.status, 400);
+    client.shutdown();
+}
+
+#[test]
 fn backspace_on_selected_blocks_removes_them_in_one_edit() {
     let garden = garden();
     let mut client = Client::start(&garden, Options::default());

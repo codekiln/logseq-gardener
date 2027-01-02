@@ -18,7 +18,8 @@ with signals that end with them, block names carry the id:: and the line, and ho
 refuses a stale name, follows an id:: to its new line, and settles as stale or timeout when
 Neovim drops the edit or sends nothing. host.insert adds a block where Logseq's insertBlock
 puts it and names it, and host.remove takes a block with its children. host.moveBlock moves a
-block with its children to each place Logseq's moveBlock puts it. host.upsertBlockProperty,
+block with its children to each place Logseq's moveBlock puts it. host.insertBatch adds a tree
+of blocks with its properties where Logseq's insertBatchBlock puts it, as one edit. host.upsertBlockProperty,
 host.getBlockProperty and host.removeBlockProperty set, read and remove one property where
 Logseq writes it. Names of one page version stay usable after an edit of another block, typing
 in another block or a child added under the block, and go stale when the block itself changed. A command a plugin adds
@@ -529,6 +530,7 @@ def main():
     check_garden_plugin(lsg, results)
     insert_and_remove(lsg, results)
     move_block(lsg, results)
+    insert_batch(lsg, results)
     ui_items(lsg, results)
     block_properties(lsg, results)
     slash_command(lsg, results)
@@ -1104,6 +1106,83 @@ def move_block(lsg, results):
                 assert neovim.edits == asked
                 assert any('moveBlock moves only blocks on the page' in warning for warning in warnings), warnings
                 results['move_block_other_page'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+def insert_batch(lsg, results):
+    """A plugin adds a tree of blocks with host.insertBatch where Logseq's insertBatchBlock puts
+    it, with its properties, as one edit of the unsaved buffer."""
+    text = '- a\n- b\n\t- b1\n- c\n'
+    uuid = '6512a0f4-0000-4000-8000-000000000007'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-batch-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+                # Name a block by the start of its first line, once the page shows `version`, and
+                # add the batch next to it.
+                batch = '''async ([target, tree, options, version]) => {
+                  while (window.logseqGardenerLive.version < version) await new Promise((done) => setTimeout(done, 20));
+                  const item = [...document.querySelectorAll('main li[data-lsg-line]')]
+                    .find((li) => li.textContent.trim().startsWith(target));
+                  return window.__host.insertBatch(window.__host.block(item), tree, options);
+                }'''
+
+                # sibling: false makes the tree the block's first children, in one edit.
+                asked = neovim.edits
+                tree = [{'content': 'x', 'properties': {'Due Date': '2027-01-05'}, 'children': [{'content': 'y'}]},
+                        {'content': 'z'}]
+                children = page.evaluate(batch, ['a', tree, {'sibling': False}, 1])
+                assert children == {'landed': True, 'blocks': [{'uuid': None, 'line': 2, 'version': 2},
+                                                               {'uuid': None, 'line': 5, 'version': 2}]}, children
+                assert neovim.text == '- a\n\t- x\n\t  due-date:: 2027-01-05\n\t\t- y\n\t- z\n- b\n\t- b1\n- c\n', neovim.text
+                assert neovim.edits == asked + 1, 'one edit, so one undo step'
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text, 'the file stays unsaved'
+                results['insert_batch_children'] = True
+
+                # sibling and before on a first child: after its parent and the parent's children.
+                left = page.evaluate(batch, ['b1', {'content': 'w'}, {'sibling': True, 'before': True}, 2])
+                assert left == {'landed': True, 'blocks': [{'uuid': None, 'line': 8, 'version': 3}]}, left
+                assert neovim.text.endswith('- b\n\t- b1\n- w\n- c\n'), neovim.text
+                results['insert_batch_before_first_child'] = True
+
+                # sibling left out on a block without children: after it. keepUUID keeps the id.
+                kept = page.evaluate(batch, ['c', [{'content': 'v', 'properties': {'id': uuid}}], {'keepUUID': True}, 3])
+                assert kept == {'landed': True, 'blocks': [{'uuid': uuid, 'line': 10, 'version': 4}]}, kept
+                assert neovim.text.endswith(f'- c\n- v\n  id:: {uuid}\n'), neovim.text
+                results['insert_batch_keeps_id'] = True
+
+                # The same id again is refused before Neovim hears of it.
+                asked = neovim.edits
+                again = page.evaluate(batch, ['a', [{'content': 'u', 'properties': {'id': uuid}}], {'keepUUID': True}, 4])
+                assert again == {'landed': False, 'reason': 'refused'}, again
+                assert neovim.edits == asked
+                results['insert_batch_refuses_id'] = True
                 assert not errors, errors
                 browser.close()
         finally:

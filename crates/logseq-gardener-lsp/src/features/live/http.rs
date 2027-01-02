@@ -357,6 +357,14 @@ pub(crate) enum EditAction {
     /// A plugin's `host.insert`: a new block holding the request's `content`, placed next to
     /// the block.
     Insert(blocks::Place),
+    /// A plugin's `host.insertBatch`: new blocks, each its depth below the tree's top and its
+    /// text, placed next to the block, and whether an `id::` line in them must be new to the
+    /// page.
+    Batch {
+        to: blocks::Batch,
+        tree: Vec<(usize, String)>,
+        keep_ids: bool,
+    },
     /// A plugin's `host.remove`, or Backspace on the selected blocks: remove the block with
     /// its children, and each block on these other lines with its children.
     Remove(Vec<usize>),
@@ -515,10 +523,23 @@ struct EditBody {
     /// in `version`.
     #[serde(default)]
     target_version: Option<i32>,
+    /// For `batch`, the new blocks in the order they go in, each with its depth, and whether
+    /// the plugin asked to keep their ids.
+    #[serde(default)]
+    tree: Option<Vec<TreeBlock>>,
+    #[serde(default)]
+    keep_ids: bool,
     /// Whether to follow a block named in an older version to the latest one, as a plugin's
     /// block names follow their blocks.
     #[serde(default)]
     follow: bool,
+}
+
+/// One block of a `batch` edit.
+#[derive(Deserialize)]
+struct TreeBlock {
+    depth: usize,
+    content: String,
 }
 
 impl EditBody {
@@ -548,6 +569,23 @@ impl EditBody {
             Some("backspace") => EditAction::Backspace,
             Some("delete") => EditAction::Delete,
             Some("insert") => EditAction::Insert(blocks::Place::new(self.sibling, self.before)),
+            Some("batch") => EditAction::Batch {
+                to: match self.to.as_deref()? {
+                    "after" => blocks::Batch::After,
+                    "after-left" => blocks::Batch::AfterLeft,
+                    "first-children" => blocks::Batch::FirstChildren,
+                    "auto" => blocks::Batch::Auto,
+                    _ => return None,
+                },
+                tree: self
+                    .tree
+                    .as_ref()
+                    .filter(|tree| !tree.is_empty())?
+                    .iter()
+                    .map(|block| (block.depth, block.content.clone()))
+                    .collect(),
+                keep_ids: self.keep_ids,
+            },
             Some("remove") => EditAction::Remove(self.lines.clone().unwrap_or_default()),
             Some("paste") => EditAction::Paste(self.rest.clone().unwrap_or_default()),
             Some("move-up") => EditAction::Move(true),

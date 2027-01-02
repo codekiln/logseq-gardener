@@ -1225,6 +1225,90 @@ pub(crate) fn insert(
     Some((rejoin(&lines, trailing), index + 1))
 }
 
+/// Where a plugin's tree of new blocks goes, relative to the block it names, as Logseq
+/// 0.10.15's `insertBatchBlock` places it by its `sibling` and `before` options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Batch {
+    /// `sibling`: after the block and its children, at its level.
+    After,
+    /// `sibling` and `before`: after the block before it, which is its sibling above, or its
+    /// parent when it is a first child, or the top of the page for the page's first block.
+    AfterLeft,
+    /// `sibling: false`: the block's first children.
+    FirstChildren,
+    /// No `sibling`: the block's first children when it has children, and after it otherwise.
+    Auto,
+}
+
+/// The page `text` with `blocks`, each its depth below the tree's top and its text, placed by
+/// `to` next to the block whose bullet is on `line`, counted from 1, and the first new block's
+/// line, counted from 1. `None` when that line starts no block.
+pub(crate) fn insert_tree(
+    text: &str,
+    line: usize,
+    blocks: &[(usize, String)],
+    to: Batch,
+) -> Option<(String, usize)> {
+    let (mut lines, trailing) = split_lines(text);
+    let (at, own_end, end) = subtree(&lines, line)?;
+    let indent = leading(&lines[at]).to_owned();
+    let has_children = end > own_end;
+    // After a block and its children, before the blank lines that end them.
+    let after = |lines: &[String], start: usize, end: usize| {
+        let mut after = end;
+        while after > start + 1 && lines[after - 1].trim().is_empty() {
+            after -= 1;
+        }
+        after
+    };
+    let to = match to {
+        Batch::Auto if has_children => Batch::FirstChildren,
+        Batch::Auto => Batch::After,
+        to => to,
+    };
+    let (index, base) = match to {
+        Batch::After | Batch::Auto => (after(&lines, at, end), indent),
+        Batch::FirstChildren if has_children => (own_end, leading(&lines[own_end]).to_owned()),
+        Batch::FirstChildren => (after(&lines, at, end), format!("{indent}\t")),
+        Batch::AfterLeft => {
+            let starts = outline(&lines);
+            let k = starts.iter().position(|(index, _)| *index == at)?;
+            let width = starts[k].1;
+            // The nearest block above at the same width or less: a sibling or the parent.
+            match starts[..k].iter().rev().find(|(_, w)| *w <= width) {
+                Some((above, w)) if *w < width => {
+                    let (parent, _, parent_end) = subtree(&lines, above + 1)?;
+                    (
+                        after(&lines, parent, parent_end),
+                        leading(&lines[parent]).to_owned(),
+                    )
+                }
+                _ => (at, indent),
+            }
+        }
+    };
+    let mut new = Vec::new();
+    for (depth, content) in blocks {
+        new.extend(block_lines(
+            &format!("{base}{}", "\t".repeat(*depth)),
+            content.trim_end_matches('\n'),
+        ));
+    }
+    lines.splice(index..index, new);
+    Some((rejoin(&lines, trailing), index + 1))
+}
+
+/// The ids on the `id::` property lines of `text`, in lower case.
+pub(crate) fn ids(text: &str) -> Vec<String> {
+    text.split('\n')
+        .filter_map(|line| {
+            let rest = line.trim_start().strip_prefix("id::")?;
+            let id = rest.trim();
+            (!id.is_empty()).then(|| id.to_lowercase())
+        })
+        .collect()
+}
+
 /// A line that starts with a list marker, `-`, `*` or `+` followed by whitespace or the
 /// line's end: the width of its indentation, a tab counting four columns, and the text after
 /// the marker.
@@ -2429,6 +2513,92 @@ mod tests {
         assert_eq!(
             insert(blank, 1, "new", Place::LastChild),
             Some(("- a\n\t- new\n\n- b\n".to_owned(), 2))
+        );
+    }
+
+    #[test]
+    fn a_plugin_inserts_a_tree_where_logseq_s_insert_batch_block_puts_it() {
+        let tree = [
+            (0, "x".to_owned()),
+            (1, "y\nkey:: value".to_owned()),
+            (0, "z".to_owned()),
+        ];
+        let text = "- a\n\t- a1\n\t\t- a11\n\t- a2\n\n- b\n";
+        let place = |line, to| insert_tree(text, line, &tree, to);
+        assert_eq!(
+            place(1, Batch::After),
+            Some((
+                "- a\n\t- a1\n\t\t- a11\n\t- a2\n- x\n\t- y\n\t  key:: value\n- z\n\n- b\n"
+                    .to_owned(),
+                5
+            )),
+            "siblings follow the children, before the blank line that ends them"
+        );
+        assert_eq!(
+            place(1, Batch::FirstChildren),
+            Some((
+                "- a\n\t- x\n\t\t- y\n\t\t  key:: value\n\t- z\n\t- a1\n\t\t- a11\n\t- a2\n\n- b\n"
+                    .to_owned(),
+                2
+            ))
+        );
+        assert_eq!(
+            place(1, Batch::Auto),
+            place(1, Batch::FirstChildren),
+            "a block with children takes the tree as its first children"
+        );
+        assert_eq!(
+            place(6, Batch::Auto),
+            Some((
+                "- a\n\t- a1\n\t\t- a11\n\t- a2\n\n- b\n- x\n\t- y\n\t  key:: value\n- z\n"
+                    .to_owned(),
+                7
+            )),
+            "a block without children takes the tree after it"
+        );
+        assert_eq!(
+            place(4, Batch::AfterLeft),
+            Some((
+                "- a\n\t- a1\n\t\t- a11\n\t- x\n\t\t- y\n\t\t  key:: value\n\t- z\n\t- a2\n\n- b\n"
+                    .to_owned(),
+                4
+            )),
+            "after the sibling above and its children, right before the block"
+        );
+        assert_eq!(
+            place(2, Batch::AfterLeft),
+            Some((
+                "- a\n\t- a1\n\t\t- a11\n\t- a2\n- x\n\t- y\n\t  key:: value\n- z\n\n- b\n"
+                    .to_owned(),
+                5
+            )),
+            "a first child's block before it is its parent"
+        );
+        assert_eq!(
+            place(1, Batch::AfterLeft),
+            Some((
+                "- x\n\t- y\n\t  key:: value\n- z\n- a\n\t- a1\n\t\t- a11\n\t- a2\n\n- b\n"
+                    .to_owned(),
+                1
+            )),
+            "the page's first block takes the tree at the top of the page"
+        );
+        assert_eq!(
+            insert_tree("- a", 1, &tree, Batch::FirstChildren),
+            Some((
+                "- a\n\t- x\n\t\t- y\n\t\t  key:: value\n\t- z".to_owned(),
+                2
+            )),
+            "no newline the page did not have"
+        );
+        assert_eq!(insert_tree(text, 5, &tree, Batch::After), None);
+    }
+
+    #[test]
+    fn the_ids_of_a_page_are_read_from_its_id_lines() {
+        assert_eq!(
+            ids("- a\n  id:: 6512A0F4-0000\n\t- b\n\t  id::\n- c"),
+            vec!["6512a0f4-0000".to_owned()]
         );
     }
 

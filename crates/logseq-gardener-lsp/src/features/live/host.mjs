@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.insertBatch`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -46,6 +46,37 @@ export const writeProperty = (content, key, value) => {
   else if (line !== null && content === '') return line;
   else if (line !== null) lines.splice(end > start && keyOf(lines[end - 1]) === 'collapsed' ? end - 1 : end, 0, line);
   return lines.join('\n');
+};
+
+// A Logseq `insertBatchBlock` tree, one block or a list of `{ content, properties, children }`,
+// as the blocks of the live view's `batch` edit: each block's depth below the tree's top and
+// its text, with its `properties` written as property lines, as Logseq 0.10.15's
+// `insert-properties` writes them: a key in lower case with spaces as `-`, and a list value as
+// page references joined by `, `. Without `keepUUID` no block keeps an `id`, as Logseq's
+// `paste-block-cleanup` drops it. Null when the tree holds no block, a block's `content` is not
+// a string, or a value would take more than one line.
+// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2080-L2096
+export const batchBlocks = (batch, keepUUID = false) => {
+  const out = [];
+  const reference = (item) => `[[${String(item).trim().replace(/^\[\[(.*)\]\]$/, '$1')}]]`;
+  const walk = (block, depth) => {
+    if (!block || typeof block !== 'object' || typeof block.content !== 'string') return false;
+    let content = block.content.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+    if (!keepUUID) content = writeProperty(content, 'id', null);
+    const properties = block.properties && typeof block.properties === 'object' ? block.properties : {};
+    for (const [key, value] of Object.entries(properties)) {
+      const name = propertyKey(String(key).toLowerCase().replaceAll(' ', '-'));
+      if (!name || value == null || (name === 'id' && !keepUUID)) continue;
+      const text = Array.isArray(value) ? [...new Set(value.map(String))].map(reference).join(', ') : String(value);
+      if (/[\r\n]/.test(text)) return false;
+      content = writeProperty(content, name, text);
+    }
+    out.push({ depth, content });
+    const children = Array.isArray(block.children) ? block.children : [];
+    return children.every((child) => walk(child, depth + 1));
+  };
+  const top = Array.isArray(batch) ? batch : [batch];
+  return top.length && top.every((block) => walk(block, 0)) ? out : null;
 };
 
 // Whether the browser runs on macOS, where Logseq's `mod` is Command.
@@ -497,6 +528,30 @@ export default (host) => {
     return freeze({ landed: true, block: freeze({ uuid: answer.uuid, line: answer.line, version: answer.version }) });
   };
 
+  // Add a tree of blocks in one edit, as Logseq 0.10.15's insertBatchBlock does. `sibling`
+  // puts it after the block, and with `before` after the block before it; `sibling: false`
+  // makes it the block's first children; with `sibling` left out, Logseq makes it the first
+  // children of a block that has children and the next siblings of one that has none, and the
+  // server decides which from the buffer. `before` alone changes nothing, as in Logseq.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L649-L665
+  const insertBatch = async (block, batch, options) => {
+    const { sibling = null, before = false, keepUUID = false } = options && typeof options === 'object' ? options : {};
+    const tree = batchBlocks(batch, Boolean(keepUUID));
+    if (!tree) return settle('refused');
+    const to = sibling == null ? 'auto' : sibling ? (before ? 'after-left' : 'after') : 'first-children';
+    const answer = await send(nameOf(block), { content: '', action: 'batch', to, tree, keep_ids: Boolean(keepUUID) });
+    if (answer.result !== 'landed') return settle(answer.result);
+    // Each line of a block's text is one line of the page, so the top-level blocks' lines
+    // follow from the first one.
+    const blocks = [];
+    let line = answer.line;
+    for (const { depth, content } of tree) {
+      if (depth === 0) blocks.push(freeze({ uuid: keepUUID ? readProperty(content, 'id') : null, line, version: answer.version }));
+      line += content.split('\n').length;
+    }
+    return freeze({ landed: true, blocks: freeze(blocks) });
+  };
+
   // Read, set and remove one property of a block, as Logseq's getBlockProperty,
   // upsertBlockProperty and removeBlockProperty do. Each reads the block with `text`, and a
   // change writes the new text with `edit` under the name `text` returned, so it settles as
@@ -865,12 +920,13 @@ export default (host) => {
     if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
   };
 
-  // Give a plugin's host object createPage, moveBlock, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
+  // Give a plugin's host object createPage, moveBlock, insertBatch, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
   // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
     createPage: { enumerable: true, value: createPage },
     moveBlock: { enumerable: true, value: (src, target, options) => moveBlock(id, src, target, options) },
+    insertBatch: { enumerable: true, value: insertBatch },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     // Open and close the plugin's settings form, as Logseq's showSettingsUI and hideSettingsUI
     // open and close its settings panel. live.js draws the form.
