@@ -66,6 +66,9 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `getEditingBlockContent()` | Only in the live web view: the block editor's text, unsaved typing included, as Logseq's `getEditingBlockContent` does. A published site has no `getEditingBlockContent`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
+		  | `getBlock(block, { includeChildren })` | Only in the live web view: reads a block anywhere in the garden by its uuid, as Logseq's `getBlock` does. A published site has no `getBlock`. |
+		  | `getBlockProperties(block)` | Only in the live web view: reads a block's properties by its uuid, as Logseq's `getBlockProperties` does. A published site has no `getBlockProperties`. |
+		  | `getPreviousSiblingBlock(block)`, `getNextSiblingBlock(block)` | Only in the live web view: reads the block before or after a block at the same level, as Logseq's calls of the same names do. A published site has neither. |
 		  | `getUserConfigs()` | Only in the live web view: the garden's settings, such as its date format and its `TODO` or `LATER`, as Logseq's `getUserConfigs` answers them. A published site has no `getUserConfigs`. |
 		  | `getCurrentGraph()` | Only in the live web view: the graph's address, its folder's name and its folder, as Logseq's `getCurrentGraph` answers them. A published site has no `getCurrentGraph`. |
 		  | `getPagesFromNamespace(ns)` | Only in the live web view: lists every page below a namespace, as Logseq's `getPagesFromNamespace` does. A published site has no `getPagesFromNamespace`. |
@@ -304,6 +307,23 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- Each page has the shape `getPage` gives, plus `namespace`, which names the page directly above it as `{ name }`, in lower case. Logseq gives a database id there instead.
 			- As in Logseq, the list includes a namespace parent with no file, such as `Books` when only `Books/Dune` has a file, and a page that only a link, a tag or a property value names. `ns` is matched in any letter case. A page with `public:: false` is listed. A page in a folder that `:hidden` in `logseq/config.edn` leaves out of the graph is not.
 			- Both settle with an empty list for a name with nothing below it, or a name no page has, as in Logseq, and with `null` when `ns` is not a string or the live view's server doesn't answer.
+		- ### Blocks by uuid
+			- `getBlock(block, { includeChildren })`, `getBlockProperties(block)`, `getPreviousSiblingBlock(block)` and `getNextSiblingBlock(block)` read a block anywhere in the garden, as Logseq 0.10.15's [`getBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28), [`getBlockProperties`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L755-L758) and [sibling calls](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L714-L726) do. `block` is a block's `uuid` as a string, or a block's name:
+				- ```js
+				  host.onMacroRendererSlotted(async ({ element, arguments: [, uuid] }) => {
+				    const block = await host.getBlock?.(uuid);
+				    element.textContent = block ? `${block.content.split('\n')[0]} (${block.page.originalName})` : 'No block has that id';
+				  });
+				  ```
+			- A uuid finds the block whose `id::` line holds it, on any page, in any letter case. Logseq gives every block a uuid; `lsg` has one only for a block whose file writes `id::`, such as a block you referenced with `((`. A name without a uuid, such as one `getPageBlocksTree` gives for the page the view shows, finds its block on that page.
+			- Each call reads the Neovim buffer of a page you have open, unsaved changes included, and the file otherwise, as `getPage` does.
+			- `getBlock` settles with the block in the shape `getPageBlocksTree` gives a block, plus `page`, `{ name, originalName }` of the page that holds it. Logseq gives `page` as `{ id }`, a database id; pass `page.name` to `getPage` instead.
+				- Without `includeChildren`, `children` lists each child as `["uuid", uuid]`, as in Logseq, with `null` for a child that has no `id::`.
+				- With `{ includeChildren: true }`, `children` holds the child blocks, each with its own children.
+				- On the page the view shows, the block's `block` name carries its line, so you can pass it to `text`, `edit` or the property calls. On any other page its `line` is `null`.
+			- `getBlockProperties` settles with the block's `properties`, with the keys in camel case, as `getPage` gives them.
+			- `getPreviousSiblingBlock` and `getNextSiblingBlock` settle with the block just before or after it under the same parent, in `getBlock`'s shape, or with `null` when there is none. The text before a page's first bullet counts as the page's first block, as in Logseq.
+			- Each call settles with `null` when no block has the uuid, when `block` is neither a string nor a block name, or when the live view's server doesn't answer. Logseq also takes a block's database id; `lsg` has none.
 		- ### Make a page
 			- `createPage(name, properties, options)` makes a page, as Logseq 0.10.15's [`createPage`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L555-L570) does, and settles with the page in the shape `getPage` gives, or with `null`:
 				- ```js
