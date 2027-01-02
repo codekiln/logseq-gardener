@@ -942,7 +942,7 @@ In the live web view, the host passed to `setup` SHALL provide `provideStyle(sty
 
 ### Requirement: Making a page from a plugin
 
-In the live web view, the host SHALL provide `host.createPage(name, properties, options)`, as Logseq 0.10.15's `logseq.Editor.createPage` makes a page ([api.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L555-L570), [page.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L125-L175)). It SHALL return a promise of the page in the shape `host.getPage` returns, or `null`. When `host.getPage` would find a page for `name` as given, the call SHALL answer with that page and change nothing; this covers every page `host.getPage` finds, such as a page with a file, a page only a link, tag or property value names, an alias, a namespace parent, a journal with or without a file, today's journal, a property key's page and the pages Logseq makes in every graph, and it finds no page hidden by `:hidden`, as `host.getPage` doesn't. Otherwise Logseq cleans the title by trimming it and taking off `[[ ]]` around it, `#` before it and one slash at either end. When the cleaned title finds a page with a file, the call SHALL answer with that page and change nothing, and with `redirect` open it as below, as Logseq's `create!` changes only an empty page. Otherwise, when `properties` holds at least one property, `lsg lsp` SHALL write the file Logseq writes for the new page, at the path a link to the page opens: the property lines, in the order the plugin gave them, each key in lower case with spaces as `-` and a list value as its distinct items in `[[ ]]` joined with `, `, each line ending in a line break. Logseq adds no empty block after the properties, because the properties block already makes the page non-empty, so `options.createFirstBlock` and `options.journal` SHALL change nothing. A call without properties SHALL write no file, as Logseq writes none for a page whose only block is empty ([file.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/file.cljs#L45-L70)). A garden whose `:file/name-format` is `:legacy`, where Logseq also writes a `title::` property for some titles, SHALL get the same file as any other garden. The answer SHALL be the new page, with its file when one was written. Unless `options.redirect` is `false`, the Neovim that leads the view SHALL open the page's file while following is on, as a click on a link to it does, and the browser SHALL go to the page when the page has a route. The call SHALL answer `null` and write nothing when the name is empty after cleaning, when `options.format` is given and is not `markdown`, when a file already exists at the path, or when a Neovim buffer holds the path. A property whose key is empty or holds `:` or a line break, or whose value is `null`, an object or text with a line break, SHALL be left out. When the server refuses the request or does not answer, the promise SHALL settle with `null`. A published site's host SHALL NOT provide `createPage`.
+In the live web view, the host SHALL provide `host.createPage(name, properties, options)`, as Logseq 0.10.15's `logseq.Editor.createPage` makes a page ([api.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L555-L570), [page.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L125-L175)). It SHALL return a promise of the page in the shape `host.getPage` returns, or `null`. When `host.getPage` would find a page for `name` as given, the call SHALL answer with that page and change nothing; this covers every page `host.getPage` finds, such as a page with a file, a page only a link, tag or property value names, an alias, a namespace parent, a journal with or without a file, today's journal, a property key's page and the pages Logseq makes in every graph, and it finds no page hidden by `:hidden`, as `host.getPage` doesn't. Otherwise Logseq cleans the title by trimming it and taking off `[[ ]]` around it, `#` before it and one slash at either end. When the cleaned title finds a page with a file, the call SHALL answer with that page and change nothing, and with `redirect` open it as below, as Logseq's `create!` changes only an empty page. Otherwise, when `properties` holds at least one property, `lsg lsp` SHALL write the file Logseq writes for the new page, at the path a link to the page opens: the property lines, in the order the plugin gave them, each key in lower case with spaces as `-` and a list value as its distinct items in `[[ ]]` joined with `, `, each line ending in a line break. Logseq adds no empty block after the properties, because the properties block already makes the page non-empty, so `options.createFirstBlock` and `options.journal` SHALL change nothing. A call without properties SHALL write no file, as Logseq writes none for a page whose only block is empty ([file.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/file.cljs#L45-L70)). A garden whose `:file/name-format` is `:legacy`, where Logseq also writes a `title::` property for some titles, SHALL get the same file as any other garden. The answer SHALL be the new page, with its file when one was written. Unless `options.redirect` is `false`, the Neovim that leads the view SHALL open the page's file while following is on, as a click on a link to it does, and the browser SHALL go to the page. A page without properties, whose file isn't written, SHALL show as an empty page, as the requirement `An empty page for a name no page has` of `live-web-view` says, so the browser goes there as Logseq goes to the new page. The call SHALL answer `null` and write nothing when the name is empty after cleaning, when `options.format` is given and is not `markdown`, when a file already exists at the path, or when a Neovim buffer holds the path. A property whose key is empty or holds `:` or a line break, or whose value is `null`, an object or text with a line break, SHALL be left out. When the server refuses the request or does not answer, the promise SHALL settle with `null`. A published site's host SHALL NOT provide `createPage`.
 
 #### Scenario: A page that exists answers as it is
 
@@ -988,6 +988,11 @@ In the live web view, the host SHALL provide `host.createPage(name, properties, 
 
 - **WHEN** following is on and a plugin calls `host.createPage("Book", { author: "Ann" })`
 - **THEN** the leading Neovim opens `pages/Book.md`, and the browser goes to the page `Book`
+
+#### Scenario: Redirect opens a page without properties
+
+- **WHEN** following is on and a plugin calls `host.createPage("Reading List")` with no properties, and no page has that name
+- **THEN** no file is written, the leading Neovim opens `pages/Reading List.md`, and the browser goes to an empty page titled `Reading List`
 
 #### Scenario: An open buffer holds the path
 
@@ -1338,7 +1343,9 @@ In the live web view, the host SHALL provide `host.openPage(name, { anchor, repl
 
 The host SHALL also provide `host.pushState(route, params, query)` and `host.replaceState(route, params, query)` with Logseq's arguments: for the route `page` they SHALL call `host.openPage(params.name, { anchor: query?.anchor, replace })`. Any other route, and a `page` route with no name, SHALL log a warning under the plugin's id, go nowhere and settle with `false`.
 
-A name that is not a string or is empty, a name that finds no page, and a page the live view draws no address for SHALL log a warning under the plugin's id that names the page, go nowhere and settle with `false`.
+A name that no page has SHALL go to an empty page titled as given, as Logseq's page view adds such a page and shows it with one empty block, at the address the page's file will have once saved, as the requirement `An empty page for a name no page has` of `live-web-view` says; Neovim SHALL open that file, unwritten, while following is on. A name whose file already exists at the path a link to the name opens, but that finds no page, SHALL find no page, so an empty page never stands in for a file.
+
+A name that is not a string or is empty, and a page the live view draws no address for SHALL log a warning under the plugin's id that names the page, go nowhere and settle with `false`.
 
 A published site's host SHALL NOT provide `openPage`, `pushState` or `replaceState`.
 
@@ -1348,9 +1355,9 @@ The page cases of Logseq parity, with where each name goes:
 - a page only a link, a tag or a property value names, and a namespace parent with no file, go to the page the live view draws for the name;
 - an alias goes to the page that lists it, as a link to the alias does in the live view, since the live view draws no page for an alias;
 - a journal with a file goes to it, and a journal title in the garden's format with no file goes to an empty journal page, as Logseq shows one;
-- a page hidden by `public:: false` is opened like any other, since `public::` only keeps it out of a published site; a page hidden by `:hidden` finds no page, as `host.getPage` finds none;
-- a property key's page and a page Logseq creates in every graph, such as `TODO`, go to the page the live view draws for the name, and warn when the live view draws none;
-- a name no page has warns and goes nowhere, where Logseq shows an empty page; [Issue #2559](https://github.com/codekiln/logseq-gardener/issues/2559) tracks drawing it.
+- a page hidden by `public:: false` is opened like any other, since `public::` only keeps it out of a published site; a page hidden by `:hidden` is no page Logseq knows, so its name goes to an empty page, as a name no page has does;
+- a property key's page goes to the page the live view draws for the name, and a page Logseq creates in every graph, such as `TODO`, goes there when something names it, and otherwise to an empty page titled as Logseq spells it;
+- a name no page has goes to an empty page titled as given.
 
 #### Scenario: Open a page by its name
 
@@ -1382,9 +1389,14 @@ The page cases of Logseq parity, with where each name goes:
 - **WHEN** no file or link gives the journal of 2026-12-30 a page, and a plugin calls `host.openPage` with its title in the garden's format
 - **THEN** the browser loads an empty journal page for that day
 
-#### Scenario: A name the view can't open
+#### Scenario: Open a name no page has
 
-- **WHEN** a plugin calls `host.openPage` with a name no page has, or `host.pushState("all-pages")`
+- **WHEN** following is on and a plugin calls `host.openPage("Quince")`, a name no file, link, tag or property names
+- **THEN** the browser loads an empty page titled `Quince` with one empty block, Neovim opens `pages/Quince.md` unwritten, and the promise settles with `true`
+
+#### Scenario: A route the view can't open
+
+- **WHEN** a plugin calls `host.pushState("all-pages")`
 - **THEN** the browser stays, the console shows a warning that names the plugin, and the promise settles with `false`
 
 ### Requirement: Opening a page or block in the sidebar from a plugin
