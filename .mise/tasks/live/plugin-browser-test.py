@@ -662,24 +662,32 @@ def ui_items(lsg, results):
                     script: box.querySelectorAll('script').length, handler: box.querySelector('img').hasAttribute('onerror') };
                 }""")
                 assert bar == {'before': True, 'float': 'right', 'right': True, 'script': 0, 'handler': False}, bar
-                page.wait_for_timeout(100)
                 assert page.evaluate('() => [window.__uiScript, window.__uiHandler]') == [None, None]
-                # A right-click on the button opens no page menu.
-                page.locator('#ui-probe--count button', has_text='Count').click(button='right')
-                page.wait_for_timeout(100)
-                assert page.locator('.lsg-live-block-menu').count() == 0
+                # A right-click on the button opens no page menu: the title's handler, which
+                # cancels the browser's menu as it opens its own, leaves the event alone.
+                opened = page.evaluate('''() => {
+                  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+                  document.querySelector('#ui-probe--count button').dispatchEvent(event);
+                  return event.defaultPrevented;
+                }''')
+                assert opened is False, opened
                 results['ui_item_pagebar'] = True
 
                 # A click calls the model with Logseq's event, and data-prevent-default keeps
                 # the link from being followed.
                 page.locator('#ui-probe--review button').click()
-                page.locator('#ui-probe--zeta a').click()
+                # A synthetic click on a link follows it unless its default is prevented.
+                prevented = page.evaluate('''() => {
+                  const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+                  document.querySelector('#ui-probe--zeta a').dispatchEvent(event);
+                  return event.defaultPrevented;
+                }''')
+                assert prevented is True, prevented
                 page.wait_for_function('() => window.__uiHeard.length === 2')
                 heard = page.evaluate('() => window.__uiHeard')
                 assert heard[0] == {'type': 'click', 'value': '', 'id': '', 'className': '',
                                     'dataset': {'onClick': 'openReview', 'kind': 'first'}}, heard
                 assert heard[1]['dataset'] == {'onClick': 'openReview', 'preventDefault': 'true'} and heard[1]['value'] is None, heard
-                page.wait_for_timeout(200)
                 assert 'example.com' not in page.url, page.url
                 # A missing function and one that throws are logged, and other buttons work.
                 page.locator('#ui-probe--count button', has_text='Count').click()
