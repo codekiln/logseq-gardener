@@ -463,8 +463,8 @@
   // The command palette, once `Mod+Shift+P` opens it. `open` is true while it has the focus.
   const palette = { open: false };
   // Each open block editor's save for a plugin's palette command: it saves the text as leaving
-  // the block does, closes the editor, then calls the function it's given with the saved
-  // block's element.
+  // the block does, opens the editor again with the same selection, then calls the function
+  // it's given with the saved block's element.
   const savers = new WeakMap();
   let selection = [];
   let grew = null;
@@ -993,7 +993,12 @@
     marker.textContent = '\u200b';
     copy.append(marker);
     document.body.append(copy);
-    const inside = { left: marker.offsetLeft - editor.scrollLeft, top: marker.offsetTop - editor.scrollTop, height: marker.offsetHeight };
+    // Offsets start inside the border, and the copy has the editor's border.
+    const inside = {
+      left: marker.offsetLeft - editor.scrollLeft + (parseFloat(style.borderLeftWidth) || 0),
+      top: marker.offsetTop - editor.scrollTop + (parseFloat(style.borderTopWidth) || 0),
+      height: marker.offsetHeight,
+    };
     copy.remove();
     return inside;
   };
@@ -1257,7 +1262,11 @@
     ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
   }
 
+  // The newest request to open an editor. Only the newest opens one, so a click while a
+  // plugin's command saves, which opens the editor again, never leaves two editors open.
+  let opening = 0;
   const edit = async (item, caret) => {
+    const mine = ++opening;
     // A text edit on its way keeps every block in its place, so a block the redraw replaced
     // is found again at the same position.
     const path = pathOf(item);
@@ -1279,7 +1288,7 @@
     const response = await ask('/_lsg/live/block?' + query);
     const answer = await response.json().catch(() => ({ result: 'refused' }));
     if (!response.ok) { report(item, answer.result); return; }
-    if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
+    if (mine !== opening || !item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
     const own = ownNodes(item);
     // Where each node was, so closing puts it back there. A block with an arrow has its anchor
     // between the arrow and the <details> of a fold, and the anchors' order gives the blocks
@@ -1312,29 +1321,34 @@
         return;
       }
       const content = editor.value.slice(0, item.from) + editor.value.slice(item.to);
-      keep(content, item.from, found => window.logseqGardenerLiveHost?.runCommand(item.plugin, item.label, found));
+      keep(content, [item.from, item.from], found => window.logseqGardenerLiveHost?.runCommand(item.plugin, item.label, found));
     });
     // Save `content` for a plugin's command and keep editing, as Logseq runs the command while
     // the person edits: once the page shows the saved text, the editor opens again on the
-    // block at `caretAt`, and then `after` receives the block's element. Text that needs no
-    // save leaves the editor open.
-    const keep = (content, caretAt, after) => {
+    // block with `range`, a selection's start, end and direction, and then `after` receives
+    // the block's element. Text that needs no save leaves the editor open.
+    const keep = (content, range, after) => {
       if (content === answer.text) {
         if (editor.value !== content) {
           editor.value = content;
           editor.rows = Math.max(1, content.split('\n').length);
+          editor.setSelectionRange(...range);
         }
-        editor.setSelectionRange(caretAt, caretAt);
         after(item);
         return;
       }
       send('text', content, undefined, null, {}, saved => {
         if (!saved) { after(null); return; }
         const path = pathOf(saved);
-        edit(saved, caretAt).finally(() => after(saved.isConnected ? saved : itemAt(main(), path) ?? saved));
+        edit(saved, range[0]).finally(() => {
+          const found = saved.isConnected ? saved : itemAt(main(), path) ?? saved;
+          const reopened = found.querySelector(':scope > .lsg-live-editor');
+          if (reopened && range[1] <= reopened.value.length) reopened.setSelectionRange(...range);
+          after(found);
+        });
       });
     };
-    savers.set(editor, after => keep(editor.value, editor.selectionStart, after));
+    savers.set(editor, after => keep(editor.value, [editor.selectionStart, editor.selectionEnd, editor.selectionDirection], after));
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       menu.close();
@@ -3206,7 +3220,7 @@
     if (restore) editor.focus(); else editor.dispatchEvent(new FocusEvent('blur'));
     return editor;
   };
-  // Run a plugin's command in the block editor, which saves and closes first, on the
+  // Run a plugin's command in the block editor, which saves and opens again first, on the
   // selection, or on the page.
   const runPlugin = (command, editor) => {
     if (editor) {

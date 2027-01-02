@@ -1519,7 +1519,10 @@ TYPING = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
   host.registerCommandPalette({ key: 'read', label: 'Read the editor', keybinding: { mode: 'editing' } }, async ({ block }) => {
     window.__read = { block, caret: await host.getEditingCursorPosition(), text: await host.getEditingBlockContent() };
   });
-  host.registerSlashCommand('Insert the date', async () => window.__typed.push(await host.insertAtEditingCursor('2027-01-02')));
+  host.registerSlashCommand('Insert the date', async () => {
+    window.__slashRead = await host.getEditingBlockContent();
+    window.__typed.push(await host.insertAtEditingCursor('2027-01-02'));
+  });
 } };'''
 
 
@@ -1564,6 +1567,17 @@ def editing_calls(lsg, results):
                 none = page.evaluate('''async () => [await window.__host.insertAtEditingCursor('x'),
                   await window.__host.getEditingCursorPosition(), await window.__host.getEditingBlockContent()]''')
                 assert none == [False, None, None], none
+                # Before anything is saved, the editor's text and a text that isn't a string.
+                page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type(' typed')
+                unsaved = page.evaluate('async () => [await window.__host.getEditingBlockContent(), await window.__host.insertAtEditingCursor(5)]')
+                assert unsaved == ['first typed', False], unsaved
+                page.keyboard.press('ControlOrMeta+A')
+                page.keyboard.type('first')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
                 assert neovim.text == text, neovim.text
                 results['editing_calls_without_an_editor'] = True
 
@@ -1599,6 +1613,25 @@ def editing_calls(lsg, results):
                 assert neovim.text == '- first\n- Call Ann at 10:30 today\n- third\n', neovim.text
                 results['insert_at_cursor_then_typing'] = True
 
+                # With changed text and the caret in the middle, the editor opens again at the caret.
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("10:30 today")')
+                page.locator('li[data-lsg-line="2"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type('!')
+                page.evaluate('() => document.activeElement.setSelectionRange(4, 4)')
+                page.keyboard.press('ControlOrMeta+Shift+KeyE')
+                page.wait_for_function('() => window.__typed.length === 3')
+                assert page.evaluate(value) == 'Callat 10:30 Ann at 10:30 today!', page.evaluate(value)
+                assert page.evaluate('() => document.activeElement.selectionStart') == len('Callat 10:30')
+                assert neovim.text == '- first\n- Call Ann at 10:30 today!\n- third\n', neovim.text
+                results['insert_at_cursor_keeps_the_caret_after_a_save'] = True
+                page.keyboard.press('ControlOrMeta+A')
+                page.keyboard.type('Call Ann at 10:30 today')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+
                 # From the palette, the callback reads the caret and the unsaved text.
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("10:30 today")')
                 page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
@@ -1627,16 +1660,45 @@ def editing_calls(lsg, results):
                 page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
                 neovim.wait_drawn(page)
 
-                # A `/` command finds the editor open at the `/`'s place.
+                # A `/` command in the middle of changed text finds the editor open at the `/`'s place.
+                typed = len(page.evaluate('window.__typed'))
                 page.locator('li[data-lsg-line="3"]').first.click(position={'x': 40, 'y': 10})
                 page.wait_for_function(editing)
                 page.keyboard.press('End')
-                page.keyboard.type(' on /date')
+                page.keyboard.type(' on')
+                page.evaluate('() => document.activeElement.setSelectionRange(5, 5)')
+                page.keyboard.type(' /date')
                 expect(page.locator('.lsg-live-menu')).to_contain_text('Insert the date')
                 page.locator('.lsg-live-menu li', has_text='Insert the date').dispatch_event('mousedown')
-                page.wait_for_function('() => window.__typed.length === 3')
-                assert page.evaluate(editing) and page.evaluate(value) == 'third on 2027-01-02', page.evaluate(value)
+                page.wait_for_function(f'() => window.__typed.length === {typed + 1}')
+                assert page.evaluate('window.__slashRead') == 'third  on', page.evaluate('window.__slashRead')
+                assert page.evaluate(editing) and page.evaluate(value) == 'third 2027-01-02 on', page.evaluate(value)
+                assert page.evaluate('() => document.activeElement.selectionStart') == len('third 2027-01-02')
+                assert neovim.text == '- fXirst\n- Call Ann at 10:30 today\n- third  on\n', neovim.text
                 results['insert_at_cursor_from_a_slash_command'] = True
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+
+                # A `/` command in a block with no other change sends Neovim nothing.
+                page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('ControlOrMeta+A')
+                page.keyboard.type('first on ')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+                asked = neovim.edits
+                page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type('/date')
+                expect(page.locator('.lsg-live-menu')).to_contain_text('Insert the date')
+                page.locator('.lsg-live-menu li', has_text='Insert the date').dispatch_event('mousedown')
+                page.wait_for_function(f'() => window.__typed.length === {typed + 2}')
+                assert page.evaluate(editing) and page.evaluate(value) == 'first on 2027-01-02', page.evaluate(value)
+                assert neovim.edits == asked, 'Neovim was asked for nothing'
+                results['slash_command_without_a_save'] = True
                 assert not errors, errors
                 browser.close()
         finally:

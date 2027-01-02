@@ -1,8 +1,8 @@
-**Decision:** The live host gains `insertAtEditingCursor(text)`, `getEditingCursorPosition()` and `getEditingBlockContent()`, named as Logseq names them rather than `insertAtCursor`, `cursorPosition` and `editingText` as the issue sketched, so a ported plugin reads the same with `host.` in front, as `setBlockCollapsed` and `moveBlock` do. A plugin's `/` command, palette command or key run from the block editor now keeps the person editing, as Logseq does: the editor saves the block as before, opens again on the saved block at the same caret, and only then calls the callback. Nothing here waits on codekiln.
+**Decision:** The live host gains `insertAtEditingCursor(text)`, `getEditingCursorPosition()` and `getEditingBlockContent()`, named as Logseq names them rather than `insertAtCursor`, `cursorPosition` and `editingText` as the issue sketched, so a ported plugin reads the same with `host.` in front, as `setBlockCollapsed` and `moveBlock` do. A plugin's `/` command, palette command or key run from the block editor now keeps the person editing, as Logseq does: the editor saves the block as before, opens again on the saved block with the same selection, and only then calls the callback. Nothing here waits on codekiln.
 
 ## Context
 
-The live view's block editor is a `<textarea>` that `live.js` opens over a block. It sends its text to `lsg lsp` when the person leaves it, and closes. Three paths run a plugin's callback from it today, and each saves and closes the editor first:
+The live view's block editor is a `<textarea>` that `live.js` opens over a block. It sends its text to `lsg lsp` when the person leaves it, and closes. Each path that runs a plugin's callback from it today saves and closes the editor first:
 
 - a `/` command from `host.registerSlashCommand` removes the typed `/` text, saves, closes, and calls the callback with the saved block's name;
 - a palette command from `host.registerCommandPalette` saves, closes and calls the callback with `block`;
@@ -24,7 +24,7 @@ This check reads Logseq's code at the tag; no headless check of the desktop app 
 **Goals:**
 
 - A plugin types at the caret from a `/` command, a palette command or a key, and the person keeps typing after it.
-- The typed text behaves as the person's own typing: the text field's undo history holds it, `Mod+Z` takes it back, and it reaches Neovim when the person leaves the block.
+- The typed text behaves as the person's own typing: the text field's undo history holds it, `Mod+Z` takes it back as it takes back typing, and it reaches Neovim when the person leaves the block.
 - A callback that edits the block with `host.edit`, as today's plugins do, keeps working.
 
 **Non-Goals:**
@@ -39,6 +39,8 @@ This check reads Logseq's code at the tag; no headless check of the desktop app 
 
 A callback that runs with the editor open finds the caret and the unsaved text. A callback that calls `host.text` or `host.edit` with the `block` it receives expects the block's saved text, as the specs promise today. Saving first and then opening the editor again keeps both: the name names the version that holds the person's text, and the reopened editor shows that same text with the caret where it was. The reopened editor shows the saved text, so it has nothing to send until the person or a plugin types in it. When the save changes nothing, the editor stays open and the callback runs at once.
 
+A person can click another block while the save is on its way. Only the newest request to open an editor opens one, so the click wins and two editors never open at once; the callback then finds the editor the person chose, as a slow callback does below.
+
 If the callback then calls `host.edit` on the block, Neovim's change redraws the block and the editor goes with it, as when a plugin edits a block someone is editing today. So a plugin that edits with `host.edit` sees what it sees now: the editor is closed once the edit lands.
 
 Alternative considered: keep the editor open and never save before the callback. Rejected: the callback's `block` would name a version without the person's typing, and `host.edit` would then overwrite it or settle `stale`.
@@ -47,7 +49,7 @@ Alternative considered: keep today's close, and let `insertAtEditingCursor` open
 
 ### Type as a paste of plain text does
 
-The editor already inserts pasted Markdown with `document.execCommand('insertText')`, which keeps the text field's undo. `insertAtEditingCursor` does the same at the selection's start, after collapsing the selection there, so selected text stays after the inserted text as in Logseq. The `input` event that follows grows the editor and updates the completion menu, as typing does. A browser without `insertText` gets `setRangeText` and an `input` event, as the paste does. The call focuses the editor, as Logseq's does.
+The editor already inserts pasted Markdown with `document.execCommand('insertText')`, which keeps the text field's undo history. The editor's `Mod+Z` saves the block and asks Neovim to undo, so it takes back the inserted text with anything typed after it, as it does for typing; the stand-in Neovim of the browser tests has no undo, so the tests check the text field's history. `insertAtEditingCursor` does the same at the selection's start, after collapsing the selection there, so selected text stays after the inserted text as in Logseq. The `input` event that follows grows the editor and updates the completion menu, as typing does. A browser without `insertText` gets `setRangeText` and an `input` event, as the paste does. The call focuses the editor, as Logseq's does.
 
 An editor whose save is on its way is read-only, so the call types nothing there: the text would be lost when the save lands.
 
