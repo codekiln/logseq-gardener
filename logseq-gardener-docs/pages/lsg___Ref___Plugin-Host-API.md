@@ -59,6 +59,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
 		  | `moveBlock(src, target, options)` | Only in the live web view: asks Neovim to move a block with its children, as Logseq's `moveBlock` does. A published site has no `moveBlock`. |
+		  | `insertBatch(block, batch, options)` | Only in the live web view: asks Neovim to add a tree of blocks in one edit, as Logseq's `insertBatchBlock` does. A published site has no `insertBatch`. |
 		  | `setBlockCollapsed(block, flag)` | Only in the live web view: asks Neovim to fold or open a block, as Logseq's `setBlockCollapsed` does. A published site has no `setBlockCollapsed`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
@@ -98,7 +99,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				- `line` is the number of the block's first line in the page's file, counted from 1 as Neovim shows it, and `version` is the page version that line belongs to. The live web view counts page versions itself, adding one for each change any editor sharing the server makes to the page.
 			- On a published site `line` and `version` are `null`, and `block` returns `null` for a block without an `id::`.
 			- An element inside an embedded block or a block reference belongs to the block that shows the embed or the reference. An element outside every block, such as the page title, gives `null`.
-			- A name with a `uuid` stays good across changes. A name without one stays good while the block's own text stays the same: the live view's server moves it past lines added or removed elsewhere on the page, as Logseq's uuids survive edits, and a change to the block's children leaves it good. It settles as `stale` once the block's own text changes, when another editor sharing the server draws the page, when Neovim closes the page, and after many later changes; read the new name from the change event or from `block`. `remove` doesn't follow a name: it takes the block's children too, so a name from an older version settles as `stale` there. `moveBlock` follows both of its names.
+			- A name with a `uuid` stays good across changes. A name without one stays good while the block's own text stays the same: the live view's server moves it past lines added or removed elsewhere on the page, as Logseq's uuids survive edits, and a change to the block's children leaves it good. It settles as `stale` once the block's own text changes, when another editor sharing the server draws the page, when Neovim closes the page, and after many later changes; read the new name from the change event or from `block`. `remove` doesn't follow a name: it takes the block's children too, so a name from an older version settles as `stale` there. `moveBlock` follows both of its names, and `insertBatch` follows its name as `insert` does.
 		- ### onMacroRendererSlotted
 			- A block that writes `{{renderer :kanban, todo}}` asks for a plugin's view in its place, as in Logseq 0.10.15, whose [`logseq.App.onMacroRendererSlotted`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L520-L545) hands each plugin the macro's slot. `lsg` draws the macro as an empty `<span class="lsg-renderer">`, whose `data-lsg-renderer` holds the arguments as a JSON list. Inside a block reference's link or a breadcrumb it draws nothing.
 			- The listener receives `{ element, arguments, block, page, signal }`:
@@ -161,6 +162,29 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- A child takes the indentation of the block's other children, or one tab more than the block when it has none. The block keeps its text, its properties and its fold, so a child added under a collapsed block stays hidden until you expand it.
 			- `insert` settles as `edit` does, and with `{ landed: true, block }` it names the new block, so you can insert under it or edit it next. `block.uuid` is the `id::` value when `content` has an `id::` line, and `null` otherwise.
 			- Logseq's `insertBlock` also takes `properties`, `customUUID` and `focus`, and a page name in place of a block. `insert` takes none of these: write property lines, `id::` included, into `content`, and name a block on the page.
+		- ### insertBatch
+			- `insertBatch(block, batch, { sibling, before, keepUUID })` adds a tree of blocks next to or under the block `block` names, where Logseq 0.10.15's [`insertBatchBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L649-L665) puts it. `block` is a block's name, or its `uuid` as a string. `batch` is one block or a list of blocks, each `{ content, properties, children }`, where `children` is a list of blocks of the same shape:
+				- | Options | The tree goes |
+				  | --- | --- |
+				  | `sibling: true` | after the block and its children, at its level |
+				  | `sibling: true, before: true` | after the block before this one: right before the block when a sibling is above it, after its parent and the parent's children when it is a first child, and at the top of the page for the page's first block |
+				  | `sibling: false` | before the block's children, as its first children |
+				  | no `sibling` | as the block's first children when it has children, and after the block when it has none |
+			- `before` without `sibling` changes nothing, as in Logseq. Leaving `sibling` out differs from `sibling: false`, as it does in Logseq.
+			- The whole tree is one edit of the Neovim buffer, so one `u` in Neovim takes all of it out. The buffer stays unsaved.
+			- Each block's `properties` become property lines under its first line, written as `upsertBlockProperty` writes one. A key goes in lower case, and a list value becomes page references joined by `, `, so `{ tags: ['book', 'later'] }` writes `tags:: [[book]], [[later]]`. A space in a key becomes `-`, so `Due Date` writes `due-date::`; Logseq writes `due date::`, which it then doesn't read as a property.
+			- Without `keepUUID`, no block keeps an `id`, from `properties` or from an `id::` line in `content`, as Logseq drops it. With `keepUUID: true`, each `id` stays. The call changes nothing and settles with `{ landed: false, reason: 'refused' }` when an `id` isn't a UUID, when a block on the page already has it, or when the batch holds it twice. Logseq checks every page of the graph; the live web view checks the page it shows.
+			- `insertBatch` settles as `insert` does, and with `{ landed: true, blocks }` it names each new top-level block, with its `uuid` when `keepUUID` kept its `id`. A batch with no block, or a block whose `content` isn't a string, settles with `{ landed: false, reason: 'refused' }`.
+			- A line in `content` that starts with `- ` becomes a child of the block, as it does with `insert`. Logseq keeps only the block's first line then.
+- Logseq copies a numbered list's numbering onto the new blocks; `insertBatch` doesn't yet.
+			- ```js
+			  host.registerSlashCommand?.('Add a reading list', async ({ block }) => {
+			    await host.insertBatch(block, [
+			      { content: 'Books', children: [{ content: 'The Pragmatic Programmer', properties: { status: 'to read' } }] },
+			      { content: 'Articles' },
+			    ], { sibling: false });
+			  });
+			  ```
 		- ### remove
 			- `remove` removes the block with all its children, as Logseq 0.10.15's [`removeBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673) does. It settles with `{ landed: true }` when Neovim's next change shows the removal, and with `{ landed: false, reason }` as `edit` does.
 		- ### moveBlock

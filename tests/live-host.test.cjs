@@ -605,3 +605,28 @@ test('the cleaner keeps only web and mail addresses', async () => {
   for (const address of ['https://example.com', 'http://x', 'mailto:me@example.com', 'logo.png', '/a', '#top', '?q=1']) assert.equal(safeAddress(address), true, address);
   for (const address of ['javascript:alert(1)', ' JavaScript:x', 'java\tscript:x', 'data:text/html,x', 'vbscript:x', 'file:///etc']) assert.equal(safeAddress(address), false, address);
 });
+
+test('a batch tree becomes blocks with depths and property lines, as insertBatchBlock writes them', async () => {
+  const { batchBlocks } = await load();
+  assert.deepEqual(
+    batchBlocks([{ content: 'Read', properties: { 'Due Date': '2027-01-05', tags: ['book', '[[later]]', 'book'] }, children: [{ content: 'y\n' }] }, { content: 'z' }]),
+    [{ depth: 0, content: 'Read\ndue-date:: 2027-01-05\ntags:: [[book]], [[later]]' }, { depth: 1, content: 'y' }, { depth: 0, content: 'z' }],
+  );
+  assert.deepEqual(batchBlocks({ content: 'one' }), [{ depth: 0, content: 'one' }], 'one block without a list');
+});
+
+test('a batch keeps an id only with keepUUID', async () => {
+  const { batchBlocks } = await load();
+  const block = { content: `Read\nid:: ${UUID}`, properties: { id: 'other' } };
+  assert.deepEqual(batchBlocks([block]), [{ depth: 0, content: 'Read' }]);
+  assert.deepEqual(batchBlocks([{ content: 'Read', properties: { id: UUID } }], true), [{ depth: 0, content: `Read\nid:: ${UUID}` }]);
+  assert.deepEqual(batchBlocks([{ content: `Read\nnote\nid:: ${UUID}` }]), [{ depth: 0, content: 'Read\nnote' }], 'an id:: line anywhere goes');
+  assert.equal(batchBlocks([{ content: 'Read', properties: { id: 'not-a-uuid' } }], true), null, 'a kept id must be a UUID');
+});
+
+test('a batch without blocks, or with a block that has no text, is refused', async () => {
+  const { batchBlocks } = await load();
+  assert.equal(batchBlocks([]), null);
+  assert.equal(batchBlocks([{ content: 'a', children: [{ properties: {} }] }]), null);
+  assert.equal(batchBlocks([{ content: 'a', properties: { note: 'two\nlines' } }]), null);
+});

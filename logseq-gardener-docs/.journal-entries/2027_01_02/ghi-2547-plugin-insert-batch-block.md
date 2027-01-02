@@ -1,0 +1,1 @@
+- Today a live view plugin can add a whole outline at once with `host.insertBatch`, placed where Logseq's `insertBatchBlock` puts it, with its properties, as one undo step in Neovim. See [Issue #2547 · Let a live view plugin add a tree of blocks in one edit, as Logseq's insertBatchBlock does](https://github.com/codekiln/logseq-gardener/issues/2547).

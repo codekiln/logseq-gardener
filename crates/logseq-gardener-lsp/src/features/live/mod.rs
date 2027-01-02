@@ -1450,6 +1450,19 @@ fn send_edit(
         } else if let EditAction::Insert(place) = action {
             let (new, line) = blocks::insert(&base, line, content, *place).ok_or("stale")?;
             (new, Some(line), None)
+        } else if let EditAction::Batch { to, tree, keep_ids } = action {
+            if *keep_ids {
+                let mut seen = blocks::ids(&base);
+                for id in tree.iter().flat_map(|(_, content)| blocks::ids(content)) {
+                    if seen.contains(&id) {
+                        return Err("refused");
+                    }
+                    seen.push(id);
+                }
+            }
+            label = "Insert blocks".to_owned();
+            let (new, line) = blocks::insert_tree(&base, line, tree, *to).ok_or("stale")?;
+            (new, Some(line), None)
         } else if let EditAction::Paste(pasted) = action {
             let (new, line) = blocks::paste(&base, line, content, pasted).ok_or("stale")?;
             (new, Some(line), None)
