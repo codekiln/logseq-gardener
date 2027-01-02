@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const source = readFileSync(path.join(__dirname, '../crates/logseq-gardener-lsp/src/features/live/live.js'), 'utf8');
 
 // Just enough of a page for the live view's script: its settings, a <main> and an event stream.
-function page(settings) {
+function page(settings, timers = { setTimeout, clearTimeout }) {
   const streams = [];
   const prepended = [];
   const listeners = new Map();
@@ -17,8 +17,10 @@ function page(settings) {
   const byId = new Map();
   // The page's stylesheet links, in order, starting with lsg's own.
   const links = [{ getAttribute: () => 'lsg-site.css', after(node) { links.splice(1, 0, node); } }];
+  const body = { children: [], append(node) { node.parent = this; this.children.push(node); } };
   const document = {
     readyState: 'complete',
+    body,
     querySelector(selector) {
       if (selector === 'script[data-lsg-live]') return { textContent: JSON.stringify(settings) };
       if (selector === 'main') return main;
@@ -33,7 +35,18 @@ function page(settings) {
         setAttribute(name, value) { this.attributes[name] = value; },
         getAttribute(name) { return this.attributes[name]; },
         after(next) { links.splice(links.indexOf(this) + 1, 0, next); },
-        remove() { this.removed = true; byId.delete(this.id); const at = links.indexOf(this); if (at >= 0) links.splice(at, 1); },
+        remove() {
+          this.removed = true; byId.delete(this.id); const at = links.indexOf(this); if (at >= 0) links.splice(at, 1);
+          const index = this.parent?.children.indexOf(this) ?? -1;
+          if (index >= 0) this.parent.children.splice(index, 1);
+        },
+        // Enough of an element for the notice stack.
+        children: [], dataset: {}, handlers: {},
+        append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } },
+        prepend(node) { node.parent = this; this.children.unshift(node); },
+        addEventListener(name, callback) { this.handlers[name] = callback; },
+        querySelector(selector) { return selector.startsWith(':scope > .') ? this.children.find(child => selector.endsWith('.' + child.className)) ?? null : null; },
+        get isConnected() { return Boolean(this.parent); },
       };
       return node;
     },
@@ -66,7 +79,7 @@ function page(settings) {
   };
   const context = {
     window, document, location, EventSource, URLSearchParams, Object, JSON, String, Number, Math, console,
-    Element, fetch, URL, requestAnimationFrame: f => f(), setTimeout,
+    Element, fetch, URL, requestAnimationFrame: f => f(), setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout,
   };
   // An element made by the script is found by its id once it has one.
   const createElement = document.createElement;
@@ -76,7 +89,10 @@ function page(settings) {
   };
   context.Object = { ...Object, assign(target, ...sources) { for (const s of sources) for (const k of Object.keys(s)) target[k] = s[k]; return target; } };
   vm.runInNewContext(source, context);
-  return { streams, prepended, listeners, window, links, assigned, document, fetched, answers, Element };
+  // The texts of the notices at the top right, in order.
+  const notices = () => body.children.flatMap(stack => stack.children).filter(node => node.className === 'lsg-live-toast')
+    .map(node => node.children[1].textContent);
+  return { streams, prepended, listeners, window, links, assigned, document, fetched, answers, Element, settings: window.logseqGardenerLive, body, notices };
 }
 
 test('subscribes to updates for its page and the render it was drawn from', () => {
@@ -430,8 +446,8 @@ test("Mod+Z in another text field, or without Mod, is the browser's", async () =
 });
 
 test('an editor without the plugin says undo needs it, and nothing to undo says nothing', async () => {
-  const { listeners, answers, prepended, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
-  const shown = () => prepended.map(node => node.textContent).filter(Boolean);
+  const { listeners, answers, notices, Element } = page({ token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null });
+  const shown = notices;
   answers.push({ result: 'nothing' });
   listeners.get('keydown')(keyOnPage(Element, 'z'));
   await settled(); await settled();
@@ -516,4 +532,91 @@ test('a removal that does not land keeps the selection', async () => {
   await settled(); await settled(); await settled();
   assert.equal(fetched.length, 1);
   assert.deepEqual(selected(items), [true, false]);
+});
+
+// Timers that run only when the test moves the clock.
+function clock() {
+  let now = 0;
+  const pending = new Map();
+  let next = 0;
+  return {
+    setTimeout(callback, delay) { pending.set(++next, { at: now + delay, callback }); return next; },
+    clearTimeout(id) { pending.delete(id); },
+    tick(ms) {
+      now += ms;
+      for (const [id, timer] of [...pending].sort((a, b) => a[1].at - b[1].at)) {
+        if (timer.at <= now && pending.delete(id)) timer.callback();
+      }
+    },
+  };
+}
+const SETTINGS = { token: 't', route: 'Fruit/', serial: 1, version: 3, source: 'pages/Fruit.md', wait: null };
+
+test('a notice closes as Logseq closes a notification', () => {
+  const time = clock();
+  const { settings, notices } = page(SETTINGS, time);
+  assert.equal(settings.showMsg('Copied 3 blocks'), 'lsg-msg-1');
+  settings.showMsg('No tasks found', 'error');
+  settings.showMsg('Slow', 'warning', { timeout: 5000 });
+  settings.showMsg('Kept', 'success', { timeout: 0 });
+  assert.deepEqual(notices(), ['Copied 3 blocks', 'No tasks found', 'Slow', 'Kept']);
+  time.tick(2000);
+  assert.deepEqual(notices(), ['No tasks found', 'Slow', 'Kept']);
+  time.tick(3000);
+  assert.deepEqual(notices(), ['No tasks found', 'Kept']);
+  time.tick(60000);
+  assert.deepEqual(notices(), ['No tasks found', 'Kept']);
+});
+
+test('a notice has its status, role and text, never HTML', () => {
+  const { settings, body } = page(SETTINGS, clock());
+  settings.showMsg('<b>bold</b>', 'error');
+  settings.showMsg('[:p "hello"]', 'nonsense');
+  settings.showMsg(42, 'warning');
+  const toasts = body.children[0].children.filter(node => node.className === 'lsg-live-toast');
+  assert.deepEqual(toasts.map(node => [node.dataset.status, node.attributes.role, node.children[1].textContent]), [
+    ['error', 'alert', '<b>bold</b>'],
+    ['info', 'status', '[:p "hello"]'],
+    ['warning', 'status', '42'],
+  ]);
+  assert.ok(toasts.every(node => node.innerHTML === undefined && node.children[1].innerHTML === undefined));
+});
+
+test('a key replaces its notice in place and closeMsg closes it', () => {
+  const time = clock();
+  const { settings, notices } = page(SETTINGS, time);
+  settings.showMsg('first');
+  assert.equal(settings.showMsg('Syncing 1 of 3', 'success', { key: 'sync' }), 'sync');
+  time.tick(1500);
+  assert.equal(settings.showMsg('Syncing 2 of 3', 'success', { key: 'sync' }), 'sync');
+  assert.deepEqual(notices(), ['first', 'Syncing 2 of 3']);
+  // The replacement gets its own 2 seconds.
+  time.tick(1000);
+  assert.deepEqual(notices(), ['Syncing 2 of 3']);
+  settings.closeMsg('sync');
+  settings.closeMsg('missing');
+  settings.closeMsg(7);
+  assert.deepEqual(notices(), []);
+});
+
+test('Clear all shows with more than one notice and closes them all', () => {
+  const { settings, body, notices } = page(SETTINGS, clock());
+  settings.showMsg('one', 'error');
+  const stack = body.children[0];
+  assert.equal(stack.children.some(node => node.className === 'lsg-live-notices-clear'), false);
+  settings.showMsg('two', 'error');
+  const clear = stack.children[0];
+  assert.equal(clear.textContent, 'Clear all');
+  clear.handlers.click();
+  assert.deepEqual(notices(), []);
+  assert.equal(stack.children.length, 0);
+});
+
+test('the close button closes its notice', () => {
+  const { settings, body, notices } = page(SETTINGS, clock());
+  settings.showMsg('No tasks found', 'error');
+  const close = body.children[0].children[0].children[2];
+  assert.equal(close.attributes['aria-label'], 'Close');
+  close.handlers.click();
+  assert.deepEqual(notices(), []);
 });

@@ -54,6 +54,69 @@
     box.textContent = text;
   };
 
+  // Logseq 0.10.15's notifications: a stack at the top right, each with an icon for its
+  // status, its text, a close button, and Clear all above them when more than one shows.
+  // `showMsg` closes a notice as `notification/show!` does: after `timeout` milliseconds,
+  // never with `0`, and after 2 seconds with none unless the status is `error`. A `key` on
+  // screen replaces that notice. Content is always text; Hiccup shows as written.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/sdk/ui.cljs#L17-L36
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/ui.cljs#L246-L327
+  const notices = new Map();
+  let noticeCount = 0;
+  let stack = null;
+  const closeMsg = key => {
+    const entry = typeof key === 'string' ? notices.get(key) : null;
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    entry.element.remove();
+    notices.delete(key);
+    drawClearAll();
+  };
+  const drawClearAll = () => {
+    if (!stack) return;
+    let clear = stack.querySelector(':scope > .lsg-live-notices-clear');
+    if (notices.size < 2) { clear?.remove(); return; }
+    if (clear) return;
+    clear = Object.assign(document.createElement('button'), { type: 'button', className: 'lsg-live-notices-clear', textContent: 'Clear all' });
+    clear.addEventListener('click', () => { for (const key of [...notices.keys()]) closeMsg(key); });
+    stack.prepend(clear);
+  };
+  const showMsg = (content, status, { key, timeout } = {}) => {
+    status = typeof status === 'string' && status ? status : 'success';
+    key = typeof key === 'string' && key ? key : `lsg-msg-${++noticeCount}`;
+    if (!stack?.isConnected) {
+      stack = Object.assign(document.createElement('div'), { className: 'lsg-live-notices' });
+      document.body.append(stack);
+    }
+    let entry = notices.get(key);
+    if (!entry) {
+      const element = Object.assign(document.createElement('div'), { className: 'lsg-live-toast' });
+      const icon = Object.assign(document.createElement('span'), { className: 'lsg-live-toast-icon' });
+      icon.setAttribute('aria-hidden', 'true');
+      const text = Object.assign(document.createElement('p'), { className: 'lsg-live-toast-text' });
+      const close = Object.assign(document.createElement('button'), { type: 'button', className: 'lsg-live-toast-close', textContent: '×' });
+      close.setAttribute('aria-label', 'Close');
+      close.addEventListener('click', () => closeMsg(key));
+      element.append(icon, text, close);
+      stack.append(element);
+      entry = { element, icon, text, timer: null };
+      notices.set(key, entry);
+    }
+    const kind = ['success', 'warning', 'error'].includes(status) ? status : 'info';
+    entry.element.dataset.status = kind;
+    entry.element.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    entry.icon.textContent = { success: '✓', warning: '!', error: '×', info: 'i' }[kind];
+    entry.text.textContent = String(content ?? '');
+    clearTimeout(entry.timer);
+    entry.timer = null;
+    const time = typeof timeout === 'number' && timeout > 0 ? timeout : null;
+    if (timeout !== 0 && (time || status !== 'error')) entry.timer = setTimeout(() => closeMsg(key), time ?? 2000);
+    drawClearAll();
+    return key;
+  };
+  // The plugin host's live module offers these to plugins as host.showMsg and host.closeMsg.
+  Object.assign(state, { showMsg, closeMsg });
+
   // The anchor spans in the outline, in order, get their ids and their blocks' lines back.
   const placeAnchors = (root, anchors) => {
     const spans = outlineOf(root)?.querySelectorAll('span[data-lsg-source], span[id^="source-block-"]') ?? [];
@@ -621,7 +684,7 @@
     image: 'The browser could not draw the block as an image.',
   };
 
-  // Show the result of an edit that did not land beside its block, or above the page.
+  // Show the result of an edit that did not land beside its block, or in a notice.
   const report = (item, result) => {
     const text = reasons[result] ?? 'The change did not land: ' + result;
     if (item?.isConnected) {
@@ -631,8 +694,7 @@
       if (children) children.before(line); else item.append(line);
       setTimeout(() => line.remove(), 6000);
     } else {
-      notice(text);
-      setTimeout(() => notice(state.wait), 6000);
+      showMsg(text, 'warning', { timeout: 6000 });
     }
   };
 
@@ -2394,7 +2456,7 @@
   // Logseq 0.10.15's `block-template` form, in place of the menu's Make a Template item: the
   // name, the switch for a block with children, on by default, and Submit. As in Logseq,
   // `Enter` in the field does nothing, a blank name does nothing, and a name another template
-  // has shows Logseq's warning, here in the form since the view has no toasts, and keeps it.
+  // has keeps the form and shows Logseq's warning as an error notice, which stays until closed.
   function templateForm(entry) {
     const block = selection[0];
     if (!block?.isConnected) { closeBlockMenu(); return; }
@@ -2416,10 +2478,8 @@
       label.append('Including the parent block in the template?', parent);
       form.append(label);
     }
-    const warning = Object.assign(document.createElement('p'), { className: 'lsg-live-menu-warning', hidden: true });
-    warning.setAttribute('role', 'alert');
     const submit = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Submit' });
-    form.append(warning, submit);
+    form.append(submit);
     submit.addEventListener('click', async () => {
       const name = input.value.trim();
       if (!name || submit.disabled) return;
@@ -2428,8 +2488,7 @@
       const result = await makeTemplate(block, name, parent ? parent.checked : true);
       submit.disabled = false;
       if (result === 'exists') {
-        warning.textContent = reasons.exists;
-        warning.hidden = false;
+        showMsg(reasons.exists, 'error');
         input.focus();
         return;
       }

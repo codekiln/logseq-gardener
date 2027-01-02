@@ -324,8 +324,8 @@ def main():
             page.keyboard.press('Escape')
             page.wait_for_selector('.lsg-live-block-menu', state='detached')
             # A block with children shows the switch, on. A name another template has, in any
-            # letter case, keeps the form open with Logseq's warning; turning the switch off
-            # writes both properties in one edit.
+            # letter case, keeps the form open and shows Logseq's warning as an error notice;
+            # turning the switch off writes both properties in one edit.
             bullet(page, 1).click(button='right')
             choose(page, 'Make a Template')
             assert form.get_by_role('switch').is_checked()
@@ -333,12 +333,12 @@ def main():
             # `Enter` in the field does nothing, as in Logseq; `Tab` reaches Submit.
             page.keyboard.press('Enter')
             page.wait_for_timeout(200)  # fixed-wait: checks that nothing is sent
-            assert form.get_by_text('Template already exists!').count() == 0
+            assert page.get_by_text('Template already exists!').count() == 0
             page.keyboard.press('Tab')
             page.keyboard.press('Tab')
             page.keyboard.press('Enter')
-            form.get_by_text('Template already exists!').wait_for()
-            assert neovim.edits == 10
+            page.locator('.lsg-live-toast[role="alert"]', has_text='Template already exists!').wait_for()
+            assert form.is_visible() and neovim.edits == 10
             form.get_by_role('textbox').fill('Outline')
             form.get_by_role('switch').click()
             form.get_by_role('button', name='Submit').click()

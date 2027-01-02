@@ -69,6 +69,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `registerCommandPalette({ key, label, keybinding }, callback)` | Only in the live web view: adds a command to the command palette, optionally with a key, as Logseq's `registerCommandPalette` does. Returns a function that removes the command. A published site has no `registerCommandPalette`. |
 		  | `registerBlockContextMenuItem(label, callback)` | Only in the live web view: adds an item to the menu a right-click on a block's bullet opens, as Logseq's `registerBlockContextMenuItem` does. Returns a function that removes the item. A published site has no `registerBlockContextMenuItem`. |
 		  | `registerPageMenuItem(label, callback)` | Only in the live web view: adds an item to the page items in More, as Logseq's `registerPageMenuItem` adds one to the page menu. Returns a function that removes the item. A published site has no `registerPageMenuItem`. |
+		  | `showMsg(content, status, { key, timeout })` | Only in the live web view: shows `content` in a notice at the top right, as Logseq's `logseq.UI.showMsg` does. Returns a promise of the notice's key. A published site has no `showMsg`. |
+		  | `closeMsg(key)` | Only in the live web view: closes the notice with that key, as Logseq's `logseq.UI.closeMsg` does. A published site has no `closeMsg`. |
 		  | `settings` | Only in the live web view: the plugin's settings, read from `~/.logseq/settings/<plugin id>.json` before `setup` runs, as Logseq's `logseq.settings` is. A published site has no `settings`. |
 		  | `useSettingsSchema(schema)` | Only in the live web view: fills the keys your settings lack with the schema's defaults and saves them, as Logseq's `useSettingsSchema` does. Returns the host. A published site has no `useSettingsSchema`. |
 		  | `updateSettings(attrs)` | Only in the live web view: merges `attrs` into your settings and saves them to the file, as Logseq's `updateSettings` does. A published site has no `updateSettings`. |
@@ -252,6 +254,17 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  });
 				  ```
 			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id. A Logseq plugin's `registerPageMenuItem` call works as it is.
+		- ### showMsg and closeMsg
+			- `host.showMsg(content, status, { key, timeout })` tells the person what your plugin did, such as "Copied 3 blocks", in a notice at the top right of the live web view, as Logseq 0.10.15's [`logseq.UI.showMsg`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L883-L890) does. `status` is `success`, the default, `warning` or `error`, and sets the notice's icon and color; any other string shows an information icon.
+			- The notice closes itself as [Logseq's does](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/notification.cljs#L17-L39): after `timeout` milliseconds, or after 2 seconds with no `timeout`. An `error` with no `timeout`, and any notice with a `timeout` of `0`, stays until the person closes it with its close button or with Clear all, which shows when more than one notice is open.
+			- A call with the `key` of a notice that is open replaces that notice's text and status and starts its timeout again, so a plugin can show progress in one notice. `showMsg` returns a promise of the key: yours, or a new one when you gave none. `host.closeMsg(key)` closes the notice.
+				- ```js
+				  await host.showMsg?.('Syncing 1 of 3', 'success', { key: 'sync', timeout: 0 });
+				  await host.showMsg?.('Syncing 2 of 3', 'success', { key: 'sync', timeout: 0 });
+				  host.closeMsg?.('sync');
+				  ```
+			- The notice shows `content` as text, never as HTML. Logseq draws content that starts with `[:` as Hiccup, a way to write HTML as Clojure data; `lsg` shows it as written, because the browser has no Hiccup reader. A Logseq plugin's other `showMsg` calls work as they are.
+			- A screen reader announces each notice: an `error` as an alert, any other as a status.
 		- ### Settings
 			- A plugin in the live web view keeps its settings where Logseq 0.10.15 keeps them, in `~/.logseq/settings/<plugin id>.json` ([plugin.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/electron/electron/plugin.cljs#L260-L261)), where the id is your manifest's `id`. A plugin that has the same id as a Logseq plugin shares that plugin's settings, so a person moving from Logseq keeps the settings they chose.
 			- Only the garden's own plugins, the ones `:lsg/live-plugins` lists, keep settings. The plugins `:lsg/plugins` turns on read `{}`.

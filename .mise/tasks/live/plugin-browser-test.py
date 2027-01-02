@@ -26,7 +26,8 @@ picking it saves the block without the typed text and runs the plugin with the b
 item a plugin adds with host.registerBlockContextMenuItem follows Collapse all in the block menu,
 stays out of the selection menu, and runs with the right-clicked block's name. An item a plugin
 adds with host.registerPageMenuItem follows Make public in More, is absent while zoomed, and runs
-with the page's name in lower case. host.getPage and
+with the page's name in lower case. host.showMsg shows a notice at the top right that closes as
+Logseq's does, a key replaces it, host.closeMsg closes it, and its content is text. host.getPage and
 host.getPageBlocksTree read another page with its unsaved text, and the open page's blocks with
 names host.edit takes. host.currentPage, host.currentBlock and host.selectedBlocks name the page
 shown or the zoomed block, the block being edited and the selected blocks. host.text reads a block's unsaved text in the form
@@ -527,6 +528,7 @@ def main():
     slash_command(lsg, results)
     block_menu_item(lsg, results)
     page_menu_item(lsg, results)
+    messages(lsg, results)
     other_pages(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
@@ -1161,6 +1163,91 @@ def page_menu_item(lsg, results):
         finally:
             neovim.stop()
 
+
+# Hands its host to the page, so the test can show and close messages.
+MESSENGER = "export default { id: 'sequence-header', apiVersion: 1, setup(host) { window.__host = host; } };"
+
+TOASTS = '''() => [...document.querySelectorAll('.lsg-live-notices .lsg-live-toast')]
+  .map((toast) => [toast.dataset.status, toast.getAttribute('role'), toast.querySelector('p').textContent])'''
+
+
+def messages(lsg, results):
+    """A plugin's host.showMsg shows a notice at the top right that closes as Logseq's does,
+    host.closeMsg closes it, and content is always text."""
+    text = '- first\n'
+    cache = Path.home() / '.cache' / 'lsg-tests'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='lsg-live-messages-', dir=cache) as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=MESSENGER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+
+                # A success message shows at the top right, answers with a key and closes after
+                # 2 seconds.
+                key = page.evaluate('() => window.__host.showMsg("Copied 3 blocks")')
+                assert isinstance(key, str) and key, key
+                assert page.evaluate(TOASTS) == [['success', 'status', 'Copied 3 blocks']], page.evaluate(TOASTS)
+                box = page.locator('.lsg-live-toast').bounding_box()
+                width = page.evaluate('innerWidth')
+                assert box['y'] < 40 and width - (box['x'] + box['width']) < 40, (box, width)
+                page.wait_for_function('() => !document.querySelector(".lsg-live-toast")', timeout=4000)
+                results['message_closes_itself'] = True
+
+                # An error stays until the person closes it, and a timeout of 0 keeps a notice.
+                page.evaluate('() => { window.__host.showMsg("No tasks found", "error"); window.__host.showMsg("Syncing", "warning", { timeout: 0 }); }')
+                page.wait_for_timeout(2500)  # fixed-wait: checks that neither notice closes by itself
+                assert page.evaluate(TOASTS) == [['error', 'alert', 'No tasks found'], ['warning', 'status', 'Syncing']], page.evaluate(TOASTS)
+                page.locator('.lsg-live-toast', has_text='No tasks found').get_by_role('button', name='Close').click()
+                assert page.evaluate(TOASTS) == [['warning', 'status', 'Syncing']], page.evaluate(TOASTS)
+                results['message_error_stays'] = True
+
+                # A key replaces its notice, and closeMsg closes it.
+                keys = page.evaluate('''async () => [
+                  await window.__host.showMsg("Syncing 1 of 3", "success", { key: "sync", timeout: 0 }),
+                  await window.__host.showMsg("Syncing 2 of 3", "success", { key: "sync", timeout: 0 })]''')
+                assert keys == ['sync', 'sync'], keys
+                assert [toast[2] for toast in page.evaluate(TOASTS)] == ['Syncing', 'Syncing 2 of 3'], page.evaluate(TOASTS)
+                page.get_by_role('button', name='Clear all').wait_for()
+                page.evaluate('() => window.__host.closeMsg("sync")')
+                assert [toast[2] for toast in page.evaluate(TOASTS)] == ['Syncing'], page.evaluate(TOASTS)
+                assert page.get_by_role('button', name='Clear all').count() == 0
+                results['message_key_replaces_and_closes'] = True
+
+                # Content is text: markup and Hiccup show as written.
+                page.evaluate('() => { window.__host.showMsg("<b>bold</b>", "error"); window.__host.showMsg(\'[:p "hello"]\', "error"); }')
+                shown = [toast[2] for toast in page.evaluate(TOASTS)]
+                assert shown[-2:] == ['<b>bold</b>', '[:p "hello"]'], shown
+                assert page.locator('.lsg-live-toast-text b').count() == 0
+                page.get_by_role('button', name='Clear all').click()
+                assert page.evaluate(TOASTS) == [], page.evaluate(TOASTS)
+                results['message_is_text'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
 
 def other_pages(lsg, results):
     """A plugin reads another page and its blocks, with the other page's unsaved text, and edits
