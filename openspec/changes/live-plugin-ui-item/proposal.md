@@ -9,7 +9,7 @@ A live view plugin can add commands to menus and the palette, but it has no plac
 - A later call with the same key from the same plugin replaces the item, and an empty template removes it, as in Logseq.
 - The items stay when the page changes, hide beside the title while the view is zoomed into a block, and go when the reader leaves the page or the plugin's `setup` throws.
 - A published site's host doesn't offer either call, and the host API stays at version `1`.
-- `lsg/Ref/Plugin-Host-API`, the plugins row of the Logseq-Desktop-in-Neovim audit and the Changelog show the new calls.
+- `lsg/Ref/Plugin-Host-API`, `lsg/How-To/Add-a-Site-Plugin` and the Changelog show the new calls.
 
 ## Capabilities
 
@@ -23,4 +23,4 @@ A live view plugin can add commands to menus and the palette, but it has no plac
 
 - `crates/logseq-gardener-lsp/src/features/live/host.mjs` and `live.css`.
 - The browser test of live plugins, `.mise/tasks/live/plugin-browser-test.py`.
-- Docs: `lsg/Ref/Plugin-Host-API` and the Logseq-Desktop-in-Neovim audit row for plugins.
+- Docs: `lsg/Ref/Plugin-Host-API` and `lsg/How-To/Add-a-Site-Plugin`.

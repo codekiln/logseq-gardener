@@ -177,9 +177,10 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			  };
 			  ```
 			- `host.registerPageMenuItem` adds an item to the page items in More, the `...` button. Your callback receives the page's name in lower case as `page`, which `host.getPage` reads.
+			- `host.registerUIItem` puts your own button in the header or beside the page title, drawn from an HTML template, and `host.provideModel` gives the functions its `data-on-click` attributes call.
 			- `host.showMsg` tells the person what your plugin did in a notice at the top right, such as `host.showMsg('Copied 3 blocks')`, and `host.closeMsg` closes one.
 			- A plugin that calls `host.useSettingsSchema` gets a settings form: a person opens it with `Settings: <plugin id>` in the command palette, and your plugin can open it with `host.showSettingsUI()`.
-			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert` and `remove` and the results they settle with, and `registerSlashCommand`, `registerCommandPalette`, `registerBlockContextMenuItem`, `registerPageMenuItem`, `showMsg`, `closeMsg`, the settings calls and the settings form. It also describes `onMacroRendererSlotted`.
+			- [[lsg/Ref/Plugin-Host-API]] describes `text`, `edit`, `insert` and `remove` and the results they settle with, and `registerSlashCommand`, `registerCommandPalette`, `registerBlockContextMenuItem`, `registerPageMenuItem`, `registerUIItem`, `provideModel`, `showMsg`, `closeMsg`, the settings calls and the settings form. It also describes `onMacroRendererSlotted`.
 		- ### Draw a view where a block asks for one
 		  collapsed:: true
 			- Many Logseq plugins draw their own view inside a page: a block holds `{{renderer :kanban, todo}}`, and the plugin that handles `:kanban` draws there. `lsg` draws each such macro as an empty slot, and `host.onMacroRendererSlotted` calls your listener once for each slot, on the published site and in the live web view.

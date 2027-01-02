@@ -29,11 +29,11 @@ In `lsg`, the live module `live/host.mjs` adds live-only calls to a plugin's hos
 
 ### Logseq's wrappers and ids
 
-Each item is an outer `div` with Logseq's id, class and `title` of the key, holding an inner `div` with the id `<plugin id>--<key>` and `data-injected-ui`, which holds the template. The host also marks the outer `div` with `data-lsg-ui-item`, the plugin's id and the key, so it finds its own items without relying on ids, which a plugin id with unusual characters could break. Items of a type sit in one container, `.lsg-live-ui-items` with `data-type`, ordered by key; an item with the same key as another plugin's keeps registration order among them.
+Each item is an outer `div` with Logseq's id, class and `title` of the key, holding an inner `div` with the id `<plugin id>--<key>` and `data-injected-ui`, which holds the template. The host also marks the outer `div` with `data-lsg-ui-item`, the plugin's id and the key, so it finds its own items without relying on ids, which a plugin id with unusual characters could break. Items of a type sit in one container, `.lsg-live-ui-items` with `data-type`, ordered by key; items with the same key from different plugins follow their plugin ids, so the header looks the same whichever plugin loads first.
 
 ### Where the containers go
 
-The toolbar container goes just before the header's More. The pagebar container goes into `<main>` right after the title, and CSS floats the title row's items to the right. It sits outside the `h1`, so a right-click on a button doesn't open the page menu the title's right-click opens. After each change the host checks that the pagebar container still follows the title and puts it back when a whole redraw removed it. CSS hides it while `<main>` carries `data-lsg-live-zoom`.
+The toolbar container goes just before the header's More. The pagebar container goes into `<main>` just before the title, and CSS floats it right, so the buttons show at the title's right, as Logseq draws them. It sits outside the `h1`, so a right-click on a button doesn't open the page menu the title's right-click opens. After each change the host checks that the pagebar container still stands by the title and puts it back when a whole redraw removed it. CSS hides it while `<main>` carries `data-lsg-live-zoom`.
 
 ### Events through one listener per item
 
