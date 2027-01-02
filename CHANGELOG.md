@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.339](https://github.com/codekiln/logseq-gardener/compare/v0.0.338...v0.0.339) - 2027-01-02
+
+- Added an empty page in the live view when a plugin's `host.openPage` or `host.pushState` goes to a name no page has, as in Logseq (#2590)
+- Added typing in the empty block of a new page or an empty journal in the live view, while Neovim holds the page's file (#2590)
+- Fixed `host.createPage` without properties leaving the browser on the page it was on (#2590)
+
 ## [0.0.338](https://github.com/codekiln/logseq-gardener/compare/v0.0.337...v0.0.338) - 2027-01-02
 
 - Added `host.openPage`, `host.pushState` and `host.replaceState` so a live view plugin can go to a page, as Logseq's `logseq.App.pushState` does (#2560)
