@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.325](https://github.com/codekiln/logseq-gardener/compare/v0.0.324...v0.0.325) - 2027-01-02
+
+- Added `\D` and `:Lsg delete` to delete the page you're on, as Logseq's Delete page does: it asks first, moves the file to `logseq/.recycle/` and keeps the links to the page (#2503)
+- Added Delete page to the live view's More and to the page title's right-click menu (#2503)
+
 ## [0.0.324](https://github.com/codekiln/logseq-gardener/compare/v0.0.323...v0.0.324) - 2027-01-02
 
 - Added `host.showMsg` and `host.closeMsg` for live view plugins, so a plugin can tell you what it did in a notice at the top right, as Logseq's `showMsg` does (#2496)
