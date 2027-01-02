@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.326](https://github.com/codekiln/logseq-gardener/compare/v0.0.325...v0.0.326) - 2027-01-02
+
+- Added `host.provideStyle` for live view plugins, so a plugin can restyle the page, such as showing finished tasks without a line through (#2498)
+- Added `g n`, `g p` and `g t` to the live view, to go to the next or previous day's journal and to tomorrow's, in the browser and in Neovim (#2504)
+
 ## [0.0.325](https://github.com/codekiln/logseq-gardener/compare/v0.0.324...v0.0.325) - 2027-01-02
 
 - Added `\D` and `:Lsg delete` to delete the page you're on, as Logseq's Delete page does: it asks first, moves the file to `logseq/.recycle/` and keeps the links to the page (#2503)
