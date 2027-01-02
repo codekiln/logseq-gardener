@@ -55,6 +55,15 @@ pub(crate) enum ToMain {
         tree: bool,
         reply: Sender<Value>,
     },
+    /// The block a plugin's `host.getBlock` names, with its children and the blocks beside it:
+    /// the block whose `id::` is `uuid`, or the block on `line` of page version `version` of
+    /// the page the browser shows, `source`. The reply is `{ block, previous, next }`.
+    BlockTree {
+        uuid: Option<String>,
+        line: Option<(usize, i32)>,
+        source: Option<PathBuf>,
+        reply: Sender<Value>,
+    },
     /// The block on `line` and the blocks on `lines` of the buffer of `path` at `version`, with
     /// their children, as Logseq's Copy / Export as.. writes them in `format`.
     Export {
@@ -323,6 +332,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("POST", "_lsg/live/asset") => asset(&mut stream, shared, &mut request),
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
+        ("GET", "_lsg/live/block-tree") => block_tree(&mut stream, shared, &request),
         ("GET", "_lsg/live/page") => page(&mut stream, shared, &request),
         ("GET", "_lsg/live/namespace") => namespace(&mut stream, shared, &request),
         ("GET", "_lsg/live/address") => address(&mut stream, shared, &request),
@@ -1230,6 +1240,54 @@ fn namespace(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std:
             "200 OK",
             "application/json",
             json!({ "pages": pages }).to_string().as_bytes(),
+            "GET",
+        ),
+        None => send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"busy\n",
+            "GET",
+        ),
+    }
+}
+
+/// What a plugin's `host.getBlock`, `host.getBlockProperties`, `host.getPreviousSiblingBlock`
+/// and `host.getNextSiblingBlock` read: the block the query's `uuid` names, or the one on its
+/// `line` of page version `version` of the page `source`, as `{ block, previous, next }`.
+fn block_tree(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
+    }
+    let uuid = query_value(&request.query, "uuid");
+    let line = query_value(&request.query, "line").and_then(|line| line.parse().ok());
+    let version = query_value(&request.query, "version").and_then(|version| version.parse().ok());
+    let line = line.zip(version);
+    if uuid.is_none() && line.is_none() {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"no block\n",
+            "GET",
+        );
+    }
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::BlockTree {
+        uuid,
+        line,
+        source: query_value(&request.query, "source").map(PathBuf::from),
+        reply,
+    });
+    match asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+    {
+        Some(answer) => send(
+            stream,
+            "200 OK",
+            "application/json",
+            answer.to_string().as_bytes(),
             "GET",
         ),
         None => send(

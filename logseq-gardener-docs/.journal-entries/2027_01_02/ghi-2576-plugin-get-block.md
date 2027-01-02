@@ -1,0 +1,1 @@
+- Today a live view plugin learned to read a block anywhere in the garden by its uuid, with `getBlock`, `getBlockProperties`, `getPreviousSiblingBlock` and `getNextSiblingBlock`, as Logseq plugins do. See [Issue #2576 · Let a live view plugin read a block by its uuid, and the blocks beside it](https://github.com/codekiln/logseq-gardener/issues/2576).

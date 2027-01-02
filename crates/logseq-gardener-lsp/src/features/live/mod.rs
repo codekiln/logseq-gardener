@@ -640,6 +640,14 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             let today = crate::clock::today();
             let _ = reply.send(pages::namespace(&hub.shared.index, &name, today, tree));
         }
+        ToMain::BlockTree {
+            uuid,
+            line,
+            source,
+            reply,
+        } => {
+            let _ = reply.send(block_tree(hub, uuid.as_deref(), line, source.as_deref()));
+        }
         ToMain::Export {
             path,
             line,
@@ -1281,6 +1289,93 @@ fn page(hub: &Hub, name: &str, blocks: bool, source: Option<&std::path::Path>) -
         .map(|block| block.value(version))
         .collect();
     json!({ "page": found.page, "blocks": tree })
+}
+
+/// The block a plugin's `host.getBlock` names, as `ToMain::BlockTree` says, in the shape
+/// `host.getPageBlocksTree` gives a block plus its page's name, and the blocks before and
+/// after it under the same parent, as Logseq 0.10.15's `getBlock`, `getPreviousSiblingBlock`
+/// and `getNextSiblingBlock` find them. A uuid finds the block through the garden index,
+/// which holds each open buffer's unsaved text; a line follows the block through the shown
+/// page's changes since its version. The shown page is read from the buffer of the editor
+/// that made its latest version, so its blocks carry lines.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28
+fn block_tree(
+    hub: &Hub,
+    uuid: Option<&str>,
+    line: Option<(usize, i32)>,
+    source: Option<&std::path::Path>,
+) -> Value {
+    let none = json!({ "block": null, "previous": null, "next": null });
+    let index = &hub.shared.index;
+    let uuid = uuid.map(|uuid| uuid.trim().to_lowercase());
+    let (path, line) = match (&uuid, line, source) {
+        (Some(uuid), _, _) => match index.block(uuid) {
+            Some(block) => (block.document.path().to_path_buf(), None),
+            None => return none,
+        },
+        (None, Some((line, version)), Some(source)) => match followed(hub, source, line, version) {
+            Ok((line, _)) => (source.to_path_buf(), Some(line)),
+            Err(_) => return none,
+        },
+        _ => return none,
+    };
+    let shown = (source == Some(path.as_path()))
+        .then(|| {
+            let live = hub.shared.live.as_ref()?;
+            let page = live.pages.get(&path)?;
+            let (session, uri, _) = page.from.as_ref()?;
+            let text = hub.sessions.get(session)?.buffers.get(uri)?;
+            Some((blocks::shown_text(text).into_owned(), page.number))
+        })
+        .flatten();
+    let Some(document) = index.document(&path) else {
+        return none;
+    };
+    let (text, version) = match shown {
+        Some((text, version)) => (text, Some(version)),
+        None => (document.source().to_owned(), None),
+    };
+    let title = document.title.clone().unwrap_or_default();
+    let page = json!({
+        "name": logseq_gardener_sdk::page_names::lookup_key(&title),
+        "originalName": title,
+    });
+    let tree = pages::tree(&text);
+    let hit = |block: &pages::TreeBlock| match (&uuid, line) {
+        (Some(uuid), _) => block.uuid.as_ref() == Some(uuid),
+        (None, Some(line)) => block.line == Some(line),
+        _ => false,
+    };
+    let Some((siblings, at)) = locate(&tree, &hit) else {
+        return none;
+    };
+    let value = |block: Option<&pages::TreeBlock>| {
+        block.map_or(Value::Null, |block| {
+            let mut value = block.value(version);
+            value["page"] = page.clone();
+            value
+        })
+    };
+    json!({
+        "block": value(siblings.get(at)),
+        "previous": value(at.checked_sub(1).and_then(|at| siblings.get(at))),
+        "next": value(siblings.get(at + 1)),
+    })
+}
+
+/// The list of blocks that holds the first block `hit` accepts, in a page's tree, and the
+/// block's place in it.
+fn locate<'a>(
+    list: &'a [pages::TreeBlock],
+    hit: &dyn Fn(&pages::TreeBlock) -> bool,
+) -> Option<(&'a [pages::TreeBlock], usize)> {
+    list.iter().enumerate().find_map(|(at, block)| {
+        if hit(block) {
+            Some((list, at))
+        } else {
+            locate(&block.children, hit)
+        }
+    })
 }
 
 /// The blocks the export dialog names: the block on `line` and those on `lines`, of page

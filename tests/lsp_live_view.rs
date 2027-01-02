@@ -4634,6 +4634,100 @@ fn listing_a_namespace_needs_the_token() {
     client.shutdown();
 }
 
+/// The answer of `/_lsg/live/block-tree` for the query, such as `uuid=…`.
+fn block_tree(host: &str, token: &str, query: &str) -> Value {
+    let reply = exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/block-tree?{query}&source={FRUIT} HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(reply.status, 200, "{query}: {}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+#[test]
+fn a_plugin_reads_a_block_by_its_uuid_and_the_blocks_beside_it() {
+    let garden = garden();
+    let alpha = "- Tasks\n\t- Intro\n\t- TODO Write the plan\n\t  id:: 6512A0F4-0000-4000-8000-000000000009\n\t  status:: active\n\t\t- child\n";
+    garden.write("pages/Project Alpha.md", alpha);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // A block on another page, in any letter case, with its page and its neighbors.
+    let answer = block_tree(&host, &token, "uuid=6512A0F4-0000-4000-8000-000000000009");
+    let block = &answer["block"];
+    assert_eq!(
+        block["content"],
+        "TODO Write the plan\nid:: 6512A0F4-0000-4000-8000-000000000009\nstatus:: active",
+        "{answer}"
+    );
+    assert_eq!(block["uuid"], "6512a0f4-0000-4000-8000-000000000009");
+    assert_eq!(
+        block["properties"],
+        json!({ "id": "6512A0F4-0000-4000-8000-000000000009", "status": "active" })
+    );
+    assert_eq!(
+        block["page"],
+        json!({ "name": "project alpha", "originalName": "Project Alpha" })
+    );
+    assert_eq!(
+        block["block"],
+        json!({ "uuid": "6512a0f4-0000-4000-8000-000000000009", "line": null, "version": null })
+    );
+    assert_eq!(block["children"][0]["content"], "child");
+    assert_eq!(answer["previous"]["content"], "Intro");
+    assert_eq!(answer["previous"]["page"]["name"], "project alpha");
+    assert_eq!(answer["next"], Value::Null);
+
+    // A uuid no block has finds nothing.
+    let missing = block_tree(&host, &token, "uuid=6512a0f4-0000-4000-8000-00000000000a");
+    assert_eq!(
+        missing,
+        json!({ "block": null, "previous": null, "next": null })
+    );
+
+    // Unsaved text in Neovim counts.
+    let alpha_uri = garden.uri("pages/Project Alpha.md");
+    client.open(
+        &alpha_uri,
+        &alpha.replace("status:: active", "status:: paused"),
+    );
+    client.request("workspace/symbol", json!({"query": ""}));
+    let answer = block_tree(&host, &token, "uuid=6512a0f4-0000-4000-8000-000000000009");
+    assert_eq!(
+        answer["block"]["properties"]["status"], "paused",
+        "{answer}"
+    );
+
+    // A name on the shown page carries its line, and so do its neighbors.
+    let answer = block_tree(&host, &token, "line=3&version=1");
+    assert_eq!(answer["block"]["content"], "second\ncontinued", "{answer}");
+    assert_eq!(
+        answer["block"]["block"],
+        json!({ "uuid": null, "line": 3, "version": 1 })
+    );
+    assert_eq!(answer["block"]["page"]["name"], "fruit");
+    assert_eq!(answer["previous"]["block"]["line"], 1);
+    assert_eq!(answer["next"]["block"]["line"], 5);
+    // The first child has no block before it.
+    let answer = block_tree(&host, &token, "line=2&version=1");
+    assert_eq!(answer["block"]["content"], "child", "{answer}");
+    assert_eq!(answer["previous"], Value::Null);
+    assert_eq!(answer["next"], Value::Null);
+
+    // The route needs the token.
+    let reply = get(
+        &host,
+        "/_lsg/live/block-tree?uuid=6512a0f4-0000-4000-8000-000000000009",
+    );
+    assert_eq!(reply.status, 403, "{}", reply.body);
+    client.shutdown();
+}
+
 #[test]
 fn reading_a_page_needs_the_token() {
     let garden = garden();

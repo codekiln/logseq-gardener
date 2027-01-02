@@ -644,6 +644,37 @@ export default (host) => {
   const getPage = (name) => askPage(name, false);
   const getPageBlocksTree = (name) => askPage(name, true);
 
+  // Read a block anywhere in the garden by its uuid, and the blocks beside it, as Logseq
+  // 0.10.15's getBlock, getBlockProperties, getPreviousSiblingBlock and getNextSiblingBlock
+  // do. `block` is a uuid as a string or a block name; a name without a uuid names its line
+  // on the page the view shows. The server answers the block with its children and its page,
+  // and the blocks before and after it. Without `includeChildren`, Logseq lists each child as
+  // `["uuid", uuid]`, and the siblings come the same way. Each settles with null when no
+  // block is found or the server gives no answer.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api/block.cljs#L11-L28
+  const askBlock = async (block) => {
+    const name = nameOf(block);
+    if (!name || typeof name !== 'object') return null;
+    const { uuid = null, line = null, version = null } = name;
+    const query = typeof uuid === 'string' && uuid.trim()
+      ? new URLSearchParams({ uuid: uuid.trim(), source: view.source })
+      : Number.isInteger(line) && Number.isInteger(version)
+        ? new URLSearchParams({ line: String(line), version: String(version), source: view.source })
+        : null;
+    if (!query) return null;
+    return fetch('/_lsg/live/block-tree?' + query, { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+  };
+  const shallow = (block) => (block ? { ...block, children: block.children.map((child) => ['uuid', child.uuid]) } : null);
+  const getBlock = async (block, opts) => {
+    const found = (await askBlock(block))?.block ?? null;
+    return deepFreeze(opts?.includeChildren ? found : shallow(found));
+  };
+  const getBlockProperties = async (block) => deepFreeze((await askBlock(block))?.block?.properties ?? null);
+  const getPreviousSiblingBlock = async (block) => deepFreeze(shallow((await askBlock(block))?.previous ?? null));
+  const getNextSiblingBlock = async (block) => deepFreeze(shallow((await askBlock(block))?.next ?? null));
+
   // The garden's settings and its graph, as Logseq 0.10.15's getUserConfigs and getCurrentGraph
   // answer them. The server reads logseq/config.edn on each call, so a changed setting shows
   // in the next one; the browser adds the theme the view draws and its own language, since lsg
@@ -1115,11 +1146,15 @@ export default (host) => {
   const extend = (target, id, state) => Object.defineProperties(target, {
     closeMsg: { enumerable: true, value: closeMsg },
     createPage: { enumerable: true, value: createPage },
+    getBlock: { enumerable: true, value: getBlock },
+    getBlockProperties: { enumerable: true, value: getBlockProperties },
     getCurrentGraph: { enumerable: true, value: getCurrentGraph },
     getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
     getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
+    getNextSiblingBlock: { enumerable: true, value: getNextSiblingBlock },
     getPagesFromNamespace: { enumerable: true, value: getPagesFromNamespace },
     getPagesTreeFromNamespace: { enumerable: true, value: getPagesTreeFromNamespace },
+    getPreviousSiblingBlock: { enumerable: true, value: getPreviousSiblingBlock },
     getUserConfigs: { enumerable: true, value: getUserConfigs },
     // Close the plugin's settings form, as Logseq's hideSettingsUI closes its settings panel.
     hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
