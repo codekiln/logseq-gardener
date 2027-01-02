@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.328](https://github.com/codekiln/logseq-gardener/compare/v0.0.327...v0.0.328) - 2027-01-02
 
-### Added
-
-- *(live)* let a live view plugin move a block with moveBlock (#2520) (#2524)
+- Added `host.moveBlock` for live view plugins, which moves a block with its children where Logseq's `moveBlock` puts it, as one undo step in Neovim (#2524)
 
 ## [0.0.327](https://github.com/codekiln/logseq-gardener/compare/v0.0.326...v0.0.327) - 2027-01-02
 
