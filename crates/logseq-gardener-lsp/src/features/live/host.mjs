@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `settingsOn`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg` and `host.closeMsg`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -471,9 +471,17 @@ export default (host) => {
     return () => record.listeners.delete(entry);
   };
 
-  // Give a plugin's host object the settings calls, before the host freezes it.
+  // Show and close a notice in the live view's stack, as Logseq's logseq.UI.showMsg and
+  // closeMsg do. live.js draws the notices; showMsg answers with a promise of the key, as
+  // Logseq's call across its plugin frame does.
+  const showMsg = (content, status, options) => Promise.resolve(view.showMsg?.(content, status, options && typeof options === 'object' ? options : {}) ?? null);
+  const closeMsg = (key) => void view.closeMsg?.(key);
+
+  // Give a plugin's host object the settings and message calls, before the host freezes it.
   // `useSettingsSchema` returns the host, as Logseq's returns `this`.
-  const settingsOn = (target, id, state) => Object.defineProperties(target, {
+  const extend = (target, id, state) => Object.defineProperties(target, {
+    showMsg: { enumerable: true, value: showMsg },
+    closeMsg: { enumerable: true, value: closeMsg },
     settings: { enumerable: true, get: () => settings(id) },
     useSettingsSchema: { enumerable: true, value: (schema) => (useSettingsSchema(id, schema), target) },
     updateSettings: { enumerable: true, value: (attrs) => updateSettings(id, attrs) },
@@ -542,5 +550,5 @@ export default (host) => {
     };
   };
 
-  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, pageMenuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, settingsOn, version: () => view.version };
+  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, menuItem, pageMenuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, showMsg, closeMsg, extend, version: () => view.version };
 };

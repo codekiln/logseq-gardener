@@ -487,3 +487,26 @@ test('a change made in another program reaches the listeners', async () => {
   assert.deepEqual(await heard, { tag: 'projects' });
   assert.deepEqual(live.settings('kanban'), { tag: 'projects' });
 });
+
+test('showMsg and closeMsg reach the view and answer with a promise of the key', async () => {
+  const { host } = await live('Plants');
+  const calls = [];
+  Object.assign(window.logseqGardenerLive, {
+    showMsg: (...args) => (calls.push(['show', ...args]), args[2].key ?? 'lsg-msg-1'),
+    closeMsg: (key) => calls.push(['close', key]),
+  });
+  const target = {};
+  host.extend(target, 'copier', { commands: new Set() });
+  const answer = target.showMsg('Copied 3 blocks');
+  assert.ok(answer instanceof Promise);
+  assert.equal(await answer, 'lsg-msg-1');
+  assert.equal(await target.showMsg('Syncing', 'warning', { key: 'sync', timeout: 0 }), 'sync');
+  assert.equal(await target.showMsg('x', 'error', 'not options'), 'lsg-msg-1');
+  assert.equal(target.closeMsg('sync'), undefined);
+  assert.deepEqual(calls, [
+    ['show', 'Copied 3 blocks', undefined, {}],
+    ['show', 'Syncing', 'warning', { key: 'sync', timeout: 0 }],
+    ['show', 'x', 'error', {}],
+    ['close', 'sync'],
+  ]);
+});

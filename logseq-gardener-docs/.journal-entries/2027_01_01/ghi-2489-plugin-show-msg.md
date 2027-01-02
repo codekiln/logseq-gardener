@@ -1,0 +1,1 @@
+- Today a plugin in the live view can tell you what it did, such as "Copied 3 blocks", in a notice at the top right, as Logseq's `showMsg` does, and the live view's own warnings, such as "Template already exists!", show there too. See [Issue #2489 · Let a live view plugin show a message, as Logseq's showMsg does](https://github.com/codekiln/logseq-gardener/issues/2489).
