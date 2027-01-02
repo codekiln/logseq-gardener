@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.341](https://github.com/codekiln/logseq-gardener/compare/v0.0.340...v0.0.341) - 2027-01-02
+
+### Added
+
+- *(plugins)* let a live view plugin list the pages in a namespace (#2575) (#2595)
+
 ## [0.0.340](https://github.com/codekiln/logseq-gardener/compare/v0.0.339...v0.0.340) - 2027-01-02
 
 - Added `host.getUserConfigs()` and `host.getCurrentGraph()` for live view plugins, so a plugin names journals in the garden's date format and writes tasks with its `TODO` or `LATER` (#2592)
