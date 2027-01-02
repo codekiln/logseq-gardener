@@ -482,7 +482,6 @@ export default (host) => {
   // that style's text. Each style goes just before the garden's custom.css, after the styles
   // already provided, so the person's custom.css wins a tie, as when Logseq starts: it appends
   // custom.css after plugins load. The host removes the styles when it removes the plugin.
-  const customPath = new URL('custom.css', document.baseURI).pathname;
   const provideStyle = (state, style) => {
     const key = typeof style === 'object' && style?.key ? String(style.key) : null;
     const css = typeof style === 'object' && style ? style.style : style;
@@ -503,6 +502,7 @@ export default (host) => {
     element.dataset.lsgPluginStyle = state.plugin.id;
     if (key) element.dataset.lsgStyleKey = key;
     element.textContent = css;
+    const customPath = new URL('custom.css', document.baseURI).pathname;
     const custom = [...document.head.querySelectorAll('link[rel="stylesheet"]')].find((link) => link.href && new URL(link.href).pathname === customPath);
     if (custom) custom.before(element);
     else document.head.append(element);
