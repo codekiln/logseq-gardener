@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Fail on a browser test that presses Control where the page listens for Mod, which is Command on a Mac; press ControlOrMeta instead, or mark a key that is Control everywhere with a control-key: comment that says why"
+#USAGE flag "-h --help" help="Show task help"
+#USAGE arg "[file]..." help="Files to check (default: every tracked test and task file)"
+set -euo pipefail
+python3 "$(dirname "$0")/mod_keys.py" "$@"

@@ -6,6 +6,7 @@ mise run format
 mise run lint
 mise run tests:fixed-waits
 mise run tests:clock-asserts
+mise run tests:mod-keys
 mise run test
 mise run pr:title-test
 mise run pr:needs-benchmarks-test
