@@ -1,0 +1,1 @@
+- Today `lsg` learned to name journals with the older `:date-formatter` key when a garden doesn't set `:journal/page-title-format`, as Logseq does, so such a garden's journal titles match Logseq's. See [Issue #2591 · Name journals with :date-formatter when a garden has no :journal/page-title-format](https://github.com/codekiln/logseq-gardener/issues/2591).
