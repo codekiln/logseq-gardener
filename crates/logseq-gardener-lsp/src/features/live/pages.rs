@@ -3,10 +3,14 @@
 //! `getPageBlocksTree` give them.
 //! https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L542-L548
 //! https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L770-L776
+//!
+//! Also the pages below a namespace, as `host.getPagesFromNamespace` and
+//! `host.getPagesTreeFromNamespace` list them, as Logseq's calls of the same names do.
+//! https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L787-L797
 
 use std::path::PathBuf;
 
-use logseq_gardener_sdk::index::GardenIndex;
+use logseq_gardener_sdk::index::{GardenIndex, IndexedDocument, NamespacePage, PageId};
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use logseq_gardener_sdk::page_names::{built_in_page_title, has_outer_space, lookup_key};
 use serde_json::{Map, Value, json};
@@ -49,28 +53,7 @@ pub(crate) fn find(index: &GardenIndex, name: &str, today: JournalDate) -> Optio
         .filter(|document| document.title.as_deref().map(lookup_key).as_deref() == Some(&*key))
         .min_by(|a, b| a.path().cmp(b.path()))
     {
-        let text = document.source();
-        let properties = tree(text)
-            .first()
-            .filter(|block| block.pre_block)
-            .map(|block| block.properties.clone())
-            .unwrap_or_default();
-        let aliases = document
-            .aliases
-            .iter()
-            .map(|alias| json!({ "name": alias }))
-            .collect::<Vec<_>>();
-        return Some(Found {
-            page: page_value(
-                &key,
-                document.title.as_deref().unwrap_or(name),
-                document.journal,
-                properties,
-                aliases,
-                Some(document.path().to_string_lossy().as_ref()),
-            ),
-            file: Some(document.path().to_path_buf()),
-        });
+        return Some(document_page(document, &key, name));
     }
     // An alias is a page of its own, which lists the page that names it and that page's
     // other aliases, as Logseq's graph parser writes it.
@@ -128,6 +111,114 @@ pub(crate) fn find(index: &GardenIndex, name: &str, today: JournalDate) -> Optio
         page: page_value(&key, &spelling, journal, Map::new(), Vec::new(), None),
         file: None,
     })
+}
+
+/// The page of a file whose title has the lookup key `key`.
+fn document_page(document: &IndexedDocument, key: &str, name: &str) -> Found {
+    let properties = tree(document.source())
+        .first()
+        .filter(|block| block.pre_block)
+        .map(|block| block.properties.clone())
+        .unwrap_or_default();
+    let aliases = document
+        .aliases
+        .iter()
+        .map(|alias| json!({ "name": alias }))
+        .collect::<Vec<_>>();
+    Found {
+        page: page_value(
+            key,
+            document.title.as_deref().unwrap_or(name),
+            document.journal,
+            properties,
+            aliases,
+            Some(document.path().to_string_lossy().as_ref()),
+        ),
+        file: Some(document.path().to_path_buf()),
+    }
+}
+
+/// The pages below the namespace `name`, at every level, as Logseq 0.10.15's
+/// `get-namespace-pages` follows its recursive `namespace` rule: the pages the `{{namespace}}`
+/// hover lists, each as `host.getPage` returns it, with `namespace` naming the page directly
+/// above it. With `tree`, the pages directly below `name`, each with its `children`, as
+/// `get-namespace-hierarchy` nests them. A name that no page has, or that has a space at
+/// either end, which Logseq keeps in the name, has nothing below it.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/model.cljs#L1545-L1579
+pub(crate) fn namespace(index: &GardenIndex, name: &str, today: JournalDate, tree: bool) -> Value {
+    if lookup_key(name).is_empty() || has_outer_space(name) {
+        return json!([]);
+    }
+    let pages: Vec<(usize, Value)> = index
+        .namespace_tree(name)
+        .pages
+        .iter()
+        .map(|row| (row.depth, namespace_page(index, row, today)))
+        .collect();
+    if tree {
+        Value::Array(nest(pages))
+    } else {
+        Value::Array(pages.into_iter().map(|(_, page)| page).collect())
+    }
+}
+
+/// One page below a namespace, as `host.getPage` returns it, plus `namespace`. `find` reads
+/// every file's title for each name it looks up, so a page whose file has its name as the
+/// title is read from that file, and a page with no file
+/// takes the spelling the namespace's row gives it. Only an alias, or a title several files
+/// share, goes through `find`.
+fn namespace_page(index: &GardenIndex, row: &NamespacePage, today: JournalDate) -> Value {
+    let key = lookup_key(&row.name);
+    let document = row.path.as_deref().and_then(|path| index.document(path));
+    let titled = document
+        .filter(|document| document.title.as_deref().map(lookup_key).as_deref() == Some(&*key));
+    let shared = matches!(index.page_id(&row.name), PageId::Ambiguous(_));
+    let mut page = match (titled, document) {
+        (Some(document), _) => document_page(document, &key, &row.name).page,
+        (None, None) if !shared => {
+            let journal = parse_journal_reference(&row.name, index.journal_formats())
+                .filter(|date| lookup_key(&index.journal_title(*date)) == key);
+            page_value(&key, &row.name, journal, Map::new(), Vec::new(), None)
+        }
+        _ => find(index, &row.name, today)
+            .map(|found| found.page)
+            .unwrap_or_else(|| unwritten(index, &row.name)),
+    };
+    let parent = key.rsplit_once('/').map(|(parent, _)| parent.to_owned());
+    page["namespace"] = json!(parent.map(|name| json!({ "name": name })));
+    page
+}
+
+/// Pages in tree order, each with its depth below the namespace, nested: each page takes the
+/// pages one level deeper that follow it as its `children`.
+fn nest(pages: Vec<(usize, Value)>) -> Vec<Value> {
+    let mut roots: Vec<Value> = Vec::new();
+    // The path of open pages, each with its depth.
+    let mut open: Vec<(usize, Value)> = Vec::new();
+    let close = |open: &mut Vec<(usize, Value)>, roots: &mut Vec<Value>| {
+        let (_, page) = open.pop().expect("an open page");
+        match open.last_mut() {
+            Some((_, parent)) => parent["children"]
+                .as_array_mut()
+                .expect("children")
+                .push(page),
+            None => roots.push(page),
+        }
+    };
+    for (depth, mut page) in pages {
+        while open
+            .last()
+            .is_some_and(|(open_depth, _)| *open_depth >= depth)
+        {
+            close(&mut open, &mut roots);
+        }
+        page["children"] = json!([]);
+        open.push((depth, page));
+    }
+    while !open.is_empty() {
+        close(&mut open, &mut roots);
+    }
+    roots
 }
 
 /// The title Logseq 0.10.15's `page-handler/create!` makes a page under for `name`: trimmed,
@@ -409,6 +500,32 @@ mod tests {
 
     fn contents(blocks: &[TreeBlock]) -> Vec<String> {
         blocks.iter().map(|block| block.content.clone()).collect()
+    }
+
+    #[test]
+    fn nest_gives_each_page_the_deeper_pages_after_it() {
+        let page = |name: &str| json!({ "name": name });
+        let roots = nest(vec![
+            (0, page("a/b")),
+            (1, page("a/b/c")),
+            (2, page("a/b/c/d")),
+            (1, page("a/b/e")),
+            (0, page("a/f")),
+        ]);
+        let names = |pages: &Value| {
+            pages
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|page| page["name"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let roots = Value::Array(roots);
+        assert_eq!(names(&roots), ["a/b", "a/f"]);
+        assert_eq!(names(&roots[0]["children"]), ["a/b/c", "a/b/e"]);
+        assert_eq!(names(&roots[0]["children"][0]["children"]), ["a/b/c/d"]);
+        assert_eq!(roots[1]["children"], json!([]));
+        assert_eq!(nest(Vec::new()), Vec::<Value>::new());
     }
 
     #[test]

@@ -48,6 +48,13 @@ pub(crate) enum ToMain {
         source: Option<PathBuf>,
         reply: Sender<Value>,
     },
+    /// The pages below the namespace `name`, as a plugin's `host.getPagesFromNamespace` lists
+    /// them, or with `tree` as `host.getPagesTreeFromNamespace` nests them.
+    Namespace {
+        name: String,
+        tree: bool,
+        reply: Sender<Value>,
+    },
     /// The block on `line` and the blocks on `lines` of the buffer of `path` at `version`, with
     /// their children, as Logseq's Copy / Export as.. writes them in `format`.
     Export {
@@ -317,6 +324,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
         ("GET", "_lsg/live/page") => page(&mut stream, shared, &request),
+        ("GET", "_lsg/live/namespace") => namespace(&mut stream, shared, &request),
         ("GET", "_lsg/live/address") => address(&mut stream, shared, &request),
         ("GET", "_lsg/live/configs") => configs(&mut stream, shared, &request),
         ("POST", "_lsg/live/create-page") => create_page(&mut stream, shared, &request),
@@ -1186,6 +1194,42 @@ fn page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
             "200 OK",
             "application/json",
             answer.to_string().as_bytes(),
+            "GET",
+        ),
+        None => send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"busy\n",
+            "GET",
+        ),
+    }
+}
+
+/// The pages below a namespace and, with `tree=1`, as a tree, for a plugin's
+/// `host.getPagesFromNamespace` and `host.getPagesTreeFromNamespace`.
+fn namespace(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
+    }
+    let Some(name) = query_value(&request.query, "name") else {
+        return send(stream, "400 Bad Request", "text/plain", b"no name\n", "GET");
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Namespace {
+        name,
+        tree: query_value(&request.query, "tree").as_deref() == Some("1"),
+        reply,
+    });
+    match asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+    {
+        Some(pages) => send(
+            stream,
+            "200 OK",
+            "application/json",
+            json!({ "pages": pages }).to_string().as_bytes(),
             "GET",
         ),
         None => send(

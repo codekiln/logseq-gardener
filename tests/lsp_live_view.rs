@@ -4477,6 +4477,163 @@ fn a_plugin_reads_another_page_as_logseq_finds_it() {
     client.shutdown();
 }
 
+/// The pages `/_lsg/live/namespace` lists below `name`, as a tree when `tree`.
+fn namespace_answer(host: &str, token: &str, name: &str, tree: bool) -> Value {
+    let name: String = name
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                (byte as char).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect();
+    let tree = if tree { "&tree=1" } else { "" };
+    let reply = exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/namespace?name={name}{tree} HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str::<Value>(&reply.body).unwrap()["pages"].clone()
+}
+
+/// The `name` of each page in a list.
+fn names(pages: &Value) -> Vec<String> {
+    pages
+        .as_array()
+        .unwrap_or_else(|| panic!("a list: {pages}"))
+        .iter()
+        .map(|page| page["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_plugin_lists_the_pages_in_a_namespace_as_logseq_does() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :hidden [\"pages/drafts\"]}\n",
+    );
+    let dune_text = "rating:: 5\n\n- spice\n";
+    garden.write("pages/Books___Fiction___Dune.md", dune_text);
+    garden.write("pages/Books___Fiction.md", "- novels\n");
+    garden.write("pages/Books___Secret.md", "public:: false\n\n- hush\n");
+    garden.write("pages/drafts/Books___Draft.md", "- not yet\n");
+    garden.write(
+        "pages/Reading.md",
+        "- [[Books/Dune Messiah]]\n- #[[Books/Emma]]\n- read:: [[Books/Ulysses]]\n",
+    );
+    garden.write("journals/2026_12_31.md", "- a day\n");
+    garden.write("pages/Films___Noir___Laura.md", "- 1944\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let flat = |name: &str| namespace_answer(&host, &token, name, false);
+
+    // Every level, each page before the pages below it, whether a file, a link, a tag or a
+    // property value names it; `public:: false` hides nothing here, and `:hidden` leaves
+    // its folder out. `Books` has no file: it is a namespace parent.
+    let pages = flat("BOOKS");
+    assert_eq!(
+        names(&pages),
+        [
+            "books/dune messiah",
+            "books/emma",
+            "books/fiction",
+            "books/fiction/dune",
+            "books/secret",
+            "books/ulysses",
+        ],
+        "{pages}"
+    );
+    let dune = &pages[3];
+    assert_eq!(dune["originalName"], "Books/Fiction/Dune", "{dune}");
+    assert_eq!(dune["properties"], json!({ "rating": "5" }));
+    assert_eq!(
+        dune["file"],
+        json!({ "path": "pages/Books___Fiction___Dune.md" })
+    );
+    assert_eq!(dune["namespace"], json!({ "name": "books/fiction" }));
+    assert_eq!(pages[2]["namespace"], json!({ "name": "books" }));
+    assert_eq!(pages[0]["originalName"], "Books/Dune Messiah");
+    assert_eq!(pages[1]["originalName"], "Books/Emma");
+    assert_eq!(pages[5]["originalName"], "Books/Ulysses");
+    for link in [&pages[0], &pages[1], &pages[5]] {
+        assert_eq!(link["file"], Value::Null, "{link}");
+    }
+    assert_eq!(
+        pages[4]["file"],
+        json!({ "path": "pages/Books___Secret.md" })
+    );
+
+    // The same pages as a tree.
+    let tree = namespace_answer(&host, &token, "books", true);
+    assert_eq!(
+        names(&tree),
+        [
+            "books/dune messiah",
+            "books/emma",
+            "books/fiction",
+            "books/secret",
+            "books/ulysses"
+        ],
+        "{tree}"
+    );
+    assert_eq!(names(&tree[2]["children"]), ["books/fiction/dune"]);
+    assert_eq!(tree[2]["children"][0]["children"], json!([]));
+    assert_eq!(tree[0]["children"], json!([]));
+
+    // A namespace parent with no file lists what is below it, and is listed itself.
+    assert_eq!(names(&flat("books/fiction")), ["books/fiction/dune"]);
+    let films = flat("films");
+    assert_eq!(names(&films), ["films/noir", "films/noir/laura"], "{films}");
+    assert_eq!(films[0]["file"], Value::Null, "{films}");
+    assert_eq!(films[0]["originalName"], "Films/Noir");
+    assert_eq!(films[0]["namespace"], json!({ "name": "films" }));
+
+    // A page with nothing below it, a name no page has, a journal and a name with a space at
+    // either end each list nothing.
+    for name in [
+        "Books/Fiction/Dune",
+        "Nowhere",
+        "Dec 31st, 2026",
+        " Books",
+        "",
+    ] {
+        assert_eq!(flat(name), json!([]), "{name:?}");
+        assert_eq!(
+            namespace_answer(&host, &token, name, true),
+            json!([]),
+            "{name:?}"
+        );
+    }
+
+    // Unsaved text in Neovim counts.
+    client.open(
+        &garden.uri("pages/Books___Fiction___Dune.md"),
+        &dune_text.replace("rating:: 5", "rating:: 4"),
+    );
+    client.request("workspace/symbol", json!({"query": ""}));
+    assert_eq!(flat("books")[3]["properties"]["rating"], "4");
+    client.shutdown();
+}
+
+#[test]
+fn listing_a_namespace_needs_the_token() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, _) = open_view(&mut client, &uri);
+    let reply = get(&host, "/_lsg/live/namespace?name=fruit");
+    assert_eq!(reply.status, 403, "{}", reply.body);
+    client.shutdown();
+}
+
 #[test]
 fn reading_a_page_needs_the_token() {
     let garden = garden();

@@ -664,6 +664,21 @@ export default (host) => {
   };
   const getCurrentGraph = async () => deepFreeze((await askConfigs())?.graph ?? null);
 
+  // List the pages below a namespace, at every level, or as a tree, as Logseq 0.10.15's
+  // getPagesFromNamespace and getPagesTreeFromNamespace do. The server lists the pages the
+  // `{{namespace}}` hover in Neovim lists, each as getPage returns it, with `namespace`
+  // naming the page above it. A name that is not a string, a refusal or no answer gives null.
+  const askNamespace = async (name, tree) => {
+    if (typeof name !== 'string') return null;
+    const query = `name=${encodeURIComponent(name)}${tree ? '&tree=1' : ''}`;
+    const answer = await fetch('/_lsg/live/namespace?' + query, { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    return deepFreeze(answer?.pages ?? null);
+  };
+  const getPagesFromNamespace = (name) => askNamespace(name, false);
+  const getPagesTreeFromNamespace = (name) => askNamespace(name, true);
+
   // Make a page, as Logseq 0.10.15's createPage does: the server answers with the page the
   // name finds, or writes the new page's file when `properties` give it one, and with
   // `redirect` opens it in Neovim and names its route, which the browser then goes to. The
@@ -1103,6 +1118,8 @@ export default (host) => {
     getCurrentGraph: { enumerable: true, value: getCurrentGraph },
     getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
     getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
+    getPagesFromNamespace: { enumerable: true, value: getPagesFromNamespace },
+    getPagesTreeFromNamespace: { enumerable: true, value: getPagesTreeFromNamespace },
     getUserConfigs: { enumerable: true, value: getUserConfigs },
     // Close the plugin's settings form, as Logseq's hideSettingsUI closes its settings panel.
     hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
@@ -1214,6 +1231,8 @@ export default (host) => {
     getBlockProperty,
     getPage,
     getPageBlocksTree,
+    getPagesFromNamespace,
+    getPagesTreeFromNamespace,
     insert,
     loadSettings,
     menuItem,

@@ -1,0 +1,1 @@
+- Today a live view plugin learned to list the pages in a namespace, with `host.getPagesFromNamespace` and `host.getPagesTreeFromNamespace`, which list the same pages as the `{{namespace}}` hover in Neovim. See [Issue #2575 · Let a live view plugin list the pages in a namespace](https://github.com/codekiln/logseq-gardener/issues/2575).
