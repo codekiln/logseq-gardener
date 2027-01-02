@@ -1,9 +1,10 @@
 // The plugin host, API version 1. Pages of a site built with --plugin import this module after
 // first paint. It loads plugins, owns same-document navigation and calls plugins in this order:
 // prepare the next page, abort the old page's signal, swap <main>, run lsg's page initializers,
-// notify plugins and fill their {{renderer}} slots, then reveal the fragment. In the live web view, whose page metadata names a
-// live module, it imports that module first, which adds host.edit, host.insert, host.remove, host.text, host.getPage, host.getPageBlocksTree, host.currentPage, host.currentBlock, host.selectedBlocks, the property calls, host.registerSlashCommand, host.registerCommandPalette, host.registerCommandShortcut, host.registerBlockContextMenuItem, host.registerPageMenuItem, the settings calls, host.showMsg, host.closeMsg and host.provideStyle, reads each plugin's settings before its setup, and delivers page changes,
-// and leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
+// notify plugins and fill their {{renderer}} slots, then reveal the fragment. In the live web
+// view, whose page metadata names a live module, the host imports that module first, which adds
+// the live view's calls to the host object, reads each plugin's settings before its setup and
+// delivers page changes; there the host leaves navigation to the browser. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
 // The build trims each line and drops comment lines, so end every statement with a semicolon.
 const PLUGINS = __LSG_PLUGINS__;
@@ -158,27 +159,46 @@ function hostFor(plugin, state) {
       state.regions.add(element);
       return hold({ element, dispose: () => { element.remove(); state.regions.delete(element); } });
     },
-    ...live && { edit: live.edit, insert: live.insert, remove: live.remove, text: live.text, getPage: live.getPage, getPageBlocksTree: live.getPageBlocksTree, currentPage: live.currentPage, currentBlock: live.currentBlock, selectedBlocks: live.selectedBlocks, getBlockProperty: live.getBlockProperty, upsertBlockProperty: live.upsertBlockProperty, removeBlockProperty: live.removeBlockProperty, registerSlashCommand(label, callback) {
-      const remove = live.command(state, label, callback);
-      state.commands.add(remove);
-      return remove;
-    }, registerCommandPalette(options, callback) {
-      const remove = live.palette(state, options, callback);
-      state.commands.add(remove);
-      return remove;
-    }, registerCommandShortcut(keybinding, callback, opts) {
-      const remove = live.shortcut(state, keybinding, callback, opts);
-      state.commands.add(remove);
-      return remove;
-    }, registerBlockContextMenuItem(label, callback) {
-      const remove = live.menuItem(state, label, callback);
-      state.commands.add(remove);
-      return remove;
-    }, registerPageMenuItem(label, callback) {
-      const remove = live.pageMenuItem(state, label, callback);
-      state.commands.add(remove);
-      return remove;
-    } },
+    // The live view's calls. Keep them in alphabetical order, one to a line.
+    ...live && {
+      currentBlock: live.currentBlock,
+      currentPage: live.currentPage,
+      edit: live.edit,
+      getBlockProperty: live.getBlockProperty,
+      getPage: live.getPage,
+      getPageBlocksTree: live.getPageBlocksTree,
+      insert: live.insert,
+      registerBlockContextMenuItem(label, callback) {
+        const remove = live.menuItem(state, label, callback);
+        state.commands.add(remove);
+        return remove;
+      },
+      registerCommandPalette(options, callback) {
+        const remove = live.palette(state, options, callback);
+        state.commands.add(remove);
+        return remove;
+      },
+      registerCommandShortcut(keybinding, callback, opts) {
+        const remove = live.shortcut(state, keybinding, callback, opts);
+        state.commands.add(remove);
+        return remove;
+      },
+      registerPageMenuItem(label, callback) {
+        const remove = live.pageMenuItem(state, label, callback);
+        state.commands.add(remove);
+        return remove;
+      },
+      registerSlashCommand(label, callback) {
+        const remove = live.command(state, label, callback);
+        state.commands.add(remove);
+        return remove;
+      },
+      remove: live.remove,
+      removeBlockProperty: live.removeBlockProperty,
+      selectedBlocks: live.selectedBlocks,
+      text: live.text,
+      upsertBlockProperty: live.upsertBlockProperty,
+    },
   };
   live?.extend(host, plugin.id, state);
   return hold(host);

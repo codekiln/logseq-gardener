@@ -1,0 +1,1 @@
+- Today we laid out the live view's plugin host with each call on its own line in alphabetical order, so workers who add plugin calls side by side no longer edit the same lines and rebase. See [Issue #2573 · Lay out the live view's plugin host so pull requests that add calls don't touch the same lines](https://github.com/codekiln/logseq-gardener/issues/2573).
