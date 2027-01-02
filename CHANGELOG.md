@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.338](https://github.com/codekiln/logseq-gardener/compare/v0.0.337...v0.0.338) - 2027-01-02
 
-### Added
-
-- *(live)* live view plugins can open a page or the sidebar (#2545) (#2560)
+- Added `host.openPage`, `host.pushState` and `host.replaceState` so a live view plugin can go to a page, as Logseq's `logseq.App.pushState` does (#2560)
+- Added `host.openInSidebar` so a live view plugin can open a page or block in the right sidebar, as Logseq's `openInRightSidebar` does (#2560)
 
 ## [0.0.337](https://github.com/codekiln/logseq-gardener/compare/v0.0.336...v0.0.337) - 2027-01-02
 
