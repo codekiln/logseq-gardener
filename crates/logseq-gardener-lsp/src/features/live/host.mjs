@@ -1066,7 +1066,7 @@ export default (host) => {
     if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
   };
 
-  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, the editing calls, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
+  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, openPage, pushState, replaceState, openInSidebar, the editing calls, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
   // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
