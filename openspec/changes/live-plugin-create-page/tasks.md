@@ -11,7 +11,7 @@
 
 ## 3. Checks
 
-- [x] 3.1 In `tests/lsp_live_view.rs`: an existing page by another case and by alias, a page with properties and the file Logseq writes, `createFirstBlock: false`, a page without properties that writes nothing, an existing file or open buffer refused, a non-Markdown format refused, and `redirect` opening the file in Neovim
+- [x] 3.1 In `tests/lsp_live_view.rs`: an existing page by another case and by alias, a page only a link names, a cleaned name that finds a page with a file, a page with properties and the file Logseq writes in the plugin's order, a page without properties that writes nothing, an existing file or open buffer refused, a non-Markdown format refused, and `redirect` opening the file in Neovim
 - [x] 3.2 In `live:plugin-browser-test`, a plugin makes a page and the browser goes to it
 
 ## 4. Docs

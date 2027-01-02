@@ -6,7 +6,7 @@ A Logseq plugin that makes pages, such as one that adds a page for a book or a m
 
 - The live view's plugin host gains `host.createPage(name, properties, options)`, with Logseq's arguments and an answer shaped as `host.getPage`'s.
 - A name that finds a page, by any letter case or as an alias, answers with that page and changes nothing, as in Logseq.
-- `lsg lsp` writes the new page's file when Logseq 0.10.15 would write it: when the call gives properties. It writes the properties, and an empty block after them unless `createFirstBlock` is `false`. It refuses when the file or an open buffer already holds the path.
+- `lsg lsp` writes the new page's file when Logseq 0.10.15 would write it: when the call gives properties. It writes the property lines, in the order the plugin gave them. It refuses when the file or an open buffer already holds the path.
 - With `redirect`, which is the default, the Neovim that leads the view opens the page, as a click on a link to it does, and the browser goes to the page.
 - Docs: `lsg/Ref/Plugin-Host-API`. The Logseq Desktop in Neovim audit covers what a person does in Logseq, not the plugin API, so it has no row to change.
 

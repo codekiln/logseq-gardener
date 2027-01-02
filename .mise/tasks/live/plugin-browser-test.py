@@ -1453,7 +1453,7 @@ def create_pages(lsg, results):
 
                 made = page.evaluate('() => window.__host.createPage("Book", { author: "Ann" }, { redirect: false })')
                 assert made['name'] == 'book' and made['properties'] == {'author': 'Ann'}, made
-                assert (garden / 'pages' / 'Book.md').read_text() == 'author:: Ann\n\n-'
+                assert (garden / 'pages' / 'Book.md').read_text() == 'author:: Ann\n'
                 assert page.evaluate('() => location.pathname') == '/Fruit/', page.url
                 results['create_page_writes_file'] = True
 

@@ -345,12 +345,13 @@ export default (host) => {
   // promise settles with the page, in getPage's shape, or null.
   const createPage = async (name, properties, options) => {
     if (typeof name !== 'string' || !name.trim()) return null;
-    const { redirect, createFirstBlock, format } = options && typeof options === 'object' ? options : {};
+    // Logseq adds no empty block after the properties it writes, so createFirstBlock changes
+    // nothing a file holds, and journal changes nothing either.
+    const { redirect, format } = options && typeof options === 'object' ? options : {};
     const body = {
       name,
       properties: properties && typeof properties === 'object' && !Array.isArray(properties) ? properties : {},
       ...typeof redirect === 'boolean' && { redirect },
-      ...typeof createFirstBlock === 'boolean' && { createFirstBlock },
       ...format != null && { format: String(format) },
     };
     const answer = await fetch('/_lsg/live/create-page', {

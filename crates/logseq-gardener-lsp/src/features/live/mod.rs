@@ -720,7 +720,6 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             name,
             properties,
             redirect,
-            first_block,
             format,
             reply,
         } => {
@@ -728,7 +727,6 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
                 name: &name,
                 properties: &properties,
                 redirect,
-                first_block,
                 format: format.as_deref(),
             };
             let _ = reply.send(create_page(hub, &made));
@@ -918,27 +916,26 @@ fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>, zoom: bool) 
 /// A plugin's `host.createPage` call, with Logseq's arguments.
 struct NewPage<'a> {
     name: &'a str,
-    properties: &'a serde_json::Map<String, Value>,
+    properties: &'a [(String, Value)],
     redirect: bool,
-    first_block: bool,
     format: Option<&'a str>,
 }
 
 /// Make a page as Logseq 0.10.15's `createPage` does, and answer with the page, or `null`, and
 /// with the new page's file and title when the browser should go to it. A name that finds a
-/// page answers with that page and changes nothing. Otherwise the page's file is written when
-/// the call gives properties, as Logseq writes it about a second later, and read into the
-/// index at once. With `redirect`, the editor that leads the view opens the file, as a click
-/// on a link to the page does. Nothing is written over a file or an editor's buffer.
+/// page answers with that page and changes nothing, as Logseq's `get-page` finds the name as
+/// given. Otherwise the cleaned title's page is made: one that already has a file is left as it
+/// is and opened with `redirect`, as `create!` changes only an empty page. For any other page
+/// the file is written when the call gives properties, as Logseq writes it shortly after, and
+/// read into the index at once. With `redirect`, the editor that leads the view opens the
+/// file, as a click on a link to the page does. Nothing is written over a file or a buffer.
 /// https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L555-L570
 fn create_page(hub: &mut Hub, call: &NewPage) -> (Value, Option<(std::path::PathBuf, String)>) {
     let refused = (Value::Null, None);
     let today = clock::today();
     let title = pages::created_title(call.name);
     let index = &hub.shared.index;
-    if let Some(found) =
-        pages::find(index, call.name, today).or_else(|| pages::find(index, &title, today))
-    {
+    if let Some(found) = pages::find(index, call.name, today) {
         return (found.page, None);
     }
     if title.is_empty()
@@ -947,6 +944,17 @@ fn create_page(hub: &mut Hub, call: &NewPage) -> (Value, Option<(std::path::Path
             .is_some_and(|format| !format.eq_ignore_ascii_case("markdown"))
     {
         return refused;
+    }
+    // A cleaned name, such as `[[Fruit]]`, can name a page that has a file: Logseq's `create!`
+    // leaves it as it is and still goes to it.
+    if let Some(found) = pages::find(index, &title, today)
+        && let Some(file) = found.file
+    {
+        if call.redirect {
+            visit(hub, VisitPage::File(file.clone()), None, false);
+            return (found.page, Some((file, title)));
+        }
+        return (found.page, None);
     }
     let Some(path) = index.new_page_path(&title) else {
         return refused;
@@ -960,7 +968,7 @@ fn create_page(hub: &mut Hub, call: &NewPage) -> (Value, Option<(std::path::Path
         return refused;
     }
     let lines = pages::property_lines(call.properties);
-    if let Some(text) = pages::new_page_text(&lines, call.first_block) {
+    if let Some(text) = pages::new_page_text(&lines) {
         let file = root.join(&path);
         let written = file
             .parent()

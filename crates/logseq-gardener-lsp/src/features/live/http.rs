@@ -127,9 +127,8 @@ pub(crate) enum ToMain {
     /// and the new page's file and title when the browser should go to it.
     CreatePage {
         name: String,
-        properties: serde_json::Map<String, Value>,
+        properties: Vec<(String, Value)>,
         redirect: bool,
-        first_block: bool,
         format: Option<String>,
         reply: Sender<(Value, Option<(PathBuf, String)>)>,
     },
@@ -1126,13 +1125,49 @@ fn page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
 struct CreatePageBody {
     name: String,
     #[serde(default)]
-    properties: Option<Value>,
+    properties: Properties,
     #[serde(default)]
     redirect: Option<bool>,
     #[serde(default)]
-    create_first_block: Option<bool>,
-    #[serde(default)]
     format: Option<Value>,
+}
+
+/// A plugin's properties in the order the plugin gave them, as Logseq writes them. Anything
+/// other than an object gives none.
+#[derive(Default)]
+struct Properties(Vec<(String, Value)>);
+
+impl<'de> Deserialize<'de> for Properties {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = Properties;
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("properties")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Properties, A::Error> {
+                let mut pairs = Vec::new();
+                while let Some(pair) = map.next_entry::<String, Value>()? {
+                    pairs.push(pair);
+                }
+                Ok(Properties(pairs))
+            }
+            fn visit_unit<E>(self) -> Result<Properties, E> {
+                Ok(Properties::default())
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Properties, A::Error> {
+                while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+                Ok(Properties::default())
+            }
+        }
+        deserializer.deserialize_any(Visit)
+    }
 }
 
 /// Make a page for a plugin's `host.createPage`, and answer with the page and, when the
@@ -1151,10 +1186,6 @@ fn create_page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> st
             "POST",
         );
     };
-    let properties = match body.properties {
-        Some(Value::Object(properties)) => properties,
-        _ => serde_json::Map::new(),
-    };
     // A format that is not text, such as a number, is no format Logseq writes either.
     let format = body
         .format
@@ -1167,9 +1198,8 @@ fn create_page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> st
     let (reply, answer) = channel();
     let asked = shared.main.send(ToMain::CreatePage {
         name: body.name,
-        properties,
+        properties: body.properties.0,
         redirect: body.redirect.unwrap_or(true),
-        first_block: body.create_first_block.unwrap_or(true),
         format,
         reply,
     });
