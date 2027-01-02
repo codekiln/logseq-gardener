@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.331](https://github.com/codekiln/logseq-gardener/compare/v0.0.330...v0.0.331) - 2027-01-02
 
-### Added
-
-- *(live)* format a setting's Markdown description (#2505) (#2539)
+- Added Markdown formatting to each setting's description in the live view's plugin settings form, as Logseq shows it (#2539)
 
 ## [0.0.330](https://github.com/codekiln/logseq-gardener/compare/v0.0.329...v0.0.330) - 2027-01-02
 
