@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.333](https://github.com/codekiln/logseq-gardener/compare/v0.0.332...v0.0.333) - 2027-01-02
 
-### Added
-
-- *(live)* live view plugins can rename pages (#2523) (#2535)
+- Added `host.renamePage` for live view plugins, which renames a page, its namespace children and every link to it through Neovim, as Logseq's `renamePage` does (#2535)
 
 ## [0.0.332](https://github.com/codekiln/logseq-gardener/compare/v0.0.331...v0.0.332) - 2027-01-02
 
