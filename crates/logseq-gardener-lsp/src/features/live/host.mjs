@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `shortcut` for `host.registerCommandShortcut`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `shortcut` for `host.registerCommandShortcut`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.insertAtEditingCursor`, `host.getEditingCursorPosition`, `host.getEditingBlockContent`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -711,6 +711,17 @@ export default (host) => {
     return blocks.length ? freeze(blocks) : null;
   };
 
+  // Type at the caret of the open block editor, and read the caret and the editor's unsaved
+  // text, as Logseq's insertAtEditingCursor, getEditingCursorPosition and
+  // getEditingBlockContent do. live.js holds the editor; with none open, the calls change
+  // nothing and settle with false, null and null.
+  const insertAtEditingCursor = async (text) => Boolean(view.editor?.insert(text));
+  const getEditingCursorPosition = async () => {
+    const caret = view.editor?.caret() ?? null;
+    return caret && freeze({ ...caret, rect: freeze({ ...caret.rect }) });
+  };
+  const getEditingBlockContent = async () => view.editor?.text() ?? null;
+
   // Each plugin's settings file, by plugin id: its text's object, the tag the server gave
   // the text, the schema and the listeners. A plugin the server refused has no tag, keeps {}
   // and isn't watched.
@@ -984,7 +995,7 @@ export default (host) => {
     if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
   };
 
-  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
+  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, the editing calls, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
   // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
@@ -993,6 +1004,9 @@ export default (host) => {
     insertBatch: { enumerable: true, value: insertBatch },
     renamePage: { enumerable: true, value: (oldName, newName) => renamePage(id, oldName, newName) },
     setBlockCollapsed: { enumerable: true, value: setBlockCollapsed },
+    insertAtEditingCursor: { enumerable: true, value: insertAtEditingCursor },
+    getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
+    getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     // Open and close the plugin's settings form, as Logseq's showSettingsUI and hideSettingsUI
     // open and close its settings panel. live.js draws the form.

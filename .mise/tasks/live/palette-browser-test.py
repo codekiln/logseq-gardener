@@ -150,7 +150,7 @@ def plugin_commands(lsg, results, cache):
             assert any('page-maturity' in w and 'Only while editing' in w for w in warnings), warnings
             results['taken_keys_stay_unbound'] = True
 
-            # From the block editor, the command saves and closes the editor, then runs with the
+            # From the block editor, the command saves the block, opens the editor again, then runs with the
             # saved block's name, and the plugin's edit lands unsaved.
             open_editor(page, 2)
             page.keyboard.type(' now')

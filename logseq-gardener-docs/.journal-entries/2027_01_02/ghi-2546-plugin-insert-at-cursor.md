@@ -1,0 +1,1 @@
+- Today a live view plugin learned to type at the caret in the block editor, as a Logseq plugin does with `insertAtEditingCursor`, and a plugin's `/` command, palette command or key now leaves the editor open while it runs. See [Issue #2546 · Let a live view plugin insert text at the caret in the block editor](https://github.com/codekiln/logseq-gardener/issues/2546).

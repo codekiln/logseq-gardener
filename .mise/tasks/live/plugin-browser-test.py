@@ -25,7 +25,10 @@ host.getBlockProperty and host.removeBlockProperty set, read and remove one prop
 Logseq writes it. Names of one page version stay usable after an edit of another block, typing
 in another block or a child added under the block, and go stale when the block itself changed. A command a plugin adds
 with host.registerSlashCommand joins the block editor's `/` menu, filtered by the typed text, and
-picking it saves the block without the typed text and runs the plugin with the block's name. An
+picking it saves the block without the typed text, opens the editor again and runs the plugin with the block's name.
+host.insertAtEditingCursor types at the caret from a key, a palette command or a `/` command, where the text
+field's undo takes it back, and host.getEditingCursorPosition and host.getEditingBlockContent read the
+caret and the unsaved text. An
 item a plugin adds with host.registerBlockContextMenuItem follows Collapse all in the block menu,
 stays out of the selection menu, and runs with the right-clicked block's name. An item a plugin
 adds with host.registerPageMenuItem follows Make public in More, is absent while zoomed, and runs
@@ -536,6 +539,7 @@ def main():
     ui_items(lsg, results)
     block_properties(lsg, results)
     slash_command(lsg, results)
+    editing_calls(lsg, results)
     block_menu_item(lsg, results)
     page_menu_item(lsg, results)
     messages(lsg, results)
@@ -1480,9 +1484,11 @@ def slash_command(lsg, results):
                 type_in(4, ' /broken')
                 page.locator('.lsg-live-menu li', has_text='Broken command').dispatch_event('mousedown')
                 page.wait_for_function('() => window.__calls.includes("broken")')
-                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                # The editor opened again on the block, as in Logseq, and the person keeps typing.
+                page.wait_for_function('() => document.activeElement?.closest("li")?.dataset.lsgLine === "4" && !document.activeElement.readOnly')
+                page.wait_for_timeout(200)  # fixed-wait: the thrown error is logged after the callback's microtask
                 assert any('sequence-header' in warning and 'broken on purpose' in warning for warning in warnings), warnings
-                type_in(4, '!')
+                page.keyboard.type('!')
                 page.keyboard.press('Escape')
                 page.wait_for_function('() => document.querySelector("main").textContent.includes("!")')
                 assert neovim.text.endswith('!\n'), neovim.text
@@ -1498,6 +1504,201 @@ def slash_command(lsg, results):
                 assert step['landed'], (step, neovim.text)
                 assert neovim.text.endswith('- third ! \n\t- TODO next step\n'), neovim.text
                 results['slash_command_inserts_under_the_last_block'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+# Stands in for sequence-header: types at the caret from a key, a palette command and a `/` command.
+TYPING = '''export default { id: 'sequence-header', apiVersion: 1, setup(host) {
+  window.__host = host;
+  window.__typed = [];
+  host.registerCommandPalette({ key: 'time', label: 'Insert the time', keybinding: { mode: 'editing', binding: 'mod+shift+e' } },
+    async () => window.__typed.push(await host.insertAtEditingCursor('at 10:30')));
+  host.registerCommandPalette({ key: 'read', label: 'Read the editor', keybinding: { mode: 'editing' } }, async ({ block }) => {
+    window.__read = { block, caret: await host.getEditingCursorPosition(), text: await host.getEditingBlockContent() };
+  });
+  host.registerSlashCommand('Insert the date', async () => {
+    window.__slashRead = await host.getEditingBlockContent();
+    window.__typed.push(await host.insertAtEditingCursor('2027-01-02'));
+  });
+} };'''
+
+
+def editing_calls(lsg, results):
+    """A plugin types at the caret and reads the caret and the unsaved text, from a key, the
+    palette and a `/` command, and the editor stays open for it."""
+    text = '- first\n- Call\n- third\n'
+    # Under ~/.cache, not the RAM-backed temporary folder.
+    cache = Path.home() / '.cache' / 'lsg-tests'
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='lsg-live-editing-', dir=cache) as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=TYPING, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+                editing = '() => document.activeElement?.classList.contains("lsg-live-editor") && !document.activeElement.readOnly'
+                value = '() => document.activeElement?.value'
+
+                # No editor open: nothing changes.
+                none = page.evaluate('''async () => [await window.__host.insertAtEditingCursor('x'),
+                  await window.__host.getEditingCursorPosition(), await window.__host.getEditingBlockContent()]''')
+                assert none == [False, None, None], none
+                # Before anything is saved, the editor's text and a text that isn't a string.
+                page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type(' typed')
+                unsaved = page.evaluate('async () => [await window.__host.getEditingBlockContent(), await window.__host.insertAtEditingCursor(5)]')
+                assert unsaved == ['first typed', False], unsaved
+                page.keyboard.press('ControlOrMeta+A')
+                page.keyboard.type('first')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                assert neovim.text == text, neovim.text
+                results['editing_calls_without_an_editor'] = True
+
+                # A key types at the caret; the typed text is saved first and the editor opens again.
+                page.locator('li[data-lsg-line="2"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type(' Ann ')
+                page.keyboard.press('ControlOrMeta+Shift+KeyE')
+                page.wait_for_function('() => window.__typed.length === 1')
+                assert page.evaluate('window.__typed') == [True]
+                assert page.evaluate(editing), 'the editor stays open'
+                assert page.evaluate(value) == 'Call Ann at 10:30', page.evaluate(value)
+                assert page.evaluate('() => document.activeElement.selectionStart') == len('Call Ann at 10:30')
+                assert neovim.text == '- first\n- Call Ann \n- third\n', neovim.text
+                results['insert_at_cursor_from_a_key'] = True
+
+                # The text field keeps the inserted text in its own undo history.
+                page.evaluate("() => document.execCommand('undo')")
+                assert page.evaluate(value) == 'Call Ann ', page.evaluate(value)
+                page.evaluate("() => document.execCommand('redo')")
+                assert page.evaluate(value) == 'Call Ann at 10:30', page.evaluate(value)
+                page.evaluate("() => document.execCommand('undo')")
+                results['insert_at_cursor_undo'] = True
+
+                # The person keeps typing, and leaving the block saves it all.
+                page.keyboard.press('ControlOrMeta+Shift+KeyE')
+                page.wait_for_function('() => window.__typed.length === 2')
+                page.keyboard.type(' today')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+                assert neovim.text == '- first\n- Call Ann at 10:30 today\n- third\n', neovim.text
+                results['insert_at_cursor_then_typing'] = True
+
+                # With changed text and the caret in the middle, the editor opens again at the caret.
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("10:30 today")')
+                page.locator('li[data-lsg-line="2"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type('!')
+                page.evaluate('() => document.activeElement.setSelectionRange(4, 4)')
+                page.keyboard.press('ControlOrMeta+Shift+KeyE')
+                page.wait_for_function('() => window.__typed.length === 3')
+                assert page.evaluate(value) == 'Callat 10:30 Ann at 10:30 today!', page.evaluate(value)
+                assert page.evaluate('() => document.activeElement.selectionStart') == len('Callat 10:30')
+                assert neovim.text == '- first\n- Call Ann at 10:30 today!\n- third\n', neovim.text
+                results['insert_at_cursor_keeps_the_caret_after_a_save'] = True
+                page.keyboard.press('ControlOrMeta+A')
+                page.keyboard.type('Call Ann at 10:30 today')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+
+                # From the palette, the callback reads the caret and the unsaved text.
+                page.wait_for_function('() => document.querySelector("main").textContent.includes("10:30 today")')
+                page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.evaluate('() => document.activeElement.setSelectionRange(2, 2)')
+                page.keyboard.press('ControlOrMeta+Shift+P')
+                page.wait_for_selector('.lsg-live-palette input')
+                page.keyboard.type('Read the editor')
+                page.keyboard.press('Enter')
+                page.wait_for_function('() => window.__read')
+                read = page.evaluate('window.__read')
+                assert read['text'] == 'first' and read['caret']['pos'] == 2, read
+                rect = read['caret']['rect']
+                assert 0 < read['caret']['left'] < rect['width'] and 0 <= read['caret']['top'] < rect['height'], read
+                assert read['block']['line'] == 1, read
+                assert page.evaluate(editing) and page.evaluate('() => document.activeElement.selectionStart') == 2
+                results['editing_position_and_text_from_the_palette'] = True
+
+                # A selection stays after the inserted text.
+                page.evaluate('() => document.activeElement.setSelectionRange(1, 3)')
+                page.evaluate("() => window.__host.insertAtEditingCursor('X')")
+                assert page.evaluate(value) == 'fXirst', page.evaluate(value)
+                assert page.evaluate('() => document.activeElement.selectionStart') == 2
+                results['insert_at_cursor_keeps_the_selection'] = True
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+
+                # A `/` command in the middle of changed text finds the editor open at the `/`'s place.
+                typed = len(page.evaluate('window.__typed'))
+                page.locator('li[data-lsg-line="3"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type(' on')
+                page.evaluate('() => document.activeElement.setSelectionRange(5, 5)')
+                page.keyboard.type(' /date')
+                expect(page.locator('.lsg-live-menu')).to_contain_text('Insert the date')
+                page.locator('.lsg-live-menu li', has_text='Insert the date').dispatch_event('mousedown')
+                page.wait_for_function(f'() => window.__typed.length === {typed + 1}')
+                assert page.evaluate('window.__slashRead') == 'third  on', page.evaluate('window.__slashRead')
+                assert page.evaluate(editing) and page.evaluate(value) == 'third 2027-01-02 on', page.evaluate(value)
+                assert page.evaluate('() => document.activeElement.selectionStart') == len('third 2027-01-02')
+                assert neovim.text == '- fXirst\n- Call Ann at 10:30 today\n- third  on\n', neovim.text
+                results['insert_at_cursor_from_a_slash_command'] = True
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+
+                # A `/` command in a block with no other change sends Neovim nothing.
+                page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('ControlOrMeta+A')
+                page.keyboard.type('first on ')
+                page.keyboard.press('Escape')
+                page.wait_for_function('() => !document.querySelector(".lsg-live-editor")')
+                neovim.wait_drawn(page)
+                asked = neovim.edits
+                page.locator('li[data-lsg-line="1"]').first.click(position={'x': 40, 'y': 10})
+                page.wait_for_function(editing)
+                page.keyboard.press('End')
+                page.keyboard.type('/date')
+                expect(page.locator('.lsg-live-menu')).to_contain_text('Insert the date')
+                page.locator('.lsg-live-menu li', has_text='Insert the date').dispatch_event('mousedown')
+                page.wait_for_function(f'() => window.__typed.length === {typed + 2}')
+                assert page.evaluate(editing) and page.evaluate(value) == 'first on 2027-01-02', page.evaluate(value)
+                assert neovim.edits == asked, 'Neovim was asked for nothing'
+                results['slash_command_without_a_save'] = True
                 assert not errors, errors
                 browser.close()
         finally:

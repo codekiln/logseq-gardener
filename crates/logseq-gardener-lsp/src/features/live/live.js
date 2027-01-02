@@ -463,8 +463,8 @@
   // The command palette, once `Mod+Shift+P` opens it. `open` is true while it has the focus.
   const palette = { open: false };
   // Each open block editor's save for a plugin's palette command: it saves the text as leaving
-  // the block does, closes the editor, then calls the function it's given with the saved
-  // block's element.
+  // the block does, opens the editor again with the same selection, then calls the function
+  // it's given with the saved block's element.
   const savers = new WeakMap();
   let selection = [];
   let grew = null;
@@ -975,9 +975,10 @@
     }
   };
 
-  // Where the caret of a textarea is drawn, relative to the page: a copy of the textarea's
-  // text up to the caret, laid out with the same styles, puts a marker there.
-  const caretPoint = editor => {
+  // Where the caret of a textarea is drawn, from the textarea's top-left corner to the top of
+  // the caret's line, and the line's height: a copy of the textarea's text up to the caret,
+  // laid out with the same styles, puts a marker there.
+  const caretInside = editor => {
     const style = getComputedStyle(editor);
     const copy = document.createElement('div');
     for (const name of ['font', 'letterSpacing', 'lineHeight', 'padding', 'border', 'boxSizing', 'tabSize', 'textTransform']) {
@@ -992,13 +993,49 @@
     marker.textContent = '\u200b';
     copy.append(marker);
     document.body.append(copy);
-    const box = editor.getBoundingClientRect();
-    const point = {
-      left: box.left + window.scrollX + marker.offsetLeft - editor.scrollLeft,
-      top: box.top + window.scrollY + marker.offsetTop + marker.offsetHeight - editor.scrollTop,
+    // Offsets start inside the border, and the copy has the editor's border.
+    const inside = {
+      left: marker.offsetLeft - editor.scrollLeft + (parseFloat(style.borderLeftWidth) || 0),
+      top: marker.offsetTop - editor.scrollTop + (parseFloat(style.borderTopWidth) || 0),
+      height: marker.offsetHeight,
     };
     copy.remove();
-    return point;
+    return inside;
+  };
+  // Where the caret's line ends below the caret, relative to the page.
+  const caretPoint = editor => {
+    const box = editor.getBoundingClientRect();
+    const inside = caretInside(editor);
+    return { left: box.left + window.scrollX + inside.left, top: box.top + window.scrollY + inside.top + inside.height };
+  };
+  // The block editor open in the page's outline, for a plugin's `host.insertAtEditingCursor`,
+  // `host.getEditingCursorPosition` and `host.getEditingBlockContent`, as Logseq's
+  // `insert_at_editing_cursor`, `get_editing_cursor_position` and `get_editing_block_content`
+  // act on its editing input. The text goes in as a paste of plain text does, at the
+  // selection's start with the selected text kept after it, as Logseq's `simple-insert!` does,
+  // so the text field's undo takes it back and the text is saved with the block's.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L505-L526
+  const openEditor = () => outline()?.querySelector('.lsg-live-editor') ?? null;
+  state.editor = {
+    insert(text) {
+      const editor = openEditor();
+      if (!editor || editor.readOnly || typeof text !== 'string') return false;
+      editor.focus();
+      const at = editor.selectionStart;
+      editor.setSelectionRange(at, at);
+      if (!text || !document.execCommand('insertText', false, text)) {
+        editor.setRangeText(text, at, at, 'end');
+        editor.dispatchEvent(new Event('input'));
+      }
+      return true;
+    },
+    caret() {
+      const editor = openEditor();
+      if (!editor) return null;
+      const { left, top } = caretInside(editor);
+      return { pos: editor.selectionStart, left, top, rect: editor.getBoundingClientRect().toJSON() };
+    },
+    text: () => openEditor()?.value ?? null,
   };
 
   // The block editor's completion menu: the page names, tags, properties and blocks `lsg lsp`
@@ -1225,7 +1262,11 @@
     ask('/_lsg/live/visit', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
   }
 
+  // The newest request to open an editor. Only the newest opens one, so a click while a
+  // plugin's command saves, which opens the editor again, never leaves two editors open.
+  let opening = 0;
   const edit = async (item, caret) => {
+    const mine = ++opening;
     // A text edit on its way keeps every block in its place, so a block the redraw replaced
     // is found again at the same position.
     const path = pathOf(item);
@@ -1247,7 +1288,7 @@
     const response = await ask('/_lsg/live/block?' + query);
     const answer = await response.json().catch(() => ({ result: 'refused' }));
     if (!response.ok) { report(item, answer.result); return; }
-    if (!item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
+    if (mine !== opening || !item.isConnected || item.querySelector(':scope > .lsg-live-editor')) return;
     const own = ownNodes(item);
     // Where each node was, so closing puts it back there. A block with an arrow has its anchor
     // between the arrow and the <details> of a fold, and the anchors' order gives the blocks
@@ -1280,10 +1321,34 @@
         return;
       }
       const content = editor.value.slice(0, item.from) + editor.value.slice(item.to);
-      send('text', content, undefined, null, {},
-        found => window.logseqGardenerLiveHost?.runCommand(item.plugin, item.label, found));
+      keep(content, [item.from, item.from], found => window.logseqGardenerLiveHost?.runCommand(item.plugin, item.label, found));
     });
-    savers.set(editor, after => send('text', editor.value, undefined, null, {}, after));
+    // Save `content` for a plugin's command and keep editing, as Logseq runs the command while
+    // the person edits: once the page shows the saved text, the editor opens again on the
+    // block with `range`, a selection's start, end and direction, and then `after` receives
+    // the block's element. Text that needs no save leaves the editor open.
+    const keep = (content, range, after) => {
+      if (content === answer.text) {
+        if (editor.value !== content) {
+          editor.value = content;
+          editor.rows = Math.max(1, content.split('\n').length);
+          editor.setSelectionRange(...range);
+        }
+        after(item);
+        return;
+      }
+      send('text', content, undefined, null, {}, saved => {
+        if (!saved) { after(null); return; }
+        const path = pathOf(saved);
+        edit(saved, range[0]).finally(() => {
+          const found = saved.isConnected ? saved : itemAt(main(), path) ?? saved;
+          const reopened = found.querySelector(':scope > .lsg-live-editor');
+          if (reopened && range[1] <= reopened.value.length) reopened.setSelectionRange(...range);
+          after(found);
+        });
+      });
+    };
+    savers.set(editor, after => keep(editor.value, [editor.selectionStart, editor.selectionEnd, editor.selectionDirection], after));
     // Closing marks Neovim's cursor again, which a cursor update left alone while editing.
     const close = () => {
       menu.close();
@@ -3155,7 +3220,7 @@
     if (restore) editor.focus(); else editor.dispatchEvent(new FocusEvent('blur'));
     return editor;
   };
-  // Run a plugin's command in the block editor, which saves and closes first, on the
+  // Run a plugin's command in the block editor, which saves and opens again first, on the
   // selection, or on the page.
   const runPlugin = (command, editor) => {
     if (editor) {
