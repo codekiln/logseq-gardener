@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.326](https://github.com/codekiln/logseq-gardener/compare/v0.0.325...v0.0.326) - 2027-01-02
+
+### Added
+
+- *(plugins)* let a plugin add CSS to the page with provideStyle (#2490) (#2498)
+- *(live)* step through journals by day in the live view (#2491) (#2504)
+
 ## [0.0.325](https://github.com/codekiln/logseq-gardener/compare/v0.0.324...v0.0.325) - 2027-01-02
 
 - Added `\D` and `:Lsg delete` to delete the page you're on, as Logseq's Delete page does: it asks first, moves the file to `logseq/.recycle/` and keeps the links to the page (#2503)
