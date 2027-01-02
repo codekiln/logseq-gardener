@@ -576,6 +576,8 @@ enum Ask<'r> {
     Text(&'r Path, &'r str, &'r [(&'r Path, &'r str)]),
     /// The page with no file that a source file's new text gives a route.
     NewPage(&'r Path, &'r str, &'r [(&'r Path, &'r str)], &'r str),
+    /// The empty page of the journal with this title, which no file or name gives a page.
+    EmptyJournal(&'r str),
 }
 
 /// The answer to an [`Ask`] of the same kind.
@@ -583,6 +585,7 @@ enum Reply {
     Route(Option<Answer>),
     Text(Result<Vec<u8>, PrepareAgain>),
     NewPage(Option<(String, Vec<u8>)>),
+    EmptyJournal(Option<String>),
 }
 
 /// Why [`PreviewSite::render_text`] cannot render a page from new text: the text changes
@@ -705,7 +708,7 @@ impl PreviewSite<'_> {
     pub fn answer(&mut self, route: &str) -> Option<Answer> {
         match (self.render)(Ask::Route(route)) {
             Reply::Route(answer) => answer,
-            Reply::Text(_) | Reply::NewPage(_) => None,
+            Reply::Text(_) | Reply::NewPage(_) | Reply::EmptyJournal(_) => None,
         }
     }
 
@@ -737,7 +740,9 @@ impl PreviewSite<'_> {
     ) -> Result<Vec<u8>, PrepareAgain> {
         match (self.render)(Ask::Text(source, text, unsaved)) {
             Reply::Text(answer) => answer,
-            Reply::Route(_) | Reply::NewPage(_) => Err(PrepareAgain::NotPrepared),
+            Reply::Route(_) | Reply::NewPage(_) | Reply::EmptyJournal(_) => {
+                Err(PrepareAgain::NotPrepared)
+            }
         }
     }
 
@@ -758,7 +763,29 @@ impl PreviewSite<'_> {
     ) -> Option<(String, Vec<u8>)> {
         match (self.render)(Ask::NewPage(source, text, unsaved, route)) {
             Reply::NewPage(answer) => answer,
-            Reply::Route(_) | Reply::Text(_) => None,
+            Reply::Route(_) | Reply::Text(_) | Reply::EmptyJournal(_) => None,
+        }
+    }
+
+    /// The route of the page with no file titled `title`, in any letter case, such as a
+    /// journal only a link names.
+    pub fn fileless_route(&self, title: &str) -> Option<&str> {
+        let key = lookup_key(title);
+        self.fileless
+            .iter()
+            .find(|(_, other)| lookup_key(other) == key)
+            .map(|(route, _)| route.as_str())
+    }
+
+    /// Draw the journal titled `title`, which no file or name gives a page, as a journal page
+    /// with no blocks, as Logseq opens an empty journal, and answer with its route: the route
+    /// publishing gives the title, so the page the file makes once saved takes the same
+    /// address. [`get`](Self::get) then serves the page at that route. `None` when another
+    /// page holds that route, or when `title` names no journal.
+    pub fn render_empty_journal(&mut self, title: &str) -> Option<String> {
+        match (self.render)(Ask::EmptyJournal(title)) {
+            Reply::EmptyJournal(route) => route,
+            Reply::Route(_) | Reply::Text(_) | Reply::NewPage(_) => None,
         }
     }
 }
@@ -2658,6 +2685,41 @@ fn build_site(
                                 .map(|(route, (_, contents))| (route, contents)),
                         );
                         Some((title, html.into_bytes()))
+                    }));
+                }
+                Ask::EmptyJournal(title) => {
+                    let journal = parse_journal_reference(title, &journal_formats);
+                    return Reply::EmptyJournal(journal.and_then(|journal| {
+                        let taken = taken_routes.get_or_init(|| {
+                            crate::publication::TakenRoutes::new(
+                                pages
+                                    .keys()
+                                    .copied()
+                                    .chain(namespace_pages.keys().copied())
+                                    .chain(reference_only.keys().map(String::as_str)),
+                            )
+                        });
+                        let route = taken.place(
+                            title,
+                            options.page_urls,
+                            &mut crate::publication::TakenRoutes::default(),
+                        )?;
+                        let page = crate::reference_only::ReferenceOnlyPage {
+                            title: title.to_owned(),
+                            route: route.clone(),
+                            journal: Some(journal),
+                            source: PathBuf::new(),
+                        };
+                        let mut copied = BTreeMap::new();
+                        let mut asset =
+                            |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
+                        let (body, page_files) = reference_body(&page, &mut asset);
+                        let html =
+                            html_document(title, &body, stylesheet_route, &shell, &route, false);
+                        let html = finish_as(&route, html, None, true);
+                        files.extend(page_files.into_iter().map(stored));
+                        files.insert(route.clone(), html.into_bytes());
+                        Some(route)
                     }));
                 }
                 Ask::Text(source, text, unsaved) => {

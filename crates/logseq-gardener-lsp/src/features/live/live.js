@@ -2872,6 +2872,25 @@
     }).catch(() => {});
   });
 
+  // `g n`, `g p` and `g t`, which the site's shell reads as it reads `g j`, while the garden's
+  // journals are on. `lsg lsp` picks the journal, as Logseq's `go-to-next-journal!`,
+  // `go-to-prev-journal!` and `go-to-tomorrow!` do, and opens it in Neovim while following is
+  // on; the browser loads the journal's route itself, as a click on a link loads a page.
+  if (state.journals) {
+    document.documentElement.setAttribute('data-lsg-live-journals', '');
+    window.logseqGardenerLiveJournal = step => {
+      ask('/_lsg/live/journal', { method: 'POST', body: JSON.stringify({ route: location.pathname, step }) })
+        .then(response => response.json())
+        .then(({ route }) => {
+          if (!route || route === location.pathname) return;
+          leaving = route;
+          setTimeout(() => { leaving = null; }, 5000);
+          location.assign(route);
+        })
+        .catch(error => console.warn('lsg: could not open the journal', error));
+    };
+  }
+
 
   // The live view's commands, as Logseq 0.10.15's command palette lists them: each with
   // Logseq's id, its English name from `en.edn`, its keys, and where it acts: in the block
@@ -2903,6 +2922,14 @@
     { id: 'editor/undo', name: 'Undo', keys: ['mod+z'], where: [EDITOR, SELECTION, PAGE] },
     { id: 'editor/redo', name: 'Redo', keys: ['mod+shift+z', 'mod+y'], where: [EDITOR, SELECTION, PAGE] },
   ];
+  // Logseq's journal keys, which the site's shell runs, while the garden's journals are on.
+  if (state.journals) {
+    commands.push(
+      { id: 'go/next-journal', name: 'Go to next journal', keys: ['g n'], where: [SELECTION, PAGE] },
+      { id: 'go/prev-journal', name: 'Go to previous journal', keys: ['g p'], where: [SELECTION, PAGE] },
+      { id: 'go/tomorrow', name: 'Go to tomorrow', keys: ['g t'], where: [SELECTION, PAGE] },
+    );
+  }
   // Logseq lists the commands no one has run in the reverse order of their ids.
   const byId = (a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
   commands.sort(byId);

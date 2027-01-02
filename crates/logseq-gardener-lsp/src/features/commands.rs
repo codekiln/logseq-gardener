@@ -1173,16 +1173,22 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
             )));
         }
     };
+    show_journal(server, date).map(Some)
+}
+
+/// Show the journal of `date` in the editor, with the journal template written into a new
+/// journal of today or a later day, and answer with its file, as `lsg.openJournal` answers.
+pub(crate) fn show_journal(server: &mut Server, date: JournalDate) -> Answer<Value> {
     let journal = server.shared.index.journal_destination(date);
     let uri = server.session.paths.uri(&journal.path);
     let template = write_journal_template(server, &journal.path, date)?;
     show_document(server, &journal.path)?;
-    Ok(Some(json!({
+    Ok(json!({
         "uri": uri,
         "title": server.shared.index.journal_title(date),
         "exists": journal.exists,
         "template": template,
-    })))
+    }))
 }
 
 /// Ask the client to write the default journal template into the journal of today or a

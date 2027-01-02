@@ -125,10 +125,18 @@ test('g g opens the graph view unless the garden turns the shortcut off', () => 
   const off = fixture({ graph: false });
   off.key('g'); off.key('g'); assert.equal(state.assigned, null);
 });
+test('g n, g p and g t ask the live view for a journal, and do nothing on the published site', () => {
+  const f = fixture();
+  f.key('g'); f.key('n'); assert.equal(state.assigned, null);
+  const asked = [];
+  f.window.logseqGardenerLiveJournal = step => asked.push(step);
+  f.key('g'); f.key('n'); f.key('g'); f.key('p'); f.key('g'); f.key('t');
+  assert.deepEqual(asked, ['next', 'previous', 'tomorrow']);
+});
 test('search commands run the shell actions', () => {
   const f = fixture();
   const { actions } = f.window.logseqGardenerShell;
-  assert.deepEqual(Object.keys(actions).sort(), ['ga', 'gf', 'gg', 'gh', 'gj', 'tc', 'tl', 'tr', 'tt', 'tw']);
+  assert.deepEqual(Object.keys(actions).sort(), ['ga', 'gf', 'gg', 'gh', 'gj', 'gn', 'gp', 'gt', 'tc', 'tl', 'tr', 'tt', 'tw']);
   actions.tl(); assert.equal(f.root.getAttribute('data-lsg-left-sidebar'), 'open');
   actions.tw(); assert.equal(f.root.getAttribute('data-lsg-wide'), 'true');
   assert.ok(Object.isFrozen(actions));

@@ -4086,3 +4086,117 @@ fn a_live_plugin_reads_writes_and_hears_its_logseq_settings_file() {
     assert!(!folder.join("other.json").exists());
     client.shutdown();
 }
+
+/// Press a journal key, `next`, `previous` or `tomorrow`, on the page at `route`, and answer
+/// with the route the view sends the browser to.
+fn journal_key(host: &str, token: &str, route: &str, step: &str) -> Value {
+    let reply = post(
+        host,
+        "journal",
+        Some(token),
+        &json!({ "route": route, "step": step }),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str::<Value>(&reply.body).unwrap()["route"].clone()
+}
+
+/// The journal file `lsg.openJournal` opens for `day`, such as `tomorrow`.
+fn journal_uri(client: &mut Client, day: &str) -> String {
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.openJournal", "arguments": [day]}),
+    );
+    answer["uri"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn journal_keys_open_the_next_previous_and_tomorrows_journal() {
+    let garden = garden();
+    garden.write("journals/2026_12_30.md", "- walked\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let yesterday = journal_uri(&mut client, "yesterday");
+    let tomorrow = journal_uri(&mut client, "tomorrow");
+    let (host, _, settings) = open_view(&mut client, &uri);
+    assert_eq!(settings["journals"], true, "{settings}");
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let fruit = format!("/{}", settings["route"].as_str().unwrap());
+    let walked = route_of(&host, &garden, "journals/2026_12_30.md");
+    client.server_requests.clear();
+
+    // Another site can't move Neovim.
+    let body = json!({ "route": walked, "step": "next" });
+    assert_eq!(post(&host, "journal", None, &body).status, 403);
+    assert_eq!(post(&host, "journal", Some("wrong"), &body).status, 403);
+
+    // The next day has no file: Neovim opens it unwritten, and the browser gets an empty page.
+    let empty = journal_key(&host, &token, &walked, "next");
+    let empty = empty.as_str().unwrap().to_owned();
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client), [garden.uri("journals/2026_12_31.md")]);
+    assert!(!garden.path("journals/2026_12_31.md").exists());
+    let page = get(&host, &empty);
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert!(page.body.contains("Dec 31st, 2026"), "{}", page.body);
+    assert!(page.body.contains("data-lsg-live"), "{}", page.body);
+
+    // The empty page is a journal too, so `g p` from it returns to the day before.
+    assert_eq!(journal_key(&host, &token, &empty, "previous"), json!(walked));
+    assert!(journal_key(&host, &token, &walked, "previous").is_string());
+
+    // A page that is no journal counts from today.
+    settled(&host, &token, &mut client);
+    client.server_requests.clear();
+    journal_key(&host, &token, &fruit, "previous");
+    journal_key(&host, &token, &fruit, "tomorrow");
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client), [yesterday, tomorrow.clone()]);
+
+    // With following off, only the browser moves.
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveCursor", "arguments": []}),
+    );
+    settled(&host, &token, &mut client);
+    client.server_requests.clear();
+    assert!(journal_key(&host, &token, &walked, "next").is_string());
+    settled(&host, &token, &mut client);
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // Once saved, the journal's page takes the empty page's address.
+    garden.write("journals/2026_12_31.md", "- rested\n");
+    client.files_changed(&[(&garden.uri("journals/2026_12_31.md"), 1)]);
+    let deadline = std::time::Instant::now() + client::TIMEOUT;
+    loop {
+        let page = get(&host, &empty);
+        if page.body.contains("rested") {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "{}", page.body);
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(route_of(&host, &garden, "journals/2026_12_31.md"), empty);
+    client.shutdown();
+}
+
+#[test]
+fn journal_keys_do_nothing_with_journals_off() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :feature/enable-journals? false}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    assert_eq!(settings["journals"], false, "{settings}");
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let fruit = format!("/{}", settings["route"].as_str().unwrap());
+    client.server_requests.clear();
+    assert_eq!(journal_key(&host, &token, &fruit, "next"), Value::Null);
+    settled(&host, &token, &mut client);
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+    client.shutdown();
+}

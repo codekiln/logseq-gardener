@@ -38,7 +38,7 @@ use lsp_types::{MessageType, Range, TextDocumentContentChangeEvent, TextEdit};
 use serde_json::{Value, json};
 
 pub(crate) use http::ToMain;
-use http::{Copied, EditAction, VisitBlock, VisitPage};
+use http::{Copied, EditAction, JournalStep, VisitBlock, VisitPage};
 use site::ToSite;
 
 use crate::clock;
@@ -713,6 +713,9 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             }
         }
         ToMain::Visit(page, block, zoom) => visit(hub, page, block, zoom),
+        ToMain::Journal { page, step, reply } => {
+            let _ = reply.send(journal(hub, page.as_ref(), step));
+        }
         ToMain::PageMenu { path, item, reply } => {
             let answer = match item {
                 Some(item) => page_menu::run(hub, &path, item),
@@ -774,6 +777,54 @@ fn undo(
 /// With `zoom`, the person zoomed the page in the browser instead: the editor zooms the window
 /// that shows the page into the visit's block, or out to the whole page when the visit names
 /// none, and nothing happens when the block's line can't be read from the editor's text.
+/// The journal `g n`, `g p` or `g t` opens from `page`, the page the browser shows, as
+/// Logseq 0.10.15's `go-to-next-journal!`, `go-to-prev-journal!` and `go-to-tomorrow!` pick
+/// it: the day after or before the journal on screen, or after or before today on a page that
+/// is no journal, and tomorrow. Answers with the journal's file and title, or `None` when the
+/// garden turns journals off. While following is on, the editor that leads the view opens the
+/// journal as `lsg.openJournal` does.
+fn journal(
+    hub: &mut Hub,
+    page: Option<&VisitPage>,
+    step: JournalStep,
+) -> Option<(std::path::PathBuf, String)> {
+    let index = &hub.shared.index;
+    if !index.settings().features.journals {
+        return None;
+    }
+    let today = clock::today();
+    let shown = match page {
+        Some(VisitPage::File(path)) => index.journal_date_of(path),
+        Some(VisitPage::Title(title)) => {
+            logseq_gardener_sdk::journals::parse_journal_reference(title, index.journal_formats())
+        }
+        None => None,
+    };
+    let (from, days) = match step {
+        JournalStep::Next => (shown.unwrap_or(today), 1),
+        JournalStep::Previous => (shown.unwrap_or(today), -1),
+        JournalStep::Tomorrow => (today, 1),
+    };
+    let date = logseq_gardener_sdk::journals::JournalDate::from_unix_days(from.unix_days() + days);
+    let answer = (
+        index.journal_destination(date).path,
+        index.journal_title(date),
+    );
+    let live = hub.shared.live.as_ref()?;
+    let leader = live.leader;
+    if live.following && hub.sessions.contains_key(&leader) {
+        hub.view(leader, |server| {
+            if let Err(error) = commands::show_journal(server, date) {
+                server.log(&format!(
+                    "the live view cannot open the journal {}: {}",
+                    answer.1, error.message
+                ));
+            }
+        });
+    }
+    Some(answer)
+}
+
 fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>, zoom: bool) {
     let Some(live) = &hub.shared.live else {
         return;
