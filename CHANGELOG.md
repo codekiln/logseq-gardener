@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.337](https://github.com/codekiln/logseq-gardener/compare/v0.0.336...v0.0.337) - 2027-01-02
+
+### Added
+
+- *(live)* let a live view plugin type at the caret in the block editor (#2546) (#2564)
+
 ## [0.0.336](https://github.com/codekiln/logseq-gardener/compare/v0.0.335...v0.0.336) - 2027-01-02
 
 - Added `host.registerCommandShortcut` so a live view plugin can bind a key without adding a command to the palette (#2549)
