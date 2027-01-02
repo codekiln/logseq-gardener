@@ -1,0 +1,1 @@
+- Today we fixed the live view's journal keys test, which pressed `Ctrl+K` before the site search was ready to hear it and then waited for a search box that never opened. CI now runs the test too. See [Issue #2588 · Fix live:journal-keys-browser-test, which times out waiting for the site search on main](https://github.com/codekiln/logseq-gardener/issues/2588).
