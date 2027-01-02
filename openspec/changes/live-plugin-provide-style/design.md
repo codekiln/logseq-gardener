@@ -37,7 +37,7 @@ In `lsg`, a page's head links `lsg-site.css`, then the garden's `custom.css`, th
 
 ### Just before `custom.css`, every time
 
-The host inserts each new style element before the page's `custom.css` link, after any styles already provided, so the styles keep the order the plugins provided them in. A page without `custom.css` gets them at the end of the head, and a `custom.css` the live view adds later goes after `lsg-site.css`'s link and so before them; a reload puts it back last. A keyed call that replaces a style changes only the element's text, so the element keeps its place, as in Logseq.
+The host inserts each new style element before the page's `custom.css` link, after any styles already provided, so the styles keep the order the plugins provided them in. A page without `custom.css` gets the plugin styles at the end of the head. When the person creates `custom.css` while the live view is open, the view adds its link right after `lsg-site.css`, before the plugin styles. A reload puts it after them again. A keyed call that replaces a style changes only the element's text, so the element keeps its place, as in Logseq.
 
 Logseq's own order depends on when a plugin calls `provideStyle`. A fixed order is easier to predict, and taking the order Logseq gives at start keeps the person's choice over a plugin's. Everything `custom.css` can restyle, a plugin can too, because both come after `lsg-site.css`.
 
