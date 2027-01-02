@@ -9,10 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.324](https://github.com/codekiln/logseq-gardener/compare/v0.0.323...v0.0.324) - 2027-01-02
 
-### Added
-
-- *(live)* let a live view plugin show messages (#2489) (#2496)
-- *(live)* open the page menu with a right-click on the page title (#2461) (#2494)
+- Added `host.showMsg` and `host.closeMsg` for live view plugins, so a plugin can tell you what it did in a notice at the top right, as Logseq's `showMsg` does (#2496)
+- Added a right-click on the page's title in the live view to open Logseq's page menu at the pointer (#2494)
+- Changed the live view's warnings that belong to no block, such as "Template already exists!", to show as notices at the top right, as in Logseq (#2496)
 
 ## [0.0.323](https://github.com/codekiln/logseq-gardener/compare/v0.0.322...v0.0.323) - 2027-01-01
 
