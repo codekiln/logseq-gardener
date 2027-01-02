@@ -3967,11 +3967,15 @@ fn more_deletes_the_page_through_the_editor() {
     assert!(!garden.path(FRUIT).exists());
     client.close(&uri);
 
-    // With no editor holding the page, the view says so and asks no editor.
-    client.server_requests.clear();
-    let reply = page_menu_item(&host, Some(&token), "delete");
-    let answer: Value = serde_json::from_str(&reply.body).unwrap();
-    assert_eq!(answer["result"], "closed", "{answer}");
+    // With no editor holding the page, the view says so and asks no editor. `didClose`
+    // travels on the editor's connection and the menu item on the view's, so the server
+    // can see the item before the close; ask again until the close has landed.
+    client.wait_until("the server sees the page closed", |client| {
+        client.server_requests.clear();
+        let reply = page_menu_item(&host, Some(&token), "delete");
+        let answer: Value = serde_json::from_str(&reply.body).unwrap();
+        (answer["result"] == "closed").then_some(())
+    });
     client.shutdown();
 }
 

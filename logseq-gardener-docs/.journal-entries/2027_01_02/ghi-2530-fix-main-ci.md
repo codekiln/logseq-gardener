@@ -1,0 +1,1 @@
+- Today we steadied a live view test that failed on `main` now and then: it asked the view to delete a page before the server had seen the editor close it. See [Issue #2530 · CI fails on main](https://github.com/codekiln/logseq-gardener/issues/2530).
