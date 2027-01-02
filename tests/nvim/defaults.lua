@@ -33,6 +33,7 @@ local expected = {
   ["\\g"] = "Pages linked to and from this page",
   ["\\G"] = "Linked pages with journals",
   ["\\F"] = "Favorites, and add or remove this page",
+  ["\\D"] = "Delete this page",
   ["\\yp"] = "Copy page name",
   ["\\yf"] = "Copy file path",
   ["\\o"] = "Open file in its app",
@@ -116,10 +117,10 @@ for _, file in ipairs(vim.fn.globpath(plugin_root, "{lua,plugin}/**/*.lua", fals
   end
 end
 say("every keymap lsg sets in a Logseq graph buffer has a description that starts with " .. vim.inspect(word))
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\V, \\m, \\R, ]r and [r, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\D, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\V, \\m, \\R, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "linked", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "bold", "italic", "highlight", "strike", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
+local want = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "delete", "search", "blocks", "linked", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "bold", "italic", "highlight", "strike", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end

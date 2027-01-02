@@ -67,6 +67,11 @@ is the local leader.
 	Pick a favorite page, with a first row that adds or removes this page;
 	`toggle` adds or removes it without the picker.
 
+                                                                 *:Lsg-delete*
+:Lsg delete
+	Delete this page after asking, as Logseq's Delete page does: its file
+	moves to `logseq/.recycle/` and links to it stay.
+
                                                                   *:Lsg-graph*
 :Lsg graph [journals]
 	Pick a page linked to or from this page, as Logseq's Page graph draws
@@ -440,6 +445,20 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	`:Lsg priority C` does the same.
 	Remember it: The priority's letter, C.
 	Name in |lsg-option-keys|: `priority_c`.
+
+                                               *lsg-\D* *lsg-keys.delete_page*
+\D
+	Deletes the page you're on, as Logseq's Delete page does. It first
+	asks Logseq's question, "Are you sure you want to delete this page and
+	its file?", and on Yes moves the page's file to `logseq/.recycle/`,
+	takes the page out of the favorites, opens the home page and closes
+	the buffer. Links to the page stay, so the page lives on as a page
+	with no file. To take a delete back, move the file out of
+	`logseq/.recycle/`. A page with unsaved changes is refused until you
+	save or undo them. `:Lsg delete` does the same.
+	Remember it: Delete, with Shift for the bigger step. Lower-case `\d`
+	marks a task done.
+	Name in |lsg-option-keys|: `delete_page`.
 
                                                       *lsg-\d* *lsg-keys.done*
 \d

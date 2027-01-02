@@ -3080,7 +3080,7 @@
   }, true);
 
   // Logseq 0.10.15's page items in More, from its `page-menu`, in its order around the site's
-  // View as slides: Add to favorites or Unfavorite and Copy page URL before it, then Open in
+  // View as slides: Add to favorites or Unfavorite, Copy page URL and Delete page before it, then Open in
   // directory, Open with default app and Make public or Make private, and after them the items
   // plugins add with host.registerPageMenuItem, as Logseq lists `:page-menu-item` commands after
   // its own. Each opening of More
@@ -3088,6 +3088,47 @@
   // answer. Logseq shows no page menu for a block's page, so they are absent while zoomed.
   // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L60-L175
   reasons['no-open'] = "The editor that has the page open can't open files.";
+  // Logseq 0.10.15's `delete-page-dialog`: its question, then Cancel and Yes, with the focus
+  // on Yes. Answers true for Yes, and false for Cancel, `Escape` or a click outside.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L31-L53
+  const confirmDelete = () => new Promise(resolve => {
+    const back = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    const box = Object.assign(document.createElement('div'), { className: 'lsg-live-export lsg-live-confirm' });
+    box.setAttribute('role', 'alertdialog');
+    box.setAttribute('aria-modal', 'true');
+    const question = Object.assign(document.createElement('h3'), { id: 'lsg-live-confirm-question', textContent: 'Are you sure you want to delete this page and its file?' });
+    box.setAttribute('aria-labelledby', question.id);
+    const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel' });
+    const yes = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Yes' });
+    const actions = Object.assign(document.createElement('div'), { className: 'lsg-live-export-actions' });
+    actions.append(cancel, yes);
+    box.append(question, actions);
+    const outside = event => { if (!box.contains(event.target)) done(false); };
+    // The dialog takes every key while it is open, before the page's own listeners, so the
+    // page's keys wait. Enter or Space answers for the focused button, and changes nothing when
+    // neither has the focus.
+    const keys = event => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.type !== 'keydown') return;
+      if (event.key === 'Escape') done(false);
+      else if (event.key === 'Tab') (document.activeElement === yes ? cancel : yes).focus();
+      else if (event.key === 'Enter' || event.key === ' ') done(document.activeElement === yes);
+    };
+    const done = answer => {
+      document.removeEventListener('mousedown', outside, true);
+      for (const type of ['keydown', 'keyup', 'keypress']) window.removeEventListener(type, keys, true);
+      box.remove();
+      if (back?.isConnected) back.focus?.();
+      resolve(answer);
+    };
+    cancel.addEventListener('click', () => done(false));
+    yes.addEventListener('click', () => done(true));
+    document.addEventListener('mousedown', outside, true);
+    for (const type of ['keydown', 'keyup', 'keypress']) window.addEventListener(type, keys, true);
+    document.body.append(box);
+    yes.focus();
+  });
   const pageMenu = () => {
     const more = document.getElementById('lsg-more-menu');
     const button = document.querySelector('[data-lsg-more]');
@@ -3101,10 +3142,11 @@
     };
     const favorite = pageItem('favorite', 'Add to favorites');
     const copyUrl = pageItem('copy-url', 'Copy page URL');
+    const remove = pageItem('delete', 'Delete page');
     const publish = pageItem('public', 'Make public');
-    const items = [favorite, copyUrl, pageItem('open-folder', 'Open in directory'), pageItem('open-file', 'Open with default app'), publish];
-    more.prepend(favorite, copyUrl);
-    (more.querySelector('[data-lsg-slides]') ?? copyUrl).after(...items.slice(2));
+    const items = [favorite, copyUrl, remove, pageItem('open-folder', 'Open in directory'), pageItem('open-file', 'Open with default app'), publish];
+    more.prepend(favorite, copyUrl, remove);
+    (more.querySelector('[data-lsg-slides]') ?? remove).after(...items.slice(3));
     // The plugins' items, drawn again at each opening so a removed one never shows.
     let plugins = [];
     const drawPlugins = () => {
@@ -3121,6 +3163,8 @@
       for (const item of [...items, ...plugins]) item.hidden = !shown;
       // Make public edits the buffer, which the view does only while it draws the page from it.
       publish.hidden ||= state.version == null;
+      // Logseq's page menu has no Delete page on Contents.
+      remove.hidden ||= page?.name?.toLowerCase() === 'contents';
       if (!page) return;
       favorite.textContent = page.favorite ? 'Unfavorite' : 'Add to favorites';
       publish.textContent = page.public ? 'Make private' : 'Make public';
@@ -3149,6 +3193,7 @@
         try { await navigator.clipboard.writeText(url); } catch { report(null, 'clipboard'); }
         return;
       }
+      if (item === 'delete' && !await confirmDelete()) return;
       let answer;
       if (item === 'public') {
         // Logseq saves the block being edited before a menu acts, so the editor's text goes

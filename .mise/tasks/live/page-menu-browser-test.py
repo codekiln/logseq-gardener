@@ -13,7 +13,8 @@ announces `window/showDocument`, answers `lsg/favorite` as lsg's plugin does by 
 `lsg.toggleFavorite`, and writes an edit of another file to disk. The checks follow
 the requirements of `live-web-view` for the page items: More shows them in Logseq's order and
 labels, Make public writes `public:: true` through the buffer, Add to favorites writes
-`:favorites` and turns into Unfavorite, Copy page URL copies Logseq's address, Open with
+`:favorites` and turns into Unfavorite, Copy page URL copies Logseq's address, Delete page asks
+Logseq's question, keeps the page on Cancel and on Yes moves its file to `logseq/.recycle/`, Open with
 default app and Open in directory ask the editor to open the file and its folder, a right-click
 on the page's title opens the same items at the pointer, even over a selection, and a zoomed view
 shows only the site's items and keeps the browser's menu on the title. Prints one JSON line of results.
@@ -63,6 +64,14 @@ class Neovim(shared.Neovim):
             threading.Thread(target=lambda: self.request('workspace/executeCommand', {
                 'command': 'lsg.toggleFavorite', 'arguments': arguments}), daemon=True).start()
             return
+        if message['method'] == 'lsg/deletePage':
+            # lsg's plugin runs `lsg.deletePage` on the page, as `\D` does after its question.
+            self.send({'jsonrpc': '2.0', 'id': message['id'], 'result': {}})
+            self.requests.append(('delete', message['params']))
+            arguments = [message['params']]
+            threading.Thread(target=lambda: self.request('workspace/executeCommand', {
+                'command': 'lsg.deletePage', 'arguments': arguments}), daemon=True).start()
+            return
         if message['method'] == 'workspace/applyEdit':
             change = message['params']['edit']['documentChanges'][0]
             uri = change['textDocument']['uri']
@@ -84,6 +93,8 @@ class Neovim(shared.Neovim):
 # The labels of the menu a right-click on the title opens.
 TITLE_MENU = '''() => [...document.querySelectorAll('.lsg-live-block-menu[aria-label="Page"] [role=menuitem] .lsg-live-menu-label')]
   .map(label => label.textContent)'''
+# The question and the focused button of the Delete page dialog.
+CONFIRM = '''() => [document.querySelector('.lsg-live-confirm h3')?.textContent, document.activeElement?.textContent]'''
 SELECTED = '''() => document.querySelectorAll('main li.selected').length'''
 
 
@@ -142,8 +153,8 @@ def main():
 
             open_more(page)
             shown = page.evaluate(SHOWN)
-            assert shown[:6] == ['Add to favorites', 'Copy page URL', 'View as slides', 'Open in directory',
-                                 'Open with default app', 'Make public'], shown
+            assert shown[:7] == ['Add to favorites', 'Copy page URL', 'Delete page', 'View as slides',
+                                 'Open in directory', 'Open with default app', 'Make public'], shown
             assert 'Toggle theme' in shown, shown
             results['items_in_logseq_order'] = True
             page.keyboard.press('Escape')
@@ -151,8 +162,8 @@ def main():
             # A right-click on the title opens the same page items at the pointer, without the
             # site's theme items, and `Escape` closes it.
             shown = open_title_menu(page)
-            assert shown == ['Add to favorites', 'Copy page URL', 'View as slides', 'Open in directory',
-                             'Open with default app', 'Make public'], shown
+            assert shown == ['Add to favorites', 'Copy page URL', 'Delete page', 'View as slides',
+                             'Open in directory', 'Open with default app', 'Make public'], shown
             page.keyboard.press('Escape')
             page.wait_for_selector('.lsg-live-block-menu', state='detached')
             # It opens over a selection too, where another right-click opens the selection menu.
@@ -165,6 +176,24 @@ def main():
             page.keyboard.press('Escape')
             page.wait_for_function(f'() => ({SELECTED})() === 0')
             results['title_menu'] = True
+
+            # Delete page asks Logseq's question with the focus on Yes, and Cancel, or Escape,
+            # keeps the page and asks Neovim nothing.
+            for close in ['Cancel', 'Escape']:
+                open_more(page)
+                page.click('[data-lsg-live-page="delete"]')
+                page.wait_for_selector('.lsg-live-confirm')
+                question = page.evaluate(CONFIRM)
+                assert question == ['Are you sure you want to delete this page and its file?', 'Yes'], question
+                if close == 'Cancel':
+                    page.click('.lsg-live-confirm button:has-text("Cancel")')
+                else:
+                    page.keyboard.press('Escape')
+                page.wait_for_selector('.lsg-live-confirm', state='detached')
+            page.wait_for_timeout(200)  # fixed-wait: a request to Neovim would follow the click
+            assert not any(method == 'delete' for method, _ in neovim.requests), neovim.requests
+            assert (garden / 'pages' / 'Big Pear.md').exists()
+            results['delete_cancel'] = True
 
             # Make public writes `public:: true` above the outline, in one edit.
             open_more(page)
@@ -243,6 +272,19 @@ def main():
             page.wait_for_timeout(200)  # fixed-wait: the menu would open after the state request
             assert kept and page.locator('.lsg-live-block-menu').count() == 0
             results['zoomed_keeps_browser_menu'] = True
+
+            # Back on the whole page, Delete page and Yes ask Neovim to delete it, and the file
+            # moves to `logseq/.recycle/`.
+            page.goto(answer['result']['url'], wait_until='load')
+            page.wait_for_selector('li[data-lsg-line]')
+            open_more(page)
+            page.click('[data-lsg-live-page="delete"]')
+            page.wait_for_selector('.lsg-live-confirm')
+            page.keyboard.press('Enter')
+            wait_for(lambda: (garden / 'logseq' / '.recycle' / 'pages_Big Pear.md').exists(), neovim.requests)
+            assert not (garden / 'pages' / 'Big Pear.md').exists()
+            assert ('delete', {'textDocument': {'uri': uri}}) in neovim.requests, neovim.requests
+            results['delete_yes'] = True
 
             assert not errors, errors
             browser.close()

@@ -37,7 +37,8 @@
 //! to and from a page, as Logseq's Page graph draws them. `lsg.favorites` answers with the
 //! pages in `:favorites` in `logseq/config.edn`, as Logseq's left sidebar lists them, and
 //! `lsg.toggleFavorite` adds a page to that setting or removes it, as Logseq's
-//! `mod+shift+f` does. `lsg.resizeImage` writes the size after an image link, as a drag on
+//! `mod+shift+f` does. `lsg.deletePage` moves a page's file to `logseq/.recycle/` and takes
+//! the page out of that setting, as Logseq's Delete page does. `lsg.resizeImage` writes the size after an image link, as a drag on
 //! the image's edge does in Logseq, or takes it away. `lsg.liveView` starts the live web view
 //! and answers with the address of a document's page in it, as [`crate::features::live`] says. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
 //! answers with the blocks a query matches, as [`crate::features::queries`] says.
@@ -47,9 +48,9 @@ use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
     BLOCK_SEARCH_LIMIT, BlockIdWrite, CONFIG_PATH, CompletionContext, CompletionKind,
-    FavoriteChange, Heading, HeadingStep, ImageSize, LineIndex, NamespaceStart, Occurrence,
-    OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay, Replacement, SourceRange,
-    Subject, Target, TaskStep, favorite_edit, id_line_edit,
+    FavoriteChange, FavoriteEdit, Heading, HeadingStep, ImageSize, LineIndex, NamespaceStart,
+    Occurrence, OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay, Replacement,
+    SourceRange, Subject, Target, TaskStep, favorite_edit, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -102,6 +103,7 @@ pub(crate) const HOME: &str = "lsg.home";
 pub(crate) const FAVORITES: &str = "lsg.favorites";
 pub(crate) const TOGGLE_FAVORITE: &str = "lsg.toggleFavorite";
 pub(crate) const RESIZE_IMAGE: &str = "lsg.resizeImage";
+pub(crate) const DELETE_PAGE: &str = "lsg.deletePage";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -137,6 +139,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             HOME.to_owned(),
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
+            DELETE_PAGE.to_owned(),
             RESIZE_IMAGE.to_owned(),
             indent_blocks::INDENT_BLOCKS.to_owned(),
             live::LIVE_VIEW.to_owned(),
@@ -244,6 +247,7 @@ pub(crate) fn execute_command(
         HOME => Ok(Some(home(server))),
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
+        DELETE_PAGE => delete_page(server, params.arguments),
         RESIZE_IMAGE => resize_image(server, params.arguments),
         indent_blocks::INDENT_BLOCKS => indent_blocks::indent_blocks(server, params.arguments),
         live::LIVE_VIEW => live::live_view(server, params.arguments),
@@ -469,7 +473,22 @@ fn toggle_favorite(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     let (config, open) = config_text(server)?;
     let edit = favorite_edit(&config, &name)
         .map_err(|refusal| failed(format!("cannot change the favorites: {refusal}")))?;
-    let lines = LineIndex::new(&config);
+    send_favorite_edit(server, &config, open, &edit)?;
+    Ok(Some(json!({
+        "name": name,
+        "favorite": edit.change == FavoriteChange::Added,
+    })))
+}
+
+/// Send the editor `edit` of the `:favorites` in `config`, the text of `logseq/config.edn`,
+/// to its open buffer when `open` names one, or else to the file.
+fn send_favorite_edit(
+    server: &mut Server,
+    config: &str,
+    open: Option<(String, i32)>,
+    edit: &FavoriteEdit,
+) -> Answer<()> {
+    let lines = LineIndex::new(config);
     let edits = edit
         .replacements
         .iter()
@@ -478,11 +497,11 @@ fn toggle_favorite(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
                 server
                     .session
                     .encoding
-                    .position(&config, &lines, replacement.range.start),
+                    .position(config, &lines, replacement.range.start),
                 server
                     .session
                     .encoding
-                    .position(&config, &lines, replacement.range.end),
+                    .position(config, &lines, replacement.range.end),
             ),
             new_text: replacement.text.clone(),
         })
@@ -491,10 +510,73 @@ fn toggle_favorite(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         Some((uri, version)) => (uri, Some(version)),
         None => (server.session.paths.uri(Path::new(CONFIG_PATH)), None),
     };
-    send_edits(server, &uri, version, edits, "")?;
+    send_edits(server, &uri, version, edits, "")
+}
+
+/// The folder where Logseq's desktop app moves the file of a deleted page.
+const RECYCLE_FOLDER: &str = "logseq/.recycle";
+
+/// Where Logseq's desktop app moves the file at `path` when it deletes the page: the path in
+/// the garden, each `/` turned into `_`, in `logseq/.recycle/`.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/electron/electron/handler.cljs
+fn recycled_path(path: &Path) -> PathBuf {
+    let name = path.to_string_lossy().replace(['/', '\\'], "_");
+    Path::new(RECYCLE_FOLDER).join(name)
+}
+
+/// Delete the page of a text document, as Logseq's Delete page does: move its file to
+/// `logseq/.recycle/` and take the page out of `:favorites`, and answer with the page's
+/// `name`, the `recycled` path or null for a page with no file, and whether it was
+/// `unfavorited`. Links to the page stay. Logseq offers no Delete page on Contents.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L352-L385
+fn delete_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument = favorite_argument(DELETE_PAGE, arguments)?;
+    let path = argument
+        .text_document
+        .as_ref()
+        .and_then(|document| server.session.paths.relative_uri(document.uri.as_str()));
+    let (Some(path), Some(name)) = (
+        path,
+        document_title(server, argument.text_document.as_ref()),
+    ) else {
+        return Err(invalid(format!(
+            "{DELETE_PAGE} takes the document of a page of the garden"
+        )));
+    };
+    if name.eq_ignore_ascii_case("contents") {
+        return Err(failed("Logseq doesn't delete the Contents page".to_owned()));
+    }
+    // Plan the favorites' edit before the file moves, so a `logseq/config.edn` that can't be
+    // read stops the delete with nothing changed. A `:favorites` that doesn't parse is left
+    // as it is, as it can't name the page.
+    let (config, open) = config_text(server)?;
+    let unfavorite = match favorite_edit(&config, &name) {
+        Ok(edit) if edit.change == FavoriteChange::Removed => Some(edit),
+        _ => None,
+    };
+    let root = server.session.paths.root().to_path_buf();
+    let recycled = if root.join(&path).is_file() {
+        let to = recycled_path(&path);
+        fs::create_dir_all(root.join(RECYCLE_FOLDER))
+            .and_then(|()| fs::rename(root.join(&path), root.join(&to)))
+            .map_err(|error| {
+                failed(format!(
+                    "cannot move {} to {}: {error}",
+                    path.display(),
+                    to.display()
+                ))
+            })?;
+        Some(to)
+    } else {
+        None
+    };
+    if let Some(edit) = &unfavorite {
+        send_favorite_edit(server, &config, open, edit)?;
+    }
     Ok(Some(json!({
         "name": name,
-        "favorite": edit.change == FavoriteChange::Added,
+        "recycled": recycled.map(|path| path.to_string_lossy().into_owned()),
+        "unfavorited": unfavorite.is_some(),
     })))
 }
 

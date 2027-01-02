@@ -438,6 +438,85 @@ function M.toggle_favorite(bufnr)
   end, bufnr)
 end
 
+-- Logseq 0.10.15's question before it deletes a page, from its `delete-page-dialog`.
+M.delete_question = "Are you sure you want to delete this page and its file?"
+
+-- Deletes the page in the buffer, as Logseq's Delete page does: asks Logseq's question, then
+-- `lsg lsp` moves the file to `logseq/.recycle/` and takes the page out of the favorites, and
+-- this saves `logseq/config.edn`, opens the home page where the buffer showed, as Logseq goes
+-- home, and deletes the buffer. Links to the page stay. Refuses a buffer with unsaved changes,
+-- as `:bdelete` does. `confirmed` skips the question, for the live view, which asked already.
+---@param bufnr? integer
+---@param confirmed? boolean
+function M.delete_page(bufnr, confirmed)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.deletePage")
+  if not client then
+    return
+  end
+  local file = vim.api.nvim_buf_get_name(bufnr)
+  if vim.bo[bufnr].modified then
+    vim.notify(("Save or undo the changes to %s first: it has unsaved changes"):format(vim.fn.fnamemodify(file, ":t")), vim.log.levels.WARN)
+    return
+  end
+  local config = config_buffer(client)
+  if config and vim.bo[config].modified then
+    vim.notify("Save logseq/config.edn first: it has unsaved changes", vim.log.levels.WARN)
+    return
+  end
+  local function delete()
+    if config then
+      vim.api.nvim_buf_call(config, function()
+        vim.cmd("silent edit")
+      end)
+    end
+    client:request("workspace/executeCommand", {
+      command = "lsg.deletePage",
+      arguments = { { textDocument = { uri = vim.uri_from_bufnr(bufnr) } } },
+    }, function(err, answer)
+      if err then
+        vim.notify(err.message, vim.log.levels.WARN)
+        return
+      end
+      -- The server's edit of the favorites arrives before its answer.
+      local after = config_buffer(client)
+      if answer.unfavorited and after and vim.bo[after].modified then
+        vim.api.nvim_buf_call(after, function()
+          vim.cmd("silent update")
+        end)
+      end
+      local function close()
+        local home = vim.api.nvim_get_current_buf()
+        for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
+          if home ~= bufnr then
+            vim.api.nvim_win_set_buf(win, home)
+          end
+        end
+        if vim.api.nvim_buf_is_valid(bufnr) then
+          vim.api.nvim_buf_delete(bufnr, { force = true })
+        end
+        vim.notify(("Deleted %s"):format(answer.name), vim.log.levels.INFO)
+      end
+      local shown = vim.fn.win_findbuf(bufnr)[1]
+      if shown then
+        vim.api.nvim_set_current_win(shown)
+        require("lsg.home").open(client, close)
+      else
+        close()
+      end
+    end, bufnr)
+  end
+  if confirmed then
+    delete()
+    return
+  end
+  vim.ui.select({ "Yes", "Cancel" }, { prompt = M.delete_question }, function(choice)
+    if choice == "Yes" then
+      delete()
+    end
+  end)
+end
+
 -- A row of `:Lsg favorites`: a favorite page, or the row that adds or removes this page.
 ---@param item table
 ---@return string
@@ -1259,6 +1338,7 @@ M.subcommands = {
       return { "toggle" }
     end,
   },
+  delete = { run = function() M.delete_page() end },
   name = { run = function() M.name() end },
   -- `:Lsg open` opens the page's file in its app, and `:Lsg open folder` shows it in its folder.
   open = {
@@ -1487,7 +1567,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "linked", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "bold", "italic", "highlight", "strike", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "delete", "search", "blocks", "linked", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "bold", "italic", "highlight", "strike", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

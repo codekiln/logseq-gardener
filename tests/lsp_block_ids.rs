@@ -131,6 +131,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.home",
             "lsg.favorites",
             "lsg.toggleFavorite",
+            "lsg.deletePage",
             "lsg.resizeImage",
             "lsg.indentBlocks",
             "lsg.liveView",
