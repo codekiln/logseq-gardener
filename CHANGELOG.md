@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.335](https://github.com/codekiln/logseq-gardener/compare/v0.0.334...v0.0.335) - 2027-01-02
 
-### Added
-
-- *(live)* let a live view plugin add a tree of blocks with insertBatch (#2547) (#2553)
+- Added `host.insertBatch` for live view plugins, which adds a tree of blocks with their properties in one edit, as Logseq's `insertBatchBlock` does (#2553)
 
 ## [0.0.334](https://github.com/codekiln/logseq-gardener/compare/v0.0.333...v0.0.334) - 2027-01-02
 
