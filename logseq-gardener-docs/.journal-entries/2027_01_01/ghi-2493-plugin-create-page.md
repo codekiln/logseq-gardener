@@ -1,0 +1,1 @@
+- Today a live view plugin learned to make a page with `host.createPage`, as a Logseq plugin does: it writes the same file Logseq writes and opens the new page in Neovim and the browser. See [Issue #2493 · Let a live view plugin make a page, as Logseq's createPage does](https://github.com/codekiln/logseq-gardener/issues/2493).
