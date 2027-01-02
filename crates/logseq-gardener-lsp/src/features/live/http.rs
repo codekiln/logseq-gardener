@@ -413,9 +413,12 @@ pub(crate) enum EditAction {
     Public(bool),
     /// A drag of a block's bullet, dropped on the block on `target`: move the request's block
     /// and the block on each of `others`, with their children, to `to` of the target.
+    /// A plugin's `moveBlock` sends it with `target_version`, the version the target's line
+    /// belongs to, so the server can follow the target's name as it follows the block's.
     Drop {
         others: Vec<usize>,
         target: usize,
+        target_version: Option<i32>,
         to: blocks::Drop,
     },
 }
@@ -497,6 +500,10 @@ struct EditBody {
     target: Option<usize>,
     #[serde(default)]
     to: Option<String>,
+    /// For `drop` with `follow`, the version the target's line belongs to, when it differs
+    /// from the request's `version`.
+    #[serde(default)]
+    target_version: Option<i32>,
     /// Whether to follow a block named in an older version to the latest one, as a plugin's
     /// block names follow their blocks.
     #[serde(default)]
@@ -592,6 +599,7 @@ impl EditBody {
             Some("drop") => EditAction::Drop {
                 others: self.lines.clone().unwrap_or_default(),
                 target: self.target?,
+                target_version: self.target_version,
                 to: match self.to.as_deref()? {
                     "top" => blocks::Drop::Top,
                     "sibling" => blocks::Drop::Sibling,

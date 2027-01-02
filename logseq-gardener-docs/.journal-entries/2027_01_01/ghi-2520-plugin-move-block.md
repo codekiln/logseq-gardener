@@ -1,0 +1,1 @@
+- Today a live view plugin got `host.moveBlock`, so a plugin that reorders blocks moves them in Neovim's buffer as one undo step, where Logseq's `moveBlock` puts them. See [Issue #2520 · Let a live view plugin move a block, as Logseq's moveBlock does](https://github.com/codekiln/logseq-gardener/issues/2520).

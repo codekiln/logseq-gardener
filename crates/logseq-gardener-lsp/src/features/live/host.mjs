@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -291,6 +291,27 @@ export default (host) => {
     return answer.result === 'landed' ? freeze({ landed: true }) : settle(answer.result);
   };
 
+  // Move a block with its children, as Logseq 0.10.15's moveBlock does: right before `target`
+  // with `before`, first among its children with `children`, and otherwise just after it and
+  // its children. The server sends the live view's `drop` edit, so the move is one edit and one
+  // undo step, and it moves nothing when the target is the block or inside it. Both names
+  // follow their blocks through later changes. A block the shown page doesn't hold, such as
+  // one on another page, moves nothing and logs a warning under the plugin's id.
+  const moveBlock = async (id, src, target, options) => {
+    const from = resolve(nameOf(src));
+    const to = resolve(nameOf(target));
+    const { before, children } = options && typeof options === 'object' ? options : {};
+    if ((from.uuid && !from.line) || (to.uuid && !to.line)) {
+      console.warn(`lsg plugin ${id}: moveBlock moves only blocks on the page the live view shows`);
+      return settle('refused');
+    }
+    if (!to.line || to.version == null) return settle('stale');
+    const place = before ? 'top' : children ? 'nested' : 'sibling';
+    const answer = await send(nameOf(src), { content: '', action: 'drop', target: to.line, target_version: to.version, to: place });
+    if (answer.result !== 'landed') return settle(answer.result);
+    return freeze({ landed: true, block: freeze({ uuid: answer.uuid, line: answer.line, version: answer.version }) });
+  };
+
   // Read, set and remove one property of a block, as Logseq's getBlockProperty,
   // upsertBlockProperty and removeBlockProperty do. Each reads the block with `text`, and a
   // change writes the new text with `edit` under the name `text` returned, so it settles as
@@ -535,11 +556,12 @@ export default (host) => {
     state.styles.set(key ?? Symbol('style'), element);
   };
 
-  // Give a plugin's host object createPage, the settings and message calls and provideStyle, before the
+  // Give a plugin's host object createPage, moveBlock, the settings and message calls and provideStyle, before the
   // host freezes it. `useSettingsSchema` and `provideStyle` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
     createPage: { enumerable: true, value: createPage },
+    moveBlock: { enumerable: true, value: (src, target, options) => moveBlock(id, src, target, options) },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     showMsg: { enumerable: true, value: showMsg },
     closeMsg: { enumerable: true, value: closeMsg },

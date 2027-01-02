@@ -657,14 +657,25 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             version,
             follow,
             content,
-            action,
+            mut action,
             ids,
             reply,
         } => {
-            let named = if follow {
-                followed(hub, &path, line, version)
-            } else {
-                Ok((line, version))
+            // A plugin's `moveBlock` names its target too, which follows as the block does.
+            let stale_target = match &mut action {
+                EditAction::Drop {
+                    target,
+                    target_version,
+                    ..
+                } if follow => followed(hub, &path, *target, target_version.unwrap_or(version))
+                    .map(|(line, _)| *target = line)
+                    .err(),
+                _ => None,
+            };
+            let named = match stale_target {
+                Some(result) => Err(result),
+                None if follow => followed(hub, &path, line, version),
+                None => Ok((line, version)),
             };
             let (line, version) = match named {
                 Ok(named) => named,
@@ -1391,7 +1402,10 @@ fn send_edit(
             let (new, focus) =
                 blocks::shift_run(&base, line, *last, &outline_action(action)).ok_or("stale")?;
             (new, Some(focus), None)
-        } else if let EditAction::Drop { others, target, to } = action {
+        } else if let EditAction::Drop {
+            others, target, to, ..
+        } = action
+        {
             let starts: Vec<usize> = std::iter::once(line)
                 .chain(others.iter().copied())
                 .collect();

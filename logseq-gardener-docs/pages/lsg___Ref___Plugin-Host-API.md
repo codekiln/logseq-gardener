@@ -58,6 +58,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
 		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
+		  | `moveBlock(src, target, options)` | Only in the live web view: asks Neovim to move a block with its children, as Logseq's `moveBlock` does. A published site has no `moveBlock`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
 		  | `createPage(name, properties, options)` | Only in the live web view: makes a page, as Logseq's `createPage` does, and opens it unless `options.redirect` is `false`. A published site has no `createPage`. |
@@ -91,7 +92,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				- `line` is the number of the block's first line in the page's file, counted from 1 as Neovim shows it, and `version` is the page version that line belongs to. The live web view counts page versions itself, adding one for each change any editor sharing the server makes to the page.
 			- On a published site `line` and `version` are `null`, and `block` returns `null` for a block without an `id::`.
 			- An element inside an embedded block or a block reference belongs to the block that shows the embed or the reference. An element outside every block, such as the page title, gives `null`.
-			- A name with a `uuid` stays good across changes. A name without one stays good while the block's own text stays the same: the live view's server moves it past lines added or removed elsewhere on the page, as Logseq's uuids survive edits, and a change to the block's children leaves it good. It settles as `stale` once the block's own text changes, when another editor sharing the server draws the page, when Neovim closes the page, and after many later changes; read the new name from the change event or from `block`. `remove` doesn't follow a name: it takes the block's children too, so a name from an older version settles as `stale` there.
+			- A name with a `uuid` stays good across changes. A name without one stays good while the block's own text stays the same: the live view's server moves it past lines added or removed elsewhere on the page, as Logseq's uuids survive edits, and a change to the block's children leaves it good. It settles as `stale` once the block's own text changes, when another editor sharing the server draws the page, when Neovim closes the page, and after many later changes; read the new name from the change event or from `block`. `remove` doesn't follow a name: it takes the block's children too, so a name from an older version settles as `stale` there. `moveBlock` follows both of its names.
 		- ### onMacroRendererSlotted
 			- A block that writes `{{renderer :kanban, todo}}` asks for a plugin's view in its place, as in Logseq 0.10.15, whose [`logseq.App.onMacroRendererSlotted`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L520-L545) hands each plugin the macro's slot. `lsg` draws the macro as an empty `<span class="lsg-renderer">`, whose `data-lsg-renderer` holds the arguments as a JSON list. Inside a block reference's link or a breadcrumb it draws nothing.
 			- The listener receives `{ element, arguments, block, page, signal }`:
@@ -156,6 +157,23 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- Logseq's `insertBlock` also takes `properties`, `customUUID` and `focus`, and a page name in place of a block. `insert` takes none of these: write property lines, `id::` included, into `content`, and name a block on the page.
 		- ### remove
 			- `remove` removes the block with all its children, as Logseq 0.10.15's [`removeBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L668-L673) does. It settles with `{ landed: true }` when Neovim's next change shows the removal, and with `{ landed: false, reason }` as `edit` does.
+		- ### moveBlock
+			- `moveBlock(src, target, { before, children })` moves the block `src` names, with all its children, where Logseq 0.10.15's [`moveBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L686-L700) puts it. `src` and `target` are each a block's name, or its `uuid` as a string:
+				- | Option | The block goes |
+				  | --- | --- |
+				  | `before: true` | right before the target, at its level |
+				  | `children: true` | before the target's children, as its first child |
+				  | neither | after the target and its children, at its level |
+			- The move is one edit of the Neovim buffer, the same edit a drag of a block's bullet makes, so one `u` in Neovim puts the block and its children back.
+			- `moveBlock` settles as `edit` does, and with `{ landed: true, block }` it names the moved block at its new line. It follows both names past changes elsewhere on the page.
+			- When the target is the block or inside it, nothing moves and the call still settles with `landed: true`, as Logseq does nothing then.
+			- `moveBlock` moves blocks only within the page the live web view shows. A `uuid` of a block on another page moves nothing, settles with `{ landed: false, reason: 'refused' }` and logs a warning with your plugin's id in the browser's console.
+			- ```js
+			  host.registerPageMenuItem?.('Move the first block to the end', async ({ page }) => {
+			    const blocks = (await host.getPageBlocksTree(page)) ?? [];
+			    if (blocks.length > 1) await host.moveBlock(blocks[0].block, blocks.at(-1).block);
+			  });
+			  ```
 		- ### Block properties
 			- `getBlockProperty(block, key)`, `upsertBlockProperty(block, key, value)` and `removeBlockProperty(block, key)` take the arguments Logseq 0.10.15's [calls of the same names](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L784-L792) take. `block` is a block's name, or its `uuid` as a string:
 				- ```js
