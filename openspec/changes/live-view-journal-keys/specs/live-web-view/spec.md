@@ -9,7 +9,7 @@ In the live view, outside every text field and with no Control, Alt or Command k
 - The browser SHALL load the answered route, as a click on a link loads a page, so Back returns to the page before.
 - A journal with no file SHALL open too. When no page names it, the view SHALL draw it as a journal page with its title and no blocks, at the route publishing gives the journal's title, until a save prepares the garden again. When a page names it, the view SHALL open the page that name makes.
 - In a garden whose `logseq/config.edn` sets `:feature/enable-journals? false`, the keys SHALL do nothing, the route SHALL answer no journal, and Neovim SHALL be asked nothing.
-- The view's palette, `Mod+Shift+P`, SHALL list `Go to next journal`, `Go to previous journal` and `Go to tomorrow` with their keys, on the page with no block edited or selected, and the site search's commands SHALL list them beside `Go to journals`, while journals are on. The published site SHALL NOT bind or list them, as it publishes only journals with a file.
+- The view's palette, `Mod+Shift+P`, SHALL list `Go to next journal`, `Go to previous journal` and `Go to tomorrow` with their keys, outside the block editor, and the right sidebar's Help card and the site search's commands SHALL list them beside `Go to journals`, while journals are on. The published site SHALL NOT bind or list them, as it publishes only journals with a file.
 
 The journal on screen is the page the route shows, by these cases:
 
@@ -52,7 +52,7 @@ The journal on screen is the page the route shows, by these cases:
 #### Scenario: Journals turned off
 
 - **WHEN** the garden sets `:feature/enable-journals? false` and the person presses `g` then `n`
-- **THEN** the browser stays on its page, Neovim is asked nothing, and the palette lists no journal command
+- **THEN** the browser stays on its page, Neovim is asked nothing, and neither the palette nor the site search lists a journal command
 
 #### Scenario: In the block editor
 
