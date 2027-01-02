@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.336](https://github.com/codekiln/logseq-gardener/compare/v0.0.335...v0.0.336) - 2027-01-02
+
+### Added
+
+- *(live)* let a live view plugin bind a key without a palette entry (#2548) (#2549)
+
 ## [0.0.326](https://github.com/codekiln/logseq-gardener/compare/v0.0.325...v0.0.326) - 2027-01-02
 
 ### Added
