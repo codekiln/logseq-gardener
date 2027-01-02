@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.337](https://github.com/codekiln/logseq-gardener/compare/v0.0.336...v0.0.337) - 2027-01-02
 
-### Added
-
-- *(live)* let a live view plugin type at the caret in the block editor (#2546) (#2564)
+- Added `host.insertAtEditingCursor`, `host.getEditingCursorPosition` and `host.getEditingBlockContent` for live view plugins, so a plugin can type at the caret in the block editor as a Logseq plugin does (#2564)
+- Changed a plugin's `/` command, palette command and key in the live view to leave the block editor open while they run, as in Logseq (#2564)
 
 ## [0.0.336](https://github.com/codekiln/logseq-gardener/compare/v0.0.335...v0.0.336) - 2027-01-02
 
