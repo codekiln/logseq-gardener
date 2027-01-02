@@ -1,11 +1,11 @@
 ## 1. Host
 
-- [x] 1.1 In the SDK's `site/host.mjs`, add `provideStyle` to the shared host: a `<style>` element per call, placed before the `custom.css` link, a keyed replace within the plugin, and removal with the plugin's regions
+- [x] 1.1 In the live module, `live/host.mjs`, add `provideStyle` through `extend`: a `<style>` element per call, placed before the `custom.css` link, a keyed replace within the plugin, and removal with the plugin's other removers
+- [x] 1.2 Keep the shared host module, `site/host.mjs`, within its size budget
 
 ## 2. Checks in Chromium
 
-- [x] 2.1 In `plugins:browser-test`, a published garden with `custom.css` and plugins that provide styles: the place before `custom.css`, the tie `custom.css` wins, the finished-task example, the keyed replace, two plugins with one key, an empty style, chaining, the removal when `setup` throws, and the styles after navigation
-- [x] 2.2 In `live:plugin-browser-test`, a garden plugin listed in `:lsg/live-plugins` provides a style in the live view: it sits just before `custom.css`, which wins the tie, and stays after a change from Neovim
+- [x] 2.1 In `live:plugin-browser-test`, garden plugins listed in `:lsg/live-plugins` provide styles: the place before `custom.css`, the tie `custom.css` wins, the finished-task example, the keyed replace, two plugins with one key, an empty style, chaining, the removal when `setup` throws, and the styles after a change from Neovim
 
 ## 3. Docs
 

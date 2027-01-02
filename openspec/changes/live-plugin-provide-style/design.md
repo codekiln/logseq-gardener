@@ -1,6 +1,6 @@
 ## Decision
 
-`host.provideStyle(style)` adds a plugin's CSS to the page in a `<style>` element of the plugin's own, as Logseq 0.10.15's `provideStyle` does, on a published site and in the live web view alike. The host puts each plugin's styles just before the link to the garden's `custom.css`, or at the end of the head when the page has none, so the person's `custom.css` wins a tie with a plugin, as it does when Logseq starts. The styles stay while the plugin is loaded, across navigation, and go when the host unloads the plugin.
+`host.provideStyle(style)` adds a plugin's CSS to the page in a `<style>` element of the plugin's own, as Logseq 0.10.15's `provideStyle` does, in the live web view. The host puts each plugin's styles just before the link to the garden's `custom.css`, or at the end of the head when the page has none, so the person's `custom.css` wins a tie with a plugin, as it does when Logseq starts. The styles stay while the plugin is loaded and go when the host unloads the plugin.
 
 This differs from the issue, which expected plugin styles after `custom.css`. Logseq 0.10.15's code puts `custom.css` after the styles plugins provide while they load, as Context shows, and parity means following the app.
 
@@ -43,13 +43,13 @@ Logseq's own order depends on when a plugin calls `provideStyle`. A fixed order 
 
 The alternative, at the end of the head, as the issue proposed, would let a plugin override the person's `custom.css`, which Logseq does only for styles provided after start.
 
-### One host call for both kinds of page
+### In the live module, not the shared host
 
-The call needs nothing from Neovim, so it goes in the host's shared part, not in the live module. A published site's plugins get it too, with no extra cost to a page without plugins.
+The call needs nothing from Neovim, so it could serve published sites too. But the shared host module, which every published page with plugins loads, has a size budget of 4 KB gzip in `docs/parity/budgets.toml`, and it was already close to that limit. An earlier version of this change put the call there and failed the budget in CI. The live view's own module has no such budget, so the call goes there, through `extend`, the hook that already adds the settings and message calls. The issue asks only for the live view. A published site's plugin can still restyle the page with the manifest's `styles`, or add a `<style>` to `host.document` itself.
 
 ### The element names its plugin and key
 
-Each element carries `data-lsg-plugin-style="<plugin id>"`, and `data-lsg-style-key="<key>"` when the call has a key, so a person can find a plugin's styles in the browser's inspector, and the host finds a keyed style within one plugin's styles only, as Logseq's `<key>-<plugin id>` does. The host keeps the elements in the plugin's state and removes them with its regions and listeners, when `setup` throws and when the page unloads.
+Each element carries `data-lsg-plugin-style="<plugin id>"`, and `data-lsg-style-key="<key>"` when the call has a key, so a person can find a plugin's styles in the browser's inspector, and the host finds a keyed style within one plugin's styles only, as Logseq's `<key>-<plugin id>` does. The live module keeps the elements in the plugin's state and adds one function to the plugin's list of removers, the list the shared host empties with its regions and listeners, when `setup` throws and when the page unloads.
 
 ### Shapes match Logseq's
 

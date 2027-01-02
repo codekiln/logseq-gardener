@@ -2,7 +2,7 @@
 
 ### Requirement: A plugin's styles
 
-The host passed to `setup` SHALL also provide `provideStyle(style)`, on a published site and in the live web view, as Logseq 0.10.15's `logseq.provideStyle` adds a plugin's CSS to the page ([LSPlugin.core.ts](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.core.ts#L289-L306), [helpers.ts](https://github.com/logseq/logseq/blob/0.10.15/libs/src/helpers.ts#L264-L289)). `style` SHALL be a CSS string or an object with `key` and `style`. The host SHALL add the CSS in a `<style>` element that names the plugin, and SHALL insert each new element just before the page's link to the garden's `custom.css`, after the styles already provided, or at the end of the head when the page links no `custom.css`. A call whose `key` matches a style the same plugin provided earlier SHALL replace that style's text in place and add no element. A call whose CSS is not a string or holds only white space SHALL add nothing. `provideStyle` SHALL return the host. The styles SHALL stay across same-document navigation and in the live web view across page changes, and the host SHALL remove a plugin's styles when it removes the plugin's regions: when `setup` throws and when the page unloads. The host's `apiVersion` SHALL stay `1`.
+In the live web view, the host passed to `setup` SHALL provide `provideStyle(style)`, as Logseq 0.10.15's `logseq.provideStyle` adds a plugin's CSS to the page ([LSPlugin.core.ts](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.core.ts#L289-L306), [helpers.ts](https://github.com/logseq/logseq/blob/0.10.15/libs/src/helpers.ts#L264-L289)). `style` SHALL be a CSS string or an object with `key` and `style`. The host SHALL add the CSS in a `<style>` element that names the plugin, and SHALL insert each new element just before the page's link to the garden's `custom.css`, after the styles already provided, or at the end of the head when the page links no `custom.css`. A call whose `key` matches a style the same plugin provided earlier SHALL replace that style's text in place and add no element. A call whose CSS is not a string or holds only white space SHALL add nothing. `provideStyle` SHALL return the host. The styles SHALL stay across changes to the page, and the host SHALL remove a plugin's styles when it removes the plugin's regions: when `setup` throws and when the page unloads. A published site's host SHALL NOT provide `provideStyle`, so the published host module keeps its size budget. The host's `apiVersion` SHALL stay `1`.
 
 #### Scenario: Finished tasks without a line through
 
@@ -39,10 +39,10 @@ The host passed to `setup` SHALL also provide `provideStyle(style)`, on a publis
 - **WHEN** a plugin calls `host.provideStyle('  ')` or `host.provideStyle({ key: 'k', style: '' })`
 - **THEN** the head holds no new element
 
-#### Scenario: Styles stay across navigation
+#### Scenario: Styles stay across a change from Neovim
 
-- **WHEN** a plugin provides a style and the reader follows a link to another page of the published site
-- **THEN** the style still applies on the new page
+- **WHEN** a plugin provides a style and the person changes a block in Neovim
+- **THEN** the style stays in its place before the `custom.css` link
 
 #### Scenario: Setup fails after providing a style
 

@@ -7,7 +7,7 @@ A Logseq plugin that restyles the page, such as one that shows finished tasks wi
 - The plugin host gains `host.provideStyle(style)`, which takes a CSS string or `{ key, style }`, as Logseq's call does. A later call with the same `key` replaces that style. The call returns the host, so calls chain.
 - The host puts a plugin's styles just before the garden's `custom.css`, so the person's own `custom.css` still wins a tie, as it does when Logseq 0.10.15 starts.
 - The host removes a plugin's styles when it unloads the plugin.
-- The call works on a published site and in the live web view, because it needs nothing from Neovim.
+- The call is in the live web view only. The published host module is at its size budget, and the live view's own module has room.
 - Docs: `lsg/Ref/Plugin-Host-API`, with the finished-task example. The Logseq Desktop in Neovim audit covers what a person does in Logseq, not the plugin API, so it has no row to change.
 
 ## Capabilities
@@ -18,12 +18,12 @@ None.
 
 ### Modified Capabilities
 
-- `published-plugin-host`: adds the requirement `A plugin's styles`.
+- `live-plugin-host`: adds the requirement `A plugin's styles`.
 
 ## Impact
 
-- `crates/logseq-gardener-sdk/src/site/host.mjs`: the call, where its `<style>` elements go, and their removal.
-- Tests: `.mise/tasks/plugins/browser-test.py` and `.mise/tasks/live/plugin-browser-test.py`.
+- `crates/logseq-gardener-lsp/src/features/live/host.mjs`: the call, where its `<style>` elements go, and their removal.
+- Tests: `.mise/tasks/live/plugin-browser-test.py`.
 - Docs: `logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md`.
 
 ## Citations

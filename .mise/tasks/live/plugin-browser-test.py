@@ -543,20 +543,42 @@ SETTINGS_PROBE = """export default { id: 'settings-probe', apiVersion: 1, setup(
 } };
 """
 
-# Provides a style with the same selector as the garden's custom.css, which should win the tie.
-STYLE_PROBE = """export default { id: 'style-probe', apiVersion: 1, setup(host) {
-  host.provideStyle({ key: 'title', style: 'main h1 { color: rgb(255, 0, 0); }' });
+# Plugins that call host.provideStyle. The first shows finished tasks without a line through
+# and sets a rule with the same selector as the garden's custom.css, which should win the tie.
+# The second uses the same key, and the third provides a style and then throws.
+STYLE_PROBES = {
+    'style-probe': """export default { id: 'style-probe', apiVersion: 1, setup(host) {
+  window.__styleHost = host;
+  host.provideStyle('.done { text-decoration: none; }')
+    .provideStyle({ key: 'title', style: 'main h1 { color: rgb(255, 0, 0); }' });
 } };
-"""
+""",
+    'style-two': """export default { id: 'style-two', apiVersion: 1, setup(host) {
+  host.provideStyle({ key: 'title', style: 'main p { margin-top: 0; }' });
+} };
+""",
+    'style-broken': """export default { id: 'style-broken', apiVersion: 1, setup(host) {
+  host.provideStyle('main { outline: 1px solid red; }');
+  window.__styleBrokenRan = true;
+  throw new Error('fixture setup failure');
+} };
+""",
+}
+# Each stylesheet link and provided style in the head, in order: a link as its file name, a
+# style as `<plugin>:<key>:<css>`.
+STYLE_HEAD = """() => [...document.head.querySelectorAll('link[rel=stylesheet], style[data-lsg-plugin-style]')]
+  .map((node) => node.tagName === 'LINK' ? node.getAttribute('href').split('?')[0].split('/').pop()
+    : `${node.dataset.lsgPluginStyle}:${node.dataset.lsgStyleKey ?? ''}:${node.textContent}`)"""
 
 
 def check_garden_plugin(lsg, results):
     """A garden's own Clear-button plugin, listed in :lsg/live-plugins, empties a block in
     the buffer. A second garden plugin reads its settings from ~/.logseq/settings before
-    setup, writes them and hears a change another program makes. A third provides a style, which
-    goes before the garden's custom.css and stays after a change from Neovim."""
+    setup, writes them and hears a change another program makes. Three more provide styles: each
+    goes just before the garden's custom.css, which wins a tie, a key names a style within one
+    plugin, a failed setup leaves no style, and the styles stay after a change from Neovim."""
     fixture = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'plugins' / 'scratch-clear'
-    text = '- first\n- Scratch: buy pears\n- third\n'
+    text = '- first\n- Scratch: buy pears\n- third\n- DONE Water the plants\n'
     with tempfile.TemporaryDirectory(prefix='lsg-live-garden-plugins-') as temp:
         garden = Path(temp)
         (garden / 'logseq').mkdir()
@@ -568,14 +590,16 @@ def check_garden_plugin(lsg, results):
         (garden / 'plugins' / 'settings-probe' / 'probe.mjs').write_text(SETTINGS_PROBE)
         (garden / 'plugins' / 'settings-probe' / 'lsg-plugin.json').write_text(json.dumps(
             {'id': 'settings-probe', 'apiVersion': 1, 'version': '1.0.0', 'module': 'probe.mjs', 'activation': 'after-load'}))
-        (garden / 'plugins' / 'style-probe').mkdir(parents=True)
-        (garden / 'plugins' / 'style-probe' / 'probe.mjs').write_text(STYLE_PROBE)
-        (garden / 'plugins' / 'style-probe' / 'lsg-plugin.json').write_text(json.dumps(
-            {'id': 'style-probe', 'apiVersion': 1, 'version': '1.0.0', 'module': 'probe.mjs', 'activation': 'after-load'}))
+        for plugin_id, module in STYLE_PROBES.items():
+            (garden / 'plugins' / plugin_id).mkdir(parents=True)
+            (garden / 'plugins' / plugin_id / 'probe.mjs').write_text(module)
+            (garden / 'plugins' / plugin_id / 'lsg-plugin.json').write_text(json.dumps(
+                {'id': plugin_id, 'apiVersion': 1, 'version': '1.0.0', 'module': 'probe.mjs', 'activation': 'after-load'}))
         (garden / 'logseq' / 'custom.css').write_text('main h1 { color: rgb(0, 128, 0); }\n')
         (garden / 'logseq' / 'config.edn').write_text(
             '{:file/name-format :triple-lowbar :lsg/live-plugins ["plugins/scratch-clear/lsg-plugin.json"'
-            ' "plugins/settings-probe/lsg-plugin.json" "plugins/style-probe/lsg-plugin.json"]}\n')
+            ' "plugins/settings-probe/lsg-plugin.json" "plugins/style-probe/lsg-plugin.json"'
+            ' "plugins/style-two/lsg-plugin.json" "plugins/style-broken/lsg-plugin.json"]}\n')
         (garden / 'pages' / 'Notes.md').write_text(text)
         home = garden / 'home'
         settings_file = home / '.logseq' / 'settings' / 'settings-probe.json'
@@ -597,22 +621,45 @@ def check_garden_plugin(lsg, results):
                 button.click()
                 page.wait_for_function("""() => [...document.querySelectorAll('main li[data-lsg-line]')]
                   .some((li) => li.textContent.trim() === 'Scratch:Clear')""")
-                assert neovim.text == '- first\n- Scratch:\n- third\n', neovim.text
+                assert neovim.text == '- first\n- Scratch:\n- third\n- DONE Water the plants\n', neovim.text
                 assert (garden / 'pages' / 'Notes.md').read_text() == text, 'the file stays unsaved'
                 expect(button).to_have_count(1)
                 assert not errors, errors
                 results['garden_plugin_clears_block'] = True
 
-                # The probe's style sits just before custom.css, which wins the tie, and stays
-                # after the change the Clear button made.
-                page.wait_for_function("() => document.querySelector('style[data-lsg-plugin-style=\"style-probe\"]')")
-                after = page.evaluate("""() => {
-                  const style = document.querySelector('style[data-lsg-plugin-style="style-probe"]');
-                  const next = style.nextElementSibling;
-                  return { key: style.dataset.lsgStyleKey, next: next?.getAttribute('href')?.split('?')[0],
-                    color: getComputedStyle(document.querySelector('main h1')).color };
+                # The provided styles sit after lsg-site.css and just before custom.css, after
+                # the change the Clear button made; the failed setup left none, and both plugins
+                # keep their style with the key `title`.
+                page.wait_for_function('() => window.__styleHost && window.__styleBrokenRan')
+                page.wait_for_function("() => document.querySelectorAll('style[data-lsg-plugin-style]').length === 3")
+                order = page.evaluate(STYLE_HEAD)
+                provided = order[order.index('lsg-site.css') + 1:order.index('custom.css')]
+                assert sorted(provided) == sorted([
+                    'style-probe::.done { text-decoration: none; }',
+                    'style-probe:title:main h1 { color: rgb(255, 0, 0); }',
+                    'style-two:title:main p { margin-top: 0; }',
+                ]), order
+                # The finished task shows without a line through, and custom.css wins the tie.
+                shown = page.evaluate("""() => ({
+                  done: getComputedStyle(document.querySelector('main .done')).textDecorationLine,
+                  color: getComputedStyle(document.querySelector('main h1')).color })""")
+                assert shown == {'done': 'none', 'color': 'rgb(0, 128, 0)'}, shown
+                # A keyed call replaces its style in place, an empty style adds nothing, the
+                # calls chain, and styles without a key add up in the order of the calls.
+                again = page.evaluate("""() => {
+                  const mine = () => document.querySelectorAll('style[data-lsg-plugin-style="style-probe"][data-lsg-style-key="title"]');
+                  const before = mine()[0];
+                  const back = window.__styleHost.provideStyle({ key: 'title', style: 'main h1 { color: blue; }' })
+                    .provideStyle('  ').provideStyle({ key: 'title', style: '' });
+                  window.__styleHost.provideStyle('a { color: red; }').provideStyle('a { color: green; }');
+                  return { chained: back === window.__styleHost, same: mine().length === 1 && mine()[0] === before,
+                    text: mine()[0].textContent };
                 }""")
-                assert after == {'key': 'title', 'next': 'custom.css', 'color': 'rgb(0, 128, 0)'}, after
+                assert again == {'chained': True, 'same': True, 'text': 'main h1 { color: blue; }'}, again
+                order = page.evaluate(STYLE_HEAD)
+                red, green = order.index('style-probe::a { color: red; }'), order.index('style-probe::a { color: green; }')
+                assert red < green < order.index('custom.css'), order
+                assert len(order[order.index('lsg-site.css') + 1:order.index('custom.css')]) == 5, order
                 results['garden_plugin_style'] = True
 
                 # The probe read its file before setup, and the schema's default fills a
