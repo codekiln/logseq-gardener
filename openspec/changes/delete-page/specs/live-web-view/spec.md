@@ -31,7 +31,7 @@ This decides no page `lsg` knows, so the page cases of Logseq parity don't apply
 
 ### Requirement: Delete a page from More
 
-Delete page, in More or in the title's menu, SHALL first ask in the browser with Logseq's dialog: the question `Are you sure you want to delete this page and its file?` and the buttons Cancel and Yes, with the focus on Yes ([page_menu.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L31-L53)). Cancel, `Escape` or a click outside the dialog SHALL close it and change nothing. Yes SHALL ask the editor session that holds the page's buffer, with the request `lsg/deletePage` and the page's document, to delete the page. lsg's Neovim plugin SHALL answer by deleting the page as `:Lsg delete` does after its question, without asking again.
+Delete page, in More or in the title's menu, SHALL first ask in the browser with Logseq's dialog: the question `Are you sure you want to delete this page and its file?` and the buttons Cancel and Yes, with the focus on Yes ([page_menu.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page_menu.cljs#L31-L53)). Cancel, `Escape` or a click outside the dialog SHALL close it and change nothing. Yes SHALL ask the editor session that holds the page's buffer, with the request `lsg/deletePage` and the page's document, to delete the page. lsg's Neovim plugin SHALL answer by deleting the page as `:Lsg delete` does after its question, without asking again. When the page's buffer or `logseq/config.edn` has unsaved changes, Neovim SHALL refuse and say so there, as `:Lsg delete` does.
 
 #### Scenario: Delete a page
 

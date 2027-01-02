@@ -20,7 +20,7 @@ codekiln wanted to delete a page that a journal links to, and `lsg` had no way t
 
 ## Impact
 
-- `crates/logseq-gardener-lsp/src/features/commands.rs`, `live/page_menu.rs`, `live/http.rs` and `live/live.js`.
+- `crates/logseq-gardener-lsp/src/features/commands.rs`, `live/page_menu.rs`, `live/live.js` and `live/live.css`.
 - `lua/lsg/commands.lua`, `keys.lua`, `init.lua`, `server.lua`, `doc/lsg.txt`.
 - Tests: `tests/lsp_delete_page.rs`, `tests/lsp_live_view.rs`, `tests/nvim/delete_page.lua`, `.mise/tasks/live/page-menu-browser-test.py`.
 - Docs: the Links and Pages audit page, a keymap page for `\D`, the Neovim Cheat Sheet and a journal entry.

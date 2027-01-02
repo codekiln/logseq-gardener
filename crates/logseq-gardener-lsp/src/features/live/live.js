@@ -3104,18 +3104,20 @@
     actions.append(cancel, yes);
     box.append(question, actions);
     const outside = event => { if (!box.contains(event.target)) done(false); };
+    // The dialog takes every key while it is open, before the page's own listeners, so the
+    // page's keys wait. Enter or Space answers for the focused button, and changes nothing when
+    // neither has the focus.
     const keys = event => {
-      // The dialog takes every key while it is open, so the page's own keys wait.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.type !== 'keydown') return;
       if (event.key === 'Escape') done(false);
       else if (event.key === 'Tab') (document.activeElement === yes ? cancel : yes).focus();
-      else if (event.key === 'Enter' || event.key === ' ') done(document.activeElement !== cancel);
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
+      else if (event.key === 'Enter' || event.key === ' ') done(document.activeElement === yes);
     };
     const done = answer => {
       document.removeEventListener('mousedown', outside, true);
-      document.removeEventListener('keydown', keys, true);
+      for (const type of ['keydown', 'keyup', 'keypress']) window.removeEventListener(type, keys, true);
       box.remove();
       if (back?.isConnected) back.focus?.();
       resolve(answer);
@@ -3123,7 +3125,7 @@
     cancel.addEventListener('click', () => done(false));
     yes.addEventListener('click', () => done(true));
     document.addEventListener('mousedown', outside, true);
-    document.addEventListener('keydown', keys, true);
+    for (const type of ['keydown', 'keyup', 'keypress']) window.addEventListener(type, keys, true);
     document.body.append(box);
     yes.focus();
   });

@@ -546,8 +546,9 @@ fn delete_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
     if name.eq_ignore_ascii_case("contents") {
         return Err(failed("Logseq doesn't delete the Contents page".to_owned()));
     }
-    // Plan the favorites' edit before the file moves, so a config that can't be read stops
-    // the delete with nothing changed.
+    // Plan the favorites' edit before the file moves, so a `logseq/config.edn` that can't be
+    // read stops the delete with nothing changed. A `:favorites` that doesn't parse is left
+    // as it is, as it can't name the page.
     let (config, open) = config_text(server)?;
     let unfavorite = match favorite_edit(&config, &name) {
         Ok(edit) if edit.change == FavoriteChange::Removed => Some(edit),

@@ -78,36 +78,44 @@ function M.show(answer, client)
 end
 
 -- Opens the graph's home page. `client` is the graph's client, for a buffer no client is attached
--- to, such as the dashboard. `done` runs once the home page shows.
+-- to, such as the dashboard. `done` runs once the home page shows, or once it fails to.
 ---@param client? vim.lsp.Client
 ---@param done? fun()
 function M.open(client, done)
+  local function finish()
+    if done then
+      done()
+    end
+  end
   client = client or server.client(0) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     -- Before any page is open, such as at Neovim's start in a garden's folder, start the garden's
     -- server, as the start screen does.
     local dashboard = require("lsg.dashboard")
     if dashboard.root() then
-      dashboard.with_client(M.open)
+      dashboard.with_client(function(started)
+        M.open(started, done)
+      end)
       return
     end
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
+    finish()
     return
   end
   if not server.offers(client, "lsg.home") then
     vim.notify("The running lsg lacks lsg.home. Update lsg to use this command.", vim.log.levels.WARN)
+    finish()
     return
   end
   client:request("workspace/executeCommand", { command = "lsg.home", arguments = {} }, function(err, answer)
     if err then
       vim.notify(err.message, vim.log.levels.WARN)
+      finish()
       return
     end
     vim.schedule(function()
       M.show(answer, client)
-      if done then
-        done()
-      end
+      finish()
     end)
   end, 0)
 end
