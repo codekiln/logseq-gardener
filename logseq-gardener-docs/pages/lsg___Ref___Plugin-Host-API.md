@@ -63,6 +63,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
 		  | `createPage(name, properties, options)` | Only in the live web view: makes a page, as Logseq's `createPage` does, and opens it unless `options.redirect` is `false`. A published site has no `createPage`. |
+		  | `renamePage(oldName, newName)` | Only in the live web view: asks Neovim to rename a page and every link to it, as Logseq's `renamePage` does. A published site has no `renamePage`. |
 		  | `currentPage()` | Only in the live web view: the page the view shows, or the block it is zoomed into, as Logseq's `getCurrentPage` does. A published site has no `currentPage`. |
 		  | `currentBlock()` | Only in the live web view: the block you are editing, or the first selected block, as Logseq's `getCurrentBlock` does. A published site has no `currentBlock`. |
 		  | `selectedBlocks()` | Only in the live web view: the blocks you selected, as Logseq's `getSelectedBlocks` does. A published site has no `selectedBlocks`. |
@@ -262,6 +263,20 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- The name is trimmed, and `[[ ]]` around it, `#` before it and one slash at either end are taken off, as Logseq does. When that finds a page with a file, such as `[[Fruit]]`, the call settles with the page, changes nothing and opens the page unless `redirect` is `false`. A namespaced name such as `Books/Dune` makes the one page; its parent gets no file.
 			- In a garden whose `:file/name-format` is `:legacy`, Logseq also writes a `title::` property for some titles, such as `Books/Dune`, and then writes a file even without properties. `lsg` writes those gardens' new pages as it writes any other's.
 			- The call settles with `null` and writes nothing when the name is empty, when `format` is given and is not `markdown`, when a file is already at the new page's path, or when a Neovim buffer has that path open. It also settles with `null` when the live view's server doesn't answer in time, which can happen after the file was written. A property whose key is empty or holds a colon, or whose value is `null`, an object or text with a line break, is left out.
+		- ### Rename a page
+			- `renamePage(oldName, newName)` renames a page, as Logseq 0.10.15's [`renamePage`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L578-L579) does, and settles with `{ landed: true }` once Neovim has made the change, or with `{ landed: false, reason }`:
+				- ```js
+				  host.registerCommandPalette?.({ key: 'into-books', label: 'Move this page under Books' }, async () => {
+				    const page = await host.currentPage();
+				    if (page && !page.originalName.startsWith('Books/')) await host.renamePage(page.originalName, `Books/${page.originalName}`);
+				  });
+				  ```
+			- The rename is the one [`<leader>cr`]([[lsg/Keymap/Space-cr]]) makes in Neovim: the page's file gets the new name, its namespace children follow, and every link, tag and property value that names the page changes. For a page with no file, such as one only links name, the rename changes those links. `oldName` finds the page as `getPage` finds it, in any letter case.
+			- A new name that another page has merges the page into that page, with no question, as Logseq's `renamePage` asks none. The blocks of both pages stay, in the other page's file.
+			- The Neovim that has the page open makes the change, or the Neovim you opened the live view from. Either one changes every file the rename touches, open or not, and leaves them unsaved, as [`<leader>cr`]([[lsg/Keymap/Space-cr]]) does; `:wa` saves them.
+			- The browser stays on its page, so your code can rename many pages in a row. When the rename takes away the address of the page the browser shows, because you renamed that page or its namespace parent, or merged it into another, the browser goes to the page's new address.
+			- An empty `newName` shows Logseq's error "Please use a valid name, empty name is not allowed!" and settles with `{ landed: false, reason: 'refused' }`. The same name changes nothing and settles with `landed: true`.
+			- A name that finds no page, a name that is another page's alias, and a rename [`<leader>cr`]([[lsg/Keymap/Space-cr]]) refuses, such as a journal with no file, a new name that is a journal date, or a page another Neovim has open with unsaved changes, change nothing, settle with `reason: 'refused'` and log the reason with your plugin's id in the browser's console. Logseq renames an alias as a page of its own; `lsg` keeps no such page, so rename the page the alias belongs to.
 		- ### The current page and blocks
 			- `currentPage()`, `currentBlock()` and `selectedBlocks()` tell a plugin what you are working on, as Logseq 0.10.15's [`getCurrentPage`, `getSelectedBlocks`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L528-L540) and [`getCurrentBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L704-L712) do. Each returns a promise. A block comes back as a block name, the same as `block(element)` gives, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls:
 				- ```js

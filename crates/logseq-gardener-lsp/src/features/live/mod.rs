@@ -763,11 +763,16 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
         }
         ToMain::Rename {
             path,
+            page,
             name,
             run,
             reply,
         } => {
-            if !run {
+            if let Some(old) = page {
+                if let Err(answer) = rename::plugin(hub, &old, &name, Some(&path), reply.clone()) {
+                    let _ = reply.send(answer);
+                }
+            } else if !run {
                 let _ = reply.send(rename::check(hub, &path, &name));
             } else if let Err(answer) = rename::run(hub, &path, &name, reply.clone()) {
                 let _ = reply.send(answer);

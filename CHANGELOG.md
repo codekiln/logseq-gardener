@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.333](https://github.com/codekiln/logseq-gardener/compare/v0.0.332...v0.0.333) - 2027-01-02
+
+- Added `host.renamePage` for live view plugins, which renames a page, its namespace children and every link to it through Neovim, as Logseq's `renamePage` does (#2535)
+
 ## [0.0.332](https://github.com/codekiln/logseq-gardener/compare/v0.0.331...v0.0.332) - 2027-01-02
 
 - Added `host.registerUIItem` and `host.provideModel`, so a live view plugin can put its own button in the header or beside the page title, as Logseq plugins do (#2529)
