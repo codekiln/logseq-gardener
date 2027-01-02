@@ -28,5 +28,5 @@ Logseq 0.10.15 sets `:page-title/context` when the title gets a right mouse butt
 
 ## Risks / Trade-offs
 
-- [The state request fails] → The script keeps the browser's menu when it has no page state from before, and otherwise opens with the last labels, as More does.
+- [The state request fails] → With no page state from an earlier answer, the browser's menu shows. After an earlier answer, the right-click opens nothing, and the browser's console logs the error, as More then shows no page items.
 - [The title is redrawn between the click and the answer] → The menu opens at the pointer's place and needs no element of the title.

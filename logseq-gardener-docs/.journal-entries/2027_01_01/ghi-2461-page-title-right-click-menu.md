@@ -1,0 +1,1 @@
+- Today a right-click on the page's title in the live view started opening Logseq's page menu at the pointer, with the same items as More. See [Issue #2461 · Open the page menu with a right-click on the page title in the live view](https://github.com/codekiln/logseq-gardener/issues/2461).
