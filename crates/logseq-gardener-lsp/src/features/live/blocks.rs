@@ -181,7 +181,10 @@ pub(crate) fn with_template(
 /// The page `text` with the fold of each block whose bullet is on one of `starts`, counted
 /// from 1, set as [`with_collapsed`] sets it, as Logseq's `set-blocks-collapsed!` folds
 /// several blocks at once. The blocks change from the last up, so the lines of the blocks
-/// still to change stay where `starts` names them. `None` when a line starts no block.
+/// still to change stay where `starts` names them. A block without children stays open, as
+/// Logseq's `collapse-block!` folds only a block that `collapsable?` accepts. `None` when a
+/// line starts no block.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3395-L3504
 pub(crate) fn fold_all(text: &str, starts: &[usize], collapsed: bool) -> Option<String> {
     let mut starts = starts.to_vec();
     starts.sort_unstable();
@@ -189,6 +192,12 @@ pub(crate) fn fold_all(text: &str, starts: &[usize], collapsed: bool) -> Option<
     let mut new = text.to_owned();
     for &line in starts.iter().rev() {
         let block = own_lines(&new, line)?;
+        if collapsed {
+            let (_, own_end, end) = subtree(&split_lines(&new).0, line)?;
+            if own_end == end {
+                continue;
+            }
+        }
         let content = with_collapsed(&block.text, collapsed);
         new = plan(&new, line, &content, &Action::Text)?.0;
     }
@@ -1661,6 +1670,18 @@ mod tests {
             None,
             "line 9 starts no block"
         );
+    }
+
+    #[test]
+    fn leaves_a_block_without_children_open() {
+        let text = "- a\n\t- b\n- c\n";
+        assert_eq!(
+            fold_all(text, &[2, 3], true).unwrap(),
+            text,
+            "b and c have no children"
+        );
+        let folded = "- c\n  collapsed:: true\n";
+        assert_eq!(fold_all(folded, &[1], false).unwrap(), "- c\n");
     }
 
     #[test]

@@ -124,6 +124,39 @@ test('removing a property the block lacks sends nothing and lands', async () => 
   assert.deepEqual(sent, []);
 });
 
+// setBlockCollapsed through a plugin's host object, with the fold requests it posts.
+async function folding(content, answers) {
+  const { host, sent } = await live(content, answers);
+  const target = {};
+  host.extend(target, 'fold-test', { commands: new Set() });
+  return { fold: target.setBlockCollapsed, sent };
+}
+
+test('setBlockCollapsed posts the fold request under the name text returned', async () => {
+  const { fold, sent } = await folding('Plants');
+  assert.deepEqual(await fold(UUID, true), { landed: true, block: { uuid: UUID, line: 3, version: 5 } });
+  assert.deepEqual(await fold({ uuid: null, line: 3, version: 4 }, { flag: false }), { landed: true, block: { uuid: null, line: 3, version: 5 } });
+  assert.deepEqual(sent, [
+    { source: 'pages/plants.md', line: 3, version: 4, collapsed: true },
+    { source: 'pages/plants.md', line: 3, version: 4, collapsed: false },
+  ]);
+});
+
+test("setBlockCollapsed reads Logseq's forms of flag", async () => {
+  const { fold, sent } = await folding('Plants\ncollapsed:: true', [{ text: 'Plants\ncollapsed:: true', line: 3, version: 4 }, { text: 'Plants', line: 3, version: 4 }]);
+  await fold(UUID, 'toggle');
+  await fold(UUID, { flag: 'toggle' });
+  await fold(UUID, 'yes');
+  await fold(UUID);
+  assert.deepEqual(sent.map(({ collapsed }) => collapsed), [false, true, true, false]);
+});
+
+test('setBlockCollapsed sends nothing after a stale read', async () => {
+  const { fold, sent } = await folding('Plants', [{ result: 'stale' }]);
+  assert.deepEqual(await fold({ uuid: null, line: 3, version: 4 }, true), { landed: false, reason: 'stale' });
+  assert.deepEqual(sent, []);
+});
+
 // The block menu items a plugin adds, and how live.js runs them.
 const hostOf = (calls, named = { uuid: null, line: 3, version: 4 }) => ({
   active: [],
