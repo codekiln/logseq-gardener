@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -571,6 +571,34 @@ export default (host) => {
     return deepFreeze(answer?.page ?? null);
   };
 
+  // Rename a page, as Logseq 0.10.15's renamePage runs `rename!` with no question: the server
+  // finds the page as getPage does and sends the rename that `<leader>cr` plans to Neovim, which
+  // renames the file, its namespace children and every link, or merges the page into one that
+  // already has the name. The browser goes to the renamed page only when it is the page shown,
+  // whose address the rename takes away. An empty name shows Logseq's error and changes
+  // nothing; a rename the server refuses logs a warning under the plugin's id.
+  const renamePage = async (id, oldName, newName) => {
+    if (typeof oldName !== 'string' || !oldName.trim()) return settle('refused');
+    if (typeof newName !== 'string' || !newName.trim()) {
+      showMsg('Please use a valid name, empty name is not allowed!', 'error');
+      return settle('refused');
+    }
+    const answer = await fetch('/_lsg/live/rename', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: view.source, page: oldName, name: newName, run: true }),
+    }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+    const result = answer?.result;
+    if (result === 'landed' || result === 'same') {
+      if (answer.route && answer.route !== location.pathname) setTimeout(() => view.go?.(answer.route), 0);
+      return freeze({ landed: true });
+    }
+    if (result === 'timeout') return settle('timeout');
+    console.warn(`lsg plugin ${id}: renamePage ${answer?.message ?? (result === 'closed' ? 'needs a Neovim connected to the live view' : 'got no answer')}`);
+    return settle('refused');
+  };
+
   // The page shown, the block being edited and the selected blocks, as Logseq's
   // getCurrentPage, getCurrentBlock and getSelectedBlocks answer. live.js tells which blocks
   // these are; each comes back as the name host.block gives. A zoomed view's current page is
@@ -865,12 +893,13 @@ export default (host) => {
     if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
   };
 
-  // Give a plugin's host object createPage, moveBlock, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
+  // Give a plugin's host object createPage, moveBlock, renamePage, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
   // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
     createPage: { enumerable: true, value: createPage },
     moveBlock: { enumerable: true, value: (src, target, options) => moveBlock(id, src, target, options) },
+    renamePage: { enumerable: true, value: (oldName, newName) => renamePage(id, oldName, newName) },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     // Open and close the plugin's settings form, as Logseq's showSettingsUI and hideSettingsUI
     // open and close its settings panel. live.js draws the form.

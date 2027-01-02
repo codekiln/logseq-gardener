@@ -28,8 +28,8 @@ pub(super) struct Renaming {
     request: RequestId,
     deadline: Instant,
     /// The file and title of the page the browser goes to once the rename lands: the renamed
-    /// page, or the page it merged into.
-    to: (PathBuf, String),
+    /// page, or the page it merged into. `None` when the browser stays where it is.
+    to: Option<(PathBuf, String)>,
     reply: mpsc::Sender<Value>,
 }
 
@@ -44,9 +44,11 @@ impl Renaming {
 
     pub(super) fn settle(self, result: &str) {
         let mut answer = json!({ "result": result });
-        if result == "landed" {
-            answer["path"] = json!(self.to.0);
-            answer["title"] = json!(self.to.1);
+        if result == "landed"
+            && let Some((path, title)) = self.to
+        {
+            answer["path"] = json!(path);
+            answer["title"] = json!(title);
         }
         let _ = self.reply.send(answer);
     }
@@ -56,11 +58,10 @@ impl Renaming {
 /// reason the rename is refused.
 fn planned<'a>(
     server: &'a Server,
-    path: &Path,
+    page: &PageId,
     name: &str,
 ) -> Result<(RenamePlan<'a>, WorkspaceEdit), String> {
-    let page = PageId::Document(path.into());
-    let plan = rename::plan_page(server, &page, name)
+    let plan = rename::plan_page(server, page, name)
         .map_err(|refusal| rename::refused(refusal).message)?;
     let edit = rename::workspace_edit(server, &plan).map_err(|error| error.message)?;
     crate::features::sync::check_edit(server, &edit).map_err(|error| error.message)?;
@@ -90,7 +91,8 @@ pub(super) fn check(hub: &mut Hub, path: &Path, name: &str) -> Value {
     let Some((session, _)) = holder(hub, path) else {
         return json!({ "result": "closed" });
     };
-    hub.view(session, |server| match planned(server, path, name) {
+    let page = PageId::Document(path.into());
+    hub.view(session, |server| match planned(server, &page, name) {
         Err(message) => json!({ "result": "refused", "message": message }),
         Ok((plan, _)) => {
             let kind = if plan.is_empty() {
@@ -116,38 +118,111 @@ pub(super) fn run(
     let Some((session, _)) = holder(hub, path) else {
         return Err(json!({ "result": "closed" }));
     };
+    let page = PageId::Document(path.into());
+    send(hub, session, &page, Some(path), name, true, reply)
+}
+
+/// Rename the page a plugin names `old` to `name`, as Logseq 0.10.15's `renamePage` runs
+/// `rename!` with no question. The name finds the page as `host.getPage` finds it. The editor
+/// that holds the page's file applies the rename, or else the editor that leads the view,
+/// since the edit reaches every file it changes whether a buffer holds the file or not. The
+/// answer names the page to go to only when the renamed page is `shown`, the page the browser
+/// shows, whose address the rename takes away.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L578-L579
+pub(super) fn plugin(
+    hub: &mut Hub,
+    old: &str,
+    name: &str,
+    shown: Option<&Path>,
+    reply: mpsc::Sender<Value>,
+) -> Result<(), Value> {
+    let refused = |message: &str| json!({ "result": "refused", "message": message });
+    let Some(found) = super::pages::find(&hub.shared.index, old, crate::clock::today()) else {
+        return Err(refused("cannot rename: no page has that name"));
+    };
+    let (page, path) = match found.file {
+        Some(file) => (PageId::Document(file.as_path().into()), Some(file)),
+        None => match hub.shared.index.page_id(old) {
+            // The name finds a page with a file only through an alias, and Logseq renames the
+            // alias's own page, which `lsg` doesn't keep.
+            PageId::Document(_) => {
+                return Err(refused(
+                    "cannot rename: the name is an alias of another page; rename that page",
+                ));
+            }
+            page => (page, None),
+        },
+    };
+    let holder = path.as_deref().and_then(|path| {
+        hub.sessions
+            .iter()
+            .find(|(_, session)| !session.uris_of(path).is_empty())
+            .map(|(id, _)| *id)
+    });
+    let leader = hub
+        .shared
+        .live
+        .as_ref()
+        .map(|live| live.leader)
+        .filter(|leader| hub.sessions.contains_key(leader));
+    let Some(session) = holder
+        .or(leader)
+        .or_else(|| hub.sessions.keys().next().copied())
+    else {
+        return Err(json!({ "result": "closed" }));
+    };
+    let go = path.is_some() && path.as_deref() == shown;
+    send(hub, session, &page, path.as_deref(), name, go, reply)
+}
+
+/// Send the rename of `page`, whose file is at `path` when it has one, to `name` to the editor
+/// of `session`. With `go`, the answer names the page the browser goes to.
+fn send(
+    hub: &mut Hub,
+    session: u32,
+    page: &PageId,
+    path: Option<&Path>,
+    name: &str,
+    go: bool,
+    reply: mpsc::Sender<Value>,
+) -> Result<(), Value> {
     hub.view(session, |server| {
-        let (plan, edit) = planned(server, path, name)
+        let (plan, edit) = planned(server, page, name)
             .map_err(|message| json!({ "result": "refused", "message": message }))?;
         if plan.is_empty() {
             return Err(json!({ "result": "same" }));
         }
-        let to = match plan.merges.iter().find(|merge| merge.path == path) {
-            Some(merge) => (merge.into_path.clone(), merge.into.clone()),
-            None => {
-                let file = plan
-                    .documents
-                    .iter()
-                    .find(|document| document.path == path)
-                    .map_or_else(|| path.to_path_buf(), |document| document.new_path().into());
-                let title = plan
-                    .pages
-                    .iter()
-                    .find(|page| page.path == path)
-                    .map_or_else(|| name.trim().to_owned(), |page| page.to.clone());
-                (file, title)
+        let to = path.filter(|_| go).map(|path| {
+            match plan.merges.iter().find(|merge| merge.path == path) {
+                Some(merge) => (merge.into_path.clone(), merge.into.clone()),
+                None => {
+                    let file = plan
+                        .documents
+                        .iter()
+                        .find(|document| document.path == path)
+                        .map_or_else(|| path.to_path_buf(), |document| document.new_path().into());
+                    let title = plan
+                        .pages
+                        .iter()
+                        .find(|page| page.path == path)
+                        .map_or_else(|| name.trim().to_owned(), |page| page.to.clone());
+                    (file, title)
+                }
             }
-        };
-        let merge = rename::merge_from(&plan, path);
+        });
+        // The editor that holds the page shows the page a merge went into once the renamed
+        // page's file is gone, as after `textDocument/rename`.
+        let held = path.filter(|path| !server.session.uris_of(path).is_empty());
+        let merge = held.and_then(|path| rename::merge_from(&plan, path));
         let request = server
             .apply_edit(ApplyWorkspaceEditParams {
                 label: Some("Rename page".to_owned()),
                 edit,
             })
             .map_err(|error| json!({ "result": "refused", "message": error.message }))?;
-        // The editor shows the page a merge went into once the renamed page's file is gone,
-        // as after `textDocument/rename`.
-        server.session.merge = merge;
+        if held.is_some() {
+            server.session.merge = merge;
+        }
         let Some(live) = &mut server.shared.live else {
             return Err(json!({ "result": "closed" }));
         };

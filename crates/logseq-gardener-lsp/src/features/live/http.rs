@@ -123,9 +123,11 @@ pub(crate) enum ToMain {
     },
     /// What renaming the page at `path` to `name` would do, or with `run`, rename it through
     /// the editor that holds the page; the reply is the answer, which after a rename names the
-    /// file and title of the page the browser goes to.
+    /// file and title of the page the browser goes to. With `page`, a plugin's
+    /// `host.renamePage` renames the page of that name, and `path` is the page the view shows.
     Rename {
         path: PathBuf,
+        page: Option<String>,
         name: String,
         run: bool,
         reply: Sender<Value>,
@@ -1364,11 +1366,14 @@ fn page_menu(
     )
 }
 
-/// The body of a rename request: the page, the new name, and whether to rename or only to
-/// say what the name would do.
+/// The body of a rename request: the page the view shows, the new name, and whether to rename
+/// or only to say what the name would do. A plugin's `host.renamePage` names the page to
+/// rename in `page`, and always renames.
 #[derive(Deserialize)]
 struct RenameBody {
     source: PathBuf,
+    #[serde(default)]
+    page: Option<String>,
     name: String,
     #[serde(default)]
     run: bool,
@@ -1395,6 +1400,7 @@ fn rename(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io
         .main
         .send(ToMain::Rename {
             path: body.source,
+            page: body.page,
             name: body.name,
             run: body.run,
             reply,

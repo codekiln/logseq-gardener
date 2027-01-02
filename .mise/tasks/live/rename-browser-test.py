@@ -15,7 +15,10 @@ the scenarios of the requirement `Rename a page by editing its title`: the same 
 the input, an empty name warns and puts the old name back, Cancel and `Escape`, in the input
 and in the dialog, change nothing,
 Yes renames the page and its links and goes to the renamed page, a name another page has
-merges into that page, and a journal's title opens no input. Prints one JSON line of results.
+merges into that page, and a journal's title opens no input. A plugin's `host.renamePage`,
+checked against the requirement `Renaming a page from a plugin`, renames a page the browser
+doesn't show and its links while the browser stays, renames the page shown and goes to it, and
+shows Logseq's error for an empty name. Prints one JSON line of results.
 """
 import argparse
 import importlib.util
@@ -100,6 +103,71 @@ class Neovim(shared.Neovim):
 def click_title(page):
     page.click('main > h1')
     page.wait_for_selector('main > h1 > input')
+
+
+def plugin_renames(lsg, results, cache):
+    """A plugin renames pages with host.renamePage, with no question, through Neovim."""
+    with sync_playwright() as playwright, tempfile.TemporaryDirectory(prefix='lsg-live-plugin-rename-', dir=cache) as temp:
+        garden = Path(temp)
+        for folder in ('logseq', 'pages'):
+            (garden / folder).mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(shared.CONFIG)
+        (garden / 'pages' / 'Pear.md').write_text(TEXT)
+        (garden / 'pages' / 'Apple.md').write_text('- [[Fruit]] and [[Pear]]\n')
+        (garden / 'pages' / 'Fruit.md').write_text('- fruit\n')
+        neovim = Neovim(lsg, garden)
+        uri = (garden / 'pages' / 'Pear.md').as_uri()
+        neovim.open(uri, TEXT)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+
+        def host_module(route):
+            body = route.fetch().text().replace('"on-demand"', '"after-load"')
+            route.fulfill(body=body, content_type='text/javascript')
+        page.route('**/lsg-host-*.mjs', host_module)
+        page.route('**/plugins/page-maturity/page-maturity.mjs',
+                   lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                               content_type='text/javascript'))
+        page.route('**/plugins/sequence-header/sequence-header.mjs',
+                   lambda route: route.fulfill(body=shared.LISTENER, content_type='text/javascript'))
+        rename = '([old, name]) => window.__host.renamePage(old, name)'
+        try:
+            page.goto(answer['result']['url'], wait_until='load')
+            page.wait_for_function('window.__host')
+
+            # A page the browser doesn't show: its file and its links change, and the browser stays.
+            shown = page.url
+            result = page.evaluate(rename, ['fruit', 'Fruits'])
+            assert result == {'landed': True}, result
+            assert not (garden / 'pages' / 'Fruit.md').exists()
+            assert (garden / 'pages' / 'Fruits.md').read_text() == '- fruit\n'
+            assert (garden / 'pages' / 'Apple.md').read_text() == '- [[Fruits]] and [[Pear]]\n'
+            assert page.url == shown, page.url
+            assert neovim.renames(), 'the rename went through Neovim'
+            results['plugin_renames_another_page'] = True
+
+            # An empty name shows Logseq's error and sends nothing.
+            asked = len(neovim.renames())
+            result = page.evaluate(rename, ['pear', ' '])
+            assert result == {'landed': False, 'reason': 'refused'}, result
+            page.wait_for_selector('.lsg-live-toast >> text=Please use a valid name, empty name is not allowed!')
+            assert len(neovim.renames()) == asked
+            results['plugin_empty_name_warns'] = True
+
+            # The page shown: the browser goes to the renamed page.
+            with page.expect_navigation():
+                result = page.evaluate(rename, ['Pear', 'Pears'])
+            assert result == {'landed': True}, result
+            page.wait_for_function('() => document.querySelector("main > h1")?.textContent === "Pears"')
+            assert (garden / 'pages' / 'Apple.md').read_text() == '- [[Fruits]] and [[Pears]]\n'
+            results['plugin_renames_the_shown_page'] = True
+            assert not errors, errors
+        finally:
+            browser.close()
+            neovim.stop()
 
 
 def main():
@@ -223,6 +291,7 @@ def main():
         finally:
             browser.close()
             neovim.stop()
+    plugin_renames(lsg, results, cache)
     print(json.dumps(results))
 
 
