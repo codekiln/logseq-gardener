@@ -5147,3 +5147,82 @@ fn a_plugin_makes_a_page_as_logseq_creates_it() {
     assert!(page.body.contains("lsg-empty-page"), "{}", page.body);
     client.shutdown();
 }
+
+/// What `/_lsg/live/configs` answers, for `host.getUserConfigs` and `host.getCurrentGraph`.
+fn configs(host: &str, token: &str) -> Value {
+    let reply = exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/configs HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+#[test]
+fn a_plugin_reads_the_garden_s_settings_and_graph() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :preferred-workflow :todo :preferred-format :Markdown\n :journal/page-title-format \"yyyy-MM-dd\" :start-of-week 0\n :feature/enable-flashcards? false :ui/show-brackets? false}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let folder = garden.root.to_string_lossy().into_owned();
+    let url = format!("logseq_local_{folder}");
+    let name = garden
+        .root
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+
+    let answer = configs(&host, &token);
+    assert_eq!(
+        answer["configs"],
+        json!({
+            "preferredFormat": "markdown",
+            "preferredWorkflow": "todo",
+            "preferredTodo": "TODO",
+            "preferredDateFormat": "yyyy-MM-dd",
+            "preferredStartOfWeek": 0,
+            "currentGraph": url,
+            "showBrackets": false,
+            "enabledJournals": true,
+            "enabledFlashcards": false,
+            "me": null,
+        })
+    );
+    assert_eq!(
+        answer["graph"],
+        json!({ "url": url, "name": name, "path": folder })
+    );
+
+    // The file is read on each request, so a changed setting shows in the next one, and a
+    // garden without the file gets Logseq's defaults.
+    garden.remove("logseq/config.edn");
+    let answer = configs(&host, &token);
+    assert_eq!(
+        answer["configs"],
+        json!({
+            "preferredFormat": "markdown",
+            "preferredWorkflow": "now",
+            "preferredTodo": "LATER",
+            "preferredDateFormat": "MMM do, yyyy",
+            "preferredStartOfWeek": 6,
+            "currentGraph": url,
+            "showBrackets": true,
+            "enabledJournals": true,
+            "enabledFlashcards": true,
+            "me": null,
+        })
+    );
+
+    let reply = get(&host, "/_lsg/live/configs");
+    assert_eq!(reply.status, 403, "{}", reply.body);
+    client.shutdown();
+}

@@ -318,6 +318,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
         ("GET", "_lsg/live/page") => page(&mut stream, shared, &request),
         ("GET", "_lsg/live/address") => address(&mut stream, shared, &request),
+        ("GET", "_lsg/live/configs") => configs(&mut stream, shared, &request),
         ("POST", "_lsg/live/create-page") => create_page(&mut stream, shared, &request),
         ("GET", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "GET"),
         ("POST", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "POST"),
@@ -1244,6 +1245,56 @@ fn address(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::i
         answer.as_bytes(),
         "GET",
     )
+}
+
+/// What a plugin's `host.getUserConfigs` and `host.getCurrentGraph` answer, less the theme and
+/// the language, which the browser adds: the garden's settings, read from `logseq/config.edn`
+/// now, with Logseq 0.10.15's keys, and the graph as `{ url, name, path }`. Logseq names a
+/// folder's graph `logseq_local_` and the folder.
+fn configs(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
+    }
+    let answer = configs_answer(&shared.root).to_string();
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        answer.as_bytes(),
+        "GET",
+    )
+}
+
+/// The body of [`configs`] for the garden at `root`.
+fn configs_answer(root: &Path) -> Value {
+    use logseq_gardener_sdk::garden_settings::{GardenSettings, TaskWorkflow};
+    let (settings, _) = GardenSettings::read(root);
+    let folder = root.canonicalize().unwrap_or_else(|_| root.to_owned());
+    let path = folder.to_string_lossy().into_owned();
+    let url = format!("logseq_local_{path}");
+    let name = folder
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let (workflow, todo) = match settings.task_workflow {
+        TaskWorkflow::Now => ("now", "LATER"),
+        TaskWorkflow::Todo => ("todo", "TODO"),
+    };
+    json!({
+        "configs": {
+            "preferredFormat": settings.preferred_format,
+            "preferredWorkflow": workflow,
+            "preferredTodo": todo,
+            "preferredDateFormat": settings.journal_title_format,
+            "preferredStartOfWeek": settings.start_of_week,
+            "currentGraph": url,
+            "showBrackets": settings.show_brackets,
+            "enabledJournals": settings.features.journals,
+            "enabledFlashcards": settings.features.flashcards,
+            "me": null,
+        },
+        "graph": { "url": url, "name": name, "path": path },
+    })
 }
 
 /// The body of a `host.createPage` call, with Logseq's argument names.

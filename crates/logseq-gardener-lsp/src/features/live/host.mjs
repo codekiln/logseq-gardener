@@ -10,7 +10,8 @@
 // in `extend`'s properties, or in the host object in crates/logseq-gardener-sdk/src/site/host.mjs,
 // and put its tests in a test file of its own, such as tests/live-host-<call>.test.cjs. Then two
 // pull requests that each add a call change different lines, unless their names sort next to
-// each other.
+// each other. Prefer `extend` for a call that needs nothing from the site's host: every
+// published site with a plugin loads that host, and `mise run parity:budgets` caps its size.
 const freeze = Object.freeze;
 
 // A block's property lines, as Logseq 0.10.15's `simplified-property?` and `insert-property`
@@ -643,6 +644,26 @@ export default (host) => {
   const getPage = (name) => askPage(name, false);
   const getPageBlocksTree = (name) => askPage(name, true);
 
+  // The garden's settings and its graph, as Logseq 0.10.15's getUserConfigs and getCurrentGraph
+  // answer them. The server reads logseq/config.edn on each call, so a changed setting shows
+  // in the next one; the browser adds the theme the view draws and its own language, since lsg
+  // keeps neither setting. Each settles with null when the server gives no answer.
+  const askConfigs = () => fetch('/_lsg/live/configs', { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null);
+  const themeMode = () => {
+    const drawn = window.logseqGardenerTheme?.appearance?.();
+    if (drawn === 'dark' || drawn === 'light') return drawn;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  };
+  const getUserConfigs = async () => {
+    const answer = await askConfigs();
+    if (!answer?.configs) return null;
+    const language = typeof navigator === 'undefined' ? null : navigator.language ?? null;
+    return deepFreeze({ preferredLanguage: language, preferredThemeMode: themeMode(), ...answer.configs });
+  };
+  const getCurrentGraph = async () => deepFreeze((await askConfigs())?.graph ?? null);
+
   // Make a page, as Logseq 0.10.15's createPage does: the server answers with the page the
   // name finds, or writes the new page's file when `properties` give it one, and with
   // `redirect` opens it in Neovim and names its route, which the browser then goes to. The
@@ -1079,8 +1100,10 @@ export default (host) => {
   const extend = (target, id, state) => Object.defineProperties(target, {
     closeMsg: { enumerable: true, value: closeMsg },
     createPage: { enumerable: true, value: createPage },
+    getCurrentGraph: { enumerable: true, value: getCurrentGraph },
     getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
     getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
+    getUserConfigs: { enumerable: true, value: getUserConfigs },
     // Close the plugin's settings form, as Logseq's hideSettingsUI closes its settings panel.
     hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
     insertAtEditingCursor: { enumerable: true, value: insertAtEditingCursor },
