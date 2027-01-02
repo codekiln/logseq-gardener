@@ -4489,6 +4489,98 @@ fn reading_a_page_needs_the_token() {
     client.shutdown();
 }
 
+/// The address `/_lsg/live/address` answers for the query, such as `name=fruit`.
+fn address(host: &str, token: &str, query: &str) -> Value {
+    let reply = exchange(
+        host,
+        &format!(
+            "GET /_lsg/live/address?{query} HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(reply.status, 200, "{query}: {}", reply.body);
+    serde_json::from_str::<Value>(&reply.body).unwrap()["route"].clone()
+}
+
+#[test]
+fn a_plugin_opens_a_page_where_a_link_to_it_leads() {
+    let garden = garden();
+    garden.write(
+        "logseq/config.edn",
+        "{:file/name-format :triple-lowbar :hidden [\"pages/drafts\"]}\n",
+    );
+    garden.write(
+        "pages/Project Alpha.md",
+        "alias:: PA\n\n- Tasks\n\t- TODO Write the plan\n\t  id:: 6512A0F4-0000-4000-8000-000000000009\n",
+    );
+    garden.write(
+        "pages/Project___Beta.md",
+        "- [[Someday]] #reading [[PA]]\n- type:: [[Book]]\n",
+    );
+    garden.write("pages/Private.md", "public:: false\n\n- secret\n");
+    garden.write("pages/drafts/Draft.md", "- hidden\n");
+    garden.write("journals/2026_12_31.md", "- [[Jan 2nd, 2027]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = |query: &str| address(&host, &token, query);
+    // Each address is a page the live view serves.
+    let serves = |route: &Value| {
+        let path = route
+            .as_str()
+            .unwrap_or_else(|| panic!("no route: {route}"));
+        let reply = get(&host, path);
+        assert_eq!(reply.status, 200, "{path}: {}", reply.body);
+        reply.body
+    };
+
+    // A page with a file, in any letter case, and its alias, which leads where a link to it
+    // leads: the page that lists it.
+    let alpha = route("name=project%20alpha");
+    assert!(serves(&alpha).contains("Write the plan"));
+    assert_eq!(route("name=PROJECT%20ALPHA"), alpha);
+    assert_eq!(route("name=pa"), alpha);
+    // A block's uuid, in any letter case, gives the page that holds it.
+    assert_eq!(route("uuid=6512A0F4-0000-4000-8000-000000000009"), alpha);
+    assert_eq!(route("uuid=6512a0f4-0000-4000-8000-000000000009"), alpha);
+
+    // Pages with no file that the live view draws: a link, a tag, a property value and a
+    // namespace parent.
+    for name in ["someday", "reading", "book", "project"] {
+        let body = serves(&route(&format!("name={name}")));
+        assert!(body.to_lowercase().contains(name), "{name}");
+    }
+    // `public:: false` hides a page from publishing, not from the live view.
+    assert!(serves(&route("name=private")).contains("secret"));
+
+    // A journal with a file, one only a link names, and a day nothing names, which Logseq
+    // shows as an empty journal.
+    assert!(serves(&route("name=Dec%2031st,%202026")).contains("Jan 2nd, 2027"));
+    serves(&route("name=jan%202nd,%202027"));
+    assert!(serves(&route("name=Dec%2030th,%202026")).contains("Dec 30th, 2026"));
+
+    // Names that find nothing: a date spelled in another format, a hidden page, a name no
+    // page has, and a uuid no block has.
+    for query in [
+        "name=2026-12-31",
+        "name=draft",
+        "name=nothing%20names%20this",
+        "uuid=6512a0f4-0000-4000-8000-000000000010",
+    ] {
+        assert_eq!(route(query), Value::Null, "{query}");
+    }
+
+    // A property key's page, which the live view draws; the pages Logseq creates in every
+    // graph have no page in the live view until something names them.
+    serves(&route("name=type"));
+    assert_eq!(route("name=todo"), Value::Null);
+    // The address needs the token.
+    let reply = get(&host, "/_lsg/live/address?name=fruit");
+    assert_eq!(reply.status, 403, "{}", reply.body);
+    client.shutdown();
+}
+
 #[test]
 fn today_s_journal_is_a_page_before_anything_names_it() {
     let garden = garden();

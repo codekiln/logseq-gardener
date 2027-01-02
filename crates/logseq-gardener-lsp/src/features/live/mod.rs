@@ -743,6 +743,9 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
             }
         }
         ToMain::Visit(page, block, zoom) => visit(hub, page, block, zoom),
+        ToMain::Address { name, uuid, reply } => {
+            let _ = reply.send(address(&hub.shared.index, name.as_deref(), uuid.as_deref()));
+        }
         ToMain::Journal { page, step, reply } => {
             let _ = reply.send(journal(hub, page.as_ref(), step));
         }
@@ -885,6 +888,52 @@ fn journal(
         });
     }
     Some(answer)
+}
+
+/// Where a plugin's `host.openPage` or `host.openInSidebar` goes, as `ToMain::Address` says.
+/// A page name goes where a link to it leads, as `gd` follows it: an alias to the page that
+/// lists it. A journal title in the garden's format finds its day even when nothing names
+/// it, since Logseq shows an empty journal for it.
+fn address(
+    index: &logseq_gardener_sdk::index::GardenIndex,
+    name: Option<&str>,
+    uuid: Option<&str>,
+) -> Option<(std::path::PathBuf, String)> {
+    if let Some(uuid) = uuid {
+        let block = index.block(&uuid.to_lowercase())?;
+        let path = block.document.path().to_path_buf();
+        let title = block.document.title.clone().unwrap_or_default();
+        return Some((path, title));
+    }
+    let name = name?;
+    let formats = index.journal_formats();
+    let journal = logseq_gardener_sdk::journals::parse_journal_reference(name.trim(), formats)
+        .filter(|date| {
+            index.settings().features.journals
+                && logseq_gardener_sdk::page_names::lookup_key(&index.journal_title(*date))
+                    == logseq_gardener_sdk::page_names::lookup_key(name)
+        });
+    let Some(found) = pages::find(index, name, clock::today()) else {
+        let date = journal?;
+        return Some((
+            index.journal_destination(date).path,
+            index.journal_title(date),
+        ));
+    };
+    let title = found.page["originalName"].as_str()?.to_owned();
+    // A page with a file is that file, even when others share its title.
+    let path = match (found.file, journal) {
+        (Some(file), _) => file,
+        (None, Some(date)) => index.journal_destination(date).path,
+        (None, None) => {
+            index
+                .destinations(&Target::Page(name.to_owned()))
+                .into_iter()
+                .next()?
+                .path
+        }
+    };
+    Some((path, title))
 }
 
 fn visit(hub: &mut Hub, page: VisitPage, block: Option<VisitBlock>, zoom: bool) {

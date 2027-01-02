@@ -15,10 +15,11 @@
   const near = name => base.replace(/shell\.js$/, name + '.js');
   // The right sidebar loads on its first use.
   let side;
+  // Answers a promise, or nothing on a window too narrow for the sidebar.
   const sidebar = event => {
     if (!desktop()) return;
     side ||= new Promise(done => load(near('sidebar'), done));
-    side.then(() => window.logseqGardenerSidebar(event));
+    return side.then(() => window.logseqGardenerSidebar(event));
   };
   // Page links count by their markup too, and block links by their hash, since a host may
   // rewrite page addresses.
@@ -82,8 +83,9 @@
     gf: flash,
     tc: flash,
   };
-  // The search dialog lists these actions as its commands.
-  window.logseqGardenerShell = Object.freeze({ actions: Object.freeze({ ...actions }) });
+  // The search dialog lists these actions as its commands. A script opens a page or block in
+  // the right sidebar with `sidebar`, which loads the sidebar on first use.
+  window.logseqGardenerShell = Object.freeze({ actions: Object.freeze({ ...actions }), sidebar });
   document.addEventListener('click', event => {
     const target = event.target;
     if (menu() && !menu().hidden && !target.closest?.('.lsg-more')) setMenu(false, false);

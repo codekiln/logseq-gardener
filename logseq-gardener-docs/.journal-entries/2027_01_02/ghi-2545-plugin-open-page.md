@@ -1,0 +1,1 @@
+- Today a live view plugin learned to go to a page, with `host.openPage` or Logseq's own `pushState`, and to open a page or block in the right sidebar with `host.openInSidebar`, as a click and a Shift-click on a link do. See [Issue #2545 · Let a live view plugin open a page, or open it in the sidebar](https://github.com/codekiln/logseq-gardener/issues/2545).

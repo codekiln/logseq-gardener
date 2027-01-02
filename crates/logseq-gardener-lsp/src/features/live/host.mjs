@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `shortcut` for `host.registerCommandShortcut`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.insertAtEditingCursor`, `host.getEditingCursorPosition`, `host.getEditingBlockContent`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `shortcut` for `host.registerCommandShortcut`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.openPage`, `host.pushState`, `host.replaceState`, `host.openInSidebar`, `host.insertAtEditingCursor`, `host.getEditingCursorPosition`, `host.getEditingBlockContent`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -690,6 +690,77 @@ export default (host) => {
     return settle('refused');
   };
 
+  // Go to a page, as Logseq 0.10.15's pushState and replaceState run `redirect-to-page!`: the
+  // server finds the page as getPage does and names its address, and the browser goes there as
+  // a click on a link to it goes. Logseq scrolls to the element an anchor names, such as
+  // `ls-block-<uuid>`; the site marks a block with an id:: as `block-<uuid>`. The promise
+  // settles with whether the browser goes, or stays on the page it shows.
+  const askAddress = (query) => fetch('/_lsg/live/address?' + new URLSearchParams(query), { cache: 'no-store', headers: { 'X-Lsg-Live-Token': view.token } })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((answer) => answer?.route ?? null)
+    .catch(() => null);
+  const openPage = async (id, name, options) => {
+    const { anchor, replace } = options && typeof options === 'object' ? options : {};
+    if (typeof name !== 'string' || !name.trim()) {
+      console.warn(`lsg plugin ${id}: openPage needs a page name`);
+      return false;
+    }
+    const route = await askAddress({ name });
+    if (!route) {
+      console.warn(`lsg plugin ${id}: openPage found no page the live view can show for "${name}"`);
+      return false;
+    }
+    const fragment = typeof anchor === 'string' && anchor ? '#' + anchor.replace(/^ls-block-/, 'block-') : '';
+    view.open?.(route, { replace: replace === true, hash: fragment });
+    return true;
+  };
+  // Logseq's own arguments: a route, its parameters and its query. Only the page route goes.
+  const routeTo = (id, replace, route, params, query) => {
+    if (route !== 'page' || typeof params?.name !== 'string') {
+      console.warn(`lsg plugin ${id}: ${replace ? 'replaceState' : 'pushState'} goes only to a page, as { name }, not to ${JSON.stringify(route)}`);
+      return Promise.resolve(false);
+    }
+    return openPage(id, params.name, { anchor: query?.anchor, replace });
+  };
+
+  // Open a page or a block in the right sidebar, as Logseq's openInRightSidebar does, as a
+  // Shift-click on a link to it opens it. Logseq names a page by its uuid, and lsg gives pages
+  // none, so a page is named by its name. A uuid, or a block name with one, names the block
+  // with that id:: on any page; a block name with only a line names a block of the page
+  // shown, whose bullet gets the Shift-click, as the block menu's Open in sidebar does.
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const openInSidebar = async (id, target) => {
+    const shell = window.logseqGardenerShell;
+    const uuid = typeof target === 'string' ? (UUID.test(target.trim()) ? target.trim() : null) : target?.uuid ?? null;
+    if (target && typeof target === 'object' && !uuid) {
+      const { line, version } = target;
+      const item = line && version === view.version ? document.querySelector(`li[data-lsg-line="${Number(line)}"]`) : null;
+      const bullet = item?.querySelector(':scope > .bullet, :scope > details > summary > .bullet');
+      if (!bullet) {
+        console.warn(`lsg plugin ${id}: openInSidebar found no block on this page for the name it was given`);
+        return false;
+      }
+      if (!shell?.sidebar || !window.matchMedia?.('(min-width: 640px)').matches) return false;
+      bullet.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, view: window }));
+      return true;
+    }
+    const name = uuid ?? target;
+    if (typeof name !== 'string' || !name.trim()) {
+      console.warn(`lsg plugin ${id}: openInSidebar needs a page name, a block's uuid or a block name`);
+      return false;
+    }
+    const route = await askAddress(uuid ? { uuid } : { name });
+    if (!route) {
+      console.warn(`lsg plugin ${id}: openInSidebar found no ${uuid ? 'block' : 'page'} for "${name}"`);
+      return false;
+    }
+    // The shell answers nothing on a window too narrow for the sidebar.
+    const shown = shell?.sidebar?.(uuid ? { type: 'block', route, block: uuid.toLowerCase() } : { type: 'page', route });
+    if (!shown) return false;
+    await shown;
+    return true;
+  };
+
   // The page shown, the block being edited and the selected blocks, as Logseq's
   // getCurrentPage, getCurrentBlock and getSelectedBlocks answer. live.js tells which blocks
   // these are; each comes back as the name host.block gives. A zoomed view's current page is
@@ -995,7 +1066,7 @@ export default (host) => {
     if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
   };
 
-  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, the editing calls, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
+  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, openPage, pushState, replaceState, openInSidebar, the editing calls, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
   // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
@@ -1007,6 +1078,10 @@ export default (host) => {
     insertAtEditingCursor: { enumerable: true, value: insertAtEditingCursor },
     getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
     getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
+    openPage: { enumerable: true, value: (name, options) => openPage(id, name, options) },
+    pushState: { enumerable: true, value: (route, params, query) => routeTo(id, false, route, params, query) },
+    replaceState: { enumerable: true, value: (route, params, query) => routeTo(id, true, route, params, query) },
+    openInSidebar: { enumerable: true, value: (target) => openInSidebar(id, target) },
     provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     // Open and close the plugin's settings form, as Logseq's showSettingsUI and hideSettingsUI
     // open and close its settings panel. live.js draws the form.

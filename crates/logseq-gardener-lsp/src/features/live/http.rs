@@ -143,6 +143,15 @@ pub(crate) enum ToMain {
         format: Option<String>,
         reply: Sender<(Value, Option<(PathBuf, String)>)>,
     },
+    /// Where a plugin's `host.openPage` or `host.openInSidebar` goes: the page `name` finds, as
+    /// `host.getPage` finds it, or the page that holds the block whose `id::` is `uuid`. The
+    /// reply is the destination's file, which may not exist yet, and the page's title, or
+    /// `None` when the name or uuid finds nothing.
+    Address {
+        name: Option<String>,
+        uuid: Option<String>,
+        reply: Sender<Option<(PathBuf, String)>>,
+    },
     /// Add `collapsed:: true` to that block and to the blocks on `lines`, or remove their
     /// `collapsed::` lines, in one edit; the reply is the edit's result.
     Fold {
@@ -308,6 +317,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
         ("GET", "_lsg/live/export") => export(&mut stream, shared, &request),
         ("GET", "_lsg/live/page") => page(&mut stream, shared, &request),
+        ("GET", "_lsg/live/address") => address(&mut stream, shared, &request),
         ("POST", "_lsg/live/create-page") => create_page(&mut stream, shared, &request),
         ("GET", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "GET"),
         ("POST", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "POST"),
@@ -1185,6 +1195,55 @@ fn page(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::
             "GET",
         ),
     }
+}
+
+/// The address a plugin's `host.openPage` or `host.openInSidebar` goes to: of the page the
+/// query's `name` finds, or of the page that holds the block whose `id::` is the query's
+/// `uuid`, as `{ "route": "/Apple/" }`, or `null` when there is none.
+fn address(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
+    }
+    let name = query_value(&request.query, "name");
+    let uuid = query_value(&request.query, "uuid");
+    if name.is_none() && uuid.is_none() {
+        return send(stream, "400 Bad Request", "text/plain", b"no name\n", "GET");
+    }
+    let wait = Duration::from_secs(5);
+    let (reply, answer) = channel();
+    let Some(found) = shared
+        .main
+        .send(ToMain::Address { name, uuid, reply })
+        .ok()
+        .and_then(|()| answer.recv_timeout(wait).ok())
+    else {
+        return send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"busy\n",
+            "GET",
+        );
+    };
+    // The site names the address as it names a journal key's: the file's, a page with no
+    // file's, or an empty journal page's.
+    let route = found.and_then(|(path, title)| {
+        let (reply, answer) = channel();
+        shared
+            .site
+            .send(ToSite::Journal { path, title, reply })
+            .ok()
+            .and_then(|()| answer.recv_timeout(wait).ok())
+            .flatten()
+    });
+    let answer = json!({ "route": route.map(|route| format!("/{route}")) }).to_string();
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        answer.as_bytes(),
+        "GET",
+    )
 }
 
 /// The body of a `host.createPage` call, with Logseq's argument names.

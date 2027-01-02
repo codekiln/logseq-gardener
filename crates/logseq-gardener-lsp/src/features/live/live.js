@@ -3065,16 +3065,22 @@
     const url = new URL(link.href, location.href);
     if (url.origin !== location.origin || url.pathname.startsWith('/_lsg/')) return;
     if (url.pathname === location.pathname) return;
-    leaving = url.pathname;
+    leave(url.pathname);
+  });
+
+  // The browser is leaving for `route`: tell the server, which opens the page in Neovim while
+  // following is on, and keep Neovim's echo from sending the browser elsewhere.
+  const leave = route => {
+    leaving = route;
     // A load the person stops, such as with Escape, leaves the browser on this page.
     setTimeout(() => { leaving = null; }, 5000);
     fetch('/_lsg/live/visit', {
       method: 'POST',
       keepalive: true,
       headers: { 'X-Lsg-Live-Token': state.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ route: url.pathname }),
+      body: JSON.stringify({ route }),
     }).catch(() => {});
-  });
+  };
 
   // A page a plugin's host.createPage made: the browser goes to it, and the view is leaving
   // for it, so Neovim opening the page sends the browser nowhere else.
@@ -3082,6 +3088,19 @@
     leaving = route;
     setTimeout(() => { leaving = null; }, 5000);
     location.assign(route);
+  };
+
+  // A page a plugin's host.openPage goes to, at `route` with the fragment `hash`: the browser
+  // goes as a click on a link to the page goes, so Neovim opens the page while following is
+  // on. With `replace`, the page takes the current history entry's place. On the page shown,
+  // the browser only goes to the fragment.
+  state.open = (route, { replace = false, hash = '' } = {}) => {
+    if (route === location.pathname) {
+      if (hash && hash !== location.hash) location.hash = hash;
+      return;
+    }
+    leave(route);
+    location[replace ? 'replace' : 'assign'](route + hash);
   };
 
   // `g n`, `g p` and `g t`, which the site's shell reads as it reads `g j`, while the garden's
