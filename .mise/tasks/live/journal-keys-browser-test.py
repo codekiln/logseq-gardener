@@ -100,6 +100,11 @@ def main():
                 names = page.evaluate(PALETTE)
                 assert 'Go to next journal' in names and 'Go to previous journal' in names, names
                 page.keyboard.press('Escape')
+                # The search starter loads after the page's first paint and shows the search
+                # button once it listens for Mod+K. A key pressed before then does nothing, so
+                # on a busy machine, such as just after a build, the test waited for a dialog
+                # that never opened (issue #2588).
+                page.wait_for_selector('[data-lsg-search]', state='visible')
                 page.keyboard.press('ControlOrMeta+k')
                 page.wait_for_selector('#lsg-search-input')
                 page.keyboard.type('tomorrow')
