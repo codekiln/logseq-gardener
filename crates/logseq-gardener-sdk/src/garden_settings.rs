@@ -273,6 +273,9 @@ impl GardenSettings {
         let (note_folders, mut diagnostics) = crate::note_folders::NoteFolders::parse(text);
         settings.note_folders = note_folders;
         let (mut learning_fraction, mut initial_interval) = (None, None);
+        // Logseq names journals with `:journal/page-title-format`, then the older
+        // `:date-formatter`, then its default; either key may come first in the file.
+        let (mut title_format_read, mut date_formatter) = (false, None);
         for (key, value) in pairs {
             let Form::Atom(key) = key else {
                 continue;
@@ -443,7 +446,17 @@ impl GardenSettings {
                     }
                     continue;
                 }
+                ":date-formatter" => {
+                    date_formatter = Some(value);
+                    continue;
+                }
                 ":journal/page-title-format" | ":journal/file-name-format" => {
+                    if key == ":journal/page-title-format" {
+                        if matches!(value, Form::Atom(ref v) if v == "nil") {
+                            continue;
+                        }
+                        title_format_read = true;
+                    }
                     let (target, default) = if key == ":journal/page-title-format" {
                         (&mut settings.journal_title_format, DEFAULT_TITLE_FORMAT)
                     } else {
@@ -550,6 +563,21 @@ impl GardenSettings {
                         "Feature setting {key} is not a boolean; using true"
                     ));
                 }
+            }
+        }
+        if let Some(value) = date_formatter.filter(|_| !title_format_read) {
+            let default = DEFAULT_TITLE_FORMAT;
+            match value {
+                Form::Atom(ref v) if v == "nil" => {}
+                Form::Str(pattern) => match DateFormat::parse(&pattern) {
+                    Ok(_) => settings.journal_title_format = pattern,
+                    Err(error) => diagnostics.push(format!(
+                        "Journal setting :date-formatter has an {error}; using {default:?}"
+                    )),
+                },
+                _ => diagnostics.push(format!(
+                    "Journal setting :date-formatter is not a string; using {default:?}"
+                )),
             }
         }
         settings.srs =
@@ -1692,6 +1720,40 @@ mod tests {
         assert_eq!(settings, parsed_default());
         assert!(diagnostics[0].contains(":journal/page-title-format"));
         assert!(diagnostics[1].contains(":journal/file-name-format"));
+    }
+
+    #[test]
+    fn reads_date_formatter_when_title_format_is_missing() {
+        let title = |text: &str| {
+            let (settings, diagnostics) = GardenSettings::parse(text);
+            (settings.journal_title_format, diagnostics)
+        };
+        assert_eq!(
+            title(r#"{:date-formatter "yyyy-MM-dd"}"#),
+            ("yyyy-MM-dd".to_owned(), vec![])
+        );
+        for text in [
+            r#"{:date-formatter "yyyy-MM-dd" :journal/page-title-format "E, MM/dd/yyyy"}"#,
+            r#"{:journal/page-title-format "E, MM/dd/yyyy" :date-formatter "yyyy-MM-dd"}"#,
+        ] {
+            assert_eq!(title(text), ("E, MM/dd/yyyy".to_owned(), vec![]), "{text}");
+        }
+        assert_eq!(
+            title(r#"{:journal/page-title-format nil :date-formatter "yyyy-MM-dd"}"#),
+            ("yyyy-MM-dd".to_owned(), vec![])
+        );
+        let (format, diagnostics) = title(r#"{:date-formatter "yyyy QQQ"}"#);
+        assert_eq!(format, DEFAULT_TITLE_FORMAT);
+        assert!(
+            diagnostics[0].contains(":date-formatter"),
+            "{diagnostics:?}"
+        );
+        // The newer key hides the older one even when lsg can't use the newer pattern.
+        let (format, diagnostics) =
+            title(r#"{:journal/page-title-format "yyyy QQQ" :date-formatter "yyyy-MM-dd"}"#);
+        assert_eq!(format, DEFAULT_TITLE_FORMAT);
+        assert_eq!(diagnostics.len(), 1);
+        assert!(diagnostics[0].contains(":journal/page-title-format"));
     }
 
     #[test]
