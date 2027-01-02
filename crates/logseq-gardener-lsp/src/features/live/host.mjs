@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -375,6 +375,8 @@ export default (host) => {
     // The page metadata a change altered, which plugins read from their next adoption on.
     page: (meta) => host.page(meta),
     changed({ old, version, all, replaced, changes }) {
+      // A whole redraw drops the buttons beside the title, which go back by the new title.
+      if (uiItems.length) drawUIItems();
       if (all) {
         for (const controller of signals.values()) controller.abort();
         signals.clear();
@@ -739,8 +741,132 @@ export default (host) => {
     state.styles.set(key ?? Symbol('style'), element);
   };
 
-  // Give a plugin's host object createPage, moveBlock, the settings calls, showSettingsUI and hideSettingsUI, the message calls and provideStyle, before the
-  // host freezes it. `useSettingsSchema` and `provideStyle` return the host, as Logseq's return
+  // A plugin's buttons, as Logseq 0.10.15's registerUIItem draws them: `toolbar` items in the
+  // header just before More, `pagebar` items beside the page title, each type ordered by key.
+  // Each item has Logseq's wrappers, an outer div with the id `injected-ui-item-<key>-<plugin>`
+  // and an inner div with the id `<plugin>--<key>` that holds the template, so a plugin's CSS for
+  // Logseq finds them. An element's `data-on-<type>` names the function of the plugin's model,
+  // from provideModel, that the event calls.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/plugins.cljs#L1006-L1025
+  // https://github.com/logseq/logseq/blob/0.10.15/libs/src/helpers.ts#L296-L470
+  const uiItems = [];
+  const UI_EVENTS = ['click', 'focus', 'focusin', 'focusout', 'blur', 'dblclick', 'keyup', 'keypress', 'keydown', 'change', 'input', 'contextmenu'];
+  addEventListener('pagehide', (event) => {
+    if (!event.persisted) uiItems.length = 0;
+  });
+  // The container of a type's items, made and put in its place when missing: before More, or
+  // just before the title, outside it, so a right-click on a button opens no page menu. live.css
+  // floats it right, so it shows at the title's right.
+  const uiContainer = (type) => {
+    const title = type === 'pagebar' ? document.querySelector('main > h1') : null;
+    const anchor = type === 'toolbar' ? document.querySelector('.lsg-header > .lsg-more') : title;
+    if (!anchor) return null;
+    let box = document.querySelector(`.lsg-live-ui-items[data-type="${type}"]`);
+    if (!box) {
+      box = Object.assign(document.createElement('div'), { className: 'lsg-live-ui-items ui-items-container' });
+      box.dataset.type = type;
+    }
+    if (type === 'toolbar' && box.nextElementSibling !== anchor) anchor.before(box);
+    if (type === 'pagebar' && title.previousElementSibling !== box) title.before(box);
+    return box;
+  };
+  // Draw every item in key order; an item drawn before keeps its element and its listeners.
+  const drawUIItems = () => {
+    for (const type of ['toolbar', 'pagebar']) {
+      // Items with one key, from different plugins, follow their plugin ids, so plugins that
+      // load in a different order draw the same header.
+      const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      const items = uiItems.filter((item) => item.type === type).sort((a, b) => order(a.key, b.key) || order(a.state.plugin.id, b.state.plugin.id));
+      const box = uiContainer(type);
+      const wanted = items.map((item) => item.outer);
+      // Drawing the same items again would take the focus from a button the person is on.
+      if (!box) document.querySelector(`.lsg-live-ui-items[data-type="${type}"]`)?.remove();
+      else if (box.children.length !== wanted.length || wanted.some((element, at) => box.children[at] !== element)) box.replaceChildren(...wanted);
+    }
+  };
+  // Logseq cleans a template with DOMPurify. A plugin already runs in the page, so this keeps
+  // out only what page text a plugin didn't escape could carry: scripts, `on…` attributes and
+  // `javascript:` links.
+  const cleanTemplate = (html) => {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    for (const script of template.content.querySelectorAll('script')) script.remove();
+    for (const element of template.content.querySelectorAll('*')) {
+      for (const { name, value } of [...element.attributes]) {
+        if (/^on/i.test(name) || (/^(href|src|action|formaction|xlink:href)$/i.test(name) && /^\s*javascript:/i.test(value))) element.removeAttribute(name);
+      }
+    }
+    return template.content;
+  };
+  // Logseq's `transformableEvent`: what a model function hears of the element and the event.
+  const uiEvent = (trigger, event) => {
+    const value = { type: event.type };
+    for (const key of ['value', 'id', 'className']) value[key] = trigger[key];
+    value.dataset = { ...trigger.dataset };
+    if ('rect' in trigger.dataset) value.rect = trigger.getBoundingClientRect().toJSON();
+    return value;
+  };
+  const registerUIItem = (state, type, options) => {
+    const id = state.plugin.id;
+    const { key, template } = options && typeof options === 'object' ? options : {};
+    if (!['toolbar', 'pagebar'].includes(type) || typeof key !== 'string' || !key || typeof template !== 'string') return () => {};
+    const have = uiItems.find((item) => item.state === state && item.key === key);
+    if (!template) {
+      if (have) uiItems.splice(uiItems.indexOf(have), 1);
+      drawUIItems();
+      return () => {};
+    }
+    let item = have;
+    if (!item) {
+      const outer = document.createElement('div');
+      outer.id = `injected-ui-item-${key}-${id}`;
+      outer.title = key;
+      outer.dataset.lsgUiItem = key;
+      outer.dataset.lsgPlugin = id;
+      const inner = document.createElement('div');
+      inner.id = `${id}--${key}`;
+      inner.dataset.injectedUi = inner.id;
+      outer.append(inner);
+      for (const kind of UI_EVENTS) {
+        const attribute = `on${kind[0].toUpperCase()}${kind.slice(1)}`;
+        inner.addEventListener(kind, (event) => {
+          const trigger = event.target instanceof Element ? event.target.closest(`[data-on-${kind}]`) : null;
+          if (!trigger || !inner.contains(trigger)) return;
+          if (trigger.dataset.preventDefault?.toLowerCase() === 'true') event.preventDefault();
+          const name = trigger.dataset[attribute];
+          const run = state.model?.[name];
+          if (typeof run !== 'function') return console.warn(`lsg plugin ${id}: its model has no function "${name}" for ${kind}`);
+          host.call(state, (value) => Promise.resolve(run(value)).catch((error) => console.warn(`lsg plugin ${id}:`, error)), uiEvent(trigger, event));
+        });
+      }
+      item = { state, key, outer, inner };
+      uiItems.push(item);
+      if (!state.uiItems) {
+        state.uiItems = true;
+        state.commands.add(() => {
+          for (let at = uiItems.length - 1; at >= 0; at--) if (uiItems[at].state === state) uiItems.splice(at, 1);
+          drawUIItems();
+        });
+      }
+    }
+    item.type = type;
+    item.outer.className = `injected-ui-item-${type}`;
+    item.inner.replaceChildren(cleanTemplate(template));
+    drawUIItems();
+    return () => {
+      const at = uiItems.indexOf(item);
+      if (at < 0) return;
+      uiItems.splice(at, 1);
+      drawUIItems();
+    };
+  };
+  // Logseq's provideModel merges `model` into the plugin's model.
+  const provideModel = (state, model) => {
+    if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
+  };
+
+  // Give a plugin's host object createPage, moveBlock, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
+  // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
   // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
     createPage: { enumerable: true, value: createPage },
@@ -750,6 +876,8 @@ export default (host) => {
     // open and close its settings panel. live.js draws the form.
     showSettingsUI: { enumerable: true, value: () => void view.showSettings?.(id) },
     hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
+    registerUIItem: { enumerable: true, value: (type, options) => registerUIItem(state, type, options) },
+    provideModel: { enumerable: true, value: (model) => (provideModel(state, model), target) },
     showMsg: { enumerable: true, value: showMsg },
     closeMsg: { enumerable: true, value: closeMsg },
     settings: { enumerable: true, get: () => settings(id) },

@@ -529,6 +529,7 @@ def main():
     check_garden_plugin(lsg, results)
     insert_and_remove(lsg, results)
     move_block(lsg, results)
+    ui_items(lsg, results)
     block_properties(lsg, results)
     slash_command(lsg, results)
     block_menu_item(lsg, results)
@@ -575,6 +576,160 @@ STYLE_PROBES = {
 STYLE_HEAD = """() => [...document.head.querySelectorAll('link[rel=stylesheet], style[data-lsg-plugin-style]')]
   .map((node) => node.tagName === 'LINK' ? node.getAttribute('href').split('?')[0].split('/').pop()
     : `${node.dataset.lsgPluginStyle}:${node.dataset.lsgStyleKey ?? ''}:${node.textContent}`)"""
+
+# Garden plugins that add buttons with host.registerUIItem. The first listens only for
+# adoption, so each change from Neovim redraws the whole <main>; the second uses the same key;
+# the third registers an item and then throws.
+UI_PROBES = {
+    'ui-probe': """export default { id: 'ui-probe', apiVersion: 1, setup(host) {
+  window.__uiHost = host;
+  window.__uiHeard = [];
+  host.onPageAdopted(() => {});
+  host.provideModel({ openReview: (event) => window.__uiHeard.push(event) });
+  host.registerUIItem('toolbar', { key: 'zeta', template: '<a href="https://example.com/followed" data-on-click="openReview" data-prevent-default="true">Zeta</a>' });
+  window.__uiRemove = host.registerUIItem('toolbar', { key: 'review', template: '<button data-on-click="openReview" data-kind="first">Review</button>' });
+  host.registerUIItem('pagebar', { key: 'count', template: '<button data-on-click="missing">Count</button><button data-on-click="broken">Broken</button><script>window.__uiScript = true;</script><img src="x" onerror="window.__uiHandler = true">' });
+  host.provideModel({ broken: () => { throw new Error('fixture click failure'); } });
+} };
+""",
+    'ui-two': """export default { id: 'ui-two', apiVersion: 1, setup(host) {
+  host.registerUIItem('toolbar', { key: 'alpha', template: '<button>Alpha</button>' });
+  host.registerUIItem('toolbar', { key: 'review', template: '<span>Two review</span>' });
+} };
+""",
+    'ui-broken': """export default { id: 'ui-broken', apiVersion: 1, setup(host) {
+  host.registerUIItem('toolbar', { key: 'half', template: '<span>Half done</span>' });
+  window.__uiBrokenRan = true;
+  throw new Error('fixture setup failure');
+} };
+""",
+}
+# The toolbar items' ids in the header's order, and what sits right after them.
+UI_TOOLBAR = """() => {
+  const box = document.querySelector('.lsg-header > .lsg-live-ui-items[data-type=toolbar]');
+  return { ids: [...box?.children ?? []].map((item) => item.id), next: box?.nextElementSibling?.className ?? null };
+}"""
+
+
+def ui_items(lsg, results):
+    """Garden plugins put buttons in the header and beside the page title with
+    host.registerUIItem, and a click runs the plugin's model function from host.provideModel."""
+    text = '- first\n- second\n\t- child\n- third\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-ui-items-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        for plugin_id, module in UI_PROBES.items():
+            (garden / 'plugins' / plugin_id).mkdir(parents=True)
+            (garden / 'plugins' / plugin_id / 'probe.mjs').write_text(module)
+            (garden / 'plugins' / plugin_id / 'lsg-plugin.json').write_text(json.dumps(
+                {'id': plugin_id, 'apiVersion': 1, 'version': '1.0.0', 'module': 'probe.mjs', 'activation': 'after-load'}))
+        listed = ' '.join(f'"plugins/{plugin_id}/lsg-plugin.json"' for plugin_id in UI_PROBES)
+        (garden / 'logseq' / 'config.edn').write_text('{:file/name-format :triple-lowbar :lsg/live-plugins [' + listed + ']}\n')
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors, warnings = [], []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.on('console', lambda message: message.type == 'warning' and warnings.append(message.text))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('() => window.__uiHost && window.__uiBrokenRan')
+                page.wait_for_function("() => document.querySelectorAll('.lsg-header [data-lsg-ui-item]').length === 4")
+
+                # Toolbar items sit just before More, in key order, one per plugin and key, in
+                # Logseq's wrappers; the failed setup left none.
+                toolbar = page.evaluate(UI_TOOLBAR)
+                assert toolbar == {'ids': ['injected-ui-item-alpha-ui-two', 'injected-ui-item-review-ui-probe',
+                                           'injected-ui-item-review-ui-two', 'injected-ui-item-zeta-ui-probe'],
+                                   'next': 'lsg-more'}, toolbar
+                assert page.evaluate("() => document.querySelector('#ui-probe--review').dataset.injectedUi") == 'ui-probe--review'
+                assert any('fixture setup failure' in warning for warning in warnings), warnings
+                results['ui_item_toolbar'] = True
+
+                # The pagebar item stands just before the title, outside it, and shows at its
+                # right; the template lost its script and handler.
+                bar = page.evaluate("""() => {
+                  const box = document.querySelector('main > .lsg-live-ui-items[data-type=pagebar]');
+                  const title = document.querySelector('main > h1');
+                  return { before: box?.nextElementSibling === title, float: box && getComputedStyle(box).float,
+                    right: box && box.getBoundingClientRect().left > title.getBoundingClientRect().left,
+                    script: box.querySelectorAll('script').length, handler: box.querySelector('img').hasAttribute('onerror') };
+                }""")
+                assert bar == {'before': True, 'float': 'right', 'right': True, 'script': 0, 'handler': False}, bar
+                assert page.evaluate('() => [window.__uiScript, window.__uiHandler]') == [None, None]
+                # A right-click on the button opens no page menu: the title's handler, which
+                # cancels the browser's menu as it opens its own, leaves the event alone.
+                opened = page.evaluate('''() => {
+                  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+                  document.querySelector('#ui-probe--count button').dispatchEvent(event);
+                  return event.defaultPrevented;
+                }''')
+                assert opened is False, opened
+                results['ui_item_pagebar'] = True
+
+                # A click calls the model with Logseq's event, and data-prevent-default keeps
+                # the link from being followed.
+                page.locator('#ui-probe--review button').click()
+                # A synthetic click on a link follows it unless its default is prevented.
+                prevented = page.evaluate('''() => {
+                  const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+                  document.querySelector('#ui-probe--zeta a').dispatchEvent(event);
+                  return event.defaultPrevented;
+                }''')
+                assert prevented is True, prevented
+                page.wait_for_function('() => window.__uiHeard.length === 2')
+                heard = page.evaluate('() => window.__uiHeard')
+                assert heard[0] == {'type': 'click', 'value': '', 'id': '', 'className': '',
+                                    'dataset': {'onClick': 'openReview', 'kind': 'first'}}, heard
+                assert heard[1]['dataset'] == {'onClick': 'openReview', 'preventDefault': 'true'} and heard[1]['value'] is None, heard
+                assert 'example.com' not in page.url, page.url
+                # A missing function and one that throws are logged, and other buttons work.
+                page.locator('#ui-probe--count button', has_text='Count').click()
+                page.locator('#ui-probe--count button', has_text='Broken').click()
+                page.locator('#ui-probe--review button').click()
+                page.wait_for_function('() => window.__uiHeard.length === 3')
+                assert any('no function "missing"' in warning for warning in warnings), warnings
+                assert any('fixture click failure' in warning for warning in warnings), warnings
+                results['ui_item_click'] = True
+
+                # The same key replaces, an empty template removes, and so does the remover.
+                page.evaluate("""() => window.__uiHost.registerUIItem('toolbar', { key: 'zeta', template: '<b>Zeta 2</b>' })""")
+                assert page.locator('[id="injected-ui-item-zeta-ui-probe"]').inner_text() == 'Zeta 2'
+                page.evaluate("""() => window.__uiHost.registerUIItem('toolbar', { key: 'zeta', template: '' })""")
+                page.evaluate('() => window.__uiRemove()')
+                assert page.evaluate(UI_TOOLBAR)['ids'] == ['injected-ui-item-alpha-ui-two', 'injected-ui-item-review-ui-two']
+                results['ui_item_replace_remove'] = True
+
+                # A change from Neovim redraws the whole <main>, since ui-probe only listens
+                # for adoption; both kinds of items still show, once each.
+                page.locator('#ui-two--alpha button').focus()
+                neovim.change(None, neovim.text.replace('- third', '- third, changed'))
+                page.wait_for_function("() => document.querySelector('main').textContent.includes('third, changed')")
+                # A focused toolbar button keeps the focus.
+                assert page.evaluate("() => document.activeElement?.textContent") == 'Alpha'
+                kept = page.evaluate("""() => ({ bars: document.querySelectorAll('.lsg-live-ui-items[data-type=pagebar]').length,
+                  before: document.querySelector('main > .lsg-live-ui-items[data-type=pagebar]')?.nextElementSibling?.tagName,
+                  count: document.querySelectorAll('[id="ui-probe--count"]').length })""")
+                assert kept == {'bars': 1, 'before': 'H1', 'count': 1}, kept
+                assert page.evaluate(UI_TOOLBAR)['ids'] == ['injected-ui-item-alpha-ui-two', 'injected-ui-item-review-ui-two']
+                results['ui_item_after_change'] = True
+
+                # Zoomed into a block, the pagebar items hide and the toolbar items still show.
+                page.evaluate("() => { location.hash = '#live-zoom/2'; }")
+                page.wait_for_function("() => document.querySelector('main').hasAttribute('data-lsg-live-zoom')")
+                expect(page.locator('#ui-probe--count')).to_be_hidden()
+                expect(page.locator('#ui-two--alpha')).to_be_visible()
+                results['ui_item_zoomed'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
 
 
 def check_garden_plugin(lsg, results):

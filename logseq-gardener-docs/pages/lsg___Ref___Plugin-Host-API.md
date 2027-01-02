@@ -72,6 +72,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `registerCommandPalette({ key, label, keybinding }, callback)` | Only in the live web view: adds a command to the command palette, optionally with a key, as Logseq's `registerCommandPalette` does. Returns a function that removes the command. A published site has no `registerCommandPalette`. |
 		  | `registerBlockContextMenuItem(label, callback)` | Only in the live web view: adds an item to the menu a right-click on a block's bullet opens, as Logseq's `registerBlockContextMenuItem` does. Returns a function that removes the item. A published site has no `registerBlockContextMenuItem`. |
 		  | `registerPageMenuItem(label, callback)` | Only in the live web view: adds an item to the page items in More, as Logseq's `registerPageMenuItem` adds one to the page menu. Returns a function that removes the item. A published site has no `registerPageMenuItem`. |
+		  | `registerUIItem(type, { key, template })` | Only in the live web view: draws a button from an HTML template in the header, for `toolbar`, or beside the page title, for `pagebar`, as Logseq's `registerUIItem` does. Returns a function that removes the item. A published site has no `registerUIItem`. |
+		  | `provideModel(model)` | Only in the live web view: adds the functions that a `registerUIItem` template's `data-on-click` and other `data-on-<event>` attributes call, as Logseq's `provideModel` does. Returns the host. A published site has no `provideModel`. |
 		  | `showMsg(content, status, { key, timeout })` | Only in the live web view: shows `content` in a notice at the top right, as Logseq's `logseq.UI.showMsg` does. Returns a promise of the notice's key. A published site has no `showMsg`. |
 		  | `closeMsg(key)` | Only in the live web view: closes the notice with that key, as Logseq's `logseq.UI.closeMsg` does. A published site has no `closeMsg`. |
 		  | `settings` | Only in the live web view: the plugin's settings, read from `~/.logseq/settings/<plugin id>.json` before `setup` runs, as Logseq's `logseq.settings` is. A published site has no `settings`. |
@@ -305,6 +307,25 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  });
 				  ```
 			- An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id. A Logseq plugin's `registerPageMenuItem` call works as it is.
+		- ### registerUIItem and provideModel
+			- `host.registerUIItem(type, { key, template })` puts your plugin's own button on the page, such as one that opens today's review page, as Logseq 0.10.15's [`registerUIItem`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L487-L490) does, in the live web view. With `type` `toolbar`, the button shows in the header just before More, where Logseq's header draws plugin buttons; with `pagebar`, it shows to the right of the page title. `template` is an HTML string. `host.provideModel(model)` gives the functions the template's elements call: an element with `data-on-click="name"` calls `model.name` when the person clicks it.
+				- ```js
+				  export default { id: 'review-button', apiVersion: 1, setup(host) {
+				    host.provideModel?.({
+				      openReview: () => host.createPage('Review', {}, { redirect: true }),
+				    });
+				    host.registerUIItem?.('toolbar', {
+				      key: 'review',
+				      template: '<a class="button" data-on-click="openReview" title="Open the review page">Review</a>',
+				    });
+				  } };
+				  ```
+			- Besides `click`, an element can name a function for `dblclick`, `contextmenu`, `focus`, `focusin`, `focusout`, `blur`, `keydown`, `keyup`, `keypress`, `change` and `input`, such as `data-on-change="pickColumn"`, as in Logseq. The function receives `{ type, value, id, className, dataset }` of the element that names it, and `rect`, its position on the screen, when the element also has `data-rect`. Add `data-prevent-default="true"` to stop the browser's own action, such as following a link.
+			- `registerUIItem` returns a function that removes the button. A later call with the same `key` replaces your button, and a call with an empty template removes it. A key names a button within your plugin only. Buttons of one type show in the order of their keys, and buttons with one key from different plugins in the order of the plugins' ids.
+			- `provideModel` adds to the functions you gave before, and returns the host. It can come before or after `registerUIItem`: the host looks the function up when the event happens. A function that throws, a promise that rejects and a name your model lacks are logged under the plugin's id.
+			- The host drops `<script>` elements, `on…` attributes such as `onclick`, and `javascript:` links from the template, as Logseq cleans templates. Style the button with `provideStyle`.
+			- Each button sits in the elements Logseq draws, so a Logseq plugin's CSS finds it: an outer `div` with the id `injected-ui-item-<key>-<plugin id>` and the class `injected-ui-item-toolbar` or `injected-ui-item-pagebar`, holding a `div` with the id `<plugin id>--<key>` that holds your template.
+			- Your buttons stay while the page changes. The buttons beside the title hide while you are zoomed into a block, as Logseq shows no page title there. The host removes your buttons when `setup` throws and when the page unloads. A Logseq plugin's `registerUIItem` and `provideModel` calls work as they are. Logseq's puzzle button, which lets a person pin some toolbar buttons and hide the rest, isn't in `lsg`: every toolbar button shows, as in Logseq before the person pins any.
 		- ### showMsg and closeMsg
 			- `host.showMsg(content, status, { key, timeout })` tells the person what your plugin did, such as "Copied 3 blocks", in a notice at the top right of the live web view, as Logseq 0.10.15's [`logseq.UI.showMsg`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L883-L890) does. `status` is `success`, the default, `warning` or `error`, and sets the notice's icon and color; any other string shows an information icon.
 			- The notice closes itself as [Logseq's does](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/notification.cljs#L17-L39): after `timeout` milliseconds, or after 2 seconds with no `timeout`. An `error` with no `timeout`, and any notice with a `timeout` of `0`, stays until the person closes it with its close button or with Clear all, which shows when more than one notice is open.
