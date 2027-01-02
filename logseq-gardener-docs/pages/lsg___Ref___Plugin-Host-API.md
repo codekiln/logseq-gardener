@@ -41,8 +41,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		- The module's default export is `{ id, apiVersion: 1, setup(host) }`, with `id` matching the manifest.
 		- The host checks the export, then calls `setup` once per document. `setup` may return a cleanup function.
 		- A mismatched export or a failing import is logged to the console and skipped, and the page keeps working.
-		- If `setup` throws, the host removes that plugin's regions and listeners and logs the error, and the other plugins keep working.
-		- When the page unloads, the host aborts the page signal, calls every cleanup function once and removes the plugins' regions.
+		- If `setup` throws, the host removes that plugin's regions, provided styles and listeners and logs the error, and the other plugins keep working.
+		- When the page unloads, the host aborts the page signal, calls every cleanup function once and removes the plugins' regions and provided styles.
 	- ## The host object
 		- | Member | Description |
 		  | --- | --- |
@@ -53,6 +53,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `onPageChanged(listener)` | Calls `listener` after the live web view changes blocks of the open page. On a published site it never calls `listener`. Returns a function that removes the listener. |
 		  | `block(element)` | The name of the block that holds `element`, or `null`. |
 		  | `onMacroRendererSlotted(listener)` | Calls `listener` for each `{{renderer …}}` slot on the page, now and after every later navigation, and in the live web view for the slots of each block that changes, as Logseq's `onMacroRendererSlotted` does. Returns a function that removes the listener. |
+		  | `provideStyle(style)` | Only in the live web view: adds CSS to the page, as Logseq's `provideStyle` does. `style` is a CSS string or `{ key, style }`. Returns the host. A published site has no `provideStyle`. |
 		  | `edit({ block, content })` | Only in the live web view: asks Neovim to replace a block's text. A published site has no `edit`, so check `if (host.edit)` before you offer an edit. |
 		  | `text(block)` | Only in the live web view: reads a block's own text from the Neovim buffer, in the form `edit` takes. A published site has no `text`. |
 		  | `insert({ block, content, sibling, before })` | Only in the live web view: asks Neovim to add a block next to or under a block, as Logseq's `insertBlock` does. A published site has no `insert`. |
@@ -101,6 +102,19 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			- The host calls the listener once for each slot already on the page when you register it, and after each navigation for the new page's slots, after your `onPageAdopted` listeners. A slot that no plugin fills stays empty and takes no space. Lists you draw in a slot keep the browser's own list styles, not the outline's bullets, and your stylesheet can style them.
 			- In the live web view, a change to a block draws its slot again, empty, and the host calls the listener for the new slot, with a `signal` that aborts when the block's `onPageChanged` signal does, before it calls `onPageChanged` listeners. A slot in a child block belongs to the child. A click inside a slot doesn't open the block editor, so your view can take clicks, as Logseq keeps a slot's clicks from its block.
 			- Logseq passes a slot id for `logseq.provideUI` and the block's `uuid`. `lsg` passes the element itself, so you draw into it directly, and the block's name, whose `uuid` holds the `id::` when the block has one.
+		- ### provideStyle
+			- `host.provideStyle(style)` adds your CSS to the page in a `<style>` element of your plugin's own, as Logseq 0.10.15's [`provideStyle`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.core.ts#L289-L306) does, in the live web view. Use it for a style you build or change while the page is open; a fixed stylesheet can go in the manifest's `styles` instead, which works on a published site too. A published site has no `provideStyle`, so call it as `host.provideStyle?.(…)` in a plugin that also runs there.
+			- This plugin shows finished tasks without a line through:
+				- ```js
+				  export default { id: 'plain-done', apiVersion: 1, setup(host) {
+				    host.provideStyle?.('.done { text-decoration: none; }');
+				  } };
+				  ```
+			- `style` is a CSS string, or `{ key, style }`. A later call with the same `key` replaces that style, so pass a key for a style you change, such as one that follows a setting. A key names a style within your plugin only, so two plugins can use the same key. Each call without a key adds another element. A style that is empty or only spaces adds nothing.
+			- `provideStyle` returns the host, so calls chain: `host.provideStyle(a).provideStyle({ key: 'k', style: b })`.
+			- The host puts your styles after `lsg`'s own stylesheet and just before the garden's `logseq/custom.css`, so anything `custom.css` can restyle, your plugin can too, and when the two set the same property with equally specific selectors, the person's `custom.css` wins. Logseq 0.10.15 gives the same result when it starts, because it adds `custom.css` after it loads plugins ([handler.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler.cljs#L79-L86)). To win over `custom.css`, use a more specific selector. In the live web view, a `custom.css` the person creates while the page is open comes before your styles until the page reloads. The manifest's `styles` load at the end of the head, after `custom.css`.
+			- Your styles stay while the page changes. The host removes them when it removes your plugin: when `setup` throws and when the page unloads.
+			- Each element carries `data-lsg-plugin-style` with your plugin's id, and `data-lsg-style-key` with the key when the call has one, so you can find your styles in the browser's inspector.
 		- ### onPageChanged
 			- The listener receives `{ page: { id, title, url }, main, version, blocks }`. `version` is the page's new version, and each entry in `blocks` is `{ block, change, element, signal }`:
 				- `block` is the block's name. For a removed block, it is the name in the version before the change.

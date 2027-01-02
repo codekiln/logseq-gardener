@@ -1,6 +1,6 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
 // plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg` and `host.closeMsg`, and the page version that block names carry. live.js, the view's own script, applies each change
+// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
 // from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
 // turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
 // logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
@@ -477,9 +477,43 @@ export default (host) => {
   const showMsg = (content, status, options) => Promise.resolve(view.showMsg?.(content, status, options && typeof options === 'object' ? options : {}) ?? null);
   const closeMsg = (key) => void view.closeMsg?.(key);
 
-  // Give a plugin's host object the settings and message calls, before the host freezes it.
-  // `useSettingsSchema` returns the host, as Logseq's returns `this`.
+  // Add a plugin's CSS to the page, as Logseq 0.10.15's provideStyle does: `style` is a CSS
+  // string or `{ key, style }`, and a later call with the same key from the same plugin replaces
+  // that style's text. Each style goes just before the garden's custom.css, after the styles
+  // already provided, so the person's custom.css wins a tie, as when Logseq starts: it appends
+  // custom.css after plugins load. The host removes the styles when it removes the plugin.
+  const provideStyle = (state, style) => {
+    const key = typeof style === 'object' && style?.key ? String(style.key) : null;
+    const css = typeof style === 'object' && style ? style.style : style;
+    if (typeof css !== 'string' || !css.trim()) return;
+    if (!state.styles) {
+      const styles = state.styles = new Map();
+      state.commands.add(() => {
+        for (const element of styles.values()) element.remove();
+        styles.clear();
+      });
+    }
+    const have = key && state.styles.get(key);
+    if (have) {
+      have.textContent = css;
+      return;
+    }
+    const element = document.createElement('style');
+    element.dataset.lsgPluginStyle = state.plugin.id;
+    if (key) element.dataset.lsgStyleKey = key;
+    element.textContent = css;
+    const customPath = new URL('custom.css', document.baseURI).pathname;
+    const custom = [...document.head.querySelectorAll('link[rel="stylesheet"]')].find((link) => link.href && new URL(link.href).pathname === customPath);
+    if (custom) custom.before(element);
+    else document.head.append(element);
+    state.styles.set(key ?? Symbol('style'), element);
+  };
+
+  // Give a plugin's host object the settings and message calls and provideStyle, before the
+  // host freezes it. `useSettingsSchema` and `provideStyle` return the host, as Logseq's return
+  // `this`.
   const extend = (target, id, state) => Object.defineProperties(target, {
+    provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
     showMsg: { enumerable: true, value: showMsg },
     closeMsg: { enumerable: true, value: closeMsg },
     settings: { enumerable: true, get: () => settings(id) },
