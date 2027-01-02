@@ -940,3 +940,85 @@ fn unsaved_pages_that_are_not_prepared_or_the_page_itself_are_ignored() {
         .unwrap();
     assert_eq!(alone, with);
 }
+
+/// Render `source`, a file the garden doesn't have yet, from `text` as the page `title` that
+/// `render_empty_page` placed, then write the text and prepare the garden again, and check
+/// that both give the same page at the same route.
+fn assert_unsaved_page_matches_fresh(garden: &Garden, source: &str, title: &str, text: &str) {
+    let (route, fast) = garden.prepare(|site| {
+        let route = site.render_empty_page(title).expect("an empty page");
+        let bytes = site
+            .render_unsaved_page(Path::new(source), title, &route, text, &[])
+            .unwrap_or_else(|reason| panic!("{source} waits on {text:?}: {reason}"));
+        (route, String::from_utf8(bytes).unwrap())
+    });
+    garden.write(source, text);
+    let fresh = garden.prepare(|site| {
+        assert_eq!(site.route(Path::new(source)), Some(route.as_str()));
+        String::from_utf8(site.get(&route).unwrap()).unwrap()
+    });
+    assert_eq!(fast, fresh);
+}
+
+#[test]
+fn a_new_pages_text_draws_before_its_first_save() {
+    // Logseq shows a new page's blocks as soon as they are typed, before any file exists.
+    let cases = [
+        "- ripe\n",
+        "- ripe\n- soft\n  - with [[Apple]]\n",
+        "- links to a namespace page: [[Fruit]]\n",
+        "- a new page: [[Cherry]]\n",
+        "- a block\n  colour:: red\n",
+    ];
+    for text in cases {
+        let garden = Garden::new();
+        assert_unsaved_page_matches_fresh(&garden, "pages/Quince.md", "Quince", text);
+    }
+}
+
+#[test]
+fn a_new_journals_text_draws_before_its_first_save() {
+    let garden = Garden::new();
+    assert_unsaved_page_matches_fresh(
+        &garden,
+        "journals/2026_12_29.md",
+        "Dec 29th, 2026",
+        "- Ate an [[Apple]]\n",
+    );
+}
+
+#[test]
+fn a_new_pages_text_waits_for_the_save_when_the_garden_must_know_the_page() {
+    let garden = Garden::new();
+    garden.prepare(|site| {
+        let route = site.render_empty_page("Quince").unwrap();
+        let quince = Path::new("pages/Quince.md");
+        let mut unsaved =
+            |text: &str| site.render_unsaved_page(quince, "Quince", &route, text, &[]);
+        assert_eq!(
+            unsaved("alias:: Q\n\n- ripe\n").err(),
+            Some(PrepareAgain::PageProperties)
+        );
+        assert_eq!(
+            unsaved("- see [[quince]]\n").err(),
+            Some(PrepareAgain::PageNames)
+        );
+        assert_eq!(
+            unsaved("- {{query [[Apple]]}}\n").err(),
+            Some(PrepareAgain::Queries)
+        );
+        assert_eq!(unsaved("  \n").err(), Some(PrepareAgain::NotPrepared));
+        // A file with a page, or a route another page holds, isn't a new page.
+        let apple = Path::new("pages/Apple.md");
+        assert_eq!(
+            site.render_unsaved_page(apple, "Apple", "Apple/", "- x\n", &[])
+                .err(),
+            Some(PrepareAgain::NotPrepared)
+        );
+        assert_eq!(
+            site.render_unsaved_page(quince, "Quince", "Banana/", "- x\n", &[])
+                .err(),
+            Some(PrepareAgain::NotPrepared)
+        );
+    });
+}

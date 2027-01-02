@@ -578,6 +578,19 @@ enum Ask<'r> {
     NewPage(&'r Path, &'r str, &'r [(&'r Path, &'r str)], &'r str),
     /// The empty page with this title, which no file or name gives a page.
     EmptyPage(&'r str),
+    /// The page a source file that isn't saved yet makes at a route, titled as given, from
+    /// its text, with other pages' unsaved text.
+    Unsaved(UnsavedPage<'r>),
+}
+
+/// What [`Ask::Unsaved`] renders: the source file, the title, the route, the text and other
+/// pages' unsaved text.
+struct UnsavedPage<'r> {
+    source: &'r Path,
+    title: &'r str,
+    route: &'r str,
+    text: &'r str,
+    unsaved: &'r [(&'r Path, &'r str)],
 }
 
 /// The answer to an [`Ask`] of the same kind.
@@ -739,6 +752,42 @@ impl PreviewSite<'_> {
         unsaved: &[(&Path, &str)],
     ) -> Result<Vec<u8>, PrepareAgain> {
         match (self.render)(Ask::Text(source, text, unsaved)) {
+            Reply::Text(answer) => answer,
+            Reply::Route(_) | Reply::NewPage(_) | Reply::EmptyPage(_) => {
+                Err(PrepareAgain::NotPrepared)
+            }
+        }
+    }
+
+    /// The page titled `title` at `route` that `source`, a file the prepared site has no page
+    /// for yet, makes from `text`, such as the buffer of a new page's file before its first
+    /// save, as Logseq 0.10.15 shows a new page's blocks as soon as they are typed.
+    ///
+    /// The bytes are those [`render_text_with`](Self::render_text_with) would answer had the
+    /// garden been prepared with the page's file holding an empty line, then edited to `text`:
+    /// the page shows its blocks, with no references, since no page names it. `route` is the
+    /// route [`render_empty_page`](Self::render_empty_page) answered for `title`. When the
+    /// text needs a preparation to draw right, the answer is [`PrepareAgain`] with the reason,
+    /// as it is for a prepared page: for example, page properties, a name for the page itself
+    /// or a query. [`PrepareAgain::NotPrepared`] answers when `source` has a page in the
+    /// prepared site, when another page holds `route`, or when `text` is blank.
+    /// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L113-L148
+    pub fn render_unsaved_page(
+        &mut self,
+        source: &Path,
+        title: &str,
+        route: &str,
+        text: &str,
+        unsaved: &[(&Path, &str)],
+    ) -> Result<Vec<u8>, PrepareAgain> {
+        let ask = Ask::Unsaved(UnsavedPage {
+            source,
+            title,
+            route,
+            text,
+            unsaved,
+        });
+        match (self.render)(ask) {
             Reply::Text(answer) => answer,
             Reply::Route(_) | Reply::NewPage(_) | Reply::EmptyPage(_) => {
                 Err(PrepareAgain::NotPrepared)
@@ -1507,7 +1556,8 @@ fn build_site(
          edited: Option<&EditedParts<'_, '_>>,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
             let names = edited.map_or(&names, |parts| parts.names);
-            let properties = edited.map_or(&property_views[route], |parts| parts.properties);
+            let properties =
+                edited.map_or_else(|| &property_views[route], |parts| parts.properties);
             // An edited page's own queries run against the garden with its new text.
             let own_boxes: &dyn PageQueries =
                 edited.and_then(|parts| parts.boxes).unwrap_or(&boxes);
@@ -2075,13 +2125,41 @@ fn build_site(
         // Each check guards a part of the page that preparation computed from the old text;
         // a new input to `page_body` that depends on the page's text needs a check here.
         // With `new_route`, also draw the page with no file the new text gives that route.
+        // With `unsaved_page`, the title and route of a page whose file isn't saved yet, draw
+        // that page from the text as though its file had held nothing before.
         let render_edited = |source: &Path,
                              text: &str,
                              unsaved: &[(&Path, &str)],
-                             new_route: Option<&str>|
+                             new_route: Option<&str>,
+                             unsaved_page: Option<(&str, &str)>|
          -> Result<EditedPage, PrepareAgain> {
-            let route = *page_sources.get(source).ok_or(PrepareAgain::NotPrepared)?;
-            let (title, old) = pages[route];
+            let blank;
+            let (route, title, old) = match (page_sources.get(source), unsaved_page) {
+                (Some(route), None) => {
+                    let (title, old) = pages[*route];
+                    (*route, title, old)
+                }
+                (None, Some((title, route)))
+                    if !pages.contains_key(route)
+                        && !namespace_pages.contains_key(route)
+                        && !reference_only.contains_key(route) =>
+                {
+                    let kind = if parse_journal_reference(title, &journal_formats).is_some() {
+                        crate::garden::DocumentKind::Journal
+                    } else {
+                        crate::garden::DocumentKind::Page
+                    };
+                    blank = crate::garden::GardenDocument {
+                        relative_path: source.to_owned(),
+                        kind,
+                        source: String::new(),
+                        parsed: crate::garden::parse_document(""),
+                        title_spellings: BTreeMap::new(),
+                    };
+                    (route, title, &blank)
+                }
+                _ => return Err(PrepareAgain::NotPrepared),
+            };
             // Logseq reads no page from a file that holds only whitespace.
             if text.trim().is_empty() {
                 return Err(PrepareAgain::NotPrepared);
@@ -2197,6 +2275,11 @@ fn build_site(
             // When the page names itself in another spelling, the order of its blocks can
             // decide how its title is spelled, so the loader's spelling pass runs on both.
             let own_key = lookup_key(title);
+            // A page that isn't saved yet has no name in the prepared index, so a link to
+            // itself would draw as a link to a new page.
+            if unsaved_page.is_some() && new_names.iter().any(|name| page_key(name) == own_key) {
+                return Err(PrepareAgain::PageNames);
+            }
             if old_names
                 .iter()
                 .chain(&new_names)
@@ -2455,6 +2538,11 @@ fn build_site(
             let shows_queries = lower.contains("{{query")
                 || lower.contains("#+begin_query")
                 || journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty();
+            // The garden's index has no blocks for a page that isn't saved yet to run a query
+            // against.
+            if shows_queries && unsaved_page.is_some() {
+                return Err(PrepareAgain::Queries);
+            }
             // Another page's references copy a listed block of this page with its children,
             // and a query there loads the fragment files this page's own boxes write. A live
             // render would write new results into those files, so it waits for a save.
@@ -2666,7 +2754,12 @@ fn build_site(
                 live_names.set(Some((route.to_owned(), index, titles)));
             }
             Ok(EditedPage {
-                html: finish(route, html, Some((&view.visible, &plugin_metadata))),
+                html: finish_as(
+                    route,
+                    html,
+                    Some((&view.visible, &plugin_metadata)),
+                    unsaved_page.is_some(),
+                ),
                 files: page.files,
                 copied,
                 new_page,
@@ -2676,7 +2769,7 @@ fn build_site(
             let route = match ask {
                 Ask::Route(route) => route,
                 Ask::NewPage(source, text, unsaved, wanted) => {
-                    let page = render_edited(source, text, unsaved, Some(wanted)).ok();
+                    let page = render_edited(source, text, unsaved, Some(wanted), None).ok();
                     return Reply::NewPage(page.and_then(|page| {
                         let (title, html, new_files) = page.new_page?;
                         files.extend(page.files.into_iter().map(stored));
@@ -2732,8 +2825,15 @@ fn build_site(
                         Some(route)
                     })());
                 }
-                Ask::Text(source, text, unsaved) => {
-                    return Reply::Text(render_edited(source, text, unsaved, None).map(|page| {
+                Ask::Unsaved(page) => {
+                    let rendered = render_edited(
+                        page.source,
+                        page.text,
+                        page.unsaved,
+                        None,
+                        Some((page.title, page.route)),
+                    );
+                    return Reply::Text(rendered.map(|page| {
                         files.extend(page.files.into_iter().map(stored));
                         files.extend(
                             page.copied
@@ -2742,6 +2842,19 @@ fn build_site(
                         );
                         page.html.into_bytes()
                     }));
+                }
+                Ask::Text(source, text, unsaved) => {
+                    return Reply::Text(render_edited(source, text, unsaved, None, None).map(
+                        |page| {
+                            files.extend(page.files.into_iter().map(stored));
+                            files.extend(
+                                page.copied
+                                    .into_iter()
+                                    .map(|(route, (_, contents))| (route, contents)),
+                            );
+                            page.html.into_bytes()
+                        },
+                    ));
                 }
             };
             Reply::Route((|| -> Option<Answer> {

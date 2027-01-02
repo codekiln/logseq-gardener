@@ -4833,32 +4833,66 @@ fn an_empty_page_takes_its_first_block_once_neovim_holds_its_file() {
     let result: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
     assert_eq!(result["result"], "landed", "{result}");
 
-    // Until the save, the page says where the text went.
-    let update = loop {
-        let update = next(&page_updates);
-        if update.get("wait").is_some_and(Value::is_string) {
-            break update;
-        }
+    drop(page_updates);
+
+    // The page draws the buffer's text before the save, and its block takes the next edit,
+    // as Logseq lets a person keep typing on a new page.
+    let page = page_showing(&host, &quince, "ripe");
+    let shown_settings = self::settings(&page.body);
+    assert_eq!(shown_settings["version"], 2, "{}", page.body);
+    assert_eq!(shown_settings["wait"], Value::Null, "{}", page.body);
+    assert!(!page.body.contains("class=\"lsg-empty-page\""), "{}", page.body);
+    client.server_requests.clear();
+    let edit =
+        json!({"source": "pages/Quince.md", "line": 1, "version": 2, "content": "ripe quince"});
+    let sent = {
+        let host = host.clone();
+        let token = token.clone();
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
     };
-    assert!(
-        update["wait"].as_str().unwrap().contains("save"),
-        "{update}"
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0]["edits"][0];
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": file, "version": 3},
+            "contentChanges": [{"range": change["range"], "text": change["newText"]}],
+        }),
     );
+    let result: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(result["result"], "landed", "{result}");
+    page_showing(&host, &quince, "ripe quince");
 
     // Once saved, the file's page takes the empty page's address.
-    garden.write("pages/Quince.md", "- ripe\n");
+    garden.write("pages/Quince.md", "- ripe quince\n");
     client.files_changed(&[(&file, 1)]);
+    let file_path = garden.path("pages/Quince.md");
+    let open = format!("/_lsg/open?file={}", file_path.to_string_lossy());
     let deadline = std::time::Instant::now() + client::TIMEOUT;
     loop {
-        let page = get(&host, &quince);
-        if page.body.contains("ripe") {
+        let opened = get(&host, &open);
+        if opened.status == 302 {
+            assert_eq!(opened.header("Location"), Some(quince.as_str()));
             break;
+        }
+        assert!(std::time::Instant::now() < deadline, "{}", opened.body);
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    page_showing(&host, &quince, "ripe quince");
+    client.shutdown();
+}
+
+/// The page at `route` once its drawing holds `text`.
+fn page_showing(host: &str, route: &str, text: &str) -> Reply {
+    let deadline = std::time::Instant::now() + client::TIMEOUT;
+    loop {
+        let page = get(host, route);
+        if page.body.contains(text) {
+            return page;
         }
         assert!(std::time::Instant::now() < deadline, "{}", page.body);
         std::thread::sleep(Duration::from_millis(100));
     }
-    assert_eq!(route_of(&host, &garden, "pages/Quince.md"), quince);
-    client.shutdown();
 }
 
 #[test]
