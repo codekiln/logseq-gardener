@@ -61,6 +61,14 @@ pub(crate) enum ToSite {
         title: String,
         reply: Sender<Option<String>>,
     },
+    /// The route of the page a plugin's `host.createPage` made, at `path` and titled `title`,
+    /// or `None` when it has none. When a file change waits to be prepared, such as the new
+    /// page's own file, the answer waits for that preparation.
+    Created {
+        path: PathBuf,
+        title: String,
+        reply: Sender<Option<String>>,
+    },
     /// A browser that shows the page at `route`, drawn as render `serial`, waits for updates.
     Subscribe {
         route: String,
@@ -129,6 +137,8 @@ struct State {
     /// The browsers that subscribed while the garden couldn't be prepared: the route, the
     /// serial and the updates of each. They join once the garden is prepared again.
     pending: Vec<(String, u64, Sender<String>)>,
+    /// The `Created` questions that wait for the next preparation.
+    created: Vec<(PathBuf, String, Sender<Option<String>>)>,
 }
 
 /// Prepare the garden at `root` and answer `events` until every sender is gone.
@@ -143,6 +153,7 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
         zooms: HashMap::new(),
         failure: None,
         pending: Vec::new(),
+        created: Vec::new(),
         new_pages: BTreeSet::new(),
         empty_journals: HashMap::new(),
         journals: true,
@@ -208,6 +219,9 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
                 for (route, serial, events) in std::mem::take(&mut state.pending) {
                     state.subscribe(Some(site), route, serial, events);
                 }
+                for (path, title, reply) in std::mem::take(&mut state.created) {
+                    let _ = reply.send(created_route(site, &path, &title));
+                }
                 changed = state.answer(site, events);
             },
         );
@@ -231,6 +245,14 @@ pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
 /// The manifests `:lsg/live-plugins` lists, or why the live view can't load them.
 fn garden_plugins(root: &Path) -> Result<Vec<PathBuf>, String> {
     read_live_plugins(root).map_err(|error| error.to_string())
+}
+
+/// The route of a page a plugin made: its file's, or the route a name gives a page with no
+/// file.
+fn created_route(site: &PreviewSite<'_>, path: &Path, title: &str) -> Option<String> {
+    site.route(path)
+        .or_else(|| site.fileless_route(title))
+        .map(str::to_owned)
 }
 
 fn clashing_title(error: &logseq_gardener_sdk::site::SiteError) -> Option<String> {
@@ -283,6 +305,7 @@ impl State {
             ToSite::Journal { reply, .. } => {
                 let _ = reply.send(None);
             }
+            ToSite::Created { path, title, reply } => self.created.push((path, title, reply)),
             ToSite::Open(_, reply) => {
                 let _ = reply.send(Err("the live view cannot prepare the garden".to_owned()));
             }
@@ -387,6 +410,13 @@ impl State {
                     }
                     ToSite::Journal { path, title, reply } => {
                         let _ = reply.send(self.journal_route(site, &path, &title));
+                    }
+                    ToSite::Created { path, title, reply } => {
+                        if changed_at.is_some() {
+                            self.created.push((path, title, reply));
+                        } else {
+                            let _ = reply.send(created_route(site, &path, &title));
+                        }
                     }
                     // Only the page Neovim entered last matters: a browser sent to one page
                     // leaves before it could hear of the next. The follow remembers how many

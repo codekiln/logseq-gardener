@@ -4260,3 +4260,176 @@ fn journal_keys_do_nothing_with_journals_off() {
     assert!(shown(&client).is_empty(), "{:?}", shown(&client));
     client.shutdown();
 }
+
+/// The answer of `/_lsg/live/create-page` for a plugin's `host.createPage` call.
+fn create_page(host: &str, token: &str, body: &Value) -> Value {
+    create_page_text(host, token, &body.to_string())
+}
+
+/// The answer of `/_lsg/live/create-page` for a call whose body is `body` as written.
+fn create_page_text(host: &str, token: &str, body: &str) -> Value {
+    let reply = exchange(
+        host,
+        &format!(
+            "POST /_lsg/live/create-page HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+#[test]
+fn a_plugin_makes_a_page_as_logseq_creates_it() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "alias:: Pomme\n\n- red\n");
+    garden.write("pages/Wishes.md", "- [[Wish]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    settled(&host, &token, &mut client);
+    client.server_requests.clear();
+
+    // Another site can't make a page.
+    let body = json!({ "name": "Book", "properties": { "author": "Ann" } });
+    assert_eq!(post(&host, "create-page", None, &body).status, 403);
+    assert!(!garden.path("pages/Book.md").exists());
+
+    // A page that exists answers as it is, by any letter case or as an alias.
+    let fruit = std::fs::read_to_string(garden.path(FRUIT)).unwrap();
+    let answer = create_page(
+        &host,
+        &token,
+        &json!({ "name": "FRUIT", "properties": { "a": "b" } }),
+    );
+    assert_eq!(answer["page"]["name"], "fruit", "{answer}");
+    assert_eq!(answer["route"], Value::Null, "{answer}");
+    assert_eq!(std::fs::read_to_string(garden.path(FRUIT)).unwrap(), fruit);
+    let answer = create_page(&host, &token, &json!({ "name": "Pomme" }));
+    assert_eq!(answer["page"]["name"], "pomme", "{answer}");
+    assert_eq!(answer["page"]["file"], Value::Null, "{answer}");
+    assert_eq!(
+        answer["page"]["alias"],
+        json!([{ "name": "apple" }]),
+        "{answer}"
+    );
+    assert!(!garden.path("pages/Pomme.md").exists());
+    // A page only a link names is found by its name as given, so nothing is written.
+    let answer = create_page(
+        &host,
+        &token,
+        &json!({ "name": "Wish", "properties": { "a": "b" } }),
+    );
+    assert_eq!(answer["page"]["name"], "wish", "{answer}");
+    assert_eq!(answer["page"]["file"], Value::Null, "{answer}");
+    assert!(!garden.path("pages/Wish.md").exists());
+
+    // Properties give the new page Logseq's file, in the order the plugin gave them.
+    let answer = create_page_text(
+        &host,
+        &token,
+        // Written out, since `json!` would sort the keys.
+        r#"{"name": "Book", "properties": {"year": 1965, "Author": "Ann", "tags": ["Reading", "[[Fiction]]", "Reading"], "bad key": {"x": 1}, "note": "a\nb", "done": false}, "redirect": false}"#,
+    );
+    assert_eq!(
+        std::fs::read_to_string(garden.path("pages/Book.md")).unwrap(),
+        "year:: 1965\nauthor:: Ann\ntags:: [[Reading]], [[Fiction]]\ndone:: false\n"
+    );
+    assert_eq!(answer["page"]["name"], "book", "{answer}");
+    assert_eq!(answer["page"]["file"]["path"], "pages/Book.md", "{answer}");
+    assert_eq!(answer["page"]["properties"]["author"], "Ann", "{answer}");
+    assert_eq!(answer["route"], Value::Null, "{answer}");
+    // The index has the page at once.
+    let found = page_answer(&host, &token, "book", false, FRUIT);
+    assert_eq!(found["page"]["file"]["path"], "pages/Book.md", "{found}");
+
+    // In a namespace, whose parent gets no file. `createFirstBlock` adds nothing after the
+    // properties, as in Logseq.
+    create_page(
+        &host,
+        &token,
+        &json!({ "name": "[[Books/Dune]]", "properties": { "author": "Herbert" }, "redirect": false, "createFirstBlock": true }),
+    );
+    assert_eq!(
+        std::fs::read_to_string(garden.path("pages/Books___Dune.md")).unwrap(),
+        "author:: Herbert\n"
+    );
+    assert!(!garden.path("pages/Books.md").exists());
+
+    // A cleaned name that finds a page with a file leaves it as it is.
+    let answer = create_page(
+        &host,
+        &token,
+        &json!({ "name": "[[Fruit]]", "properties": { "a": "b" }, "redirect": false }),
+    );
+    assert_eq!(answer["page"]["name"], "fruit", "{answer}");
+    assert_eq!(std::fs::read_to_string(garden.path(FRUIT)).unwrap(), fruit);
+
+    // Without properties, Logseq writes no file, and answers with the page all the same.
+    let answer = create_page(
+        &host,
+        &token,
+        &json!({ "name": "#Someday", "redirect": false }),
+    );
+    assert_eq!(answer["page"]["name"], "someday", "{answer}");
+    assert_eq!(answer["page"]["originalName"], "Someday", "{answer}");
+    assert_eq!(answer["page"]["file"], Value::Null, "{answer}");
+    assert!(!garden.path("pages/Someday.md").exists());
+
+    // Another format, and a name with nothing left, make nothing.
+    let answer = create_page(
+        &host,
+        &token,
+        &json!({ "name": "Notes", "properties": { "a": "b" }, "format": "org" }),
+    );
+    assert_eq!(answer["page"], Value::Null, "{answer}");
+    assert!(!garden.path("pages/Notes.md").exists());
+    let answer = create_page(&host, &token, &json!({ "name": " [[]] " }));
+    assert_eq!(answer["page"], Value::Null, "{answer}");
+
+    // No editor was asked to show anything without redirect.
+    settled(&host, &token, &mut client);
+    assert!(shown(&client).is_empty(), "{:?}", shown(&client));
+
+    // An empty buffer at the path holds it, so nothing is written under it.
+    let held = garden.uri("pages/Held.md");
+    client.open(&held, "");
+    let answer = create_page(
+        &host,
+        &token,
+        &json!({ "name": "Held", "properties": { "a": "b" } }),
+    );
+    assert!(!garden.path("pages/Held.md").exists(), "{answer}");
+    assert_eq!(answer["page"], Value::Null, "{answer}");
+
+    // Redirect, the default, opens the new page in Neovim and names its route.
+    settled(&host, &token, &mut client);
+    client.server_requests.clear();
+    let answer = create_page(
+        &host,
+        &token,
+        &json!({ "name": "Meeting", "properties": { "date": "today" } }),
+    );
+    assert!(garden.path("pages/Meeting.md").exists(), "{answer}");
+    let route = answer["route"].as_str().expect("a route").to_owned();
+    settled(&host, &token, &mut client);
+    assert_eq!(shown(&client), [garden.uri("pages/Meeting.md")]);
+    let page = get(&host, &route);
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert!(page.body.contains("Meeting"), "{}", page.body);
+
+    // A page without properties still opens in Neovim, and has no route.
+    client.server_requests.clear();
+    let answer = create_page(&host, &token, &json!({ "name": "Reading List" }));
+    assert_eq!(answer["route"], Value::Null, "{answer}");
+    settled(&host, &token, &mut client);
+    assert_eq!(
+        shown(&client),
+        [garden.uri("pages/Reading List.md")],
+        "{answer}"
+    );
+    assert!(!garden.path("pages/Reading List.md").exists());
+    client.shutdown();
+}

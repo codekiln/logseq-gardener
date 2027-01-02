@@ -60,6 +60,7 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `remove({ block })` | Only in the live web view: asks Neovim to remove a block with its children, as Logseq's `removeBlock` does. A published site has no `remove`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
+		  | `createPage(name, properties, options)` | Only in the live web view: makes a page, as Logseq's `createPage` does, and opens it unless `options.redirect` is `false`. A published site has no `createPage`. |
 		  | `currentPage()` | Only in the live web view: the page the view shows, or the block it is zoomed into, as Logseq's `getCurrentPage` does. A published site has no `currentPage`. |
 		  | `currentBlock()` | Only in the live web view: the block you are editing, or the first selected block, as Logseq's `getCurrentBlock` does. A published site has no `currentBlock`. |
 		  | `selectedBlocks()` | Only in the live web view: the blocks you selected, as Logseq's `getSelectedBlocks` does. A published site has no `selectedBlocks`. |
@@ -199,6 +200,21 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				- `block`, a block name. On the page the view shows, while Neovim has that page open, the name carries the block's line and the page's version, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls. On any other page, and for the block before the first bullet, its `line` and `version` are `null`, because the host can change only the bulleted blocks of the page the view shows.
 			- The text before the page's first bullet, usually the page's properties, is a first block with `"preBlock?": true`, as in Logseq.
 			- Both settle with `null` when `name` is not a string, is a uuid, or the live view's server doesn't answer. Logseq also finds a page by its database id or uuid; `lsg` gives pages neither.
+		- ### Make a page
+			- `createPage(name, properties, options)` makes a page, as Logseq 0.10.15's [`createPage`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L555-L570) does, and settles with the page in the shape `getPage` gives, or with `null`:
+				- ```js
+				  host.registerCommandPalette?.({ key: 'new-book', label: 'New book page' }, async () => {
+				    const page = await host.createPage?.('Books/Dune', { type: 'book', author: 'Frank Herbert' });
+				    if (page) host.showMsg(`Made ${page.originalName}`);
+				  });
+				  ```
+			- A name that finds a page, as `getPage` finds it, settles with that page and changes nothing, as in Logseq. That includes another letter case, an alias and a page that only a link names.
+			- A new page gets a file when you give it properties, as Logseq writes one shortly after the call: the property lines, in the order you gave them. The example writes `pages/Books___Dune.md` as the lines `type:: book` and `author:: Frank Herbert`. A list value becomes its items as links, such as `tags:: [[Reading]], [[Fiction]]`. Logseq adds no empty block after the properties, so `createFirstBlock` changes nothing, and neither does `journal`.
+			- A new page without properties gets no file, as in Logseq, which writes none for a page whose only block is empty. The call settles with the page all the same, but a later `getPage` finds it only once you write in it or a link names it.
+			- Unless you pass `redirect: false`, Neovim opens the new page while the view follows Neovim, as a click on a link to it does, and the browser goes to the page once it has a file. The browser leaves after your code reads the answer.
+			- The name is trimmed, and `[[ ]]` around it, `#` before it and one slash at either end are taken off, as Logseq does. When that finds a page with a file, such as `[[Fruit]]`, the call settles with the page, changes nothing and opens the page unless `redirect` is `false`. A namespaced name such as `Books/Dune` makes the one page; its parent gets no file.
+			- In a garden whose `:file/name-format` is `:legacy`, Logseq also writes a `title::` property for some titles, such as `Books/Dune`, and then writes a file even without properties. `lsg` writes those gardens' new pages as it writes any other's.
+			- The call settles with `null` and writes nothing when the name is empty, when `format` is given and is not `markdown`, when a file is already at the new page's path, or when a Neovim buffer has that path open. It also settles with `null` when the live view's server doesn't answer in time, which can happen after the file was written. A property whose key is empty or holds a colon, or whose value is `null`, an object or text with a line break, is left out.
 		- ### The current page and blocks
 			- `currentPage()`, `currentBlock()` and `selectedBlocks()` tell a plugin what you are working on, as Logseq 0.10.15's [`getCurrentPage`, `getSelectedBlocks`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L528-L540) and [`getCurrentBlock`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L704-L712) do. Each returns a promise. A block comes back as a block name, the same as `block(element)` gives, so you can pass it to `text`, `edit`, `insert`, `remove` or the property calls:
 				- ```js

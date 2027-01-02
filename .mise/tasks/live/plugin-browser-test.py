@@ -30,7 +30,9 @@ with the page's name in lower case. host.showMsg shows a notice at the top right
 Logseq's does, a key replaces it, host.closeMsg closes it, and its content is text. host.getPage and
 host.getPageBlocksTree read another page with its unsaved text, and the open page's blocks with
 names host.edit takes. host.currentPage, host.currentBlock and host.selectedBlocks name the page
-shown or the zoomed block, the block being edited and the selected blocks. host.text reads a block's unsaved text in the form
+shown or the zoomed block, the block being edited and the selected blocks. host.createPage answers with a page
+that exists, writes the file Logseq writes for a new page with properties, and with redirect sends
+the browser to the new page. host.text reads a block's unsaved text in the form
 host.edit takes, so a read, a change to part of it and an edit back keep every other character.
 A second garden lists a Clear-button plugin in :lsg/live-plugins, and clicking Clear
 empties its block in the buffer; a settings plugin there reads, writes and hears its file in
@@ -530,6 +532,7 @@ def main():
     page_menu_item(lsg, results)
     messages(lsg, results)
     other_pages(lsg, results)
+    create_pages(lsg, results)
     first_party_redraw(lsg, results)
     print(json.dumps(results))
 
@@ -1405,6 +1408,61 @@ def other_pages(lsg, results):
                 zoomed = page.evaluate('() => window.__host.currentPage()')
                 assert zoomed['line'] == 2 and 'name' not in zoomed, zoomed
                 results['current_block_editing_and_zoom'] = True
+                assert not errors, errors
+                browser.close()
+        finally:
+            neovim.stop()
+
+
+def create_pages(lsg, results):
+    """A plugin makes a page: an existing name answers with its page, properties give the new
+    page the file Logseq writes, and with redirect the browser goes to the new page."""
+    text = '- first\n'
+    with tempfile.TemporaryDirectory(prefix='lsg-live-create-') as temp:
+        garden = Path(temp)
+        (garden / 'logseq').mkdir()
+        (garden / 'pages').mkdir()
+        (garden / 'logseq' / 'config.edn').write_text(CONFIG)
+        (garden / 'pages' / 'Fruit.md').write_text(text)
+        uri = (garden / 'pages' / 'Fruit.md').as_uri()
+        neovim = Neovim(lsg, garden)
+        neovim.open(uri, text)
+        answer = neovim.request('workspace/executeCommand', {'command': 'lsg.liveView', 'arguments': [uri]})
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                def host_module(route):
+                    body = route.fetch().text().replace('"on-demand"', '"after-load"')
+                    route.fulfill(body=body, content_type='text/javascript')
+                page.route('**/lsg-host-*.mjs', host_module)
+                page.route('**/plugins/page-maturity/page-maturity.mjs',
+                           lambda route: route.fulfill(body="export default { id: 'page-maturity', apiVersion: 1, setup() {} };",
+                                                       content_type='text/javascript'))
+                page.route('**/plugins/sequence-header/sequence-header.mjs',
+                           lambda route: route.fulfill(body=LISTENER, content_type='text/javascript'))
+                page.goto(answer['result']['url'], wait_until='load')
+                page.wait_for_function('window.__host')
+
+                existing = page.evaluate('() => window.__host.createPage("FRUIT", { a: "b" })')
+                assert existing['name'] == 'fruit' and existing['file'] == {'path': 'pages/Fruit.md'}, existing
+                assert (garden / 'pages' / 'Fruit.md').read_text() == text
+                results['create_page_existing'] = True
+
+                made = page.evaluate('() => window.__host.createPage("Book", { author: "Ann" }, { redirect: false })')
+                assert made['name'] == 'book' and made['properties'] == {'author': 'Ann'}, made
+                assert (garden / 'pages' / 'Book.md').read_text() == 'author:: Ann\n'
+                assert page.evaluate('() => location.pathname') == '/Fruit/', page.url
+                results['create_page_writes_file'] = True
+
+                before = page.url
+                made = page.evaluate('() => window.__host.createPage("Meeting", { date: "today" })')
+                assert made['name'] == 'meeting', made
+                page.wait_for_url(lambda url: url != before)
+                page.wait_for_function('() => location.pathname === "/Meeting/" && document.querySelector("main h1")?.textContent.includes("Meeting")')
+                results['create_page_redirects'] = True
                 assert not errors, errors
                 browser.close()
         finally:

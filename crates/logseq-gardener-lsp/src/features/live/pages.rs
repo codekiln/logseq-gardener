@@ -130,6 +130,93 @@ pub(crate) fn find(index: &GardenIndex, name: &str, today: JournalDate) -> Optio
     })
 }
 
+/// The title Logseq 0.10.15's `page-handler/create!` makes a page under for `name`: trimmed,
+/// without `[[ ]]` around it or `#` before it, and without one slash at either end.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L125-L145
+pub(crate) fn created_title(name: &str) -> String {
+    let mut title = name.trim();
+    if let Some(inner) = title
+        .strip_prefix("[[")
+        .and_then(|rest| rest.strip_suffix("]]"))
+    {
+        title = inner;
+    }
+    let title = title.trim_start_matches('#');
+    let title = title.strip_prefix('/').unwrap_or(title);
+    title.strip_suffix('/').unwrap_or(title).to_owned()
+}
+
+/// The property lines Logseq 0.10.15's `insert-properties` writes for a plugin's
+/// `properties`, in their order: each key in lower case with spaces as `-`, and a list as its
+/// distinct items in `[[ ]]`, joined with `, `. A key or value that would write a line that
+/// doesn't read back as the property, and a `null`, are left out.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L318-L334
+pub(crate) fn property_lines(properties: &[(String, Value)]) -> Vec<String> {
+    let text = |value: &Value| match value {
+        Value::String(text) => Some(text.trim().to_owned()),
+        Value::Number(number) => Some(number.to_string()),
+        Value::Bool(flag) => Some(flag.to_string()),
+        _ => None,
+    };
+    properties
+        .iter()
+        .filter_map(|(key, value)| {
+            let key = key.trim().to_lowercase().replace(' ', "-");
+            if key.is_empty() || key.contains(':') || key.contains(['\n', '\r']) {
+                return None;
+            }
+            let value = match value {
+                Value::Array(items) => {
+                    let mut names: Vec<String> = Vec::new();
+                    for item in items {
+                        let item = text(item)?;
+                        let item = item
+                            .strip_prefix("[[")
+                            .and_then(|rest| rest.strip_suffix("]]"))
+                            .unwrap_or(&item)
+                            .to_owned();
+                        if !names.contains(&item) {
+                            names.push(item);
+                        }
+                    }
+                    names
+                        .iter()
+                        .map(|name| format!("[[{name}]]"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                }
+                other => text(other)?,
+            };
+            (!value.contains(['\n', '\r'])).then(|| format!("{key}:: {value}"))
+        })
+        .collect()
+}
+
+/// The text Logseq 0.10.15 writes in a new page's file: the property lines, each ending in a
+/// line break. Logseq adds no empty block after them, since the properties block already
+/// makes the page non-empty when `create!` asks whether to add one. `None` when there are no
+/// properties, since Logseq writes no file for a page whose only block is empty.
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L170-L174
+/// https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/file.cljs#L45-L70
+pub(crate) fn new_page_text(lines: &[String]) -> Option<String> {
+    (!lines.is_empty()).then(|| lines.iter().map(|line| format!("{line}\n")).collect())
+}
+
+/// What `host.getPage` would return for a page titled `title` that no file holds yet, as
+/// Logseq answers a page its `createPage` made in the database alone.
+pub(crate) fn unwritten(index: &GardenIndex, title: &str) -> Value {
+    let journal = parse_journal_reference(title, index.journal_formats())
+        .filter(|date| lookup_key(&index.journal_title(*date)) == lookup_key(title));
+    page_value(
+        &lookup_key(title),
+        title,
+        journal,
+        Map::new(),
+        Vec::new(),
+        None,
+    )
+}
+
 fn page_value(
     name: &str,
     original: &str,
