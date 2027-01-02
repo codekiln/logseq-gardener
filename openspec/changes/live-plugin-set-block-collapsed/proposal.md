@@ -8,7 +8,7 @@ A Logseq plugin that folds or unfolds blocks, such as one that folds every finis
 - The call reads the block with `host.text` and sends the fold request the arrow sends, so `lsg lsp` writes or removes `collapsed:: true`, unsaved, and the promise settles `landed`, `stale`, `refused` or `timeout` as `host.edit` does.
 - A fold request leaves a block without children open, as Logseq's `collapse-block!` does. The arrow and the fold keys already skip such blocks in the browser; now `lsg lsp` skips them too.
 - The published host offers no `setBlockCollapsed`, and the host API stays at version `1`.
-- The Plugin Host API reference documents the call, the audit row for plugins names it, and the Changelog says so.
+- The Plugin Host API reference documents the call and the How-To for site plugins names it, and the Changelog says so.
 
 ## Capabilities
 
@@ -23,4 +23,4 @@ A Logseq plugin that folds or unfolds blocks, such as one that folds every finis
 
 - `crates/logseq-gardener-lsp/src/features/live/host.mjs` and `blocks.rs`. No new route.
 - Node tests in `tests/live-host.test.cjs`, a Rust test in `blocks.rs`, and a case in `mise run live:plugin-browser-test`.
-- Docs: `lsg/Ref/Plugin-Host-API` and the Logseq-Desktop-in-Neovim audit page for plugins.
+- Docs: `lsg/Ref/Plugin-Host-API` and `lsg/How-To/Add-a-Site-Plugin`; the Logseq-Desktop-in-Neovim audit has no area for plugins, so it doesn't change.

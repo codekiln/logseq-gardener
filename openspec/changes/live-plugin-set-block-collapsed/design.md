@@ -21,7 +21,7 @@ This check reads Logseq's code at the tag; no headless check of the desktop app 
 
 **Non-Goals:**
 
-- Folding a query block without children, or honouring `:outliner/block-title-collapse-enabled?`. The live view's arrow and keys don't fold these either; they can come in their own issue for every fold path at once.
+- Folding a query block without children, or following `:outliner/block-title-collapse-enabled?`. The live view's arrow and keys don't fold these either; they can come in their own issue for every fold path at once.
 - Folding several blocks in one call. Logseq's API takes one block.
 - Closing Neovim's own fold. As for the arrow, Neovim folds the block when it reads the page again.
 
