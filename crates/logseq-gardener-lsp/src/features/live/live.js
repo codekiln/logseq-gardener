@@ -1769,7 +1769,7 @@
   // Any other click clears the selection, as in Logseq, except a click in the block menu or
   // the command palette, whose items act on the selection.
   document.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu,.lsg-live-palette,.lsg-live-export')) return;
+    if (event.target instanceof Element && event.target.closest('.lsg-live-block-menu,.lsg-live-palette,.lsg-live-export,.lsg-live-settings')) return;
     if (!event.shiftKey && selection.length) select([]);
   }, true);
 
@@ -2283,6 +2283,144 @@
   };
   document.addEventListener('mousedown', event => {
     if (exportDialog && !(event.target instanceof Element && exportDialog.contains(event.target))) closeExport();
+  });
+
+  // A plugin's settings form, as Logseq 0.10.15's plugin settings panel draws it: a row for
+  // each item of the plugin's schema, with its key and title. `string` and `number` items get a
+  // text box, or the input `inputAs` names, `boolean` a switch, `enum` a list, radio buttons or
+  // checkboxes as `enumPicker` says, `object` its value as JSON and where its file is, and
+  // `heading` a heading. Each change saves the key at once, a text box's after a second without
+  // typing, as Logseq's does, and the form follows changes from other tabs and programs.
+  // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/plugins_settings.cljs
+  let settingsDialog = null;
+  const closeSettings = () => {
+    if (!settingsDialog) return;
+    const { box, stop, flush, returnTo } = settingsDialog;
+    settingsDialog = null;
+    flush();
+    stop();
+    box.remove();
+    if (returnTo?.isConnected) returnTo.focus?.();
+  };
+  const openSettings = id => {
+    const form = window.logseqGardenerLiveHost?.settingsForm?.(id);
+    if (!form) return;
+    const returnTo = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    closeSettings();
+    const element = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    const file = `~/.logseq/settings/${id}.json`;
+    const box = element('div', { className: 'lsg-live-settings' });
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', 'Settings: ' + id);
+    box.dataset.lsgPlugin = id;
+    const close = element('button', { type: 'button', className: 'lsg-live-export-close', textContent: '×', title: 'Close' });
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', closeSettings);
+    box.append(close, element('h1', { textContent: id }));
+    // A failed save shows as an error notice that names the key.
+    const reasons = { unreadable: 'the settings file holds no JSON object', refused: 'lsg lsp refused the change' };
+    const save = (key, value) => form.save(key, value).then(result => {
+      if (!result?.saved) showMsg(`${id}: couldn't save ${key}, because ${reasons[result?.reason] ?? reasons.refused}. Its settings file is ${file}.`, 'error');
+    });
+    // Each text box's waiting save, by key, sent when the form closes.
+    const waiting = new Map();
+    const later = (key, value) => {
+      clearTimeout(waiting.get(key)?.timer);
+      waiting.set(key, { value, timer: setTimeout(() => { waiting.delete(key); save(key, value); }, 1000) });
+    };
+    const flush = () => {
+      for (const [key, { value, timer }] of waiting) { clearTimeout(timer); save(key, value); }
+      waiting.clear();
+    };
+    // Each row's way of showing a new value, by key, for a change made elsewhere.
+    const shows = new Map();
+    const head = item => element('h2', {}, element('code', { textContent: String(item.key ?? '') }), ' › ', element('strong', { textContent: String(item.title ?? '') }));
+    const describe = item => element('p', { className: 'lsg-live-settings-description', textContent: String(item.description ?? '') });
+    const schema = form.schema.filter(item => item && typeof item === 'object');
+    const settings = form.settings();
+    if (!schema.length) box.append(element('p', { className: 'lsg-live-settings-none', textContent: 'No Settings Schema!' }));
+    else box.append(element('p', { className: 'lsg-live-settings-file', textContent: 'Settings file: ' }, element('code', { textContent: file })));
+    for (const item of schema) {
+      const key = String(item.key ?? '');
+      const value = settings[key];
+      const row = element('div', { className: 'lsg-live-settings-item' });
+      row.dataset.key = key;
+      row.dataset.type = String(item.type ?? '');
+      if (item.type === 'string' || item.type === 'number') {
+        // Logseq saves what the box holds, as text, whatever the item's type.
+        const kind = String(item.inputAs ?? item.type).toLowerCase();
+        const input = kind === 'textarea' ? element('textarea') : element('input', { type: kind === 'string' ? 'text' : kind });
+        input.value = value ?? item.default ?? '';
+        input.addEventListener('input', () => later(key, input.value));
+        row.append(head(item), element('label', {}, describe(item), input));
+        shows.set(key, now => { if (document.activeElement !== input && !waiting.has(key)) input.value = now ?? item.default ?? ''; });
+      } else if (item.type === 'boolean') {
+        const input = element('input', { type: 'checkbox', checked: typeof value === 'boolean' ? value : Boolean(item.default) });
+        input.setAttribute('role', 'switch');
+        input.addEventListener('change', () => save(key, input.checked));
+        row.append(head(item), element('label', {}, input, describe(item)));
+        shows.set(key, now => { input.checked = typeof now === 'boolean' ? now : Boolean(item.default); });
+      } else if (item.type === 'enum') {
+        const choices = (Array.isArray(item.enumChoices) ? item.enumChoices : []).map(String);
+        const chosen = now => new Set([now ?? item.default].flat().map(String));
+        const picker = item.enumPicker === 'radio' || item.enumPicker === 'checkbox' ? item.enumPicker : 'select';
+        let controls;
+        if (picker === 'select') {
+          const select = element('select', {}, ...choices.map(choice => element('option', { value: choice, textContent: choice })));
+          select.addEventListener('change', () => save(key, select.value));
+          controls = [select];
+          shows.set(key, now => { const set = chosen(now); for (const option of select.options) option.selected = set.has(option.value); });
+          row.append(head(item), element('label', {}, describe(item), select));
+        } else {
+          const name = `lsg-settings-${id}-${key}`;
+          controls = choices.map(choice => element('input', { type: picker, name, value: choice }));
+          // Checkboxes save the list of checked choices, radio buttons the one chosen.
+          for (const input of controls) input.addEventListener('change', () => save(key, picker === 'radio' ? input.value : controls.filter(box => box.checked).map(box => box.value)));
+          shows.set(key, now => { const set = chosen(now); for (const input of controls) input.checked = set.has(input.value); });
+          row.append(head(item), element('div', {}, describe(item), ...controls.map(input => element('label', {}, input, ' ' + input.value))));
+        }
+        shows.get(key)(value);
+      } else if (item.type === 'object') {
+        // The browser can't open the file, so the form shows the value and where the file is.
+        const json = element('pre', { className: 'lsg-live-settings-json' });
+        shows.set(key, now => { json.textContent = JSON.stringify(now ?? item.default ?? null, null, 2); });
+        shows.get(key)(value);
+        row.append(head(item), describe(item), json, element('p', { textContent: 'Edit it in ' }, element('code', { textContent: file })));
+      } else if (item.type === 'heading') {
+        row.append(element('h2', { textContent: String(item.title ?? '') }), describe(item));
+      } else {
+        row.append(element('p', { textContent: '#Not Handled#' + key }));
+      }
+      box.append(row);
+    }
+    const stop = form.listen(now => { for (const [key, show] of shows) show(now[key]); });
+    box.addEventListener('keydown', event => {
+      // The page's own keys wait while the form is open, as Logseq's inputs stop them.
+      event.stopPropagation();
+      if (event.key === 'Escape') { event.preventDefault(); closeSettings(); }
+      else if (event.key === 'Tab') {
+        const stops = [...box.querySelectorAll('button,select,input,textarea')];
+        const at = stops.indexOf(document.activeElement);
+        const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : (at + 1) % stops.length;
+        event.preventDefault();
+        stops[next]?.focus();
+      }
+    });
+    document.body.append(box);
+    settingsDialog = { id, box, stop, flush, returnTo };
+    (box.querySelector('input,select,textarea') ?? close).focus();
+  };
+  document.addEventListener('mousedown', event => {
+    if (settingsDialog && !(event.target instanceof Element && (settingsDialog.box.contains(event.target) || event.target.closest('.lsg-live-notices')))) closeSettings();
+  });
+  // The plugin host offers these to plugins as host.showSettingsUI and host.hideSettingsUI.
+  Object.assign(state, {
+    showSettings: openSettings,
+    hideSettings: id => { if (settingsDialog?.id === id) closeSettings(); },
   });
 
   // Expand all and Collapse all: each selected block and the blocks of the page's own outline
@@ -2964,10 +3102,13 @@
       .filter(Boolean).join('+');
   };
   // The plugins' palette commands, each acting where its mode lets its key work in Logseq.
-  const pluginCommands = () => (window.logseqGardenerLiveHost?.palette?.() ?? []).map(command => ({
+  // Each plugin with a settings schema also gets a command that opens its settings form.
+  const pluginCommands = () => [...(window.logseqGardenerLiveHost?.palette?.() ?? []).map(command => ({
     id: command.id, name: command.label, keys: command.keys, plugin: command,
     where: command.mode === 'editing' ? [EDITOR] : command.mode === 'non-editing' ? [SELECTION, PAGE] : [EDITOR, SELECTION, PAGE],
-  }));
+  })), ...(window.logseqGardenerLiveHost?.settingsPlugins?.() ?? []).map(id => ({
+    id: `plugin.${id}/settings`, name: 'Settings: ' + id, keys: [], settings: id, where: [EDITOR, SELECTION, PAGE],
+  }))];
   const keyNames = { up: 'ArrowUp', down: 'ArrowDown', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
   const shownNames = { up: 'Up', down: 'Down', enter: 'Enter', tab: 'Tab', backspace: 'Backspace', delete: 'Delete' };
   // A key as the How To writes it, such as `Cmd+Shift+Up`, and a sequence such as `t o` as typed.
@@ -3023,6 +3164,8 @@
   };
   const runCommand = command => {
     const opened = palette.editor;
+    // The settings form takes the focus, so the block editor saves and closes first.
+    if (command.settings) { closePalette(false); openSettings(command.settings); return; }
     const editor = closePalette();
     if (command.plugin) { if (!opened || editor) runPlugin(command.plugin, editor); return; }
     // A redraw that replaced the block editor leaves its command nothing to act on.
@@ -3104,7 +3247,7 @@
     const active = document.activeElement;
     const editor = active?.classList?.contains('lsg-live-editor') ? active : null;
     if (editor?.readOnly) return;
-    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),.lsg-live-block-menu,.lsg-live-export')) return;
+    if (!editor && active instanceof Element && active.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),.lsg-live-block-menu,.lsg-live-export,.lsg-live-settings')) return;
     const where = editor ? EDITOR : selection.length ? SELECTION : PAGE;
     const key = eventKey(event);
     const command = pluginCommands().find(entry => entry.keys.includes(key) && entry.where.includes(where));

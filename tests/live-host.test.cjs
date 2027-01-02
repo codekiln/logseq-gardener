@@ -510,3 +510,38 @@ test('showMsg and closeMsg reach the view and answer with a promise of the key',
     ['close', 'sync'],
   ]);
 });
+
+test('the settings form reads the schema and settings, and saves one key', async () => {
+  const { live, server } = await withSettings('{"tag": "board", "colors": {"done": "green"}}');
+  const view = globalThis.window.logseqGardenerLiveHost;
+  assert.deepEqual(view.settingsPlugins(), []);
+  live.useSettingsSchema('kanban', [{ key: 'tag', type: 'string', default: 'kanban' }, { key: 'colors', type: 'object', default: {} }]);
+  assert.deepEqual(view.settingsPlugins(), ['kanban']);
+  assert.equal(view.settingsForm('unknown'), null);
+  const form = view.settingsForm('kanban');
+  assert.deepEqual(form.schema.map((item) => item.key), ['tag', 'colors']);
+  assert.deepEqual(form.settings(), { tag: 'board', colors: { done: 'green' } });
+  const heard = [];
+  const stop = form.listen((now) => heard.push(now.tag));
+  // The form sets the key it changed, as Logseq's panel does.
+  assert.deepEqual(await form.save('tag', 'projects'), { saved: true });
+  assert.deepEqual(JSON.parse(server.writes.at(-1)), { tag: 'projects', colors: { done: 'green' } });
+  assert.deepEqual(form.settings().tag, 'projects');
+  stop();
+  await form.save('tag', 'people');
+  assert.deepEqual(heard, ['projects']);
+});
+
+test('showSettingsUI and hideSettingsUI open and close the view\'s form for the plugin', async () => {
+  const { host } = await live('Plants');
+  const calls = [];
+  Object.assign(window.logseqGardenerLive, {
+    showSettings: (id) => calls.push(['show', id]),
+    hideSettings: (id) => calls.push(['hide', id]),
+  });
+  const target = {};
+  host.extend(target, 'kanban', { commands: new Set() });
+  assert.equal(target.showSettingsUI(), undefined);
+  assert.equal(target.hideSettingsUI(), undefined);
+  assert.deepEqual(calls, [['show', 'kanban'], ['hide', 'kanban']]);
+});

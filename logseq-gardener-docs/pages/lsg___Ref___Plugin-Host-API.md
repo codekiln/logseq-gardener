@@ -78,6 +78,8 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `useSettingsSchema(schema)` | Only in the live web view: fills the keys your settings lack with the schema's defaults and saves them, as Logseq's `useSettingsSchema` does. Returns the host. A published site has no `useSettingsSchema`. |
 		  | `updateSettings(attrs)` | Only in the live web view: merges `attrs` into your settings and saves them to the file, as Logseq's `updateSettings` does. A published site has no `updateSettings`. |
 		  | `onSettingsChanged(listener)` | Only in the live web view: calls `listener(settings, previous)` after your settings change, in the browser or in the file, as Logseq's `onSettingsChanged` does. Returns a function that removes the listener. A published site has no `onSettingsChanged`. |
+		  | `showSettingsUI()` | Only in the live web view: opens your plugin's settings form, as Logseq's `showSettingsUI` opens its plugin settings panel. A published site has no `showSettingsUI`. |
+		  | `hideSettingsUI()` | Only in the live web view: closes your plugin's settings form, as Logseq's `hideSettingsUI` does. A published site has no `hideSettingsUI`. |
 		  | `persistentRegion(localId)` | Returns `{ element, dispose }`. `element` is a `<div data-lsg-plugin="<id>" data-lsg-region="<localId>">` at the end of the body, outside `<main>`, kept across navigations. |
 		- A plugin that must also run on an older `lsg` checks that a member exists before it calls it. New members keep the API version at `1`. Logseq does the same: it adds hooks without changing its API version and notes each one with `@added`.
 		- ### onPageAdopted
@@ -329,7 +331,16 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 				  let tag = host.settings?.tag;
 				  host.onSettingsChanged?.((settings) => { tag = settings.tag; });
 				  ```
-			- `lsg` has no form that draws a schema yet, as Logseq's plugin settings panel does; a person changes settings in the file, in Logseq, or through your plugin's own controls.
+			- ### The settings form
+				- A person changes your settings in a form the live web view draws from your schema, as Logseq 0.10.15's [plugin settings panel](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/plugins_settings.cljs#L28-L141) does. The command palette lists `Settings: <plugin id>` for each plugin with a schema, and `host.showSettingsUI()` opens the form from your plugin, such as from a button. `host.hideSettingsUI()` closes it.
+				- The form draws a row for each schema item, with its `key`, `title` and `description`:
+					- `string` and `number`: a text box, or the input `inputAs` names: `color`, `date`, `datetime-local`, `range` or `textarea`.
+					- `boolean`: a switch.
+					- `enum`: a list of `enumChoices`, or radio buttons or checkboxes when `enumPicker` is `radio` or `checkbox`.
+					- `object`: its value as JSON, and where the settings file is, because the browser can't open the file for the person.
+					- `heading`: a heading with no value.
+				- Each change saves its key as `updateSettings` does, so your `onSettingsChanged` listener hears it. A text box saves a second after the person stops typing, as Logseq's does, and saves its text: a `number` item you read back after an edit holds a string such as `"5"`, as it does in Logseq. A save that fails shows an error notice that names the key.
+				- The form shows a description as text. Logseq draws its Markdown; [Issue #2505 · Draw a live view plugin setting's Markdown description in the settings form](https://github.com/codekiln/logseq-gardener/issues/2505) tracks that.
 		- ### In the live web view
 			- The live web view loads the host, the plugins that `:lsg/plugins` turns on, and the garden's own plugins that `:lsg/live-plugins` in `logseq/config.edn` lists. It doesn't read `--plugin`.
 			- `:lsg/live-plugins` is a vector of manifest paths, relative to the garden's folder:
