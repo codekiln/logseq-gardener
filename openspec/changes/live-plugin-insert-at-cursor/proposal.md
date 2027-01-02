@@ -5,7 +5,7 @@ A Logseq plugin that types for the person, such as one that inserts the current 
 ## What Changes
 
 - The live plugin host gains `host.insertAtEditingCursor(text)`, `host.getEditingCursorPosition()` and `host.getEditingBlockContent()`, with Logseq's names. Each acts on the open block editor and settles with nothing useful when no editor is open, as Logseq's do.
-- `insertAtEditingCursor` types the text at the caret as a paste of plain text does, so the editor's own undo takes it back and the block saves when the person leaves the editor.
+- `insertAtEditingCursor` types the text at the caret as a paste of plain text does, so undo takes it back and the block saves when the person leaves the editor.
 - A plugin's `/` command, palette command or key run from the block editor still saves the block first, and now opens the editor again on the saved block, at the caret, before the callback runs. The callback finds the editor open, as in Logseq, and still receives the saved block's name.
 - The published host offers none of the three calls, and the host API stays at version `1`.
 - The Plugin Host API reference documents the calls and the changed commands, the How-To for site plugins names them, and the Changelog says so.

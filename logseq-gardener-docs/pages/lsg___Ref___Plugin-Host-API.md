@@ -61,6 +61,9 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		  | `moveBlock(src, target, options)` | Only in the live web view: asks Neovim to move a block with its children, as Logseq's `moveBlock` does. A published site has no `moveBlock`. |
 		  | `insertBatch(block, batch, options)` | Only in the live web view: asks Neovim to add a tree of blocks in one edit, as Logseq's `insertBatchBlock` does. A published site has no `insertBatch`. |
 		  | `setBlockCollapsed(block, flag)` | Only in the live web view: asks Neovim to fold or open a block, as Logseq's `setBlockCollapsed` does. A published site has no `setBlockCollapsed`. |
+		  | `insertAtEditingCursor(text)` | Only in the live web view: types `text` at the caret of the block editor, as Logseq's `insertAtEditingCursor` does. A published site has no `insertAtEditingCursor`. |
+		  | `getEditingCursorPosition()` | Only in the live web view: where the block editor's caret is, in its text and on screen, as Logseq's `getEditingCursorPosition` does. A published site has no `getEditingCursorPosition`. |
+		  | `getEditingBlockContent()` | Only in the live web view: the block editor's text, unsaved typing included, as Logseq's `getEditingBlockContent` does. A published site has no `getEditingBlockContent`. |
 		  | `getPage(name)` | Only in the live web view: reads another page of the garden, as Logseq's `getPage` does. A published site has no `getPage`. |
 		  | `getPageBlocksTree(name)` | Only in the live web view: reads a page's blocks as a tree, as Logseq's `getPageBlocksTree` does. A published site has no `getPageBlocksTree`. |
 		  | `createPage(name, properties, options)` | Only in the live web view: makes a page, as Logseq's `createPage` does, and opens it unless `options.redirect` is `false`. A published site has no `createPage`. |
@@ -224,6 +227,18 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 			    }
 			  });
 			  ```
+		- ### Typing at the caret
+			- `insertAtEditingCursor(text)`, `getEditingCursorPosition()` and `getEditingBlockContent()` act on the block editor you have open, as Logseq 0.10.15's [calls of the same names](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L505-L526) do. Call them from a `/` command, a palette command or a key bound with `keybinding.mode: 'editing'`: each of these runs with the editor open.
+				- ```js
+				  host.registerCommandPalette?.({ key: 'time', label: 'Insert the time', keybinding: { mode: 'editing', binding: 'mod+shift+e' } }, async () => {
+				    const time = new Date().toTimeString().slice(0, 5);
+				    await host.insertAtEditingCursor(time);
+				  });
+				  ```
+			- `insertAtEditingCursor(text)` puts `text` at the caret and leaves the caret after it, so you keep typing. With text selected, the text goes in before the selection, which stays, as in Logseq. The text goes in as a paste does: `Mod+Z` takes it back as it takes back your typing, and it reaches Neovim with the rest of the block when you leave the block. It settles with `true` when the editor took the text, and with `false` when no editor is open or the editor is saving. Logseq's settles with nothing.
+			- `getEditingCursorPosition()` settles with `{ pos, left, top, rect }`, as Logseq's does. `pos` is the caret's place in the editor's text. `left` and `top` are where the caret is drawn, in pixels from the editor's top-left corner to the top of the caret's line. `rect` is the editor's box in the window, with `left`, `top`, `width`, `height` and the rest of a `DOMRect`, so `rect.left + left` and `rect.top + top` place a popup at the caret.
+			- `getEditingBlockContent()` settles with the editor's text as it stands, before it is saved.
+			- With no editor open, the calls change nothing, and the two reads settle with `null`. A callback that awaits something slow before it types finds whichever editor is open by then, as in Logseq.
 		- ### Block properties
 			- `getBlockProperty(block, key)`, `upsertBlockProperty(block, key, value)` and `removeBlockProperty(block, key)` take the arguments Logseq 0.10.15's [calls of the same names](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L784-L792) take. `block` is a block's name, or its `uuid` as a string:
 				- ```js
@@ -312,18 +327,19 @@ see-also:: [[lsg/How-To/Add-a-Site-Plugin]], [[lsg/Ref/Build-Plugin-Protocol]], 
 		- ### registerSlashCommand
 			- `registerSlashCommand(label, callback)` adds a command named `label` to the `/` menu of the live web view's block editor, as Logseq 0.10.15's [`registerSlashCommand`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.user.ts#L286-L299) does with a callback. It returns a function that removes the command.
 			- The menu lists the plugins' commands after `lsg`'s own, and keeps only those that match the text you type after the `/`, the same way it matches `lsg`'s own commands.
-			- When you pick a plugin's command, the editor removes the `/` and the text you typed after it, as Logseq does, saves the block's text and closes. Once the page shows the saved text, the host calls `callback({ block })`, where `block` names the block in the page version that holds the saved text. Pass `block` to `text`, `edit` or `insert`:
+			- When you pick a plugin's command, the editor removes the `/` and the text you typed after it, as Logseq does, and saves the block's text. Once the page shows the saved text, the editor opens again with the caret where the `/` was, and the host calls `callback({ block })`, where `block` names the block in the page version that holds the saved text. Pass `block` to `text`, `edit` or `insert`:
 				- ```js
 				  host.registerSlashCommand?.('Add a checklist', async ({ block }) => {
 				    await host.insert({ block, content: 'TODO pack' });
 				  });
 				  ```
 			- When the save doesn't land, the editor shows why and the host doesn't call `callback`. An error that `callback` throws, or a promise it returns that rejects, is logged under the plugin's id.
-			- Logseq's editor stays open while the callback runs; `lsg`'s closes first, so the block's text in the buffer is what the callback reads and changes. Logseq's `registerSlashCommand` also takes a list of editor steps in place of a callback. `lsg` doesn't run those steps: such a call adds no command.
+			- As in Logseq, the editor is open while the callback runs, so the callback can type at the caret with `insertAtEditingCursor`. The editor saved first, so `text(block)` reads what you typed. An `edit` of the block redraws it, and the editor closes.
+			- Logseq's `registerSlashCommand` also takes a list of editor steps in place of a callback. `lsg` doesn't run those steps: such a call adds no command.
 		- ### registerCommandPalette
 			- `registerCommandPalette({ key, label, keybinding }, callback)` adds a command named `label` to the live web view's command palette, which `Cmd+Shift+P` (`Ctrl+Shift+P` off macOS) opens, as Logseq 0.10.15's [`registerCommandPalette`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L374-L389) does. `key` names the command within your plugin. It returns a function that removes the command.
 			- The palette lists your command with the view's own, and finds it by its label the same way. Its id is `plugin.<your plugin's id>/<key>`, as in Logseq, so plugin commands come first until you type.
-			- `callback` receives `{ key, label, block, blocks }`. Run from the block editor, the editor saves the block's text and closes first, as for a `/` command, and `block` names the block in the page version that holds the saved text. Run on selected blocks, `block` is `null`, `blocks` names the selected blocks in page order, and they stay selected. Run with neither, `block` is `null` and `blocks` is empty:
+			- `callback` receives `{ key, label, block, blocks }`. Run from the block editor, the editor saves the block's text first and opens again with the caret where it was, as for a `/` command, and `block` names the block in the page version that holds the saved text. Run on selected blocks, `block` is `null`, `blocks` names the selected blocks in page order, and they stay selected. Run with neither, `block` is `null` and `blocks` is empty:
 				- ```js
 				  host.registerCommandPalette?.({ key: 'count-words', label: 'Count words', keybinding: { binding: 'mod+shift+e' } }, async ({ block, blocks }) => {
 				    let words = 0;

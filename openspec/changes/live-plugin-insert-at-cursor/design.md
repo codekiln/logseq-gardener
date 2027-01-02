@@ -24,7 +24,7 @@ This check reads Logseq's code at the tag; no headless check of the desktop app 
 **Goals:**
 
 - A plugin types at the caret from a `/` command, a palette command or a key, and the person keeps typing after it.
-- The typed text behaves as the person's own typing: the editor's undo takes it back, and it reaches Neovim when the person leaves the block.
+- The typed text behaves as the person's own typing: the text field's undo history holds it, `Mod+Z` takes it back, and it reaches Neovim when the person leaves the block.
 - A callback that edits the block with `host.edit`, as today's plugins do, keeps working.
 
 **Non-Goals:**

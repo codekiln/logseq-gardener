@@ -4,7 +4,7 @@
 
 In the live web view, the host SHALL provide `host.insertAtEditingCursor(text)`, `host.getEditingCursorPosition()` and `host.getEditingBlockContent()`, each returning a promise, as Logseq 0.10.15's `logseq.Editor.insertAtEditingCursor`, `getEditingCursorPosition` and `getEditingBlockContent` do ([`LSPlugin.ts`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts#L610-L618), [`api.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L505-L526)). Each SHALL act on the block editor open in the page's outline, and SHALL change nothing when no editor is open.
 
-- `host.insertAtEditingCursor(text)` SHALL put `text` at the start of the editor's selection, keep any selected text after it, leave the caret after the inserted text and give the editor the focus, as Logseq's `simple-insert!` does ([`commands.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L409-L434)). It SHALL insert the text as the editor inserts pasted text, so the editor's own undo takes it back and the text reaches Neovim when the person leaves the block, as typed text does. It SHALL settle with `true` when the editor took the text, and with `false` when no editor is open, the editor's save is on its way, or `text` is not a string.
+- `host.insertAtEditingCursor(text)` SHALL put `text` at the start of the editor's selection, keep any selected text after it, leave the caret after the inserted text and give the editor the focus, as Logseq's `simple-insert!` does ([`commands.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L409-L434)). It SHALL insert the text as the editor inserts pasted text, so the text field's undo history holds it, `Mod+Z` takes it back as it takes back typed text, and the text reaches Neovim when the person leaves the block, as typed text does. It SHALL settle with `true` when the editor took the text, and with `false` when no editor is open, the editor's save is on its way, or `text` is not a string.
 - `host.getEditingCursorPosition()` SHALL settle with `{ pos, left, top, rect }`, where `pos` is the caret's offset in the editor's text, `left` and `top` are where the caret is drawn, measured in pixels from the editor's top-left corner to the top of the caret's line, and `rect` is the editor's bounding rectangle in the window, with `left`, `top`, `right`, `bottom`, `width`, `height`, `x` and `y`, as Logseq's `get-caret-pos` answers ([`cursor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/cursor.cljs#L24-L48)). With no editor open it SHALL settle with `null`.
 - `host.getEditingBlockContent()` SHALL settle with the editor's text as it stands, unsaved typing included, or with `null` when no editor is open.
 
@@ -22,7 +22,7 @@ A published site's host SHALL NOT provide these calls. They decide no page that 
 
 #### Scenario: Undo takes the inserted text back
 
-- **WHEN** a plugin inserted `at 10:30` at the caret and the person presses the text field's undo key
+- **WHEN** a plugin inserted `at 10:30` at the caret and the text field's undo runs
 - **THEN** the editor reads `Call Ann ` again
 
 #### Scenario: Selected text stays after the inserted text

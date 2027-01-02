@@ -157,6 +157,43 @@ test('setBlockCollapsed sends nothing after a stale read', async () => {
   assert.deepEqual(sent, []);
 });
 
+// The editing calls through a plugin's host object, with live.js's editor stubbed.
+async function editing(editor) {
+  const { host } = await live('');
+  if (editor !== undefined) globalThis.window.logseqGardenerLive.editor = editor;
+  const target = {};
+  host.extend(target, 'editing-test', { commands: new Set() });
+  return target;
+}
+
+test('insertAtEditingCursor hands the text to the open editor and settles with whether it took it', async () => {
+  const typed = [];
+  const target = await editing({ insert: (text) => { typed.push(text); return typeof text === 'string'; }, caret: () => null, text: () => null });
+  assert.equal(await target.insertAtEditingCursor('at 10:30'), true);
+  assert.equal(await target.insertAtEditingCursor(5), false);
+  assert.deepEqual(typed, ['at 10:30', 5]);
+});
+
+test('getEditingCursorPosition and getEditingBlockContent read the open editor', async () => {
+  const rect = { left: 10, top: 20, right: 310, bottom: 44, width: 300, height: 24, x: 10, y: 20 };
+  const target = await editing({ insert: () => true, caret: () => ({ pos: 4, left: 32, top: 0, rect }), text: () => 'Call Ann' });
+  const caret = await target.getEditingCursorPosition();
+  assert.deepEqual(caret, { pos: 4, left: 32, top: 0, rect });
+  assert.ok(Object.isFrozen(caret) && Object.isFrozen(caret.rect));
+  assert.equal(await target.getEditingBlockContent(), 'Call Ann');
+});
+
+test('with no editor open the editing calls change nothing and settle with false, null and null', async () => {
+  const closed = await editing({ insert: () => false, caret: () => null, text: () => null });
+  assert.equal(await closed.insertAtEditingCursor('x'), false);
+  assert.equal(await closed.getEditingCursorPosition(), null);
+  assert.equal(await closed.getEditingBlockContent(), null);
+  const bare = await editing(undefined);
+  assert.equal(await bare.insertAtEditingCursor('x'), false);
+  assert.equal(await bare.getEditingCursorPosition(), null);
+  assert.equal(await bare.getEditingBlockContent(), null);
+});
+
 // The block menu items a plugin adds, and how live.js runs them.
 const hostOf = (calls, named = { uuid: null, line: 3, version: 4 }) => ({
   active: [],
