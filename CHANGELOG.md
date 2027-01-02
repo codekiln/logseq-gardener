@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.324](https://github.com/codekiln/logseq-gardener/compare/v0.0.323...v0.0.324) - 2027-01-02
+
+### Added
+
+- *(live)* let a live view plugin show messages (#2489) (#2496)
+- *(live)* open the page menu with a right-click on the page title (#2461) (#2494)
+
 ## [0.0.323](https://github.com/codekiln/logseq-gardener/compare/v0.0.322...v0.0.323) - 2027-01-01
 
 - Added `host.settings`, `host.useSettingsSchema`, `host.updateSettings` and `host.onSettingsChanged` for live view plugins, which keep their settings in `~/.logseq/settings/<plugin id>.json`, as in Logseq (#2472)
