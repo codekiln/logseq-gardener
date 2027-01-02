@@ -48,7 +48,7 @@ end
 if asked.prompt ~= "Are you sure you want to delete this page and its file?" or not vim.deep_equal(asked.items, { "Yes", "Cancel" }) then
   fail(":Lsg delete asked " .. vim.inspect(asked))
 end
-vim.wait(300)
+vim.wait(300) -- fixed-wait: checks that Cancel deletes nothing, and no event marks nothing happening
 if vim.fn.filereadable(page) == 0 or not vim.api.nvim_buf_is_valid(bufnr) then
   fail("Cancel deleted the page")
 end
@@ -58,7 +58,7 @@ vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, { "- unsaved" })
 if ask("\\D", "Yes") then
   fail("\\D asked about a page with unsaved changes")
 end
-vim.wait(300)
+vim.wait(300) -- fixed-wait: checks that a refused delete moves nothing, and no event marks nothing happening
 if vim.fn.filereadable(page) == 0 then
   fail("\\D deleted a page with unsaved changes")
 end
