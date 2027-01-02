@@ -2,7 +2,7 @@
 
 ### Requirement: The live view's calls in alphabetical order
 
-So that two pull requests that each add a plugin call change different lines, the live host module SHALL write each list of calls that a new call extends one name to a line, in alphabetical order: the calls the module returns, the properties `extend` adds to a plugin's host object, and the live view's calls in the published host's host object. The live host module's header SHALL name no call, and SHALL tell the next worker to add a call in its alphabetical place. A test SHALL fail when any of these lists is out of alphabetical order.
+So that two pull requests that each add a plugin call change different lines, each list of calls that a new call extends SHALL hold one name to a line, in alphabetical order: the calls the live host module returns, the properties its `extend` adds to a plugin's host object, and the live view's calls in the published host's host object. The live host module's header SHALL name no call, and SHALL tell the next worker to add a call in its alphabetical place. A test SHALL fail when any of these lists is out of alphabetical order.
 
 #### Scenario: A worker adds a call
 
@@ -17,4 +17,4 @@ So that two pull requests that each add a plugin call change different lines, th
 #### Scenario: A call out of order
 
 - **WHEN** a list of the live view's calls has a name before one that sorts ahead of it
-- **THEN** the node tests fail and name the list
+- **THEN** the node tests fail, and the failing test's title names the list

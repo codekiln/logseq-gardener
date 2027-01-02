@@ -7,7 +7,7 @@ Every pull request that added a plugin call to the live view since December 2026
 - in `crates/logseq-gardener-lsp/src/features/live/host.mjs`, the header comment's list of calls, the one-line `return { … }`, the comment above `extend` that lists its calls, and the end of `extend`'s properties;
 - in `crates/logseq-gardener-sdk/src/site/host.mjs`, the header comment's list of calls and the one-line `...live && { … }` spread.
 
-Git reports a conflict when two branches change the same line or add lines at the same place. A one-line list and a list whose new entries go at its end both make every pair of such pull requests conflict. The epic's build order ([comment on Issue #1306](https://github.com/codekiln/logseq-gardener/issues/1306#issuecomment-8304082135)) plans six such calls next, several side by side.
+Git reports a conflict when two branches change the same line or add lines at the same place. A one-line list and a list whose new entries go at its end both make every pair of such pull requests conflict. The epic's build order ([comment on Issue #1306](https://github.com/codekiln/logseq-gardener/issues/1306#issuecomment-8304082135)) plans more such calls next, several side by side.
 
 The published host is minified by `references::minify`, which trims lines, drops comment lines and joins lines after `,`, `;`, `{` and `}`, so splitting its list over lines adds no bytes to the built script.
 
@@ -24,7 +24,7 @@ The published host is minified by `references::minify`, which trims lines, drops
 
 ## Decisions
 
-**One name to a line, in alphabetical order.** Two new names land on different lines unless they sort next to each other, and then Git still merges them when an unchanged line lies between. Appending at the end, the current pattern, always conflicts. Grouping by kind, such as editing calls and reading calls, leaves the same end-of-group conflict within a group.
+**One name to a line, in alphabetical order.** Two new names inserted at the same place conflict; two with at least one existing name between them change different lines and merge. Appending at the end, the current pattern, always conflicts. Grouping by kind, such as editing calls and reading calls, leaves the same end-of-group conflict within a group.
 
 **One file for each group of calls: not now.** `host.mjs` holds the calls' shared state, such as the palette's command list and the settings records, and its calls call one another. Splitting it would move most of its lines and make each open pull request, such as those for [Issue #2545](https://github.com/codekiln/logseq-gardener/issues/2545) and [Issue #2546](https://github.com/codekiln/logseq-gardener/issues/2546), rebase across the move. The alphabetical lists give the same result for the lines that conflict now.
 
@@ -36,6 +36,6 @@ The published host is minified by `references::minify`, which trims lines, drops
 
 ## Risks / Trade-offs
 
-- [A plugin that depends on the order of `Object.keys(host)`] → No known plugin does; Logseq's plugin object is a class whose key order no plugin reads. The test suites pass unchanged.
+- [A plugin that depends on the order of `Object.keys(host)`] → We know of no plugin that does, and the live view's plugin tests pass unchanged.
 - [Two calls that sort next to each other still conflict] → Rare, and the rebase is one line.
 - [The OpenSpec sync appends each new requirement at the end of the `live-plugin-host` spec] → Only the archive pull requests touch that end, and they follow their implementation pull requests one at a time, so this change leaves it.

@@ -9,7 +9,8 @@
 // To add a call, add one line for it in its alphabetical place in the list this module returns,
 // in `extend`'s properties, or in the host object in crates/logseq-gardener-sdk/src/site/host.mjs,
 // and put its tests in a test file of its own, such as tests/live-host-<call>.test.cjs. Then two
-// pull requests that each add a call change different lines and merge without a rebase.
+// pull requests that each add a call change different lines, unless their names sort next to
+// each other.
 const freeze = Object.freeze;
 
 // A block's property lines, as Logseq 0.10.15's `simplified-property?` and `insert-property`
@@ -1202,11 +1203,13 @@ export default (host) => {
     settings,
     shortcut,
     showMsg,
+    // The signal of a {{renderer}} slot, for `host.onMacroRendererSlotted`.
     slotSignal,
     text,
     updateSettings,
     upsertBlockProperty,
     useSettingsSchema,
+    // The page version that block names carry.
     version: () => view.version,
   };
 };
