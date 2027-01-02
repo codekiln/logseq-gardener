@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.329](https://github.com/codekiln/logseq-gardener/compare/v0.0.328...v0.0.329) - 2027-01-02
+
+- Added renaming a page in the live view by clicking its title, as in Logseq: Neovim renames the file and its links, and the browser follows the page (#2528)
+
 ## [0.0.328](https://github.com/codekiln/logseq-gardener/compare/v0.0.327...v0.0.328) - 2027-01-02
 
 - Added `host.moveBlock` for live view plugins, which moves a block with its children where Logseq's `moveBlock` puts it, as one undo step in Neovim (#2524)
