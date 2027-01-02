@@ -1,9 +1,15 @@
 // The live web view's part of the plugin host. The host imports this module before it sets up
-// plugins on a page whose metadata names it, and receives `edit`, `insert`, `remove`, `text`, `getPage`, `getPageBlocksTree`, `currentPage`, `currentBlock`, `selectedBlocks` and the property calls for the host
-// object, `slotSignal` for the signals of `host.onMacroRendererSlotted` calls, `command` for `host.registerSlashCommand`, `palette` for `host.registerCommandPalette`, `shortcut` for `host.registerCommandShortcut`, `menuItem` for `host.registerBlockContextMenuItem`, `pageMenuItem` for `host.registerPageMenuItem`, `loadSettings`, and `extend`, which adds `host.createPage`, `host.moveBlock`, `host.renamePage`, `host.insertBatch`, `host.setBlockCollapsed`, `host.openPage`, `host.pushState`, `host.replaceState`, `host.openInSidebar`, `host.insertAtEditingCursor`, `host.getEditingCursorPosition`, `host.getEditingBlockContent`, `host.registerUIItem`, `host.provideModel`, `host.settings`, `host.useSettingsSchema`, `host.updateSettings`, `host.onSettingsChanged`, `host.showMsg`, `host.closeMsg` and `host.provideStyle`, and the page version that block names carry. live.js, the view's own script, applies each change
-// from Neovim and calls `changed` with the blocks it replaced, removed and added; this module
-// turns them into `onPageChanged` events. lsg/Ref/Plugin-Host-API, in
-// logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md, documents the API.
+// plugins on a page whose metadata names it. The module returns the calls the host hands to each
+// plugin's host object, and `extend`, which adds the calls that need the plugin's id or state.
+// live.js, the view's own script, applies each change from Neovim and calls `changed` with the
+// blocks it replaced, removed and added; this module turns them into `onPageChanged` events.
+// lsg/Ref/Plugin-Host-API, in logseq-gardener-docs/pages/lsg___Ref___Plugin-Host-API.md,
+// documents each call.
+//
+// To add a call, add one line for it in its alphabetical place in the list this module returns,
+// in `extend`'s properties, or in the host object in crates/logseq-gardener-sdk/src/site/host.mjs,
+// and put its tests in a test file of its own, such as tests/live-host-<call>.test.cjs. Then two
+// pull requests that each add a call change different lines and merge without a rebase.
 const freeze = Object.freeze;
 
 // A block's property lines, as Logseq 0.10.15's `simplified-property?` and `insert-property`
@@ -1066,39 +1072,40 @@ export default (host) => {
     if (model && typeof model === 'object') Object.assign(state.model ??= {}, model);
   };
 
-  // Give a plugin's host object createPage, moveBlock, renamePage, insertBatch, setBlockCollapsed, openPage, pushState, replaceState, openInSidebar, the editing calls, the settings calls, showSettingsUI and hideSettingsUI, the message calls, provideStyle, registerUIItem and provideModel, before the
-  // host freezes it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's return
-  // `this`.
+  // Give a plugin's host object the calls that need its id or state, before the host freezes
+  // it. `useSettingsSchema`, `provideStyle` and `provideModel` return the host, as Logseq's
+  // return `this`. Keep the properties in alphabetical order, one to a line.
   const extend = (target, id, state) => Object.defineProperties(target, {
-    createPage: { enumerable: true, value: createPage },
-    moveBlock: { enumerable: true, value: (src, target, options) => moveBlock(id, src, target, options) },
-    insertBatch: { enumerable: true, value: insertBatch },
-    renamePage: { enumerable: true, value: (oldName, newName) => renamePage(id, oldName, newName) },
-    setBlockCollapsed: { enumerable: true, value: setBlockCollapsed },
-    insertAtEditingCursor: { enumerable: true, value: insertAtEditingCursor },
-    getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
-    getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
-    openPage: { enumerable: true, value: (name, options) => openPage(id, name, options) },
-    pushState: { enumerable: true, value: (route, params, query) => routeTo(id, false, route, params, query) },
-    replaceState: { enumerable: true, value: (route, params, query) => routeTo(id, true, route, params, query) },
-    openInSidebar: { enumerable: true, value: (target) => openInSidebar(id, target) },
-    provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
-    // Open and close the plugin's settings form, as Logseq's showSettingsUI and hideSettingsUI
-    // open and close its settings panel. live.js draws the form.
-    showSettingsUI: { enumerable: true, value: () => void view.showSettings?.(id) },
-    hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
-    registerUIItem: { enumerable: true, value: (type, options) => registerUIItem(state, type, options) },
-    provideModel: { enumerable: true, value: (model) => (provideModel(state, model), target) },
-    showMsg: { enumerable: true, value: showMsg },
     closeMsg: { enumerable: true, value: closeMsg },
-    settings: { enumerable: true, get: () => settings(id) },
-    useSettingsSchema: { enumerable: true, value: (schema) => (useSettingsSchema(id, schema), target) },
-    updateSettings: { enumerable: true, value: (attrs) => updateSettings(id, attrs) },
+    createPage: { enumerable: true, value: createPage },
+    getEditingBlockContent: { enumerable: true, value: getEditingBlockContent },
+    getEditingCursorPosition: { enumerable: true, value: getEditingCursorPosition },
+    // Close the plugin's settings form, as Logseq's hideSettingsUI closes its settings panel.
+    hideSettingsUI: { enumerable: true, value: () => void view.hideSettings?.(id) },
+    insertAtEditingCursor: { enumerable: true, value: insertAtEditingCursor },
+    insertBatch: { enumerable: true, value: insertBatch },
+    moveBlock: { enumerable: true, value: (src, target, options) => moveBlock(id, src, target, options) },
     onSettingsChanged: { enumerable: true, value: (listener) => {
       const remove = onSettingsChanged(id, listener);
       state.commands.add(remove);
       return remove;
     } },
+    openInSidebar: { enumerable: true, value: (target) => openInSidebar(id, target) },
+    openPage: { enumerable: true, value: (name, options) => openPage(id, name, options) },
+    provideModel: { enumerable: true, value: (model) => (provideModel(state, model), target) },
+    provideStyle: { enumerable: true, value: (style) => (provideStyle(state, style), target) },
+    pushState: { enumerable: true, value: (route, params, query) => routeTo(id, false, route, params, query) },
+    registerUIItem: { enumerable: true, value: (type, options) => registerUIItem(state, type, options) },
+    renamePage: { enumerable: true, value: (oldName, newName) => renamePage(id, oldName, newName) },
+    replaceState: { enumerable: true, value: (route, params, query) => routeTo(id, true, route, params, query) },
+    setBlockCollapsed: { enumerable: true, value: setBlockCollapsed },
+    settings: { enumerable: true, get: () => settings(id) },
+    showMsg: { enumerable: true, value: showMsg },
+    // Open the plugin's settings form, as Logseq's showSettingsUI opens its settings panel.
+    // live.js draws the form.
+    showSettingsUI: { enumerable: true, value: () => void view.showSettings?.(id) },
+    updateSettings: { enumerable: true, value: (attrs) => updateSettings(id, attrs) },
+    useSettingsSchema: { enumerable: true, value: (schema) => (useSettingsSchema(id, schema), target) },
   });
 
   // Add `callback` under `label` to `list`, and return a function that removes it. A label that
@@ -1172,5 +1179,34 @@ export default (host) => {
     return palette(state, { key, label, keybinding: binding }, callback, false);
   };
 
-  return { edit, insert, remove, text, getPage, getPageBlocksTree, currentPage, currentBlock, selectedBlocks, getBlockProperty, upsertBlockProperty, removeBlockProperty, command, palette, shortcut, menuItem, pageMenuItem, slotSignal, loadSettings, settings, useSettingsSchema, updateSettings, onSettingsChanged, showMsg, closeMsg, extend, version: () => view.version };
+  // Keep these in alphabetical order, one to a line.
+  return {
+    closeMsg,
+    command,
+    currentBlock,
+    currentPage,
+    edit,
+    extend,
+    getBlockProperty,
+    getPage,
+    getPageBlocksTree,
+    insert,
+    loadSettings,
+    menuItem,
+    onSettingsChanged,
+    pageMenuItem,
+    palette,
+    remove,
+    removeBlockProperty,
+    selectedBlocks,
+    settings,
+    shortcut,
+    showMsg,
+    slotSignal,
+    text,
+    updateSettings,
+    upsertBlockProperty,
+    useSettingsSchema,
+    version: () => view.version,
+  };
 };
