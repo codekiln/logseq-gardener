@@ -155,7 +155,7 @@ pub(crate) fn with_public(text: &str, public: bool) -> String {
 
 /// The editor session and URI of the buffer that holds the page at `path`, as the view last
 /// drew it.
-fn holder(hub: &Hub, path: &Path) -> Option<(u32, String)> {
+pub(super) fn holder(hub: &Hub, path: &Path) -> Option<(u32, String)> {
     let live = hub.shared.live.as_ref()?;
     let (session, uri, _) = live.pages.get(path)?.from.clone()?;
     hub.sessions
@@ -164,7 +164,8 @@ fn holder(hub: &Hub, path: &Path) -> Option<(u32, String)> {
 }
 
 /// The page's state that labels the page items: its `name`, whether it is a `favorite`,
-/// whether it is `public`, and the `graph`, the name of the garden's folder, which Copy page
+/// whether it is `public`, whether it is a `journal`, whose title the view doesn't let a
+/// person edit, and the `graph`, the name of the garden's folder, which Copy page
 /// URL puts in Logseq's address. `closed` when no editor holds the page.
 pub(crate) fn state(hub: &mut Hub, path: &Path) -> Value {
     let Some((session, uri)) = holder(hub, path) else {
@@ -174,11 +175,11 @@ pub(crate) fn state(hub: &mut Hub, path: &Path) -> Value {
         let Some(text) = server.session.buffers.get(&uri).cloned() else {
             return json!({ "result": "closed" });
         };
-        let Some(name) = server
+        let Some((name, journal)) = server
             .shared
             .index
             .document(path)
-            .and_then(|document| document.title.clone())
+            .and_then(|document| Some((document.title.clone()?, document.journal.is_some())))
         else {
             return json!({ "result": "closed" });
         };
@@ -196,6 +197,7 @@ pub(crate) fn state(hub: &mut Hub, path: &Path) -> Value {
             "favorite": favorite,
             "public": is_public(&text),
             "graph": graph,
+            "journal": journal,
         })
     })
 }

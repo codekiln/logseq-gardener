@@ -3744,7 +3744,7 @@ fn more_favorites_the_page_and_makes_it_public_or_private() {
     let state = page_menu_state(&host, &token, FRUIT);
     assert_eq!(
         state,
-        json!({"result": "landed", "name": "Fruit", "favorite": true, "public": true, "graph": graph}),
+        json!({"result": "landed", "name": "Fruit", "favorite": true, "public": true, "graph": graph, "journal": false}),
     );
 
     // Unfavorite asks the editor that holds the page to run `lsg.toggleFavorite` on it, as the
@@ -3788,6 +3788,158 @@ fn more_favorites_the_page_and_makes_it_public_or_private() {
     assert_eq!(reply.status, 400);
     assert_eq!(page_menu_item(&host, None, "favorite").status, 403);
     assert_eq!(page_menu_item(&host, Some(&token), "erase").status, 400);
+    client.shutdown();
+}
+
+/// Ask the view what renaming `Fruit` to `name` would do, or with `run`, rename it.
+fn rename_page(host: &str, token: &str, name: &str, run: bool) -> Value {
+    let reply = post(
+        host,
+        "rename",
+        Some(token),
+        &json!({"source": FRUIT, "name": name, "run": run}),
+    );
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    serde_json::from_str(&reply.body).unwrap()
+}
+
+#[test]
+fn the_title_says_what_a_new_name_would_do() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "- [[Fruit]] and [[Orchard]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    let kind = |name: &str| rename_page(&host, &token, name, false);
+    assert_eq!(kind("Fruit"), json!({"result": "landed", "kind": "same"}));
+    assert_eq!(kind("Pear"), json!({"result": "landed", "kind": "rename"}));
+    // Another letter case renames, as Logseq's title asks "change the page name".
+    assert_eq!(kind("fruit"), json!({"result": "landed", "kind": "rename"}));
+    // Another page's title, or a name only a link names, merges, as Logseq asks "merge to it?".
+    assert_eq!(kind("apple"), json!({"result": "landed", "kind": "merge"}));
+    assert_eq!(
+        kind("Orchard"),
+        json!({"result": "landed", "kind": "merge"})
+    );
+    let refused = kind("2026-12-31");
+    assert_eq!(refused["result"], "refused", "{refused}");
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .contains("journal date"),
+        "{refused}"
+    );
+
+    // Nothing was sent to the editor, and the request needs the token and a body it knows.
+    assert!(
+        client
+            .server_requests
+            .iter()
+            .all(|request| request["method"] != "workspace/applyEdit")
+    );
+    let body = json!({"source": FRUIT, "name": "Pear"});
+    assert_eq!(post(&host, "rename", None, &body).status, 403);
+    assert_eq!(
+        post(&host, "rename", Some(&token), &json!({"source": FRUIT})).status,
+        400
+    );
+    client.close(&uri);
+    assert_eq!(kind("Pear"), json!({"result": "closed"}));
+    client.shutdown();
+}
+
+/// Rename `Fruit` to `name` from the view, play Neovim applying the edit, and answer the
+/// browser's answer and the edit.
+fn rename_through_the_editor(
+    client: &mut Client,
+    host: &str,
+    token: &str,
+    uri: &str,
+    name: &str,
+) -> (Value, Value) {
+    client.held.insert("workspace/applyEdit".to_owned());
+    client.server_requests.clear();
+    let sent = {
+        let (host, token, name) = (host.to_owned(), token.to_owned(), name.to_owned());
+        std::thread::spawn(move || rename_page(&host, &token, &name, true))
+    };
+    let edit = client.wait_for_server_request("workspace/applyEdit")["edit"].clone();
+    client.apply_edit(&edit);
+    client.close(uri);
+    client.answer("workspace/applyEdit", json!({"applied": true}));
+    (sent.join().unwrap(), edit)
+}
+
+#[test]
+fn the_title_renames_the_page_through_the_editor() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "- [[Fruit]]\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+
+    // One edit renames the file and the links, as `textDocument/rename` plans it, and the
+    // browser goes to the renamed page once the editor has applied it.
+    let (answer, edit) = rename_through_the_editor(&mut client, &host, &token, &uri, "Pear");
+    assert_eq!(
+        answer,
+        json!({"result": "landed", "route": format!("/{}", route.replace("Fruit", "Pear"))}),
+        "{edit}"
+    );
+    assert!(!garden.path(FRUIT).exists());
+    assert_eq!(garden.read("pages/Pear.md"), TEXT);
+    assert_eq!(garden.read("pages/Apple.md"), "- [[Pear]]\n");
+    client.shutdown();
+}
+
+#[test]
+fn the_title_merges_the_page_into_another() {
+    let garden = garden();
+    garden.write("pages/Apple.md", "- apple\n");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+
+    // The browser goes to the page the renamed page merged into.
+    let (answer, _) = rename_through_the_editor(&mut client, &host, &token, &uri, "apple");
+    assert_eq!(
+        answer,
+        json!({"result": "landed", "route": format!("/{}", route.replace("Fruit", "Apple"))})
+    );
+    assert!(!garden.path(FRUIT).exists());
+    assert!(garden.read("pages/Apple.md").contains("first"));
+    client.shutdown();
+}
+
+#[test]
+fn the_title_reports_an_edit_the_editor_refused() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    client.answers.insert(
+        "workspace/applyEdit".to_owned(),
+        json!({"result": {"applied": false}}),
+    );
+    let sent = {
+        let (host, token) = (host.clone(), token.clone());
+        std::thread::spawn(move || rename_page(&host, &token, "Pear", true))
+    };
+    client.wait_for_server_request("workspace/applyEdit");
+    assert_eq!(sent.join().unwrap(), json!({"result": "refused"}));
+    assert!(garden.path(FRUIT).exists());
     client.shutdown();
 }
 

@@ -29,7 +29,7 @@ Escape, on key up, puts the old name back and closes the input.
 
 ## Decisions
 
-- **The server says what the name would do before the question.** Only the index knows whether another page has the name, whether an alias takes it, or whether the rename is refused. The browser asks with `GET /_lsg/live/rename`, and the answer picks the merge question, the rename question, nothing for the same name, or a refusal to show. Asking the browser to guess would ask the wrong question for an alias or a name in another letter case.
+- **The server says what the name would do before the question.** Only the index knows whether another page has the name, whether an alias takes it, or whether the rename is refused. The browser asks with `POST /_lsg/live/rename`, and the answer picks the merge question, the rename question, nothing for the same name, or a refusal to show. Asking the browser to guess would ask the wrong question for an alias or a name in another letter case.
 - **One plan, two callers.** The route calls the same `plan_page` and `workspace_edit` as `textDocument/rename`, so a fix to the rename reaches both.
 - **Send the edit to Neovim and wait for its answer.** Neovim answers `workspace/applyEdit` once it has renamed the file, so the browser goes to the new page only when the file is there. The view keeps the request as a pending edit, which already ends on a timeout or when the session ends.
 - **The merge question also counts a page with no file.** Logseq asks "merge to it?" when the new name is any page, a page that only a link names included. The index answers whether a link names the new name, and the plan renames the links, which is the merge Logseq does for a page with no file.

@@ -121,6 +121,15 @@ pub(crate) enum ToMain {
         item: Option<PageItem>,
         reply: Sender<Value>,
     },
+    /// What renaming the page at `path` to `name` would do, or with `run`, rename it through
+    /// the editor that holds the page; the reply is the answer, which after a rename names the
+    /// file and title of the page the browser goes to.
+    Rename {
+        path: PathBuf,
+        name: String,
+        run: bool,
+        reply: Sender<Value>,
+    },
     /// Make the page `name`, as a plugin's `host.createPage` asks: answer with the page `name`
     /// finds, or write the new page's file when `properties` give it one, and open the page
     /// in the editor that leads the view with `redirect`. The reply is the page, or `null`,
@@ -300,6 +309,7 @@ fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         ("POST", "_lsg/live/create-page") => create_page(&mut stream, shared, &request),
         ("GET", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "GET"),
         ("POST", "_lsg/live/page-menu") => page_menu(&mut stream, shared, &request, "POST"),
+        ("POST", "_lsg/live/rename") => rename(&mut stream, shared, &request),
         ("GET", "_lsg/live/events") => events(stream, shared, &request),
         ("GET" | "POST", "_lsg/live/settings") => settings(&mut stream, shared, &request),
         ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
@@ -1351,6 +1361,79 @@ fn page_menu(
         "application/json",
         result.to_string().as_bytes(),
         method,
+    )
+}
+
+/// The body of a rename request: the page, the new name, and whether to rename or only to
+/// say what the name would do.
+#[derive(Deserialize)]
+struct RenameBody {
+    source: PathBuf,
+    name: String,
+    #[serde(default)]
+    run: bool,
+}
+
+/// Say what a new name would do to the page the body names, or rename the page. After a
+/// rename the answer holds the `route` of the page the browser goes to, in place of its file
+/// and title.
+fn rename(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<RenameBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad rename request\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let mut result = shared
+        .main
+        .send(ToMain::Rename {
+            path: body.source,
+            name: body.name,
+            run: body.run,
+            reply,
+        })
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(15)).ok())
+        .unwrap_or_else(|| json!({ "result": "timeout" }));
+    if let (Some(path), Some(title)) = (
+        result
+            .get("path")
+            .and_then(Value::as_str)
+            .map(PathBuf::from),
+        result
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    ) {
+        let (reply, answer) = channel();
+        let route = shared
+            .site
+            .send(ToSite::Created { path, title, reply })
+            .ok()
+            .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+            .flatten();
+        if let Some(map) = result.as_object_mut() {
+            map.remove("path");
+            map.remove("title");
+            map.insert(
+                "route".to_owned(),
+                json!(route.map(|route| format!("/{route}"))),
+            );
+        }
+    }
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        result.to_string().as_bytes(),
+        "POST",
     )
 }
 

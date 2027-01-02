@@ -22,6 +22,7 @@ mod http;
 mod page;
 mod page_menu;
 mod pages;
+mod rename;
 mod settings;
 mod site;
 
@@ -90,6 +91,8 @@ pub(crate) struct Live {
     site: mpsc::Sender<ToSite>,
     pub(crate) requests: crossbeam_channel::Receiver<ToMain>,
     pending: Vec<Pending>,
+    /// The renames sent to editors that they have not answered yet.
+    renames: Vec<rename::Renaming>,
     /// The latest version of each page an editor has changed, by path in the garden.
     pages: HashMap<std::path::PathBuf, PageVersion>,
     /// The steps of the change Neovim just sent, from its session and for its buffer's URI,
@@ -350,6 +353,7 @@ fn start(server: &Server) -> Result<Live, String> {
         site,
         requests,
         pending: Vec::new(),
+        renames: Vec::new(),
         pages: HashMap::new(),
         incoming: None,
         leader: server.session.id,
@@ -443,6 +447,13 @@ pub(crate) fn session_ended(server: &mut Server) {
     for pending in ended {
         pending.settle("stale", None);
     }
+    let (ended, waiting) = std::mem::take(&mut live.renames)
+        .into_iter()
+        .partition(|renaming| renaming.session() == id);
+    live.renames = waiting;
+    for renaming in ended {
+        renaming.settle("closed");
+    }
 }
 
 /// Tell the view that files of the garden changed on disk.
@@ -527,13 +538,11 @@ pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
 
 /// When the oldest pending edit stops waiting for a change.
 pub(crate) fn deadline(server: &Server) -> Option<Instant> {
-    server
-        .shared
-        .live
-        .as_ref()?
-        .pending
+    let live = server.shared.live.as_ref()?;
+    live.pending
         .iter()
         .map(|pending| pending.deadline)
+        .chain(live.renames.iter().map(rename::Renaming::deadline))
         .min()
 }
 
@@ -550,10 +559,20 @@ pub(crate) fn expire(server: &mut Server) {
     for pending in expired {
         pending.settle("timeout", None);
     }
+    let (expired, waiting) = std::mem::take(&mut live.renames)
+        .into_iter()
+        .partition(|renaming| renaming.deadline() <= now);
+    live.renames = waiting;
+    for renaming in expired {
+        renaming.settle("timeout");
+    }
 }
 
 /// Settle an edit as `refused` when Neovim answers that it did not apply it.
 pub(crate) fn response(server: &mut Server, response: &Response) {
+    if rename::response(server, response) {
+        return;
+    }
     let id = server.session.id;
     let Some(live) = &mut server.shared.live else {
         return;
@@ -741,6 +760,18 @@ pub(crate) fn request(hub: &mut Hub, request: ToMain) {
                 format: format.as_deref(),
             };
             let _ = reply.send(create_page(hub, &made));
+        }
+        ToMain::Rename {
+            path,
+            name,
+            run,
+            reply,
+        } => {
+            if !run {
+                let _ = reply.send(rename::check(hub, &path, &name));
+            } else if let Err(answer) = rename::run(hub, &path, &name, reply.clone()) {
+                let _ = reply.send(answer);
+            }
         }
         ToMain::PageMenu { path, item, reply } => {
             let answer = match item {
