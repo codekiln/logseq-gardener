@@ -30,6 +30,8 @@ pub(super) struct Renaming {
     /// The file and title of the page the browser goes to once the rename lands: the renamed
     /// page, or the page it merged into. `None` when the browser stays where it is.
     to: Option<(PathBuf, String)>,
+    /// Whether this rename armed the editor's merge follow-up, which a refusal then disarms.
+    merges: bool,
     reply: mpsc::Sender<Value>,
 }
 
@@ -119,7 +121,15 @@ pub(super) fn run(
         return Err(json!({ "result": "closed" }));
     };
     let page = PageId::Document(path.into());
-    send(hub, session, &page, Some(path), name, true, reply)
+    send(
+        hub,
+        session,
+        &page,
+        Some(path),
+        name,
+        Follow::Always(path),
+        reply,
+    )
 }
 
 /// Rename the page a plugin names `old` to `name`, as Logseq 0.10.15's `renamePage` runs
@@ -171,19 +181,60 @@ pub(super) fn plugin(
     else {
         return Err(json!({ "result": "closed" }));
     };
-    let go = path.is_some() && path.as_deref() == shown;
-    send(hub, session, &page, path.as_deref(), name, go, reply)
+    let follow = shown.map_or(Follow::Never, Follow::IfMoved);
+    send(hub, session, &page, path.as_deref(), name, follow, reply)
+}
+
+/// Which page the browser follows after a rename.
+#[derive(Clone, Copy)]
+enum Follow<'a> {
+    /// The renamed page, at this path: the title renames the page the view shows.
+    Always(&'a Path),
+    /// The page the view shows, at this path, when the rename gives its file a new name or
+    /// merges it, such as the renamed page or one of its namespace children.
+    IfMoved(&'a Path),
+    /// None: the view shows no page of the garden.
+    Never,
+}
+
+/// The file and title of the page the browser goes to after `plan`, as `follow` says.
+fn destination(plan: &RenamePlan, follow: Follow, name: &str) -> Option<(PathBuf, String)> {
+    let (shown, always) = match follow {
+        Follow::Always(path) => (path, true),
+        Follow::IfMoved(path) => (path, false),
+        Follow::Never => return None,
+    };
+    if let Some(merge) = plan.merges.iter().find(|merge| merge.path == shown) {
+        return Some((merge.into_path.clone(), merge.into.clone()));
+    }
+    let document = plan
+        .documents
+        .iter()
+        .find(|document| document.path == shown);
+    if !always && document.is_none_or(|document| document.moves.is_empty()) {
+        return None;
+    }
+    let file = document.map_or_else(
+        || shown.to_path_buf(),
+        |document| document.new_path().into(),
+    );
+    let title = plan
+        .pages
+        .iter()
+        .find(|page| page.path == shown)
+        .map_or_else(|| name.trim().to_owned(), |page| page.to.clone());
+    Some((file, title))
 }
 
 /// Send the rename of `page`, whose file is at `path` when it has one, to `name` to the editor
-/// of `session`. With `go`, the answer names the page the browser goes to.
+/// of `session`. The answer names the page the browser goes to, as `follow` says.
 fn send(
     hub: &mut Hub,
     session: u32,
     page: &PageId,
     path: Option<&Path>,
     name: &str,
-    go: bool,
+    follow: Follow,
     reply: mpsc::Sender<Value>,
 ) -> Result<(), Value> {
     hub.view(session, |server| {
@@ -192,24 +243,7 @@ fn send(
         if plan.is_empty() {
             return Err(json!({ "result": "same" }));
         }
-        let to = path.filter(|_| go).map(|path| {
-            match plan.merges.iter().find(|merge| merge.path == path) {
-                Some(merge) => (merge.into_path.clone(), merge.into.clone()),
-                None => {
-                    let file = plan
-                        .documents
-                        .iter()
-                        .find(|document| document.path == path)
-                        .map_or_else(|| path.to_path_buf(), |document| document.new_path().into());
-                    let title = plan
-                        .pages
-                        .iter()
-                        .find(|page| page.path == path)
-                        .map_or_else(|| name.trim().to_owned(), |page| page.to.clone());
-                    (file, title)
-                }
-            }
-        });
+        let to = destination(&plan, follow, name);
         // The editor that holds the page shows the page a merge went into once the renamed
         // page's file is gone, as after `textDocument/rename`.
         let held = path.filter(|path| !server.session.uris_of(path).is_empty());
@@ -220,7 +254,8 @@ fn send(
                 edit,
             })
             .map_err(|error| json!({ "result": "refused", "message": error.message }))?;
-        if held.is_some() {
+        let merges = held.is_some();
+        if merges {
             server.session.merge = merge;
         }
         let Some(live) = &mut server.shared.live else {
@@ -231,6 +266,7 @@ fn send(
             request,
             deadline: Instant::now() + RENAME_DEADLINE,
             to,
+            merges,
             reply,
         });
         Ok(())
@@ -264,7 +300,9 @@ pub(super) fn response(server: &mut Server, response: &Response) -> bool {
         renaming.settle("landed");
     } else {
         // The page stays, so no merge waits for its file to go.
-        server.session.merge = None;
+        if renaming.merges {
+            server.session.merge = None;
+        }
         renaming.settle("refused");
     }
     true

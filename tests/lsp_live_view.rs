@@ -3945,11 +3945,16 @@ fn the_title_reports_an_edit_the_editor_refused() {
 
 /// Rename the page `page` to `name` as a plugin's `host.renamePage` does, with `Fruit` shown.
 fn plugin_rename(host: &str, token: &str, page: &str, name: &str) -> Value {
+    plugin_rename_from(host, token, FRUIT, page, name)
+}
+
+/// [`plugin_rename`] with the page at `source` shown.
+fn plugin_rename_from(host: &str, token: &str, source: &str, page: &str, name: &str) -> Value {
     let reply = post(
         host,
         "rename",
         Some(token),
-        &json!({"source": FRUIT, "page": page, "name": name, "run": true}),
+        &json!({"source": source, "page": page, "name": name, "run": true}),
     );
     assert_eq!(reply.status, 200, "{}", reply.body);
     serde_json::from_str(&reply.body).unwrap()
@@ -4027,6 +4032,38 @@ fn a_plugin_renames_the_page_the_view_shows() {
     );
     assert_eq!(garden.read("pages/Pear.md"), TEXT);
     assert_eq!(garden.read("pages/Apple.md"), "- [[Pear]]\n");
+    client.shutdown();
+}
+
+#[test]
+fn a_plugin_renaming_a_namespace_parent_follows_the_shown_child() {
+    let garden = garden();
+    let child = "pages/Tree___Fruit.md";
+    garden.write(child, TEXT);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(child);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let route = settings["route"].as_str().unwrap().to_owned();
+
+    // The parent has no file, and its child, which the view shows, gets a new file name, so
+    // the browser goes to the child's new address.
+    client.held.insert("workspace/applyEdit".to_owned());
+    let sent = {
+        let (host, token) = (host.clone(), token.clone());
+        std::thread::spawn(move || plugin_rename_from(&host, &token, child, "tree", "Plant"))
+    };
+    let edit = client.wait_for_server_request("workspace/applyEdit")["edit"].clone();
+    client.apply_edit(&edit);
+    client.answer("workspace/applyEdit", json!({"applied": true}));
+    let answer = sent.join().unwrap();
+    assert_eq!(garden.read("pages/Plant___Fruit.md"), TEXT);
+    let to = answer["route"].as_str().unwrap_or_default();
+    assert!(
+        to.contains("Plant") && to != format!("/{route}"),
+        "{answer} from {route}"
+    );
     client.shutdown();
 }
 

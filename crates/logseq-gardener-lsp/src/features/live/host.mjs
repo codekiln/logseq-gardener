@@ -587,7 +587,7 @@ export default (host) => {
       method: 'POST',
       cache: 'no-store',
       headers: { 'X-Lsg-Live-Token': view.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: view.source, page: oldName, name: newName, run: true }),
+      body: JSON.stringify({ source: view.source, page: oldName.trim(), name: newName.trim(), run: true }),
     }).then((response) => (response.ok ? response.json() : null)).catch(() => null);
     const result = answer?.result;
     if (result === 'landed' || result === 'same') {

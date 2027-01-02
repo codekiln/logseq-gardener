@@ -5,8 +5,8 @@ A Logseq plugin that renames pages, such as one that moves pages into a namespac
 ## What Changes
 
 - The live view's plugin host gains `host.renamePage(oldName, newName)`, which renames a page the way `<leader>cr` and the live view's title do: the file, its namespace children and every link, or a merge into a page that already has the new name, with no question, as Logseq's `renamePage` asks none.
-- `POST /_lsg/live/rename` takes a `page` name, so it can rename any page, not only the one the view shows. The Neovim that holds the page's file applies the rename, or else the Neovim that leads the view.
-- The browser goes to the renamed page only when the plugin renamed the page it shows.
+- `POST /_lsg/live/rename` takes a `page` name, so it can rename any page, not only the one the view shows. The Neovim that holds the page's file applies the rename, or else the Neovim that opened the live view last.
+- The browser goes to the new address of the page it shows only when the rename takes its address away, such as when a plugin renames that page or its namespace parent.
 - An empty new name shows Logseq's error, and a rename `lsg lsp` refuses logs a warning under the plugin's id.
 - Docs: `lsg/Ref/Plugin-Host-API`. The Logseq Desktop in Neovim audit covers what a person does in Logseq, not the plugin API, so it has no row to change.
 

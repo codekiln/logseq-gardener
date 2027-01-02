@@ -2,7 +2,15 @@
 
 ### Requirement: Renaming a page from a plugin
 
-In the live web view, the host SHALL provide `host.renamePage(oldName, newName)`, which renames the page `oldName` names to `newName`, as Logseq 0.10.15's `logseq.Editor.renamePage` runs `rename!` ([api.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L578-L579), [page.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs)), and returns a promise. `lsg lsp` SHALL find the page as `host.getPage` finds it, plan the rename as `textDocument/rename` plans it, renaming the page's file, its namespace children and every link, tag and property value that names it, or merging it into a page that already has the new name, and send the plan to Neovim as one `workspace/applyEdit` with no question, as Logseq asks none. The Neovim whose buffer holds the page's file SHALL apply the edit, or, when none holds it, the Neovim that leads the view; the edit SHALL reach every file it changes, whether a buffer holds the file or not, and leave each one unsaved. When Neovim has applied the edit, the promise SHALL settle with `{ landed: true }`. When the renamed page is the page the view shows, the browser SHALL then go to the renamed page, or to the page it merged into; otherwise the browser SHALL stay on its page. A new name equal to the page's name SHALL change nothing and settle with `{ landed: true }`. An empty new name SHALL show the error "Please use a valid name, empty name is not allowed!", as Logseq does, send nothing, and settle with `{ landed: false, reason: "refused" }`. A name that finds no page, a name that finds a page with a file only through an alias, and a rename `textDocument/rename` refuses, such as a new name that is a journal date, SHALL send nothing, log a warning under the plugin's id with the reason, and settle with `{ landed: false, reason: "refused" }`; so SHALL a rename Neovim doesn't apply, and a call with no Neovim connected. A rename Neovim doesn't answer in time SHALL settle with `{ landed: false, reason: "timeout" }`. A published site's host SHALL NOT provide `renamePage`.
+In the live web view, the host SHALL provide `host.renamePage(oldName, newName)`, which renames the page `oldName` names to `newName`, as Logseq 0.10.15's `logseq.Editor.renamePage` runs `rename!` ([api.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/logseq/api.cljs#L578-L579), [page.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs)), and returns a promise. The host SHALL trim both names, as `rename!` does. `lsg lsp` SHALL find the page as `host.getPage` finds it, plan the rename as `textDocument/rename` plans it, renaming the page's file, its namespace children and every link, tag and property value that names it, or merging it into a page that already has the new name, and send the plan to Neovim as one `workspace/applyEdit` with no question, as Logseq asks none. The Neovim whose buffer holds the page's file SHALL apply the edit, or, when none holds it, the Neovim that opened the live view last. The edit SHALL reach every file it changes, whether a buffer holds the file or not, and leave each one unsaved. When Neovim has applied the edit, the promise SHALL settle with `{ landed: true }`. When the edit gives the file of the page the view shows a new name, or merges that page into another, the browser SHALL then go to that page's new address; otherwise the browser SHALL stay on its page. A published site's host SHALL NOT provide `renamePage`.
+
+The call SHALL settle otherwise in these cases:
+
+- A new name equal to the page's name SHALL change nothing and settle with `{ landed: true }`.
+- An empty new name SHALL show the error "Please use a valid name, empty name is not allowed!", as Logseq does, send nothing, and settle with `{ landed: false, reason: "refused" }`.
+- A name that finds no page, a name that finds a page with a file only through an alias, and a rename `textDocument/rename` refuses, such as a new name that is a journal date or a page another Neovim holds with unsaved changes, SHALL send nothing, log a warning under the plugin's id with the reason, and settle with `{ landed: false, reason: "refused" }`.
+- A rename Neovim doesn't apply, and a call with no Neovim connected, SHALL settle with `{ landed: false, reason: "refused" }`.
+- A rename Neovim doesn't answer in time SHALL settle with `{ landed: false, reason: "timeout" }`.
 
 The page cases of Logseq parity, with the page each name finds:
 
@@ -22,6 +30,11 @@ The page cases of Logseq parity, with the page each name finds:
 
 - **WHEN** a plugin calls `host.renamePage("FRUIT", "Pear")` while the view shows `Fruit`
 - **THEN** the Neovim that holds `Fruit` renames it and the links to it, and the browser goes to `Pear`
+
+#### Scenario: Rename the namespace parent of the page the view shows
+
+- **WHEN** the view shows `Tree/Fruit`, `Tree` has no file, and a plugin calls `host.renamePage("tree", "Plant")`
+- **THEN** the file of `Tree/Fruit` gets the name of `Plant/Fruit`, and the browser goes to `Plant/Fruit`
 
 #### Scenario: Rename a page only links name
 
